@@ -2,15 +2,18 @@
 
 每次新会话或阶段切换从这里进入，配合 `preflight.ps1` 与 AOCI 快速恢复上下文。
 
-## 当前版本与状态
+## 当前开场任务卡（场景 A → 进入 Phase 1）
 
-- **当前版本**：`0.1.0`（与 `VERSION`、`package.json` 保持单一版本源一致）
-- **当前阶段**：Phase 0（立项、契约定稿与接单标准化建制）已完成 → 进入 **Phase 1 开发**
-- **主线路径**：`D:\AAA PROJECT\hlhaya_porta`
+- **项目路径与分支**：`D:\AAA PROJECT\hlhaya_porta` · 分支 `main` · 基线版本 `v0.1.0`（与 `VERSION`、`package.json` 保持单一版本源一致）
 - **产物与分支路径**：
   - 构建输出：`F:\dev\build\hlhaya_porta`
   - 可复用缓存：`F:\dev\cache\hlhaya_porta`
   - 并行/实验分支 worktree：`F:\hlhaya_porta-worktrees\<分支名>`
+- **当前阶段与目标**：Phase 0（立项、契约定稿、接单标准化、AOCI 基线与开工安全静态检查）已完成 → 进入 **Phase 1 开发**（中转网关 + Headless Core Daemon + 桌面端初版）。
+- **风险等级**：**中风险**（涉及本地 `127.0.0.1` HTTP/SSE 服务、SQLite 持久化、多协议中转转发与凭据接口边界）。
+- **恢复与回滚路径**：开发工作在 `F:\hlhaya_porta-worktrees\<分支名>` 独立分支进行，不直接污染 `main`；通过 `v0.1.0` 基线标签可随时回退。
+- **开工安全检查状态**：2026-12-03 已完成静态基线检查（详见 [verification.md](verification.md)）；首次 `pnpm install` 引入外部依赖前需复核依赖清单与官方安全公告。
+- **AOCI 状态**：已初始化并登记进元库 `AOCI项目接入台账.md`（基线 29 文件，`authoring_required`，missing 26，计划在 Phase 1 核心代码落稳后完成首批语义条目对齐）。
 
 ## 下一步动作（双角色并行）
 

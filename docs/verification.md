@@ -2,9 +2,24 @@
 
 本文件记录每个可验收版本的真实入口验证、环境、命令、结果与未验证项；严禁把“未执行”写成“已通过”。
 
+## 临时开工安全检查记录（2026-12-03）
+
+按 `D:\AAA PROJECT\real-vibecoding-harries\操作手册\临时开工安全检查-20261022.md` 执行静态核查：
+
+- **检查对象**：`D:\AAA PROJECT\hlhaya_porta`（自有新建仓，分支 `main`，HEAD `525381f`，tag `v0.1.0`，工作树干净，当前无 `pnpm-lock.yaml`，无运行进程）。
+- **实际运行时路径与版本**：
+  - `node.exe`：`D:\node.js\node.exe`（`v24.22.1`）
+  - `pnpm.ps1`：`C:\Users\Harly\AppData\Roaming\npm\pnpm.ps1`（`11.21.0`）
+  - `git.exe`：`C:\Program Files\Git\cmd\git.exe`（`2.49.0.windows.1`）
+  - `aoci.exe`：`E:\dev\tools\aoci-code\0.2.0-rc2\aoci.exe`（`0.2.0-rc2`）
+- **依赖与脚本静态检查**：当前仓库仅含 `package.json`、`pnpm-workspace.yaml`、`packages/contracts/` 纯类型定义与文档，尚未引入任何第三方依赖，无安装钩子或自动启动脚本。
+- **实际暴露**：当前无运行服务、无真实密钥、无禁用 TLS 验证配置；设计边界限定 Core Daemon 仅监听 `127.0.0.1`。
+- **开工判定**：静态文档与契约工作可继续；进入 Phase 1 首次 `pnpm install` 及后续引入 Electron 桌面二进制前，需针对实际引入的依赖清单与锁文件复核最新官方安全公告（未发现迹象不等于证明绝对安全）。
+- **未覆盖 / 待复核项**：尚未执行依赖安装与 Electron 引入，Node / npm / Electron 运行时安全公告及真实 TLS 链路校验证据将在 Phase 1 首次装依赖与联调时补录。
+
 ## v0.1.0（2026-12-03 · 仓库初始化与接单标准化基线）
 
-- **环境**：Windows · Node `v24.22.1` · pnpm · Git `2.49.0.windows.1` · AOCI `0.2.0-rc2`
+- **环境**：Windows · `D:\node.js\node.exe` (`v24.22.1`) · `pnpm 11.21.0` · `Git 2.49.0.windows.1` · `AOCI 0.2.0-rc2`
 - **已验证**：
   - `preflight.ps1 -Path "D:\AAA PROJECT\hlhaya_porta"`：确认 Git 根、`main` 分支、清单入口与 AOCI 基线（29 文件）。
   - `aoci init --locale zh-CN --scope-profile production` 与 `aoci scan`：生成 `.aoci/`、`aoci.txt`、`aoci.meta.txt`、`aoci.code.txt`、`.gitattributes` 并建立 29 文件基线。

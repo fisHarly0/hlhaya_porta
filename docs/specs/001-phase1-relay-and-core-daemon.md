@@ -27,6 +27,7 @@
 
 ## 4. 技术要求与契约对照
 
+0. **开工安全前置约束**（对应 `临时开工安全检查-20261022.md`）：首次执行 `pnpm install` 引入外部依赖前，须核对新增依赖清单的版本、来源与许可证并记入汇报；严禁在任何配置或代码中禁用 TLS 证书校验，严禁盲目执行 `audit fix --force`。
 1. 严格复用 `@hlhaya-porta/contracts` 中定义的 `RelayChannelConfig`、`RelayRoutingPolicy`、`RelayInvokeRequest`、`RelayStreamEvent`、`SessionSummary`、`SessionDetail`、`DaemonEvent`。
 2. `packages/relay-gateway`：
    - 凭据注入通过抽象 `CredentialResolver` 接口（`(credentialRef: string) => Promise<string | null>`），禁止在网关里硬编码或日志打印明文 Key。
