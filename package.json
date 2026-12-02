@@ -1,0 +1,15 @@
+{
+  "name": "hlhaya-porta",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Personal all-in-one modular desktop AI Agent connecting personal relay stations, async image/video channels, and extensible tools.",
+  "packageManager": "pnpm@10.0.0",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test",
+    "build": "pnpm -r --if-present build"
+  }
+}
