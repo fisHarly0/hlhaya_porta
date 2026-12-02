@@ -27,8 +27,12 @@
 
 ## 4. 技术要求与契约对照
 
-0. **开工安全前置约束**（对应 `临时开工安全检查-20261022.md`）：首次执行 `pnpm install` 引入外部依赖前，须核对新增依赖清单的版本、来源与许可证并记入汇报；严禁在任何配置或代码中禁用 TLS 证书校验，严禁盲目执行 `audit fix --force`。
-1. 严格复用 `@hlhaya-porta/contracts` 中定义的 `RelayChannelConfig`、`RelayRoutingPolicy`、`RelayInvokeRequest`、`RelayStreamEvent`、`SessionSummary`、`SessionDetail`、`DaemonEvent`。
+0. **开工安全、规范与复用前置约束**：
+   - 首次执行 `pnpm install` 引入外部依赖前，遵循 `临时开工安全检查-20261022.md` 核对新增依赖版本、来源与许可证并记入汇报；严禁禁用 TLS 证书校验或盲目 `audit fix --force`。
+   - 严格遵守 [docs/standards.md](../standards.md)（单向依赖、单文件推荐 ≤ 350 行 / 硬上限 500 行、边界输入用 `zod` 校验、统一结构化错误信封）。
+   - 严格遵守 [docs/reuse-registry.md](../reuse-registry.md) 的反造轮子原则：优先复用成熟开源包（如 `zod`、`ai` / 官方 SDK），中转站路由与故障转移可直接参考本机 `D:\AAA PROJECT\别人的项目\cc-switch` 源码，严禁凭空手写复杂 SSE/解析轮子。
+1. 严格复用 `@hlhaya-porta/contracts` 中定义的 `RelayChannelConfig`、`RelayRoutingPolicy`、`RelayInvokeRequest`、`RelayStreamEvent`、`SessionSummary`、`SessionDetail`、`ConversationTreeNode`、`QueuedInputItem`、`DaemonEvent`。
+   - `sessions` 表需原生包含 `parent_session_id`、`forked_from_message_id`、`deleted_at` 字段，并暴露 `GET /api/sessions/tree` 返回 `ConversationTreeNode[]`，以及 `POST /api/sessions/:id/fork` 支撑对话历史可视化。
 2. `packages/relay-gateway`：
    - 凭据注入通过抽象 `CredentialResolver` 接口（`(credentialRef: string) => Promise<string | null>`），禁止在网关里硬编码或日志打印明文 Key。
    - 故障转移：当主渠道返回 `retryOnStatusCodes`（如 429 / 500 / 502 / 503 / 504）或网络超时时，按 `failoverQueue` 自动切换下一渠道，发出 `channel_failover` 事件并无缝继续流式输出。
