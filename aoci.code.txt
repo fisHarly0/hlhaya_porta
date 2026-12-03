@@ -192,7 +192,7 @@ cli.ts[EW8S]: F:加载宿主或独立配置，组装网关并启动真实 Core �
 host-credentials.ts[II8T]: F:按允许引用通过带随机关联 ID 的父子通道解析凭据 | R:code:apps/desktop/src/host.ts | A:parentCredentials | S:断线或不在白名单时不提供凭据
 index.ts[EN9M]: F:组装鉴权回环服务、受信任根、会话路由与运行调度 | R:code:packages/core/src/runs.ts,code:packages/core/src/workflow-api.ts | A:startDaemon | S:注册的原生目录才可新绑定为会话工作区
 runs.ts[AM8M]: F:维护 Run 执行、订阅序号、终态广播与队列调度 | R:code:packages/core/src/tool-loop.ts,code:packages/core/src/store.ts | A:Runs | S:关闭订阅不取消生成
-schema.ts[PD8T]: F:定义 SQLite 会话、消息、尝试、队列与审批表及查询投影 | R:code:packages/core/src/store.ts | A:schema | S:活动回合及幂等键受数据库约束
+schema.ts[PD8T]: F:定义 SQLite 会话、消息、运行、压缩记录及渠道尝试日志和查询投影 | R:code:packages/core/src/store.ts | A:schema | S:数据库对活动回合及会话内客户端请求键施加唯一约束
 security.ts[MS9S]: F:校验回环请求凭据与来源，管理握手文件及独占数据目录 | R:code:packages/core/src/index.ts | A:- | S:令牌摘要定长比较，握手文件限制访问
 store.ts[PD9M]: F:持久化会话分叉、消息、Run 和尝试遥测，恢复未完成状态 | R:code:packages/core/src/schema.ts,code:packages/core/src/workflow-store.ts | A:Store,ApiFault | S:同会话请求身份绑定内容，重启中断的尝试标记计费未知
 tool-loop.ts[AW9S]: F:执行分步模型与工具循环，在调用边界消费插话并等待或处理审批 | R:code:packages/core/src/workflow-store.ts,code:packages/capability-bus/src/index.ts | A:ToolLoop,persist | S:SQLite 忙重试持久化，不重发已经产生副作用的模型请求
