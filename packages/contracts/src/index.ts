@@ -1,4 +1,5 @@
 export type * from "./desktop.js";
+export type * from "./budgets.js";
 export type * from "./collaboration.js";
 export type * from "./team.js";
 export type * from "./extensions.js";

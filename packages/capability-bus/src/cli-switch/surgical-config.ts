@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-export type CliId = 'codex' | 'claude' | 'gemini' | 'opencode';
+export type CliId = 'codex' | 'claude' | 'gemini' | 'opencode' | 'continue' | 'aider';
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 export interface CliChange {
   client: CliId;

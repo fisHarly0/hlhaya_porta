@@ -1,6 +1,7 @@
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { openSwitchboard,type SwitchOptions } from './switchboard.js';
 import type {RelayGateway} from '@hlhaya-porta/relay-gateway';
+import { BudgetBook } from './budget-book.js';
 import { Diagnostics } from './diagnostics.js';
 import { Schedules } from './schedules.js';
 import { NativeLedger } from './native-ledger.js';
@@ -51,9 +52,10 @@ export class Store {
   readonly extensionSettings: ExtensionSettings;
   readonly memories: MemoryLedger;
   readonly usage: UsageLedger;
+  readonly budgets: BudgetBook;
   readonly workflow: WorkflowStore;
   openSwitchboard(dir:string, gateway:RelayGateway, options:SwitchOptions){
-    return openSwitchboard(this.db,dir,gateway,options,t=>this.log(t));
+    return openSwitchboard(this.db,dir,gateway,options,t=>this.log(t),this.budgets);
   }
   diagnostics(...args:ConstructorParameters<typeof Diagnostics> extends [unknown,...infer A]?A:never) {
     return new Diagnostics(this.db,...args);
@@ -85,6 +87,9 @@ export class Store {
       try {
         const schemaVersion = Number(this.db.prepare('PRAGMA user_version').get()!.user_version);
         if (schemaVersion !== 0 && schemaVersion !== 1) throw new Error('UNSUPPORTED_DATABASE_VERSION');
+        // Set the journal mode before opening one transaction for all first-run DDL and recovery.
+        this.db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; BEGIN IMMEDIATE');
+        this.budgets = new BudgetBook(this.db, fn=>this.write(fn));
         this.workflow = new WorkflowStore(this.db, this);
         this.files = new FileLedger(this.db);
         this.memories = new MemoryLedger(this.db);
@@ -92,34 +97,34 @@ export class Store {
         this.extensionSettings = new ExtensionSettings(this.db);
         this.native = new NativeLedger(this.db);
         this.studio = new StudioStore(this.db);
-        this.db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;');
-        this.write(() => {
-          this.db.exec(schema);
-          this.db.exec('CREATE TABLE IF NOT EXISTS host_settings(key TEXT PRIMARY KEY,value TEXT NOT NULL)');
-          if (schemaVersion === 0) this.db.exec('PRAGMA user_version=1');
-          this.db.exec(workflowSchema);
-          this.db.exec('CREATE TABLE IF NOT EXISTS schedule_proposals(id TEXT PRIMARY KEY,session TEXT NOT NULL,rule TEXT NOT NULL,body TEXT NOT NULL)');
-          this.db.exec(fileLedgerSchema);
-          // 文件后像已提交但进程在审批回执前退出时，通过同一笔变更认回已落盘的提案。
-          this.db.exec(`UPDATE approvals SET status='applied' WHERE status='failed' AND id IN
-            (SELECT json_extract(record,'$.approvalId') FROM file_changes WHERE phase='applied')`);
-          // 已经发出请求但进程未收到最终用量时，保留尝试身份和不确定计费状态供核对。
-          this.db
-            .exec(`UPDATE usage_logs SET payload=json_set(payload,'$.status','failed','$.errorCode','DAEMON_RESTART',
-            '$.usage',json('{"usageKnown":false,"billingUncertain":true}'))
-            WHERE json_extract(payload,'$.status')='in_flight'`);
-          this.db
-            .prepare(
-              `UPDATE runs SET status='interrupted',error_code='DAEMON_RESTART',finished_at=?,last_event_sequence=last_event_sequence+1 WHERE ${active}`,
-            )
-            .run(now());
-          this.db
-            .prepare(
-              "UPDATE sessions SET run_status='interrupted',active_run_id=NULL,updated_at=? WHERE active_run_id IS NOT NULL",
-            )
-            .run(now());
-        });
+        this.db.exec(schema);
+        this.db.exec('CREATE TABLE IF NOT EXISTS host_settings(key TEXT PRIMARY KEY,value TEXT NOT NULL)');
+        if (schemaVersion === 0) this.db.exec('PRAGMA user_version=1');
+        this.db.exec(workflowSchema);
+        this.db.exec('CREATE TABLE IF NOT EXISTS schedule_proposals(id TEXT PRIMARY KEY,session TEXT NOT NULL,rule TEXT NOT NULL,body TEXT NOT NULL)');
+        this.db.exec(fileLedgerSchema);
+        // 文件后像已提交但进程在审批回执前退出时，通过同一笔变更认回已落盘的提案。
+        this.db.exec(`UPDATE approvals SET status='applied' WHERE status='failed' AND id IN
+          (SELECT json_extract(record,'$.approvalId') FROM file_changes WHERE phase='applied')`);
+        // 已经发出请求但进程未收到最终用量时，保留尝试身份和不确定计费状态供核对。
+        this.db
+          .exec(`UPDATE usage_logs SET payload=json_set(payload,'$.status','failed','$.errorCode','DAEMON_RESTART',
+          '$.usage',json('{"usageKnown":false,"billingUncertain":true}'))
+          WHERE json_extract(payload,'$.status')='in_flight'`);
+        this.budgets.recover();
+        this.db
+          .prepare(
+            `UPDATE runs SET status='interrupted',error_code='DAEMON_RESTART',finished_at=?,last_event_sequence=last_event_sequence+1 WHERE ${active}`,
+          )
+          .run(now());
+        this.db
+          .prepare(
+            "UPDATE sessions SET run_status='interrupted',active_run_id=NULL,updated_at=? WHERE active_run_id IS NOT NULL",
+          )
+          .run(now());
+        this.db.exec('COMMIT');
       } catch (e) {
+        if (this.db.isTransaction) this.db.exec('ROLLBACK');
         this.db.close();
         throw e;
       }
@@ -409,7 +414,7 @@ export class Store {
     );
   }
   log(entry: RelayAttemptTelemetry, role: UsageRole = 'planner') {
-    this.write(() =>
+    this.write(() => {
       this.db
         .prepare(
           'INSERT INTO usage_logs VALUES(?,?,?,?,?) ON CONFLICT(request_id,attempt) DO UPDATE SET payload=excluded.payload',
@@ -420,7 +425,8 @@ export class Store {
           role === 'planner' ? (entry.runId ?? null) : null,
           entry.channelId,
           JSON.stringify({ ...entry, role }),
-        ),
-    );
+        );
+      this.budgets.record(entry);
+    });
   }
 }

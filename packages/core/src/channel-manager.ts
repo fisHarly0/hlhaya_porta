@@ -46,6 +46,60 @@ function parse<T>(schema: z.ZodType<T>, body: unknown) {
 const busy = () => new ApiFault(409, 'CHANNEL_CHANGE_PENDING');
 const groupId = z.string().regex(/^[a-zA-Z0-9_-][\w.-]{0,99}$/);
 
+export function customChannelRow(input: z.infer<typeof form>, enabled = true, priority = 100): ChannelRow {
+  const url = presetUrl(input.baseUrl),
+    baseUrl = url.href.replace(/\/+$/, '');
+  const ids = [...new Set(input.models)];
+  const mapping = input.modelMapping ?? {};
+  if (
+    Object.keys(mapping).length > 256 ||
+    Object.keys(mapping).some((k) => ['constructor', 'prototype', '__proto__'].includes(k))
+  )
+    throw new ApiFault(400, 'INVALID_MODEL_MAPPING');
+  const available = new Set([...ids, ...Object.keys(mapping)]);
+  const endpoint = {
+    'openai-chat': 'chat',
+    'openai-responses': 'responses',
+    'anthropic-messages': 'anthropic',
+    'gemini-native': 'gemini',
+  }[input.protocol];
+
+  const row: ChannelRow = {
+    revision: randomUUID(),
+    config: {
+      id: input.id,
+      name: input.name,
+      baseUrl,
+      protocol: input.protocol,
+      credentialRef: 'switchboard/' + input.id,
+      priority: priority,
+      enabled: enabled,
+      managed: true,
+      parseInlineThinkTag: true,
+      optionalLocalKey: ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname),
+      supportedModels: ids,
+      modelMapping: mapping,
+    },
+    models: [...available].map(providerModel),
+    preset: {
+      id: input.id,
+      name: input.name,
+      regionId: 'custom',
+      regionName: 'Custom',
+      kind: 'relay',
+      noKey: false,
+      noList: false,
+      listUrl: baseUrl + '/models',
+      models: ids,
+      catalog: [],
+      headerHints: [],
+      [endpoint]: baseUrl,
+    },
+  };
+  channelSchema.parse(row.config);
+  return row;
+}
+
 export class ChannelManager {
   private erasing = new Map<string, Promise<void>>();
   private probes = new Map<string, AbortController>();
@@ -149,7 +203,8 @@ export class ChannelManager {
     } catch {
       throw new ApiFault(503, 'CREDENTIAL_ERASE_UNAVAILABLE');
     }
-    const next = pending.replacement === null ? null : (JSON.parse(String(pending.replacement)) as ChannelRow);
+    const next =
+      pending.replacement === null ? null : (JSON.parse(String(pending.replacement)) as ChannelRow);
     this.db.exec('BEGIN IMMEDIATE');
     try {
       if (next)
@@ -254,62 +309,16 @@ export class ChannelManager {
       throw new ApiFault(400, 'CHANNEL_ID_MISMATCH');
     if (create) this.ensureNew(input.id);
     const old = create ? undefined : this.row(input.id);
-    const url = presetUrl(input.baseUrl),
-      baseUrl = url.href.replace(/\/+$/, '');
-    const ids = [...new Set(input.models)];
-    const mapping = input.modelMapping ?? {};
-    if (
-      Object.keys(mapping).length > 256 ||
-      Object.keys(mapping).some((k) => ['constructor', 'prototype', '__proto__'].includes(k))
-    )
-      throw new ApiFault(400, 'INVALID_MODEL_MAPPING');
-    const available = new Set([...ids, ...Object.keys(mapping)]);
+    const row = customChannelRow(input, old?.config.enabled, old?.config.priority);
+    const available = new Set(row.models.map((m) => m.id));
     if (
       this.groupsFor(input.id).some((g) =>
         g.members.some((m) => m.channelId === input.id && !available.has(m.model)),
       )
     )
       throw new ApiFault(409, 'GROUP_MODEL_IN_USE');
-    const endpoint = {
-      'openai-chat': 'chat',
-      'openai-responses': 'responses',
-      'anthropic-messages': 'anthropic',
-      'gemini-native': 'gemini',
-    }[input.protocol];
-    const needsErase = old && (old.config.baseUrl !== baseUrl || old.config.protocol !== input.protocol);
-    const row: ChannelRow = {
-      revision: randomUUID(),
-      config: {
-        id: input.id,
-        name: input.name,
-        baseUrl,
-        protocol: input.protocol,
-        credentialRef: 'switchboard/' + input.id,
-        priority: old?.config.priority ?? 100,
-        enabled: old?.config.enabled ?? true,
-        managed: true,
-        parseInlineThinkTag: true,
-        optionalLocalKey: ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname),
-        supportedModels: ids,
-        modelMapping: mapping,
-      },
-      models: [...available].map(providerModel),
-      preset: {
-        id: input.id,
-        name: input.name,
-        regionId: 'custom',
-        regionName: 'Custom',
-        kind: 'relay',
-        noKey: false,
-        noList: false,
-        listUrl: baseUrl + '/models',
-        models: ids,
-        catalog: [],
-        headerHints: [],
-        [endpoint]: baseUrl,
-      },
-    };
-    channelSchema.parse(row.config);
+    const needsErase =
+      old && (old.config.baseUrl !== row.config.baseUrl || old.config.protocol !== input.protocol);
     if (needsErase) {
       this.begin(old, row, []);
       await this.finish(input.id);

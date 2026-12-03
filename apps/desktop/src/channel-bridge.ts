@@ -1,6 +1,7 @@
 import { BrowserWindow, dialog, type WebContents } from 'electron';
 import path from 'node:path';
 import { z } from 'zod';
+import { budgetMutationInput, configBundleInput } from '@hlhaya-porta/core';
 import type { startHost } from './host.js';
 
 type Bind = <T extends unknown[]>(
@@ -30,6 +31,12 @@ export function installChannelBridge(
   host: Awaited<ReturnType<typeof startHost>>,
 ) {
   const base = '/api/switchboard/channels';
+  const board = (path: string, body: object = {}) => host.api('/api/switchboard/' + path, body);
+  bind('switchBudget', z.tuple([]), () => board('budget/view'));
+  bind('switchBudgetChange', z.tuple([budgetMutationInput]), (mutation) => board('budget/change', mutation));
+  bind('switchBundleExport', z.tuple([]), () => board('bundle/export'));
+  bind('switchBundlePreview', z.tuple([configBundleInput]), (bundle) => board('bundle/preview', { bundle }));
+  bind('switchBundleApply', z.tuple([z.uuid()]), (previewId) => board('bundle/apply', { previewId }));
   const engine = '/api/engine/settings';
   bind('engineSettings', z.tuple([]), () => host.api(engine));
   bind('engineRescan', z.tuple([]), () => host.api('/api/engine/rescan', {}));

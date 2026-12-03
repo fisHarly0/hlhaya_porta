@@ -42,6 +42,8 @@ import { insightRoutes } from './insight-routes.js';
 export { memoryCommandInput, usageQueryInput } from './insight-routes.js';
 import { guard, handshake } from './security.js';
 import { readFileSync, realpathSync } from 'node:fs';
+export { budgetMutationInput } from './model-rates.js';
+export { configBundleInput } from './bundle-input.js';
 export { Store } from './store.js';
 export {gatewayTemplate} from '@hlhaya-porta/contracts';
 export {previewProviderImport,groupSchema as switchboardGroupInput} from '@hlhaya-porta/relay-gateway';
@@ -151,6 +153,7 @@ export async function startDaemon(options: DaemonOptions) {
   );
   const cas = await StudioCas.open(options.mediaDirectory ?? join(dirname(options.databaseFile), 'media'));
   const store = new Store(options.databaseFile, options.busyTimeoutMs);
+  options.gateway.budget = store.budgets;
   files = new WorkspaceFiles(store);
   for (const bus of buses.values()) files.register(bus);
   const authorized = (root?: string) => {

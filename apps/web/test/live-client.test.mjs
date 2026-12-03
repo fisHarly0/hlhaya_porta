@@ -5,7 +5,7 @@ import { mkdtemp, mkdir, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { createServer as httpServer } from 'node:http';
 import { createServer } from 'vite';
-import { fixture, frame, end, until } from '../../../packages/core/test/util.mjs';
+import { fixture, frame, end } from '../../../packages/core/test/util.mjs';
 
 test('浏览器 HTTP 客户端读取新建会话详情，审批重发只执行一次', async (t) => {
   const base = process.env.HLHAYA_PORTA_TEST_ROOT ?? 'F:/dev/cache/hlhaya_porta/tests';
@@ -45,7 +45,7 @@ test('浏览器 HTTP 客户端读取新建会话详情，审批重发只执行�
         end(res);
       }
     },
-    { trustedRoots: [root] },
+    { trustedRoots: [root], useDefaultRelayTimeouts: true },
   );
   const cfg = { mode: 'live', baseUrl: daemon.url, bootToken: token };
   const s = await api.createSession(cfg, { title: '首次渲染', workspacePath: root });
@@ -53,7 +53,21 @@ test('浏览器 HTTP 客户端读取新建会话详情，审批重发只执行�
   assert.deepEqual(s.messages, []);
   assert.deepEqual(s.pendingApprovals, []);
   const turn = await api.createTurn(cfg, s.id, { text: 'check', clientTurnId: randomUUID() });
-  const approval = await until(async () => (await api.fetchSession(cfg, s.id)).pendingApprovals[0]);
+  async function sessionAt(expected) {
+    const { snapshot, run } = await t.waitFor(async () => {
+      const snapshot = await api.fetchSession(cfg, s.id);
+      const run = snapshot.runs.find((r) => r.runId === turn.run.runId);
+      assert.ok(run);
+      if (run.status !== expected && ['running', 'waiting_approval'].includes(run.status))
+        throw new Error(`Still ${run.status}, waiting for ${expected}`);
+      return { snapshot, run };
+    }, { timeout: 45_000 });
+    assert.equal(run.status, expected, run.errorCode);
+    return snapshot;
+  }
+  const { pendingApprovals } = await sessionAt('waiting_approval');
+  assert.equal(pendingApprovals.length, 1);
+  const [approval] = pendingApprovals;
   const answers = await Promise.all([
     api.decideApproval(cfg, approval.id, true),
     api.decideApproval(cfg, approval.id, true),
@@ -62,7 +76,8 @@ test('浏览器 HTTP 客户端读取新建会话详情，审批重发只执行�
     assert.equal(a.id, approval.id);
     assert.equal(a.approval, undefined);
   }
-  await until(async () => (await api.getRun(cfg, turn.run.runId)).status === 'completed');
+  await sessionAt('completed');
+  assert.equal((await api.getRun(cfg, turn.run.runId)).status, 'completed');
   assert.equal(await readFile(path.join(root, 'approved.txt'), 'utf8'), 'ok');
   assert.equal(up.requests.length, 2);
   let start, terminal;

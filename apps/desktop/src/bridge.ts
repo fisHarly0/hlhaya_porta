@@ -68,7 +68,7 @@ export function installBridge(
     model = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_./:@+~-]{0,199}$/);
   const effort = z.enum(['low', 'medium', 'high', 'xhigh', 'max']);
   const cliChange = z.strictObject({
-    client: z.enum(['codex', 'claude', 'gemini', 'opencode']),
+    client: z.enum(['codex', 'claude', 'gemini', 'opencode', 'continue', 'aider']),
     mode: z.enum(['native', 'gateway']),
     model: model.optional(),
     effort: effort.optional(),
@@ -169,7 +169,7 @@ export function installBridge(
   });
   bind(
     'switchboardPreviewCli',
-    z.tuple([z.strictObject({ changes: z.array(cliChange).min(1).max(4) })]),
+    z.tuple([z.strictObject({ changes: z.array(cliChange).min(1).max(6) })]),
     (p) => board('preview-cli', p),
   );
   bind('switchboardApplyCli', z.tuple([id]), async (previewId) => {

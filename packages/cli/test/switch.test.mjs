@@ -19,4 +19,9 @@ test('命名快照与 CLI 切模只在确认后应用，配额仅查询', async 
     ['state', 'preview-cli', 'apply-cli', 'preview-profile', 'apply-cli'],
   );
   assert.deepEqual(calls[2][1], { previewId: id });
+  for(const client of ['continue','aider']) {
+    await switchCommand(['cli-switch',client,'group/test','--yes'],request);
+    assert.equal(calls.at(-2)[1].changes[0].client,client);
+    await assert.rejects(switchCommand(['cli-switch',client,'group/test','--effort','high'],request), /INVALID_COMMAND/);
+  }
 });

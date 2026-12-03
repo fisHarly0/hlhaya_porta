@@ -1,5 +1,10 @@
 const { contextBridge, ipcRenderer } = require('electron');
 const bindings = {
+  switchBudget: 'switchBudget',
+  switchBudgetChange: 'switchBudgetChange',
+  switchBundleExport: 'switchBundleExport',
+  switchBundlePreview: 'switchBundlePreview',
+  switchBundleApply: 'switchBundleApply',
   engineSettings: 'engineSettings',
   engineRescan: 'engineRescan',
   engineSave: 'engineSave',

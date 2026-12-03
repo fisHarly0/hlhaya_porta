@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs/promises';
 import path from 'node:path';
+import { createPrivateTestDirectory } from '../../../scripts/test-private-directory.mjs';
 
 export async function phase3WindowFixture(t, label) {
   const root = path.resolve(process.env.HLHAYA_PORTA_TEST_ROOT ?? 'F:/dev/cache/hlhaya_porta/tests');
   assert.equal(path.parse(root).root.toLowerCase(), 'f:\\');
   await fs.mkdir(root, { recursive: true });
-  const dir = await fs.mkdtemp(path.join(root, 'phase3-' + label + '-'));
+  const dir = createPrivateTestDirectory(root, 'phase3-' + label + '-');
   const home = path.join(dir, 'cli-home'),
     workspace = path.join(dir, 'workspace');
   const isolated = {

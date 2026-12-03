@@ -227,8 +227,9 @@ async function protectTemp(file: string) {
   await run(ps, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script], {
     env,
     windowsHide: true,
-    timeout: 12000,
-  }).catch(() => {
-    throw Error('CLI_PRIVATE_ACL_FAILED');
+    // A busy Windows desktop may start PowerShell slowly. The file stays empty until DACL verification.
+    timeout: 30000,
+  }).catch((error: { killed?: boolean }) => {
+    throw Error(error.killed ? 'CLI_PRIVATE_ACL_TIMEOUT' : 'CLI_PRIVATE_ACL_FAILED');
   });
 }

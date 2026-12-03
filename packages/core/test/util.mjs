@@ -75,13 +75,15 @@ export function client(url, token) {
     return { status: r.status, ...body };
   };
 }
-export async function fixture(t, fn, opts = {}) {
+export async function fixture(t, fn, { useDefaultRelayTimeouts = false, ...opts } = {}) {
   const dir = await folder(),
     up = await upstream(fn),
     token = randomUUID();
   const databaseFile = path.join(dir, 'data.sqlite');
+  const relay = channel('a', up.url);
+  if (useDefaultRelayTimeouts) delete relay.timeouts;
   const daemon = await startDaemon({
-    gateway: new RelayGateway([channel('a', up.url)], policy, async () => 'fixture'),
+    gateway: new RelayGateway([relay], policy, async () => 'fixture'),
     databaseFile,
     bootToken: token,
     ...opts,

@@ -279,17 +279,17 @@ export function GroupEditor({ state, api, busy, perform }: BoardOps) {
               <li key={i} className="sb-cooldown-row" data-cooldown-by={c.by}>
                 <span className="mono">
                   {c.channelId}
-                  {c.model && ' / ' + c.model} · {c.by} · 剩余{' '}
+                  {c.model && ' / ' + c.model} · {c.by === 'budget' ? '预算保护' : c.by} · 剩余{' '}
                   {Math.max(0, Math.ceil((c.until - now) / 1000))} 秒
                 </span>
-                <Button
+                {c.by === 'budget' ? <span className="sb-note">请在「费率与日预算」中调整</span> : <Button
                   size="sm"
                   variant="primary"
                   disabled={busy}
                   onClick={() => void perform(() => api.unrest(c.channelId, c.model))}
                 >
                   解除冷却（Unrest）
-                </Button>
+                </Button>}
               </li>
             ))}
           </ul>

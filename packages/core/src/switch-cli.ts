@@ -25,7 +25,7 @@ type Intent = {
   files: Proof[];
 };
 type Plan = Awaited<ReturnType<typeof prepareCliSwitch>>;
-const ids: CliId[] = ['codex', 'claude', 'gemini', 'opencode'];
+const ids: CliId[] = ['codex', 'claude', 'gemini', 'opencode', 'continue', 'aider'];
 const freshToken = () => 'porta-gw-' + randomBytes(32).toString('hex');
 function check(ok: unknown, code: string): asserts ok {
   if (!ok) throw Error(code);
@@ -100,6 +100,15 @@ export async function openSwitchCli(db: DatabaseSync, dataDir: string, home: str
         fresh.rev === row.rev && fresh.homeId === homeId && /^porta-gw-[a-f0-9]{64}$/.test(fresh.token),
         'SWITCH_IDENTITY_MISMATCH',
       );
+      const legacyIds = ids.slice(0, 4);
+      const expected = fresh.settings.length === legacyIds.length ? legacyIds : ids;
+      check(
+        fresh.settings.length === expected.length &&
+          expected.every((id) => fresh.settings.filter((c) => c.client === id).length === 1),
+        'SWITCH_PRIVATE_STORE_INVALID',
+      );
+      for (const client of ids)
+        if (!fresh.settings.some((s) => s.client === client)) fresh.settings.push({ client, mode: 'native' });
       cached = fresh;
     }
     return cached;
@@ -230,7 +239,21 @@ export async function openSwitchCli(db: DatabaseSync, dataDir: string, home: str
     blocked = undefined;
   }
   state();
-  await withCliManagementLock(home, reconcile);
+  await withCliManagementLock(home, async () => {
+    await reconcile();
+    if (blocked) return;
+    transaction(() => {
+      const stored = select.get()!;
+      const old = cipher.open<State>('state', stored.sealed);
+      if (old.settings.length === 4) {
+        const migrated = state();
+        db.prepare('UPDATE cli_switch_state SET sealed=? WHERE id=1 AND rev=?').run(
+          cipher.seal('state', migrated),
+          migrated.rev,
+        );
+      }
+    });
+  });
   let tail: Promise<unknown> = Promise.resolve(),
     enqueued = 0;
   function serial<T>(fn: () => Promise<T>) {
@@ -281,7 +304,10 @@ export async function openSwitchCli(db: DatabaseSync, dataDir: string, home: str
   async function preview(changes: CliChange[]) {
     await ready();
     check(endpoint, 'CLI_GATEWAY_NOT_READY');
-    check(Array.isArray(changes) && changes.length > 0 && changes.length <= 4, 'INVALID_CLI_PROFILE');
+    check(
+      Array.isArray(changes) && changes.length > 0 && changes.length <= ids.length,
+      'INVALID_CLI_PROFILE',
+    );
     const s = state(),
       safe = changes.map(clean),
       p = await prepareCliSwitch({ home, endpoint, token: s.token, changes: safe, stashes: stashes() });
@@ -349,6 +375,20 @@ export async function openSwitchCli(db: DatabaseSync, dataDir: string, home: str
     },
     clients,
     profiles,
+    exportProfiles(): SavedProfile[] {
+      return db
+        .prepare('SELECT name,sealed FROM cli_switch_profiles ORDER BY name')
+        .all()
+        .map((row) => cipher.open<SavedProfile>('profile/' + row.name, row.sealed));
+    },
+    insertProfile(profile: SavedProfile) {
+      const name = profileName(profile.name);
+      const key = cipher.lookup('profile', name);
+      db.prepare('INSERT INTO cli_switch_profiles(name,sealed) VALUES(?,?)').run(
+        key,
+        cipher.seal('profile/' + key, { name, changes: profile.changes.map(clean) }),
+      );
+    },
     saveProfile: (name: string) =>
       serial(async () => {
         await ready();

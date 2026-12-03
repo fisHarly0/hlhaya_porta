@@ -1,5 +1,7 @@
 packages:
   - "packages/*"
   - "apps/*"
+# Each worktree keeps local links; share package contents through the configured store.
+enableGlobalVirtualStore: false
 allowBuilds:
   esbuild: false

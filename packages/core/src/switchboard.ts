@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { BudgetBook } from './budget-book.js';
 import type { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import { z } from 'zod';
@@ -27,6 +28,7 @@ import {
 } from '@hlhaya-porta/relay-gateway';
 import { ApiFault } from './store.js';
 import { ChannelManager, channelIdInput, modelInput, providerModel, type ChannelRow } from './channel-manager.js';
+import { openBundles } from './bundle.js';
 import { openSwitchCli } from './switch-cli.js';
 import { listenInference } from './inference-server.js';
 const ident = channelIdInput;
@@ -34,7 +36,7 @@ const model = modelInput;
 const level = z.enum(['low', 'medium', 'high', 'xhigh', 'max']);
 const empty = z.strictObject({});
 const change = z.strictObject({
-  client: z.enum(['codex', 'claude', 'gemini', 'opencode']),
+  client: z.enum(['codex', 'claude', 'gemini', 'opencode', 'continue', 'aider']),
   mode: z.enum(['native', 'gateway']),
   model: model.optional(),
   effort: level.optional(),
@@ -63,6 +65,7 @@ export async function openSwitchboard(
   gw: RelayGateway,
   options: SwitchOptions,
   log: (t: RelayAttemptTelemetry) => void,
+  budgets: BudgetBook,
 ) {
   db.exec(
     'CREATE TABLE IF NOT EXISTS switch_channels(id TEXT PRIMARY KEY,payload TEXT NOT NULL); CREATE TABLE IF NOT EXISTS switch_groups(id TEXT PRIMARY KEY,payload TEXT NOT NULL); CREATE TABLE IF NOT EXISTS switch_settings(id TEXT PRIMARY KEY,value TEXT NOT NULL)',
@@ -131,6 +134,7 @@ export async function openSwitchboard(
     throw e;
   }
   const manager=new ChannelManager(db,gw,registered,options.erase,new Set(options.reservedCredentialRefs),log);
+  const bundleAction=openBundles(db,gw,registered,manager,cli);
   const previews = new Map<string, { row: ProviderImportDraft; until: number }>();
   function state(): SwitchboardState {
     return {
@@ -148,7 +152,7 @@ export async function openSwitchboard(
           regionId: registered.get(c.id)?.preset.regionId,
         })),
       groups: groups().map((g) => ({ ...g, supportedReasoningLevels: levels(g) })),
-      cooldowns: gw.groups.cooldowns(),
+      cooldowns: [...gw.groups.cooldowns(), ...budgets.cooldowns()],
       quotaWindows:gw.groups.quotaWindows(),
       gateway: { origin: server.origin },
       clients: cli.clients(),
@@ -202,6 +206,13 @@ export async function openSwitchboard(
     registered.set(row.config.id, next);
   }
   async function action(path: string, b: unknown) {
+    if (path === 'budget/view') { input(empty,b); return budgets.view(); }
+    if (path === 'budget/change') return budgets.change(b, (scope,id) => {
+      if (scope === 'global') return id === '*';
+      if (scope === 'group') return gw.groups.groups.has(id);
+      return gw.describeChannels().some(c => c.id === id);
+    });
+    if(path.startsWith('bundle/')) return bundleAction(path,b);
     if (path === 'channels' || path.startsWith('channels/')) return manager.action(path,b);
     if (path === 'preview-import') {
       const { link } = input(z.strictObject({ link: z.string().max(16384) }), b);
@@ -304,7 +315,7 @@ export async function openSwitchboard(
       const v = input(z.strictObject({ channelId:z.string().min(1).max(100), model: model.optional() }), b);
       if(!gw.describeChannels().some(c=>c.id===v.channelId))return bad('UNKNOWN_CHANNEL',404);
       gw.groups.unrest(v.channelId, v.model);
-      return { cooldowns: gw.groups.cooldowns() };
+      return { cooldowns: [...gw.groups.cooldowns(), ...budgets.cooldowns()] };
     }
     if (path === 'rotate') {
       input(empty, b);
@@ -314,7 +325,7 @@ export async function openSwitchboard(
     if (path === 'preview-profile') return cli.previewProfile(input(profile, b).name);
     if (path === 'apply-cli') return cli.apply(input(z.strictObject({ previewId: z.uuid() }), b).previewId);
     if (path === 'preview-cli') {
-      const { changes } = input(z.strictObject({ changes: z.array(change).min(1).max(4) }), b);
+      const { changes } = input(z.strictObject({ changes: z.array(change).min(1).max(6) }), b);
       return cli.preview(
         changes.map((c) => {
           if (c.mode === 'native') return { client: c.client, mode: c.mode };

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button, SectionHeader, Tag } from '../../../ui';
 import type { BoardOps } from './Switchboard';
+import { ConfigBundleDialog } from './ConfigBundleDialog';
 import type { CliChoice, ConfigPreview } from '../../../shared/switchboard-client';
 
 type Change = CliChoice['changes'][number];
@@ -10,6 +11,8 @@ const labels = {
   claude: 'Claude Code',
   gemini: 'Gemini CLI',
   opencode: 'OpenCode',
+  continue: 'Continue',
+  aider: 'Aider',
 };
 
 const configHints: Record<Change['client'], string> = {
@@ -17,13 +20,19 @@ const configHints: Record<Change['client'], string> = {
   claude: '~/.claude/settings.json',
   gemini: '~/.gemini/.env + settings.json',
   opencode: '~/.config/opencode/opencode.jsonc',
+  continue: '~/.continue/config.json',
+  aider: '~/.aider.conf.yml',
 };
 
 function show(value: unknown) {
   return value === undefined ? '未设置' : typeof value === 'string' ? value : JSON.stringify(value);
 }
 
-export function CliSwitches({ state, api, busy, perform }: BoardOps) {
+const extraClient = (id: Change['client']) => id === 'continue' || id === 'aider';
+
+export function CliSwitches({ state, api, busy, perform, error }: BoardOps & { error: string }) {
+  const [more, setMore] = useState(false);
+  const [bundleOpen, setBundleOpen] = useState(false);
   const [changes, setChanges] = useState<Partial<Record<Change['client'], Change>>>({});
   const [preview, setPreview] = useState<ConfigPreview>();
   const [name, setName] = useState('');
@@ -47,6 +56,7 @@ export function CliSwitches({ state, api, busy, perform }: BoardOps) {
         <div className="sb-profile-bar">
           <div className="sb-profile-left">
             <strong>配置快照 (Profiles)</strong>
+            <Button size="sm" variant="quiet" disabled={busy} onClick={() => setBundleOpen(true)}>配置包迁移</Button>
             <select
               aria-label="已保存快照"
               className="ui-select"
@@ -82,7 +92,7 @@ export function CliSwitches({ state, api, busy, perform }: BoardOps) {
               void perform(
                 () => api.saveProfile(name.trim()),
                 () => {
-                  setNotice('已保存当前四个客户端的配置选择。');
+                  setNotice('已保存当前客户端的配置选择。');
                   setName('');
                 },
               );
@@ -128,6 +138,7 @@ export function CliSwitches({ state, api, busy, perform }: BoardOps) {
         )}
       </section>
 
+      {bundleOpen && <ConfigBundleDialog {...{ api, perform, busy, error }} onClose={() => setBundleOpen(false)} />}
       {notice && (
         <p role="status" className="ext-status-line">
           {notice}
@@ -135,9 +146,10 @@ export function CliSwitches({ state, api, busy, perform }: BoardOps) {
       )}
 
       <section className="sb-card">
-        <SectionHeader title="本机编程 Agent 一屏总控" />
+        <SectionHeader title="本机编程 Agent 一屏总控" actions={state.clients.some(c => extraClient(c.client)) &&
+          <Button size="sm" variant="quiet" aria-expanded={more} onClick={() => setMore(!more)}>{more ? '收起更多客户端' : '展开更多客户端'}</Button>} />
         <div className="sb-cli-grid">
-          {state.clients.map((c) => {
+          {state.clients.filter((c) => more || !extraClient(c.client)).map((c) => {
             const choice = changes[c.client] ?? {
               client: c.client,
               mode: c.mode,
@@ -194,7 +206,7 @@ export function CliSwitches({ state, api, busy, perform }: BoardOps) {
                     </select>
                   </label>
 
-                  <label>
+                  {!extraClient(c.client) && <label>
                     <span>推理档位</span>
                     <select
                       aria-label={labels[c.client] + ' 推理档位'}
@@ -216,7 +228,7 @@ export function CliSwitches({ state, api, busy, perform }: BoardOps) {
                         </option>
                       ))}
                     </select>
-                  </label>
+                  </label>}
                 </div>
 
                 <div className="sb-cli-foot">

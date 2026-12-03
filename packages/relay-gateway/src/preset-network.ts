@@ -2,6 +2,8 @@ import { lookup } from 'node:dns/promises';
 import { BlockList, isIP } from 'node:net';
 import { request as requestHttp } from 'node:http';
 import { request as requestHttps } from 'node:https';
+import type { TLSSocket } from 'node:tls';
+import { createGunzip, createBrotliDecompress, createInflate } from 'node:zlib';
 import { Readable } from 'node:stream';
 import { assertPreset, PresetFault, type PresetEndpoints } from './preset-types.js';
 
@@ -52,10 +54,7 @@ function localName(host: string) {
 }
 export function presetUrl(raw: string, allowQuery = false): URL {
   assertPreset(
-    typeof raw === 'string' &&
-      raw.length <= 2048 &&
-      raw.trim() === raw &&
-      !/[\\\u0000-\u0020\u007f]/.test(raw),
+    typeof raw === 'string' && raw.length <= 2048 && raw.trim() === raw && !/[\\\u0000-\u0020\u007f]/.test(raw),
     'INVALID_ENDPOINT',
   );
   let u: URL;
@@ -110,15 +109,32 @@ export interface PresetFetchInit {
   body?: string;
   signal?: AbortSignal;
 }
-export async function presetFetch(raw: string, init: PresetFetchInit = {}): Promise<Response> {
-  const u = presetUrl(raw, true),
+type WriteGate = {
+  authorize(): Promise<void>;
+  commit(): void;
+};
+export function presetFetch(raw: string, init: PresetFetchInit = {}): Promise<Response> {
+  return fetchRelay(raw, init, true);
+}
+export async function fetchRelay(
+  raw: string,
+  init: PresetFetchInit,
+  managed: boolean,
+  gate?: WriteGate,
+): Promise<Response> {
+  // Managed definitions must pin a public DNS result. Host-configured channels may use a trusted private endpoint.
+  const u = managed ? presetUrl(raw, true) : new URL(raw),
     method = init.method ?? 'GET';
+  assertPreset(
+    (u.protocol === 'http:' || u.protocol === 'https:') && !u.username && !u.password,
+    'INVALID_ENDPOINT',
+  );
   assertPreset(['GET', 'HEAD', 'POST'].includes(method), 'UNSUPPORTED_METHOD');
   const signal = init.signal ?? AbortSignal.timeout(120000);
   signal.throwIfAborted();
   let address = u.hostname.replace(/^\[|\]$/g, '');
-  if (u.hostname === 'localhost') address = '127.0.0.1';
-  else if (!isIP(address)) {
+  if (managed && u.hostname === 'localhost') address = '127.0.0.1';
+  else if (managed && !isIP(address)) {
     const query = lookup(address, { all: true, verbatim: true });
     const results = await new Promise<Awaited<typeof query>>((resolve, reject) => {
       const stopped = () => reject(new PresetFault('REQUEST_CANCELLED'));
@@ -132,6 +148,8 @@ export async function presetFetch(raw: string, init: PresetFetchInit = {}): Prom
     address = verifiedAddress(results);
   }
   const headers = new Headers(init.headers);
+  // Node may flush Expect headers when constructing ClientRequest, ahead of the socket gate.
+  if (gate) assertPreset(!headers.has('expect'), 'UNSAFE_HEADER');
   for (const key of [
     'host',
     'proxy-authorization',
@@ -143,14 +161,15 @@ export async function presetFetch(raw: string, init: PresetFetchInit = {}): Prom
     'te',
     'trailer',
   ]) {
-    assertPreset(!headers.has(key), 'UNSAFE_HEADER');
+    if (managed) assertPreset(!headers.has(key), 'UNSAFE_HEADER');
   }
-  headers.set('accept-encoding', 'identity');
+  if (managed || !headers.has('accept-encoding')) headers.set('accept-encoding', 'identity');
   headers.set('host', u.host);
   const secure = u.protocol === 'https:';
   return new Promise((resolve, reject) => {
     // Connect to the already validated address. Preserve the intended host for the HTTP Host field and TLS verification.
     const send = secure ? requestHttps : requestHttp;
+    let sent = false;
     const req = send(
       {
         hostname: address,
@@ -164,6 +183,11 @@ export async function presetFetch(raw: string, init: PresetFetchInit = {}): Prom
         ...(secure && !isIP(u.hostname.replace(/^\[|\]$/g, '')) ? { servername: u.hostname } : {}),
       },
       (response) => {
+        if (!sent) {
+          response.destroy();
+          reject(new PresetFault('PROVIDER_UNREACHABLE'));
+          return;
+        }
         const status = response.statusCode ?? 0;
         if (status < 200 || status > 599) {
           response.destroy();
@@ -182,8 +206,26 @@ export async function presetFetch(raw: string, init: PresetFetchInit = {}): Prom
         }
         const empty = method === 'HEAD' || status === 204 || status === 205;
         if (empty) response.resume();
+        let source: Readable = response;
+        if (!empty && !managed) {
+          const decoding = (headerMap.get('content-encoding') ?? '')
+            .split(',')
+            .map((s) => s.trim())
+            .reverse();
+          const codecs = decoding.map((c) =>
+            ['gzip', 'x-gzip'].includes(c)
+              ? createGunzip
+              : c === 'br'
+                ? createBrotliDecompress
+                : c === 'deflate'
+                  ? createInflate
+                  : undefined,
+          );
+          if (codecs.every((codec) => codec !== undefined))
+            for (const codec of codecs) source = source.compose(codec());
+        }
         resolve(
-          new Response(empty ? null : (Readable.toWeb(response) as ReadableStream<Uint8Array>), {
+          new Response(empty ? null : (Readable.toWeb(source) as ReadableStream<Uint8Array>), {
             status,
             headers: headerMap,
           }),
@@ -193,7 +235,27 @@ export async function presetFetch(raw: string, init: PresetFetchInit = {}): Prom
     req.once('error', () =>
       reject(new PresetFault(signal.aborted ? 'REQUEST_CANCELLED' : 'PROVIDER_UNREACHABLE')),
     );
-    req.end(init.body);
+    // A new Agent-less request does not write HTTP until end(). HTTPS must also pass peer verification.
+    req.once('socket', (socket) => {
+      const write = async () => {
+        try {
+          signal.throwIfAborted();
+          if (gate) await gate.authorize();
+          signal.throwIfAborted();
+          if (req.destroyed || socket.destroyed || !socket.writable)
+            throw new PresetFault('PROVIDER_UNREACHABLE');
+          gate?.commit();
+          sent = true;
+          req.end(init.body);
+        } catch (error) {
+          reject(error);
+          req.destroy();
+        }
+      };
+      if (secure && !(socket as TLSSocket).authorized) socket.once('secureConnect', write);
+      else if (!secure && socket.connecting) socket.once('connect', write);
+      else void write();
+    });
   });
 }
 export async function boundedJson(response: Response, limit: number): Promise<unknown> {

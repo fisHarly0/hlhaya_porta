@@ -85,6 +85,7 @@ export class EngineTurn {
   turn = '';
   usage: RelayUsageMetrics = { usageKnown: false };
   private ended = false;
+  private startReceipt?: Promise<string>;
   private rpc: EngineRpc;
   constructor(
     readonly config: EngineConfig,
@@ -95,7 +96,9 @@ export class EngineTurn {
   }
   async steer(text: string) {
     if (this.ended) throw Error('ENGINE_NO_ACTIVE_TURN');
+    if (!this.turn && this.startReceipt) await this.startReceipt.catch(() => '');
     if (!this.thread || !this.turn) return false;
+    if (this.ended) throw Error('ENGINE_NO_ACTIVE_TURN');
     const r = z.object({ turnId: safeId }).parse(
       await this.rpc.request('turn/steer', {
         threadId: this.thread,
@@ -221,14 +224,14 @@ export class EngineTurn {
       signal.throwIfAborted();
       cb.beforeDispatch();
       // workspace-write 可以无回调应用树内补丁，因此实际回合从只读策略开始，每次写入单独审定。
-      const started = await rpc.request('turn/start', {
+      this.startReceipt = rpc.request('turn/start', {
         threadId: this.thread,
         cwd: this.cwd,
         approvalPolicy: 'untrusted',
         sandboxPolicy: { type: 'readOnly', networkAccess: false },
         input: [{ type: 'text', text: input.text, text_elements: [] }],
-      });
-      this.turn = z.object({ turn: rpcId }).parse(started).turn.id;
+      }).then((started) => z.object({ turn: rpcId }).parse(started).turn.id);
+      this.turn = await this.startReceipt;
       for (const e of early) handle(e);
       await terminal;
     } finally {

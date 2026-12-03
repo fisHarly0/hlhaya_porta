@@ -1,7 +1,7 @@
 import { ConfigText, requireSwitch } from './surgical-config.js';
 
 type Prop = { keyStart: number; keyEnd: number; colon: number; value: Node; comma?: number };
-type Node = { start: number; end: number; properties?: Map<string, Prop> };
+type Node = { start: number; end: number; properties?: Map<string, Prop>; elements?: Node[] };
 function tree(text: string): Node {
   const masked = text.replace(/"(?:\\[\s\S]|[^"\\])*"|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g, (token) =>
     token.startsWith('/') ? token.replace(/[^\r\n]/g, ' ') : token,
@@ -48,14 +48,16 @@ function tree(text: string): Node {
     if (masked[i] === '[') {
       i++;
       white();
+      const elements: Node[] = [];
       while (masked[i] !== ']') {
-        value(depth + 1);
+        elements.push(value(depth + 1));
         white();
         if (masked[i] !== ',') break;
         i++;
         white();
       }
       requireSwitch(masked[i++] === ']', 'INVALID_JSONC');
+      return { start, end: i, elements };
     } else if (masked[i] === '"') {
       stringToken();
     } else {
@@ -70,10 +72,43 @@ function tree(text: string): Node {
   requireSwitch(root.properties && i === text.length, 'INVALID_JSONC');
   return root;
 }
-export function jsonField(doc: ConfigText, keys: string[], next: unknown) {
+export function continueModel(doc: ConfigText, settings: { model: string; apiBase: string; apiKey: string }) {
+  const entry = { title: 'Porta Gateway', provider: 'openai', ...settings };
+  if (!doc.text.trim()) doc.splice(doc.text.length, doc.text.length, '{}');
+  const models = tree(doc.text).properties!.get('models')?.value;
+  if (!models) return jsonField(doc, ['models'], [entry]);
+  requireSwitch(models.elements, 'CLI_FIELD_TYPE_CONFLICT');
+  const found = models.elements.flatMap((node, index) => {
+    const title = node.properties?.get('title')?.value;
+    return title &&
+      doc.text[title.start] === '"' &&
+      JSON.parse(doc.text.slice(title.start, title.end)) === entry.title
+      ? [index]
+      : [];
+  });
+  requireSwitch(found.length <= 1, 'AMBIGUOUS_CONTINUE_MODEL');
+  if (found.length) {
+    for (const [key, value] of Object.entries(entry)) jsonField(doc, ['models', found[0], key], value);
+    return;
+  }
+  const br = doc.text.includes('\r\n') ? '\r\n' : '\n';
+  doc.splice(
+    models.start + 1,
+    models.start + 1,
+    br + '    ' + JSON.stringify(entry) + (models.elements.length ? ',' : br),
+  );
+  doc.note('models[Porta Gateway]', false, entry);
+}
+export function jsonField(doc: ConfigText, keys: (string | number)[], next: unknown) {
   if (!doc.text.trim()) doc.splice(doc.text.length, doc.text.length, '{}');
   let obj = tree(doc.text);
   for (const [index, key] of keys.entries()) {
+    if (typeof key === 'number') {
+      const element = obj.elements?.[key];
+      requireSwitch(element && index < keys.length - 1, 'CLI_FIELD_TYPE_CONFLICT');
+      obj = element;
+      continue;
+    }
     const props = obj.properties;
     requireSwitch(props, 'CLI_FIELD_TYPE_CONFLICT');
     const prop = props.get(key),
@@ -99,7 +134,10 @@ export function jsonField(doc: ConfigText, keys: string[], next: unknown) {
     }
     if (next == null) return;
     let item = next;
-    for (const part of keys.slice(index + 1).reverse()) item = { [part]: item };
+    for (const part of keys.slice(index + 1).reverse()) {
+      requireSwitch(typeof part === 'string', 'CLI_FIELD_TYPE_CONFLICT');
+      item = { [part]: item };
+    }
     const br = doc.text.includes('\r\n') ? '\r\n' : '\n';
     const values = [...props.values()];
     const end = obj.end - 1,

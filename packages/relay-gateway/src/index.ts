@@ -11,10 +11,13 @@ import type {
 import type { GroupMember, RoutingGroup } from '@hlhaya-porta/contracts';
 import { RoutingGroups, groupSchema } from './routing-groups.js';
 import { presetFetch } from './preset-catalog.js';
+import { fetchRelay } from './preset-network.js';
 export * from './preset-catalog.js';
 export { groupSchema };
 export { clientInput } from './client-input.js';
 export { ClientOutput } from './client-output.js';
+import type { BudgetAccess } from './budget-gate.js';
+export type { BudgetAccess } from './budget-gate.js';
 import { Breaker } from './breaker.js';
 import { balanceUrl, readBalance } from './balance.js';
 import { channelSchema, policySchema, candidates, RelayFault } from './config.js';
@@ -22,7 +25,8 @@ import { WireStream } from './stream.js';
 import { makeRequest } from './request.js';
 export { channelSchema, policySchema } from './config.js';
 
-export type CredentialResolver = (ref: string) => Promise<string | null>;
+import { credential, type CredentialResolver } from './credential.js';
+export type { CredentialResolver } from './credential.js';
 export interface InvokeOptions {
   capabilityProbe?: boolean;
   signal?: AbortSignal;
@@ -34,21 +38,8 @@ export interface InvokeOptions {
 }
 const defaults = { ttftTimeoutMs: 30_000, idleChunkTimeoutMs: 45_000, totalTimeoutMs: 180_000 };
 
-async function credential(resolve: CredentialResolver, ref: string, signal: AbortSignal) {
-  signal.throwIfAborted();
-  let stop!: () => void;
-  const aborted = new Promise<never>((_, reject) => {
-    stop = () => reject(signal.reason);
-    signal.addEventListener('abort', stop, { once: true });
-  });
-  try {
-    return await Promise.race([resolve(ref), aborted]);
-  } finally {
-    signal.removeEventListener('abort', stop);
-  }
-}
-
 export class RelayGateway {
+  budget?: BudgetAccess;
   private readonly channels: RelayChannelConfig[];
   private readonly policy: RelayRoutingPolicy;
   private readonly breakers = new Map<string, Breaker>();
@@ -263,6 +254,8 @@ export class RelayGateway {
       }
       if (attempt >= this.policy.maxAttempts) break;
       if (!this.channels.includes(c) || !c.enabled) continue;
+      const denial = this.budget?.denial(c.id, group?.id);
+      if (denial) { code = denial; continue; }
       const release = this.breakers.get(c.id)!.admit();
       if (!release) continue;
       attempt++;
@@ -293,6 +286,8 @@ export class RelayGateway {
         ttftMs: number | undefined,
         httpStatus: number | undefined,
         gateDenied = false,
+        finalGateEntered = false,
+        connecting = false,
         dispatched = false;
       const arm = (ms: number, reason: string) => {
         clearTimeout(timer);
@@ -344,6 +339,13 @@ export class RelayGateway {
           createdAt: new Date(begin).toISOString(),
         };
       };
+      let permit: ReturnType<BudgetAccess['claim']> | undefined;
+      let recording: Promise<void> | undefined;
+      const saveAttempt = async (entry: RelayAttemptTelemetry) => {
+        // A delayed SQLite in-flight write must settle before its terminal replacement.
+        await recording?.catch(() => {});
+        try { await options.onAttempt?.(entry); } finally { permit?.release(); }
+      };
       arm(time.ttftTimeoutMs, 'TTFT_TIMEOUT');
       let failure: RelayFault | undefined;
       try {
@@ -359,30 +361,37 @@ export class RelayGateway {
           upstreamModel,
           key ?? '',
         );
-        try {
-          await options.onDispatch?.(telemetry('in_flight'));
-          signal.throwIfAborted();
-          if (group && pinned && this.resolvePin(r.model, r.model) !== pinned) throw new RelayFault('PIN_CHANGED');
-          await options.beforeSend?.(telemetry('in_flight'));
-          if (!this.channels.includes(c) || !c.enabled) throw new RelayFault('CHANNEL_CHANGED');
-        } catch (e) {
+        const denied = (e: unknown) => {
           gateDenied = true;
           const reason = (e as { code?: unknown })?.code;
-          throw new RelayFault(
+          return new RelayFault(
             typeof reason === 'string' && /^[A-Z][A-Z0-9_]{0,63}$/.test(reason) ? reason : 'DISPATCH_GATE_DENIED',
           );
-        }
-        signal.throwIfAborted();
-        dispatched = true;
-        const init = {
-          method: 'POST',
-          headers: req.headers,
-          body: req.body,
-          signal,
         };
-        const response = c.managed || options.capabilityProbe
-          ? await presetFetch(req.url, init)
-          : await fetch(req.url, { ...init, redirect: 'error' });
+        const validate = () => {
+          signal.throwIfAborted();
+          if (!this.channels.includes(c) || !c.enabled) throw new RelayFault('CHANNEL_CHANGED');
+          if (group && pinned && this.resolvePin(r.model, r.model) !== pinned) throw new RelayFault('PIN_CHANGED');
+        };
+        connecting = true;
+        const response = await fetchRelay(req.url, {method:'POST',headers:req.headers,body:req.body,signal},
+          Boolean(c.managed || options.capabilityProbe), {
+            authorize: async () => {
+              try {
+                validate();
+                permit = this.budget?.claim(c.id, group?.id);
+                recording = Promise.resolve(options.onDispatch?.(telemetry('in_flight')));
+                await recording;
+                validate();
+                finalGateEntered = true;
+                await options.beforeSend?.(telemetry('in_flight'));
+              } catch (e) {throw denied(e);}
+            },
+            commit: () => {
+              try {validate(); permit?.dispatch(); dispatched = true;}
+              catch (e) {throw denied(e);}
+            },
+          });
         httpStatus = response.status;
         if (!response.ok) {
           if (member) {
@@ -443,7 +452,7 @@ export class RelayGateway {
       if (!failure) {
         release('ok');
         if (member) plan?.success(member, telemetry('succeeded'));
-        await options.onAttempt?.(telemetry('succeeded'));
+        await saveAttempt(telemetry('succeeded'));
         await options.onEvent({
           type: 'completed',
           channelId: c.id,
@@ -463,7 +472,7 @@ export class RelayGateway {
         this.groups.failure(member, undefined, '', new Headers());
       // 组内冷却可按模型细分，公共熔断不能把同 Key 的其余模型一并封死。
       release(cancelled || !dispatched || !!member ? 'neutral' : 'fault');
-      await options.onAttempt?.(telemetry(cancelled ? 'cancelled' : 'failed', code));
+      await saveAttempt(telemetry(cancelled ? 'cancelled' : 'failed', code));
       if (ttftMs !== undefined) {
         if (!cancelled)
           await options.onEvent({
@@ -474,12 +483,13 @@ export class RelayGateway {
           });
         return error(false, true);
       }
+      if (!cancelled && !finalGateEntered && (code === 'BUDGET_HARD_STOP' || code === 'BUDGET_IN_FLIGHT') && (!r.strictPin || group)) continue;
       if (cancelled || gateDenied) return error(false);
       if (group) {
         const refused = httpStatus === 429 || httpStatus === 402;
-        if (!refused && (r.strictPin || !dispatched || (!!httpStatus && httpStatus < 500))) return error(false);
+        if (!refused && (r.strictPin || !connecting || (!!httpStatus && httpStatus < 500))) return error(false);
       } else if (r.strictPin || !retryable) return error(false);
     }
-    await error(!r.strictPin && code !== 'NO_MATCHING_CHANNEL');
+    await error(!r.strictPin && code !== 'NO_MATCHING_CHANNEL' && code !== 'BUDGET_HARD_STOP');
   }
 }

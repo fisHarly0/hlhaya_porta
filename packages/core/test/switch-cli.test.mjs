@@ -6,6 +6,7 @@ import * as fs from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
+import { switchCipher } from '../dist/switch-private.js';
 import { openSwitchCli } from '../dist/switch-cli.js';
 
 const base =
@@ -52,6 +53,37 @@ async function fixture(t) {
   }
   return { db, data, home, open };
 }
+test('opening an actual four-client sealed database migrates state while its old snapshot leaves both newer clients untouched', async (t) => {
+  const f = await fixture(t),
+    initial = await f.open(),
+    token = initial.token();
+  const cipher = await switchCipher(f.data, true);
+  const packed = f.db.prepare('SELECT sealed FROM cli_switch_state').get().sealed;
+  const previous = cipher.open('state', packed);
+  previous.settings = previous.settings.filter((c) => !['continue', 'aider'].includes(c.client));
+  assert.equal(previous.settings.length, 4);
+  const profileKey = cipher.lookup('profile', 'Legacy four');
+  f.db.prepare('UPDATE cli_switch_state SET sealed=?').run(cipher.seal('state', previous));
+  f.db
+    .prepare('INSERT INTO cli_switch_profiles VALUES(?,?)')
+    .run(
+      profileKey,
+      cipher.seal('profile/' + profileKey, { name: 'Legacy four', changes: previous.settings }),
+    );
+  const migrated = await f.open();
+  assert.equal(migrated.token(), token);
+  assert.equal(migrated.clients().length, 6);
+  const raw = cipher.open('state', f.db.prepare('SELECT sealed FROM cli_switch_state').get().sealed);
+  assert.equal(raw.settings.length, 6);
+  assert.equal(raw.rev, previous.rev);
+  const select = await migrated.preview([{ client: 'aider', mode: 'gateway', model: 'test' }]);
+  await migrated.apply(select.previewId);
+  const before = await fs.readFile(path.join(f.home, '.aider.conf.yml'));
+  const restored = await migrated.previewProfile('Legacy four');
+  assert.ok(!restored.files.some((f) => f.client === 'aider' || f.client === 'continue'));
+  await migrated.apply(restored.previewId);
+  assert.deepEqual(await fs.readFile(path.join(f.home, '.aider.conf.yml')), before);
+});
 async function crash(f, stage, verb = 'apply') {
   const child = spawn(
     process.execPath,
@@ -73,7 +105,7 @@ test('sealed SQLite stash, explicit approval, named profile, restart and rotatio
     s = await f.open(),
     key = s.token();
   assert.match(key, /^porta-gw-[a-f0-9]{64}$/);
-  assert.equal(s.clients().length, 4);
+  assert.equal(s.clients().length, 6);
   const dir = path.join(f.home, '.claude'),
     file = path.join(dir, 'settings.json');
   const original = '{ "env": {"ANTHROPIC_AUTH_TOKEN":"fixture-native-key-726753"}, "model":"orig" }\n';
@@ -137,22 +169,28 @@ test('authenticated ciphertext integrity and missing master fail closed without 
   assert.deepEqual(await fs.readFile(file), old);
 });
 for (const stage of ['before', 'partial', 'after'])
-  test('restart reconciles a durable approval at ' + stage + ' without another native takeover', async (t) => {
-    const f = await fixture(t),
-      s = await f.open(),
-      originalToken = s.token();
-    await crash(f, stage);
-    assert.equal(f.db.prepare('SELECT count(*) n FROM cli_switch_intent').get().n, 1);
-    const recovered = await f.open();
-    assert.equal(recovered.token(), originalToken);
-    assert.equal(recovered.clients().find((c) => c.client === 'gemini').mode, 'gateway');
-    assert.equal(f.db.prepare('SELECT count(*) n FROM cli_switch_intent').get().n, 0);
-    assert.match(await fs.readFile(path.join(f.home, '.gemini', '.env'), 'utf8'), /GEMINI_API_KEY=porta-gw-/);
-    const n = await recovered.preview([{ client: 'gemini', mode: 'native' }]);
-    await recovered.apply(n.previewId);
-    await assert.rejects(fs.stat(path.join(f.home, '.gemini', 'settings.json')), { code: 'ENOENT' });
-    await assert.rejects(fs.stat(path.join(f.home, '.gemini', '.env')), { code: 'ENOENT' });
-  });
+  test(
+    'restart reconciles a durable approval at ' + stage + ' without another native takeover',
+    async (t) => {
+      const f = await fixture(t),
+        s = await f.open(),
+        originalToken = s.token();
+      await crash(f, stage);
+      assert.equal(f.db.prepare('SELECT count(*) n FROM cli_switch_intent').get().n, 1);
+      const recovered = await f.open();
+      assert.equal(recovered.token(), originalToken);
+      assert.equal(recovered.clients().find((c) => c.client === 'gemini').mode, 'gateway');
+      assert.equal(f.db.prepare('SELECT count(*) n FROM cli_switch_intent').get().n, 0);
+      assert.match(
+        await fs.readFile(path.join(f.home, '.gemini', '.env'), 'utf8'),
+        /GEMINI_API_KEY=porta-gw-/,
+      );
+      const n = await recovered.preview([{ client: 'gemini', mode: 'native' }]);
+      await recovered.apply(n.previewId);
+      await assert.rejects(fs.stat(path.join(f.home, '.gemini', 'settings.json')), { code: 'ENOENT' });
+      await assert.rejects(fs.stat(path.join(f.home, '.gemini', '.env')), { code: 'ENOENT' });
+    },
+  );
 test('interrupted rotation plus a foreign edit freezes the old preview and retires the old token', async (t) => {
   const f = await fixture(t),
     s = await f.open();
@@ -179,7 +217,8 @@ test('interrupted rotation plus a foreign edit freezes the old preview and retir
   assert.equal(f.db.prepare('SELECT count(*) n FROM cli_switch_intent').get().n, 0);
   assert.ok(!blocked.clients().some((c) => c.recovery));
   assert.equal(
-    JSON.parse(await fs.readFile(path.join(f.home, '.claude', 'settings.json'), 'utf8')).env.ANTHROPIC_AUTH_TOKEN,
+    JSON.parse(await fs.readFile(path.join(f.home, '.claude', 'settings.json'), 'utf8')).env
+      .ANTHROPIC_AUTH_TOKEN,
     blocked.token(),
   );
   assert.ok((await fs.readFile(file, 'utf8')).includes(blocked.token()));

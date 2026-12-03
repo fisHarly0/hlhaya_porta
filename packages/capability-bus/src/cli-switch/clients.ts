@@ -1,9 +1,12 @@
 import path from 'node:path';
-import { jsonField } from './jsonc.js';
+import { aiderSettings } from './yaml.js';
+import { continueModel, jsonField } from './jsonc.js';
 import { envField, tomlField } from './toml-env.js';
 import { ConfigText, requireSwitch, type CliChange, type CliId } from './surgical-config.js';
 
 export const paths: Record<CliId, string[]> = {
+  continue: ['.continue/config.json'],
+  aider: ['.aider.conf.yml'],
   codex: ['.codex/config.toml', '.codex/porta-models.json'],
   claude: ['.claude/settings.json'],
   gemini: ['.gemini/settings.json', '.gemini/.env'],
@@ -26,13 +29,15 @@ export function validateChange(change: CliChange) {
   );
   const supported = change.supportedReasoningLevels;
   requireSwitch(
-    !supported || (Array.isArray(supported) && supported.length <= 5 && supported.every((l) => levels.has(l))),
+    !supported ||
+      (Array.isArray(supported) && supported.length <= 5 && supported.every((l) => levels.has(l))),
     'INVALID_CLI_EFFORT',
   );
   requireSwitch(
     !change.effort ||
       (levels.has(change.effort) &&
         (!supported || supported.includes(change.effort)) &&
+        !['continue', 'aider'].includes(change.client) &&
         !(change.client === 'codex' && change.effort === 'max')),
     'INVALID_CLI_EFFORT',
   );
@@ -110,6 +115,14 @@ export function renderFile(
       jsonField(doc, ['security', 'auth', 'selectedType'], 'gemini-api-key');
       jsonField(doc, ['model', 'name'], model);
     }
+  } else if (change.client === 'continue') {
+    continueModel(doc, { model, apiBase: endpoint + '/v1', apiKey: token });
+  } else if (change.client === 'aider') {
+    aiderSettings(doc, {
+      'openai-api-base': endpoint + '/v1',
+      'openai-api-key': token,
+      model: 'openai/' + model,
+    });
   } else {
     const p = ['provider', 'porta'];
     jsonField(doc, [...p, 'npm'], '@ai-sdk/openai-compatible');

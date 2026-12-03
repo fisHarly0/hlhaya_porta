@@ -26,7 +26,7 @@ test('HTTP 已受理但回执断开：重建客户端后重试 turn 和队列均
   const {daemon,token,up} = await fixture(t,(res,_,n)=>{
     res.writeHead(200);res.write(frame({content:'started'}));
     if(n===1) running=res;else end(res);
-  });
+  }, {useDefaultRelayTimeouts:true});
   const posts = {turns:[],queue:[]};
   let dropGet=false;
   const proxy=httpServer(async(req,res)=>{
@@ -68,16 +68,25 @@ test('HTTP 已受理但回执断开：重建客户端后重试 turn 和队列均
   await assert.rejects(api.fetchSession(cfg,session.id));
   assert.equal(await client.submit(cfg,session.id),undefined);
   assert.equal((await api.fetchSession(cfg,session.id)).runs.length,1);
-  await until(()=>running);
+  await t.waitFor(() => assert.ok(running, 'Awaiting the first upstream stream'), {timeout:45_000});
+  const firstRun=await api.getRun(cfg,accepted.run.runId);
+  assert.equal(firstRun.status,'running',firstRun.errorCode);
   const queue={kind:'queue',payload:{text:'queued',sendNow:false}};
   await assert.rejects(client.submit(cfg,session.id,queue));
   client=submissionStore(storage);
   const queued=await client.submit(cfg,session.id);
   assert.equal(queued.item.clientTurnId,posts.queue[0].clientTurnId);
   assert.deepEqual(posts.queue[0],posts.queue[1]);
+  assert.equal(queued.item.state,'queued');
   assert.equal((await api.listQueue(cfg,session.id)).length,1);
   end(running);
-  const final=await until(async()=>{const s=await api.fetchSession(cfg,session.id);return s.runs.length===2 && !s.activeRunId && s;});
+  const final=await t.waitFor(async()=>{
+    const state=await api.fetchSession(cfg,session.id);
+    assert.equal(state.runs.length,2);
+    assert.equal(state.activeRunId,undefined);
+    return state;
+  }, {timeout:45_000});
+  assert.deepEqual(final.runs.map(r=>r.status),['completed','completed']);
   assert.deepEqual(final.runs.map(r=>r.clientTurnId),[id,queued.item.clientTurnId]);
   assert.equal(up.requests.length,2);
 });

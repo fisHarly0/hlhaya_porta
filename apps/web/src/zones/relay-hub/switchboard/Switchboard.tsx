@@ -7,6 +7,7 @@ import { LiveRelay } from '../LiveRelay';
 import { ChannelInventory } from './ChannelInventory';
 import { GroupEditor } from './GroupEditor';
 import { CliSwitches } from './CliSwitches';
+import { BudgetSection } from './BudgetSection';
 import './switchboard.css';
 export type BoardOps = {
   api: BoardClient;
@@ -115,11 +116,12 @@ export function Switchboard({ conn, refs }: { conn: DaemonConnectionConfig; refs
         )}
         {tab === 'groups' && (
           <>
+            {ops && <BudgetSection {...ops} error={error} />}
             {ops && <GroupEditor {...ops} />}
             <LiveRelay conn={conn} />
           </>
         )}
-        {tab === 'cli' && ops && <CliSwitches {...ops} />}
+        {tab === 'cli' && ops && <CliSwitches {...ops} error={error} />}
         {!state && !error && <p role="status">正在读取本机配置…</p>}
       </div>
     </div>

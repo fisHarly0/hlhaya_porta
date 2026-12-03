@@ -1,0 +1,23 @@
+.budget-pair {
+  display: contents;
+}
+.settings-dialog .budget-rule {
+  border-top: 1px solid var(--term-line-soft);
+  padding-block: var(--sp-2);
+  display: grid;
+  gap: var(--sp-2);
+}
+.settings-dialog h3 {
+  margin: 0;
+  font-size: var(--fs-md);
+}
+.budget-rates > summary {
+  cursor: pointer;
+  padding-block: var(--sp-2);
+}
+.budget-rates form {
+  margin-block: var(--sp-2) var(--sp-3);
+}
+.budget-table-wrap {
+  overflow-x: auto;
+}

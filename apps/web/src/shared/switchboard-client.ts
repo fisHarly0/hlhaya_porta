@@ -1,4 +1,9 @@
-import { gatewayTemplate, type PortaDesktopBridge as Bridge } from '@hlhaya-porta/contracts';
+import {
+  gatewayTemplate,
+  type BudgetMutation,
+  type ConfigBundle,
+  type PortaDesktopBridge as Bridge,
+} from '@hlhaya-porta/contracts';
 import { requestEnvelope, requireBridge, type DaemonConnectionConfig } from './daemon-client';
 export type BoardState = Awaited<ReturnType<Bridge['switchboardState']>>;
 export type CustomChannel = Parameters<Bridge['customChannelSave']>[0];
@@ -23,6 +28,14 @@ export function switchboardClient(conn: DaemonConnectionConfig) {
   }
   return {
     state: () => route((b) => b.switchboardState(), 'state'),
+    budget: () => route((b) => b.switchBudget(), 'budget/view', {}),
+    changeBudget: (mutation: BudgetMutation) =>
+      route((b) => b.switchBudgetChange(mutation), 'budget/change', mutation),
+    exportBundle: () => route((b) => b.switchBundleExport(), 'bundle/export', {}),
+    previewBundle: (bundle: ConfigBundle) =>
+      route((b) => b.switchBundlePreview(bundle), 'bundle/preview', { bundle }),
+    applyBundle: (previewId: string) =>
+      route((b) => b.switchBundleApply(previewId), 'bundle/apply', { previewId }),
     saveCustom: (input: CustomChannel, key?: string) => {
       if (key && conn.mode !== 'desktop') throw Error('请在桌面端加密保存密钥。');
       const path =

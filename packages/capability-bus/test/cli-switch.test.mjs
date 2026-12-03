@@ -66,6 +66,69 @@ after(async () => {
   if (fixture && path.dirname(fixture).toLowerCase() === path.resolve(base).toLowerCase())
     await fs.rm(fixture, { recursive: true, force: true, maxRetries: 2, retryDelay: 100 });
 });
+test('Continue JSONC and Aider YAML preserve other models, comments and raw native bytes through rotation', async (t) => {
+  const dir = await home(t),
+    c = '.continue/config.json',
+    a = '.aider.conf.yml';
+  const existing = '{"title":"local","model":"unchanged"}';
+  const originalC =
+    '\ufeff{\r\n // choices\r\n "models": [' +
+    existing +
+    ',\r\n' +
+    '{"title":"Porta Gateway","apiBase":"old","role":"keep" /* preserved */},],\r\n}\r\n';
+  const originalA =
+    '# 文案\r\nother:\r\n  model: nested\r\nmodel: "native"  # old\r\n' +
+    'openai-api-key: old-placeholder # preserve\r\n';
+  await put(dir, c, originalC);
+  await put(dir, a, originalA);
+  const choices = ['continue', 'aider'].map((client) => ({ client, mode: 'gateway', model: 'group/test' }));
+  const first = await plan(dir, choices);
+  assert(!JSON.stringify(first.preview).includes(token));
+  await first.apply();
+  const cfg = await read(dir, c),
+    y = await read(dir, a);
+  assert.ok(cfg.includes(existing) && cfg.includes('/* preserved */') && cfg.includes(token));
+  assert.ok(y.includes('  model: nested\r\n') && y.includes('"openai/group/test"  # old'));
+  const updated = 'porta-gw-' + 'a'.repeat(64);
+  const second = await prepareCliSwitch({
+    home: dir,
+    endpoint,
+    token: updated,
+    changes: choices,
+    stashes: first.stashes,
+  });
+  await second.apply();
+  for (const rel of [c, a]) {
+    const body = await read(dir, rel);
+    assert(body.includes(updated));
+    assert(!body.includes(token));
+  }
+  const back = await plan(
+    dir,
+    choices.map((s) => ({ client: s.client, mode: 'native' })),
+    second.stashes,
+  );
+  await back.apply();
+  assert.equal(await read(dir, c), originalC);
+  assert.equal(await read(dir, a), originalA);
+});
+test('ambiguous Continue entries, YAML aliases and an edited preimage do not rewrite either client', async (t) => {
+  const dir = await home(t),
+    c = '.continue/config.json',
+    a = '.aider.conf.yml';
+  const select = (client) => ({ client, mode: 'gateway', model: 'local' });
+  await put(dir, c, '{"models":[{"title":"Porta Gateway"},{"title":"Porta Gateway"}]}');
+  await assert.rejects(plan(dir, [select('continue')]), /AMBIGUOUS_CONTINUE_MODEL/);
+  await put(dir, c, '{"models":[/* mine */]}');
+  await put(dir, a, 'model: &m native\nsecond: *m\n');
+  await assert.rejects(plan(dir, [select('aider')]), /AMBIGUOUS_AIDER_YAML/);
+  await put(dir, a, '# keep me\n');
+  const p = await plan(dir, [select('continue'), select('aider')]);
+  await put(dir, a, 'model: independent\n');
+  await assert.rejects(p.apply(), /CHANGED/);
+  assert.equal(await read(dir, c), '{"models":[/* mine */]}');
+  assert.equal(await read(dir, a), 'model: independent\n');
+});
 test('existing TOML dotted provider remains valid without redeclaring an implicit table', async (t) => {
   const dir = await home(t);
   await put(dir, codex, '[model_providers]\nporta.custom = "keep" # imported user field\n');
@@ -294,7 +357,7 @@ test(
           assert.equal(JSON.parse(await read(dir, claude)).env.ANTHROPIC_AUTH_TOKEN, token);
         }
         assert.ok(['EBUSY', 'EPERM', 'EACCES'].includes(busy));
-        assert.ok(!(await fs.readdir(path.dirname(file))).some(name => name.startsWith('.porta-write-')));
+        assert.ok(!(await fs.readdir(path.dirname(file))).some((name) => name.startsWith('.porta-write-')));
         t.diagnostic('Windows rename returned ' + busy + ' for ' + outcome);
       } finally {
         t.mock.restoreAll();

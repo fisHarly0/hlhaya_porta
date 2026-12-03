@@ -1,12 +1,13 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { mkdirSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { createPrivateTestDirectory } from './test-private-directory.mjs';
 
 const parent =
   process.platform === 'win32' ? 'F:/dev/cache/hlhaya_porta/test-homes' : path.join(tmpdir(), 'porta-test-homes');
 mkdirSync(parent, { recursive: true });
-const home = mkdtempSync(path.join(realpathSync(parent), 'run-'));
+const home = createPrivateTestDirectory(parent, 'run-');
 const env = {};
 const inherit = new Set([
   'path',
@@ -24,6 +25,7 @@ const inherit = new Set([
   'ci',
   'hlhaya_porta_build_root',
   'hlhaya_porta_electron',
+  'pnpm_config_store_dir',
 ]);
 for (const [k, v] of Object.entries(process.env)) if (inherit.has(k.toLowerCase())) env[k] = v;
 for (const [key, sub] of Object.entries({
@@ -44,6 +46,8 @@ for (const [key, sub] of Object.entries({
   env[key] = path.join(home, sub);
   mkdirSync(env[key], { recursive: true });
 }
+// An isolated test run may validate dependencies but must never re-install into a live worktree.
+env.pnpm_config_verify_deps_before_run = 'error';
 env.GIT_CONFIG_GLOBAL = path.join(home, 'home', '.gitconfig');
 env.GIT_CONFIG_NOSYSTEM = '1';
 env.npm_config_userconfig = path.join(home, 'home', '.npmrc');

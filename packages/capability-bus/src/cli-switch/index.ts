@@ -16,7 +16,7 @@ export async function withCliManagementLock<T>(home: string, work: () => Promise
   return (await configHome(home)).managementLock(work);
 }
 export async function inspectCliFiles(home: string, files: string[]) {
-  requireSwitch(files.length <= 7 && new Set(files).size === files.length, 'INVALID_CLI_FILES');
+  requireSwitch(files.length <= 9 && new Set(files).size === files.length, 'INVALID_CLI_FILES');
   const source = await configHome(home);
   return Object.fromEntries(
     await Promise.all(files.map(async (file) => [file, digest(await source.read(file))] as const)),
@@ -33,7 +33,7 @@ export async function prepareCliSwitch(input: CliOptions) {
   requireSwitch(
     Array.isArray(changes) &&
       changes.length >= 1 &&
-      changes.length <= 4 &&
+      changes.length <= 6 &&
       new Set(changes.map((c) => c.client)).size === changes.length,
     'INVALID_CLI_PROFILE',
   );

@@ -8,7 +8,6 @@ import { fixture, folder, remove, post, waitRun } from './util.mjs';
 import { setTimeout as delay } from 'node:timers/promises';
 test('官方 stdio 受控会话、计费来源、双审批、迟到引导与进程退出', { timeout: 120000 }, async (t) => {
   const root = await folder();
-  t.after(() => remove(root));
   const opt = {
     trustedRoots: [root],
     codexEngine: { executable: process.execPath, model: 'fixture' },
@@ -18,6 +17,7 @@ test('官方 stdio 受控会话、计费来源、双审批、迟到引导与进�
     ],
   };
   const f = await fixture(t, () => assert.fail('unexpected relay use'), opt);
+  t.after(() => remove(root));
   const sid = (await f.api('/api/sessions', post({ workspacePath: root }))).data.id,
     base = '/api/sessions/' + sid;
   const marker = path.join(root, '.fixture-external-mcp');

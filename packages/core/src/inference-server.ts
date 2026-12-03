@@ -154,8 +154,10 @@ export async function listenInference(s: Services, port: number) {
       });
       if (stream) res.end();
       else json(res, 200, writer.result());
-    } catch {
+    } catch (err) {
       if (c.signal.aborted || res.destroyed) return;
+      const code = (err as { code?: unknown })?.code;
+      if (!res.headersSent && (code === 'BUDGET_HARD_STOP' || code === 'BUDGET_IN_FLIGHT')) return reject(429, code);
       if (!res.headersSent) return reject(502, 'UPSTREAM_UNAVAILABLE');
       res.end('event: error\ndata: {"type":"error","error":{"message":"UPSTREAM_INTERRUPTED"}}\n\n');
     }

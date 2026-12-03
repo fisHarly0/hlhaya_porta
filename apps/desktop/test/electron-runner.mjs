@@ -16,6 +16,19 @@ const coreChildren = [];
 childProcess.fork = (...args) => {
   const child = fork(...args);
   coreChildren.push(child.pid);
+  if (process.env.PORTA_INTEGRATION === 'phase3-cli-switch') {
+    const start = Date.now();
+    let ready = false;
+    child.on('message', (m) => {
+      if (m?.type === 'ready') {
+        ready = true;
+        console.log('CLI_CORE_READY_MS ' + (Date.now() - start));
+      }
+    });
+    child.once('exit', (code, signal) => {
+      if (!ready) console.error('CLI_CORE_EXIT_BEFORE_READY',Date.now()-start,code,signal);
+    });
+  }
   return child;
 };
 syncBuiltinESMExports();
@@ -85,7 +98,11 @@ async function run() {
   win.webContents.on('did-finish-load', () => {
     for (const metric of app.getAppMetrics()) processes.add(metric.pid);
   });
-  if (process.env.PORTA_INTEGRATION?.startsWith('phase4-013-')) {
+  if (process.env.PORTA_INTEGRATION?.startsWith('phase4-014-')) {
+    const { exerciseFinance } = await import('./phase4-budget-scenarios.mjs');
+    await exerciseFinance(page, win, dir, process.env.PORTA_INTEGRATION.endsWith('reopen'));
+    console.log('BUDGET_WINDOW_PASS');
+  } else if (process.env.PORTA_INTEGRATION?.startsWith('phase4-013-')) {
     const { exerciseZeroConfig } = await import('./phase4-zero-config-scenarios.mjs');
     await exerciseZeroConfig(page, win, dir, process.env.PORTA_INTEGRATION.slice('phase4-013-'.length));
     console.log('ZERO_CONFIG_WINDOW_PASS');
@@ -143,7 +160,7 @@ async function run() {
     assert.deepEqual(
       (await page.js('Object.keys(window.porta)')).sort(),
       'status pickWorkspace saveCredential createSession turn run cancel sessions sessionTree sessionDetail forkSession listQueue enqueue queueAction getApproval decideApproval gitHistory gitCommit subscribeRunEvents listWorkspaces listDirectory readText saveText workingDiff fileChanges undoFile restoreFile previewRestore collaborationCatalog collaborationCreate collaborationList collaborationTask collaborationAction collaborationOverview teamCreate teamDetail teamAction teamDelivery studioCatalog studioPreview studioSubmit studioJobs studioJob studioAssets studioAsset studioJobAction studioImport studioBytes workspaceMemory changeMemory routingStatus switchRouting relayUsage channelBalance extensionsState setExtensionSafeMode setMcpServer setWorkspaceSkill searchExtensionTools workspaceAoci switchboardState switchboardCopyTemplate switchboardPreviewImport switchboardDiscardImport switchboardConfirmImport switchboardAdd switchboardDiscover switchboardSyncModels switchboardProbeMagpie switchboardSaveGroup switchboardUnrest switchboardRotate switchboardPreviewCli switchboardApplyCli switchboardSaveProfile switchboardPreviewProfile engineStatus schedules createSchedule scheduleAction scheduleProposal exportDiagnostics'
-        .concat(' engineSettings engineRescan engineSave customChannelSave customChannelEnabled customChannelDelete customChannelProbe')
+        .concat(' engineSettings engineRescan engineSave customChannelSave customChannelEnabled customChannelDelete customChannelProbe switchBudget switchBudgetChange switchBundleExport switchBundlePreview switchBundleApply')
         .split(' ')
         .sort(),
     );

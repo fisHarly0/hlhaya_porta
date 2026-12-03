@@ -27,13 +27,14 @@ export async function switchCommand(argv: string[], request: ManagementRequest) 
     preview = (await req('preview-profile', { name: args[2] })) as SwitchboardConfigPreview;
   } else if (args[0] === 'cli-switch') {
     const [, client, target, flag, effort] = args;
-    if (!['codex', 'claude', 'gemini', 'opencode'].includes(client ?? '') || !target || !id.test(target))
+    if (!['codex', 'claude', 'gemini', 'opencode', 'continue', 'aider'].includes(client ?? '') || !target || !id.test(target))
       return invalid();
     if (
       args.length !== 3 &&
       !(
         args.length === 5 &&
         target !== 'native' &&
+        client !== 'continue' && client !== 'aider' &&
         flag === '--effort' &&
         ['low', 'medium', 'high', 'xhigh', 'max'].includes(effort ?? '')
       )

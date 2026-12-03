@@ -21,7 +21,14 @@ async function until(job, label, timeout = 24000) {
   }
   throw Error('CLI switch did not reach: ' + label);
 }
-const labels = { codex: 'Codex CLI', claude: 'Claude Code', gemini: 'Gemini CLI', opencode: 'OpenCode' };
+const labels = {
+  codex: 'Codex CLI',
+  claude: 'Claude Code',
+  gemini: 'Gemini CLI',
+  opencode: 'OpenCode',
+  continue: 'Continue',
+  aider: 'Aider',
+};
 async function verifyDisk(home, client, expectedModel) {
   const raw = await fixtureText(home, client);
   if (client === 'codex')
@@ -36,6 +43,26 @@ async function verifyDisk(home, client, expectedModel) {
     return (
       /GEMINI_API_KEY\s*=\s*porta-gw-/.test(raw) &&
       JSON.parse(await fixtureText(home, 'geminiJson')).model.name === expectedModel
+    );
+  if (client === 'continue') {
+    const data = JSON.parse(raw.replace('// keep my native model', ''));
+    const porta = data.models.filter((m) => m.title === 'Porta Gateway');
+    return (
+      porta.length === 1 &&
+      porta[0].model === expectedModel &&
+      porta[0].provider === 'openai' &&
+      porta[0].apiBase.endsWith('/v1') &&
+      data.models.some((m) => m.title === 'Other' && m.model === 'native' && m.provider === 'ollama') &&
+      raw.includes('// keep my native model')
+    );
+  }
+  if (client === 'aider')
+    return (
+      raw.includes('openai/' + expectedModel) &&
+      raw.includes('openai-api-key:') &&
+      raw.includes('openai-api-base:') &&
+      raw.includes('# leave this comment') &&
+      raw.includes('pretty: true')
     );
   return raw.includes('porta/' + expectedModel) && raw.includes('// preserve local formatting');
 }
@@ -83,13 +110,17 @@ export async function exerciseCliSwitch(page, _window, dir) {
   async function confirm() {
     await page.click('确认写入上述配置');
     await until(async () => !(await hasPreview()), 'apply result');
+    await until(
+      () => page.js('[...document.querySelectorAll("button")].some(b=>b.innerText.trim()==="刷新管理状态"&&!b.disabled)'),
+      'post-apply state refresh',
+    );
   }
   async function choose(client, model) {
     const sel = 'select[aria-label="' + labels[client] + ' 模型"]';
     await until(
       () =>
         page.js(
-          'Boolean([...document.querySelectorAll(' +
+          '!document.querySelector(' + q(sel) + ')?.disabled && Boolean([...document.querySelectorAll(' +
             q(sel + ' option') +
             ')].find(o=>o.value===' +
             q(model) +
@@ -98,9 +129,13 @@ export async function exerciseCliSwitch(page, _window, dir) {
       'model option ' + client,
     );
     await page.input(sel, model);
+    await until(() => page.js('document.querySelector('+q(sel)+')?.value==='+q(model)), 'chosen '+client+' model');
   }
   await page.click('中转路由');
   await page.click('本机 CLI 总控台');
+  assert.equal(await page.js('document.querySelectorAll("[data-cli-client]").length'), 4);
+  await page.click('展开更多客户端');
+  await page.wait('document.querySelectorAll("[data-cli-client]").length===6');
   await choose('codex', frontModels[0]);
   await previews('codex', 'gateway');
   assert.ok((await fixtureText(home, 'codex')) === original.codex, 'Cancel changed Codex configuration');
@@ -112,8 +147,7 @@ export async function exerciseCliSwitch(page, _window, dir) {
   await fs.writeFile(path.join(home, files.claude), modified);
   await page.click('确认写入上述配置');
   await until(
-    () =>
-      page.js('Boolean(document.body.innerText.match(/CLI_PREIMAGE_CHANGED|前像|发生变化|已变更|已过期/))'),
+    () => page.js('Boolean(document.body.innerText.match(/CLI_PREIMAGE_CHANGED|前像|发生变化|已变更|已过期/))'),
     'preimage mismatch',
   );
   assert.ok((await fixtureText(home, 'claude')) === modified, 'Stale confirmation overwrote a manual edit');
@@ -127,7 +161,7 @@ export async function exerciseCliSwitch(page, _window, dir) {
   const first = await credentials(home);
   assert.ok(
     first.every((v) => v && v === first[0]),
-    'Four CLI files did not share the scoped inference token',
+    'Six CLI files did not share the scoped inference token',
   );
   await page.input('input[aria-label="快照名称"]', 'release-009-ui');
   await page.click('保存当前 Profile');
@@ -143,11 +177,16 @@ export async function exerciseCliSwitch(page, _window, dir) {
   await previews('claude', 'gateway');
   await confirm();
   await until(() => verifyDisk(home, 'claude', frontModels[1]), 'new model on disk');
+  await choose('aider', frontModels[1]);
+  await previews('aider', 'gateway');
+  await confirm();
+  await until(() => verifyDisk(home, 'aider', frontModels[1]), 'second model on Aider disk');
   await page.input(profile, 'release-009-ui');
   await page.click('预览应用 Profile');
   await until(hasPreview, 'saved profile diff');
   await confirm();
   await until(() => verifyDisk(home, 'claude', frontModels[0]), 'restored named selection');
+  await until(() => verifyDisk(home, 'aider', frontModels[0]), 'restored Aider named selection');
   await page.click('渠道、预设与凭据');
   await page.click('轮换推理令牌');
   await page.click('保留现有令牌');
@@ -177,6 +216,8 @@ export async function exerciseCliSwitch(page, _window, dir) {
   );
   console.log('CLI_ROTATE_MS ' + (Date.now() - started));
   await page.click('本机 CLI 总控台');
+  if (!(await page.js('!!document.querySelector(\'[data-cli-client="aider"]\')')))
+    await page.click('展开更多客户端');
   for (const id of clients) {
     await previews(id, 'native');
     await confirm();
@@ -195,13 +236,10 @@ export async function exerciseCliSwitch(page, _window, dir) {
     assert.ok(!/porta-gw-[0-9a-f]+/i.test(text), 'Gateway key retained in ' + kind);
   }
   await assert.rejects(fixtureText(home, 'catalog'), { code: 'ENOENT' });
-  assert.equal(
-    await fs.readFile(path.join(home, '.codex', 'auth.json'), 'utf8'),
-    'fixture-only-do-not-touch',
-  );
+  assert.equal(await fs.readFile(path.join(home, '.codex', 'auth.json'), 'utf8'), 'fixture-only-do-not-touch');
   console.log(
     safeError(
-      'CLI_SWITCH_WINDOW_PASS clients=4 cancel=preserved preimage=stale profile=restored rotation=4/4 native=byte-identical',
+      'CLI_SWITCH_WINDOW_PASS clients=6 cancel=preserved preimage=stale profile=restored rotation=6/6 native=verified',
     ),
   );
 }

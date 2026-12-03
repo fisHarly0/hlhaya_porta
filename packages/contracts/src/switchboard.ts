@@ -25,7 +25,7 @@ export type AffinityWhy =
 export interface Cooldown {
   channelId: string;
   model?: string;
-  by: 'credit' | 'quota' | 'resets' | 'window' | 'rate' | 'other';
+  by: 'credit' | 'quota' | 'resets' | 'window' | 'rate' | 'budget' | 'other';
   until: number;
 }
 
@@ -79,7 +79,7 @@ export interface ProviderImportDraft extends PresetEndpoints {
   targetOrigins: string[];
   hasKey: boolean;
 }
-export type ExternalCli = 'codex' | 'claude' | 'gemini' | 'opencode';
+export type ExternalCli = 'codex' | 'claude' | 'gemini' | 'opencode' | 'continue' | 'aider';
 export interface SwitchboardCliChange {
   client: ExternalCli;
   mode: 'gateway' | 'native';
