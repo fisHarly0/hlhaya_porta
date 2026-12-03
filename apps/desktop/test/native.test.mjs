@@ -168,7 +168,7 @@ test(
       const { output, pids } = await runTestElectron(dir, mode, 'NATIVE_WINDOW_OK');
       t.diagnostic(mode + ' 已退出 PID ' + pids.join(', '));
       for (const line of output.split(/\r?\n/))
-        if (/^NATIVE_(CODE|RECOVERED|ACTIVE_ON_QUIT) /.test(line)) t.diagnostic(line);
+        if (/^NATIVE_(CODE|RECOVERED|ACTIVE_ON_QUIT|THEME) /.test(line)) t.diagnostic(line);
     }
     await launch('native-main');
     assert.deepEqual(errors, []);

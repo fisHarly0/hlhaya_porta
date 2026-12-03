@@ -2,16 +2,17 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
+import { exerciseTheme, exercisePaletteOverDraft, navigateWithPalette } from './theme-scenarios.mjs';
 
 export async function exerciseCollaboration(page, win, dir, mode, openTray, processes) {
   const { js, wait, input, click, text } = page;
   const root = path.join(dir, 'repo');
   if (mode === 'native-main') {
-    await click('中转路由');
+    await exerciseTheme(page,win);
     await input('input[aria-label="渠道密钥"]', 'test-005-token');
     await click('加密写入');
     await text('凭据已加密保存');
-    await click('对话与谱系');
+    await navigateWithPalette(page,win,'对话与谱系','对话与谱系');
     await input('select[aria-label="新会话工作区"]', root);
     await click('新建');
   }
@@ -33,6 +34,7 @@ export async function exerciseCollaboration(page, win, dir, mode, openTray, proc
     await click('新建协作任务');
     if (media) await input('select[aria-label="协作任务类型"]', 'media');
     await input('textarea[aria-label="协作任务说明"]', name);
+    if (mode === 'native-main' && !media) await exercisePaletteOverDraft(page,win,name);
     if (!media) {
       for (const [step, model] of [
         ['code', 'writer-model'],
