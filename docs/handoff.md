@@ -16,10 +16,10 @@
 - **开工安全检查状态**：2026-12-03 已完成静态基线检查（详见 [verification.md](verification.md)）；首次 `pnpm install` 引入外部依赖前须核对依赖清单与许可证。
 - **AOCI 状态**：已初始化并登记进元库 `AOCI项目接入台账.md`（当前基线为初始扫描快照，随着契约迭代存在正常的 `missing / stale / unbaselined` 增量；按台账纪律不中途 `--force` 重扫洗白，统一在 Phase 1 首批核心代码落稳后通过正式 `aoci` 流程一次对齐）。
 
-## 下一步动作（双角色并行）
+## 下一步动作（双主责对等分工）
 
-1. **工程负责人（Astra / Codex）**：认领 [docs/specs/001-phase1-relay-and-core-daemon.md](specs/001-phase1-relay-and-core-daemon.md)，在 `F:\hlhaya_porta-worktrees\feat-phase1-relay-core` 分支实现 `packages/relay-gateway` 与 `packages/core`，并通过本地 Mock HTTP 验收测试。
-2. **设计负责人**：设计并编写 `apps/web` 桌面工作站主界面原型与假数据预览层，与用户确认视觉与交互手感。
+1. **架构与工程主负责人（Astra / Codex）**：主导仓库技术主线与共享契约，先落地 [docs/specs/001-phase1-relay-and-core-daemon.md](specs/001-phase1-relay-and-core-daemon.md)（Batch A `relay-gateway` + Batch B `core`），验收后自主拆解并继续推进后续后端批次（能力总线、插话队列、宿主凭据通道等）。
+2. **产品体验与界面负责人**：聚焦 `apps/web` 六大分区桌面工作台视觉与交互层开发，并在里程碑节点执行独立浏览器/真机交叉验收。
 
 ## 版本迭代节奏约定
 

@@ -1,6 +1,6 @@
 # 001 — Phase 1：多协议中转网关与 Headless Core Daemon（修订定稿版）
 
-> **角色指派**：工程负责人（请先阅读 [AGENTS.md](../../AGENTS.md) 与 [docs/roles/engineering.md](../roles/engineering.md)）。
+> **角色指派**：架构与工程主负责人（请先阅读 [AGENTS.md](../../AGENTS.md) 与 [docs/roles/engineering.md](../roles/engineering.md)）。
 > **分支基点（重要）**：必须基于 `main` 最新 `HEAD`（**不要**基于早期 `v0.1.0` 标签开分支，否则缺少后续契约提交），建议工作树：`F:\hlhaya_porta-worktrees\feat-phase1-relay-core`，构建产物与测试临时文件放 `F:\dev\build\hlhaya_porta` 与 `F:\dev\cache\hlhaya_porta`。
 
 ## 1. 目标与两批次交付划分
@@ -20,16 +20,16 @@
    - 压缩（`compactions`）：本单建表并提供持久化读写存储层支持，不要求本单自动触发摘要压缩。
    - 工具调用：本单验收到流式分片闭合校验、并行同名工具按 `toolCallId` 精确关联及历史消息 `tool_result` 回传夹具；真实工具执行、文件 Rewind 与审批执行留 `capability-bus` 专单。
 
-## 3. 范围与允许改动的文件
+## 3. 范围与文件权限
 
-- **允许新建与修改**：
+- **主责可新建与修改**：
+  - `packages/contracts/**`（作为架构与工程主负责人，若实现中发现需微调或补充字段可直接修订并保持编译通过，同步记入交接说明）
   - `packages/relay-gateway/**`
   - `packages/core/**`
-  - 根 `package.json`（补充 workspace 构建/检查脚本及 `typescript`、`vitest`、`zod`、Vercel AI SDK 等依赖，汇报中列明版本与许可证；不得仅靠 `-r --if-present` 漏跑目标包）
-  - `pnpm-lock.yaml`
-- **禁止修改源码**：
-  - `packages/contracts/src/**` 与 `packages/contracts/package.json`（允许并要求执行 `pnpm --filter @hlhaya-porta/contracts build` 编译出 gitignore 的 `dist/` 供运行时解析；若仍发现契约缺陷请在汇报提出）
-  - `apps/web/**`、`docs/design.md`、`docs/standards.md`、`docs/roles/**`、`AGENTS.md`
+  - `docs/handoff.md`、`docs/verification.md`、`docs/adr/**`、`docs/specs/**`
+  - 根 `package.json` 与 `pnpm-lock.yaml`（补充 workspace 构建/检查脚本及依赖，汇报中列明版本与许可证；不得仅靠 `-r --if-present` 漏跑目标包）
+- **本单不触碰**：
+  - `apps/web/**`（留给产品体验与界面负责人）
 
 ## 4. 技术规范与精确接口契约
 

@@ -17,24 +17,25 @@
    `powershell -ExecutionPolicy Bypass -File "D:\AAA PROJECT\real-vibecoding-harries\操作手册\repo-release-check.ps1" -Path "D:\AAA PROJECT\hlhaya_porta" -Level L2 -FailOnFail`
 4. 读取 [docs/handoff.md](docs/handoff.md) 确认当前迭代位置，受管源码变更到最终稳定态后按 AOCI 合同维护一次索引。
 
-## 角色分工
+## 角色分工（双主责对等协作）
 
 开工前你会被告知自己的角色，然后读对应的角色文档；**不要因为自己是哪个模型就推断角色；没被告知时先问用户。**
 
 | 角色 | 负责范围 | 角色文档 |
 | :--- | :--- | :--- |
-| **设计负责人** | 方向与重大决策、架构与共享契约、视觉审美与前端交互层、任务单编写、验收与把关 | [docs/roles/design.md](docs/roles/design.md) |
-| **工程负责人**（Astra / Codex） | 后端引擎、中转网关、异步媒体渠道、能力总线、桌面宿主壳、数据层接线、测试与构建脚本 | [docs/roles/engineering.md](docs/roles/engineering.md) |
+| **架构与工程主负责人**（默认由 Astra / Codex 担任） | 主导系统架构、技术路线与后端主线节奏；拥有 `packages/contracts/`、`packages/*`、`apps/desktop/`、`scripts/`、`docs/adr/`、`docs/specs/`、`docs/handoff.md`、`docs/verification.md` 主导权；负责协议/并发/安全实现、自动化测试、构建打包与 AOCI 维护 | [docs/roles/engineering.md](docs/roles/engineering.md) |
+| **产品体验与界面负责人** | 负责产品需求发散收敛、`apps/web/` 六大分区视觉审美、排版动效与高交互界面实现，以及在里程碑节点做独立上下文交叉审查与浏览器体验验收 | [docs/roles/design.md](docs/roles/design.md) |
 
 ## 文件归属与模块化硬边界
 
-| 目录 / 文件 | 归属角色 | 说明 |
+| 目录 / 文件 | 主责角色 | 说明 |
 | :--- | :--- | :--- |
-| `AGENTS.md`、`docs/roles/`、`docs/design.md`、`docs/adr/`、`docs/specs/`、`docs/handoff.md`、`CHANGELOG.md`、`VERSION` | 设计负责人 | 规范、架构、ADR、版本与任务单 |
-| `packages/contracts/` | 设计负责人 | 共享类型、事件与接口契约；工程侧需调整时在汇报中提出 |
-| `apps/web/` | 设计负责人 | 交互界面、视觉样式、组件与假数据预览层（工程侧按任务单接真实数据） |
-| `packages/relay-gateway/`、`packages/media-channels/`、`packages/capability-bus/`、`packages/core/` | 工程负责人 | 核心服务端包、适配器与测试 |
-| `apps/desktop/`、`scripts/`、根构建配置 | 工程负责人 | Electron 宿主、Windows DPAPI 凭据库、托盘与打包脚本 |
+| `packages/contracts/` | 架构与工程主负责人 | 共享类型、事件与接口契约；变更影响前端展示层时同步在 `docs/handoff.md` 说明 |
+| `packages/relay-gateway/`、`packages/media-channels/`、`packages/capability-bus/`、`packages/core/` | 架构与工程主负责人 | 核心服务端包、适配器与测试 |
+| `apps/desktop/`、`scripts/`、根构建配置 | 架构与工程主负责人 | Electron 宿主、Windows DPAPI 凭据通道、托盘与打包脚本 |
+| `docs/adr/`、`docs/specs/`、`docs/handoff.md`、`docs/verification.md`、`CHANGELOG.md`、`VERSION` | 架构与工程主负责人（产品侧协同） | 工程推进中直接维护，无需每单等另一会话代写任务书 |
+| `apps/web/` | 产品体验与界面负责人 | 六大分区视觉样式、布局、动效与高交互组件；工程侧仅在接线时改动数据钩子与 `api.ts`，不做视觉审美发挥 |
+| `AGENTS.md`、`docs/roles/`、`docs/design.md`、`docs/standards.md`、`docs/reuse-registry.md` | 双方共守（重大变更经用户确认） | 共同治理规范与总体产品蓝图 |
 
 - **单向依赖**：`packages/contracts` 零外部业务依赖；`packages/core` 不得反向依赖 `apps/web` 或 `apps/desktop`。
 - **分区物理隔离**：`apps/web/src/zones/<zone-id>/` 按 6 大功能分区（`chat` / `git-vault` / `image-studio` / `video-studio` / `relay-hub` / `extensions`）独立开发，禁止分区间直连 import，跨区联动走 `CrossZoneAction`。
