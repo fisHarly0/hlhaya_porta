@@ -55,13 +55,13 @@ files.test.mjs[TW7T]: F:使用临时仓与回环上游启动真实文件面板�
 run-test-electron.mjs[TR6T]: F:运行固定 Electron 验收入口并核查本次应用子进程退出 | R:code:apps/desktop/test/process-check.mjs | A:runTestElectron | S:-
 native-scenarios.mjs[TW8S]: F:通过正式桌面任务卡完成单树返工认可、媒体授权和重启后的原单核对 | R:code:apps/desktop/test/native.test.mjs,code:apps/desktop/test/theme-scenarios.mjs | A:exerciseCollaboration | S:同一窗口验证命令面板不改草稿，退出前保留活动实例供恢复核实
 native.test.mjs[TW8M]: F:用临时 Git 仓、真实检查程序和本机模拟上游驱动两次桌面启动，核对派单回执与进程退出 | R:code:apps/desktop/test/native-scenarios.mjs,code:packages/media-channels/test/mock.mjs | A:- | S:丢失视频回执后只查询原单，按实际 A/B/C 请求次数判定
-theme-scenarios.mjs[TU6T]: F:通过窗口按键与页面命中测试验收日夜实绘、命令导航、搜索焦点和协作草稿保留 | R:code:apps/web/src/theme/CommandPalette.tsx,code:apps/desktop/test/native-scenarios.mjs | A:exerciseTheme,navigateWithPalette,exercisePaletteOverDraft | S:颜色取自浏览器计算样式
+theme-scenarios.mjs[TU6S]: F:从真实桌面文件入口解码品牌矢量与材质图，核对日间 P07、夜间 P01 实际预览及背景色并经键盘切区 | R:code:apps/web/src/theme/IconPickerModal.tsx,code:apps/web/src/theme/CommandPalette.tsx | A:exerciseTheme,navigateWithPalette,exercisePaletteOverDraft | S:七个外部矢量和两张材质图须从本地品牌目录解码，收起选择器后回到工作台
 team-fixture.mjs[TQ6S]: F:为双树桌面验收建立工程与界面工作树、固定写入和复核上游以及登记检查 | R:code:apps/desktop/test/team.test.mjs | A:teamFixture | S:以实际收到的阶段和模型写入独立请求日志
 team-page-driver.mjs[TU6S]: F:驱动双树会话与任务表单，按指定期限等待任务卡或模型实收数据 | R:code:apps/desktop/test/page-driver.mjs | A:teamPage,eventually | S:各角色的模型选项取自各自绑定会话
 team-scenarios.mjs[TW8M]: F:在真实桌面验证双树归属、接线、改版、后台执行及重启后历史交付 | R:code:apps/desktop/test/team-page-driver.mjs,code:apps/desktop/test/team-fixture.mjs | A:exerciseTeam | S:切换会话先等对应卡片出现；核对双仓字节、各自提交和实际模型请求数
 team.test.mjs[TW7T]: F:在同一组 Git 工作树与数据目录中先后启动两次桌面宿主，验证双树执行和重启回查 | R:code:apps/desktop/test/team-scenarios.mjs,code:apps/desktop/test/team-fixture.mjs | A:- | S:对本次窗口与实际运行记录中的工作进程检查退出
-studio-page.mjs[TU6S]: F:在真实工作台选择协议、配置素材及文稿，操作提交和查询并等候可见的作业与资产 | R:code:apps/desktop/test/page-driver.mjs | A:studioPage | S:通过具名桥核对所选会话的实际作业身份
-studio-scenarios.mjs[TW8S]: F:跨桌面启动验收文稿选区出图、Comfy 图像、首帧视频、查回旧单与重生成差异 | R:code:apps/desktop/test/studio-page.mjs,code:apps/desktop/test/studios.test.mjs | A:exerciseStudios | S:原单号、素材 SHA、图谱指纹、实际 seed 和真实画面均纳入校验
+studio-page.mjs[TU6S]: F:驱动正式桌面工作台选择渠道和模型，在填写受控参数前展开当前媒体类型的高级区，等待可见字段并跟踪提交作业 | R:code:apps/desktop/test/page-driver.mjs,code:apps/web/src/zones/studios/StudioForm.tsx | A:studioPage | S:读取真实绑定会话的作业标识，隐藏字段不能冒充界面操作
+studio-scenarios.mjs[TW8S]: F:验收文稿出图、Comfy 图谱、首帧视频与旧单恢复，在实际窗口复核高级项折叠后仍保留种子与文稿 | R:code:apps/desktop/test/studio-page.mjs,code:apps/desktop/test/studios.test.mjs | A:exerciseStudios | S:收起时控件须不可见，展开读回原值并以资产血缘核对文稿指纹
 studios.test.mjs[TW8S]: F:用三次 Windows 桌面启动与回环协议夹具核验图像编辑、视频恢复、血缘及 CAS 原件 | R:code:apps/desktop/test/studio-scenarios.mjs,code:packages/media-channels/test/studio-fixture.mjs | A:- | S:按实际 POST 数判定无重提，检查重启前后相同远程 ID 并核实本次 PID 已退出
 insights-fixture.mjs[TQ7T]: F:从已提交的真实索引基线创建个人及客户 Git 工作树，配置隔离、模拟渠道和登记扩展以供桌面验收 | R:code:apps/desktop/test/insights.test.mjs,code:packages/capability-bus/test/extension-stdio-fixture.mjs | A:insightsFixture,officialIndexHashes | S:客户树只追加一处漂移，初始索引字节须与个人树相同
 insights-model.mjs[TN7S]: F:在回环模型端记录实际步骤并检查隔离提示、延迟工具 Schema 和授权后返回的工具结果 | R:code:apps/desktop/test/insights-server.mjs | A:startInsightsModel,probes | S:客户会话故意省略用量，正式遥测必须将其计入未知
@@ -85,8 +85,9 @@ phase3-diagnostics.test.mjs[TW8T]: F:启动正式桌面验证两个 Windows 保�
 release-cli.ps1[TI7T]: F:以安装目录的 porta.cmd 和工厂级 PATH 运行帮助和状态，验证当前私有配置握手及 CLI 退出结果 | R:code:packages/cli/src/main.ts,code:scripts/release-layout.mjs | A:- | S:比较已知握手令牌与敏感字段，输出证据只含操作、状态和 PID
 release-icons.ps1[TV6T]: F:以 Win32 资源只读映射比对 EXE、安装器和正式 ICO 的各尺寸图像摘要 | R:code:scripts/release-windows.ps1 | A:- | S:逐尺寸比对 16 至 256 像素七个图像，读取资源时不加载执行代码
 release-ports.ps1[TI8T]: F:在已安装的工作台交叉校验管理与推理令牌，读取本机模型目录，审计诊断格式与已知秘密 | R:code:apps/desktop/test/release-window.ps1,code:packages/core/src/inference-server.ts | A:- | S:仅向夹具回环地址发请求；令牌取自隔离 CLI 配置，最后通过正式配置还原流程清除
-release-registration.ps1[TV7T]: F:采集本产品默认安装目录、菜单、各默认资料目录和当前用户两种卸载注册视图的前后状态 | R:code:scripts/release-verify.ps1 | A:- | S:只比较指定目标的存在性及元数据，尤其记录注册项最后写入时间，避免读出用户的登记值
+release-registration.ps1[TV7T]: F:采样隔离用户下的应用资料、安装和开始菜单路径，并核对本产品两种卸载注册视图的存在和最后修改时间 | R:code:scripts/release-verify.ps1 | A:- | S:要求 F 盘测试身份及其下的本地和漫游资料目录，避免 Known Folders 解析到真实用户
 release-window.ps1[TW8S]: F:以独立 profile 启动已安装的工作台，经系统辅助功能实点导航，测首屏和托盘工作集并核实原生退出 | R:code:apps/desktop/test/release-ports.ps1,code:apps/desktop/test/release-cli.ps1 | A:- | S:测量限本次产品进程树，采五次工作集后可执行首轮端口验收，随后从已登记的系统托盘退出
+brand-assets.test.mjs[TU6T]: F:从桌面构建产物核对三款定稿 ICO 与四种状态 PNG 的 SHA，并逐层读取图标目录及托盘尺寸 | R:code:scripts/build-brand.py,code:apps/desktop/stage.mjs | A:- | S:ICO 须有十六至二百五十六像素七层，PNG 为三十二像素方形
 
 ===/<repository>/apps/web/===
 .gitignore[FV2T]: F:忽略 Web 本地依赖、静态产物及 Vite 缓存 | R:- | A:- | S:-
@@ -96,9 +97,9 @@ tsconfig.json[FV4T]: F:配置浏览器 JSX 与打包解析并直接检查契约�
 vite.config.ts[FV6T]: F:隔离各工作树输出和缓存，将根版本注入界面并分离 React 运行时资源，生成正式桌面页 | R:code:VERSION,code:apps/web/src/version.d.ts | A:- | S:保留相对资源基址与桌面内容策略，清理仅限当前工作树的构建目录
 
 ===/<repository>/apps/web/src/===
-App.tsx[AU8M]: F:装配六分区、工作区面板与连接状态，显示构建时的正式发行版本及当前宿主版本 | R:code:apps/web/src/version.d.ts,code:apps/web/src/ui/BrandMark.tsx | A:App | S:-
+App.tsx[AU8M]: F:装配六分区、共享文件面板、折叠导航与连接入口，按日夜推导六号标志的显示配色并同时交给标题栏和选色器 | R:code:apps/web/src/theme/IconPickerModal.tsx,code:apps/web/src/ui/BrandMark.tsx | A:App | S:日间自动映射至 P07、夜间至 P01，侧轨与品牌偏好分别保存
 main.tsx[EU5T]: F:挂载 React 严格模式根节点并引入全局主题样式 | R:code:apps/web/src/App.tsx | A:- | S:-
-version.d.ts[FC3T]: F:声明构建时注入的发行版本标识供前端类型检查 | R:code:apps/web/vite.config.ts | A:__PORTA_VERSION__ | S:-
+version.d.ts[CG4T]: F:声明构建注入的发行版本常量，并引入 Vite 客户端类型以识别基址与资源引用 | R:code:apps/web/vite.config.ts,code:apps/web/src/ui/BrandMark.tsx | A:__PORTA_VERSION__ | S:类型声明不在运行时读取磁盘
 
 ===/<repository>/apps/web/src/shared/===
 daemon-client.ts[IN8M]: F:统一守护进程会话、事件流与审批传输，把已选择的引擎、费用指纹和实时引导目标交给桌面或 HTTP | R:code:packages/contracts/src/desktop.ts,code:apps/web/src/shared/desktop-bridge.ts | A:portaClient,requestEnvelope | S:创建会话先收摘要再取详情，引导目标由首次提交确定
@@ -121,40 +122,45 @@ operation-receipts.ts[PR7T]: F:按业务命名空间和内容指纹保存未获�
 schedule-client.ts[IN7T]: F:通过浏览器鉴权接口或桌面窄桥按会话读取与创建巡检，向每种规则动作与提案处置发送固定请求 | R:code:packages/contracts/src/desktop.ts,code:apps/web/src/shared/operation-receipts.ts | A:scheduleClient | S:创建、试跑、暂停与恢复分别保留操作标识直到收到确认，禁用模拟连接
 
 ===/<repository>/apps/web/src/theme/===
-ThemeDrawer.tsx[AU5M]: F:管理终端日夜、预设与自定义主题、快捷命令和八种品牌图标的切换 | R:code:apps/web/src/theme/CommandPalette.tsx,code:apps/web/src/ui/BrandMark.tsx | A:ThemeDrawer,ThemeModeSwitch | S:未指定的图标采用窗口与工具栏共用的默认变体
+ThemeDrawer.tsx[AU5M]: F:调节日夜、预设及自定义终端外观，展示当前品牌形态并提供完整图标选择入口 | R:code:apps/web/src/theme/tokens.ts,code:apps/web/src/theme/IconPickerModal.tsx | A:ThemeDrawer,ThemeModeSwitch | S:色板和质感通过主题状态应用，品牌选择另行持久化
 design-tokens.css[FU4T]: F:定义工作台基础颜色、尺寸和减少动画的 CSS 变量 | R:- | A:- | S:-
-terminal.css[FU5M]: F:定义终端默认夜色色板、扫描线、侧轨、共用面板与响应式工作台外壳 | R:code:apps/web/src/App.tsx,code:apps/web/src/theme/tokens.ts | A:- | S:-
+terminal.css[FU5M]: F:布局终端顶栏、可折叠侧轨、线路状态入口和共享文件面板，依据主题变量绘制表面与扫描线 | R:code:apps/web/src/App.tsx,code:apps/web/src/theme/tokens.ts | A:- | S:侧轨收起和文件面板同时开启时采用独立网格列宽
 theme-drawer.css[FU3S]: F:排布主题抽屉、预设色板与表单控件 | R:code:apps/web/src/theme/ThemeDrawer.tsx | A:- | S:-
-tokens.ts[DU5M]: F:载入持久主题，将日夜色板和自定义质感写入根元素与浏览器原生配色 | R:code:apps/web/src/theme/terminal.css | A:applyThemeToDocument,loadThemeState | S:-
-CommandPalette.tsx[AU6M]: F:按检索词与按键选择工作台导航、文件面板和主题指令并执行 | R:code:apps/web/src/shared/zone-bus.ts,code:apps/web/src/shared/file-panel.ts | A:CommandPalette | S:仅已提供工作区面板时暴露面板动作
+tokens.ts[DU5M]: F:载入并校验外观偏好，以日间纸面作为新用户初值，把日夜和自定义主题令牌应用到根元素 | R:code:apps/web/src/theme/terminal.css | A:applyThemeToDocument,loadThemeState | S:保留已持久化的有效模式，写入浏览器原生配色
+CommandPalette.tsx[AU6M]: F:接受检索词与方向键，为切换分区、文件面板、主题及品牌图标选择器执行对应动作 | R:code:apps/web/src/shared/zone-bus.ts,code:apps/web/src/App.tsx | A:CommandPalette | S:先关闭面板再发出图标选择事件，文件动作以已提供面板为前提
 command-palette.css[FU3S]: F:排布命令遮罩、搜索栏和可滚动结果，区分当前键盘选项与空结果 | R:code:apps/web/src/theme/CommandPalette.tsx | A:- | S:-
+IconPickerModal.tsx[AU6M]: F:展示十六款图形、六号标志十二种配色、六个自定义色位及不同尺寸和托盘状态预览 | R:code:apps/web/src/ui/BrandMark.tsx,code:apps/web/src/theme/icon-picker.css | A:IconPickerModal | S:调节色位会切回六号图标并产生自定义配色，状态徽标在页面预览
+icon-picker.css[FU4M]: F:排布标志选择窗的图形目录、材质图裁切、色位控件、小尺寸与四色托盘预览 | R:code:apps/web/src/theme/IconPickerModal.tsx | A:- | S:窄屏重排预览与选项区域
 
 ===/<repository>/apps/web/src/ui/===
-Icon.tsx[CU3M]: F:以类型化名称选取内联 SVG 图标 | R:- | A:Icon | S:-
+Icon.tsx[CU3M]: F:从受限名称集合渲染内联 SVG 图标，为工作台项目选择入口提供文件夹图形 | R:code:apps/web/src/zones/chat/components/WorkspaceChoice.tsx | A:Icon | S:图标由调用方指定尺寸并继承界面配色
 Primitives.tsx[CU5S]: F:渲染通用交互控件、富文本与可导航文件位置 | R:code:apps/web/src/shared/file-locations.ts | A:Button,Tag,RichText | S:-
-index.ts[CU4T]: F:公开通用按钮、富文本、功能图标和品牌标志及其选择接口 | R:code:apps/web/src/ui/BrandMark.tsx,code:apps/web/src/ui/Primitives.tsx | A:- | S:-
+index.ts[CU4T]: F:公开通用控件、功能图标、品牌形态和六号配色的读取、保存及绘制接口 | R:code:apps/web/src/ui/BrandMark.tsx,code:apps/web/src/ui/Icon.tsx | A:BrandMark,PenroseHexArtwork,HEX_GATE_PALETTES | S:-
 primitives.css[FU3M]: F:以终端令牌渲染按钮、标签和富文本的底色、正文与交互状态 | R:code:apps/web/src/ui/Primitives.tsx | A:- | S:-
-BrandMark.tsx[CU5S]: F:绘制可切换的八种品牌矢量标志并保存用户选择 | R:code:apps/web/src/theme/ThemeDrawer.tsx | A:BrandMark,loadBrandMarkVariant,DEFAULT_BRAND_MARK | S:存储不可用或留存值无效时选择 04
+BrandMark.tsx[CU5M]: F:定义十六种图标形态、六号六边形绘制和十二种配色，以构建基址定位静态资源并保存形态及色位 | R:code:apps/web/src/theme/IconPickerModal.tsx,code:apps/web/vite.config.ts | A:BrandMark,PenroseHexArtwork,loadBrandMarkVariant,loadHexGatePalette | S:默认六号，选项资源相对正式入口解析以兼容桌面本地页面
 
 ===/<repository>/apps/web/src/zones/chat/===
-ChatZone.tsx[AU7M]: F:组织会话树、审批流与共享文件面板，在真实会话编辑器接入执行引擎选择和定向引导 | R:code:apps/web/src/zones/chat/components/EngineChoice.tsx,code:apps/web/src/zones/chat/hooks/useChatWorkspace.ts | A:ChatZone | S:引擎不可用或该次费用尚未确认时禁止发送
-chat.css[FU4L]: F:排布会话侧栏、时间线、队列、审批与输入控件 | R:code:apps/web/src/zones/chat/ChatZone.tsx | A:- | S:-
+ChatZone.tsx[AU7L]: F:编排会话列表与谱系、审批、文件引用和自适应输入区，在编辑器选择工作区、模型及执行引擎并提交或插话 | R:code:apps/web/src/zones/chat/hooks/useChatWorkspace.ts,code:apps/web/src/zones/chat/hooks/useAvailableModels.ts | A:ChatZone | S:输入法选字不会触发发送，忙时区分排队、定向引导与停止
+chat.css[FU4M]: F:组织会话列表与谱系、时间线、推理折叠、工具结果和窄屏侧栏，接入独立的输入区样式 | R:code:apps/web/src/zones/chat/ChatZone.tsx,code:apps/web/src/zones/chat/chat-composer.css | A:- | S:-
 index.ts[EU3T]: F:向外壳导出对话分区 | R:code:apps/web/src/zones/chat/ChatZone.tsx | A:ChatZone | S:-
+chat-composer.css[FU4M]: F:布局首轮输入、引用块、模型与引擎选择、编辑区按钮及待处理队列入口 | R:code:apps/web/src/zones/chat/ChatZone.tsx | A:- | S:空间不足时控制条换行
 
 ===/<repository>/apps/web/src/zones/chat/components/===
 ApprovalList.tsx[AU7S]: F:呈现原生和引擎文件补丁、登记命令与 MCP 提案，展示本次动作的实际参数并提交审批决定 | R:code:apps/web/src/shared/ProposalComparison.tsx,code:packages/core/src/engine-approvals.ts | A:ApprovalList | S:外部引擎审批显示这次文件或命令范围，命令参数数组保持可辨认
-MessageStream.tsx[AU6S]: F:展示逐段消息、工具结果、文件位置与分叉入口 | R:code:apps/web/src/shared/file-locations.ts | A:MessageStream | S:-
+MessageStream.tsx[AU6S]: F:按实际角色展示消息、可折叠思考、工具结果和文件位置，为已提交消息开放分叉动作 | R:code:apps/web/src/shared/file-locations.ts | A:MessageStream | S:标记中断消息并说明后续上下文排除
 QueueBar.tsx[AU5T]: F:展示未消费条目和挂起状态，按当前引擎区分下一步插话与定向实时引导，并提供恢复和移除 | R:code:packages/contracts/src/session.ts | A:QueueBar | S:-
-SessionGraphPane.tsx[AU5S]: F:从父子会话关系生成侧栏树与运行状态提示 | R:code:packages/contracts/src/session.ts | A:SessionGraphPane | S:-
-WorkspaceChoice.tsx[II6T]: F:在新会话前选取已有根或调用原生目录授权 | R:code:apps/web/src/shared/daemon-client.ts | A:WorkspaceChoice | S:选择返回后与宿主已授权根复核
-EngineChoice.tsx[AU7S]: F:按当前会话展示执行引擎、模型、可用性及费用，管理引擎选择、刷新与这次费用确认 | R:code:apps/web/src/shared/engine-status.ts | A:useEngineChoice,EngineChoice | S:仅显式选择官方引擎才启动本地探测；确认绑定会话和费用指纹
+SessionGraphPane.tsx[AU5M]: F:由会话父子关系绘制列表或谱系、选中状态及轮数，在会话较多时可按标题筛选列表 | R:code:packages/contracts/src/session.ts | A:SessionGraphPane | S:默认列表，运行中和空闲采用不同状态标记
+WorkspaceChoice.tsx[II6T]: F:在输入区选取已授权项目，以文件夹名展示路径，桌面可调用原生目录对话框追加工作区 | R:code:apps/web/src/shared/daemon-client.ts | A:WorkspaceChoice | S:选择结果重新核对授权根，浏览器路径输入与宿主模式分别处理
+EngineChoice.tsx[AU7S]: F:在输入区选择执行引擎，按可用性展示 Codex 版本、费用来源、刷新与逐次额度确认 | R:code:apps/web/src/shared/engine-status.ts | A:useEngineChoice,EngineChoice | S:费用确认绑定会话和费用指纹
 
 ===/<repository>/apps/web/src/zones/chat/hooks/===
 mockChatEngine.ts[TM4S]: F:驱动离线模拟回合并按消息 ID 合并流式内容 | R:code:apps/web/src/shared/mock-data.ts | A:runSimulatedTurn | S:-
 pending-submissions.ts[PR8S]: F:按会话持久化待决请求及选区、引擎费用身份和引导目标，在回执丢失时用原参数恢复 | R:code:packages/contracts/src/session.ts,code:apps/web/src/shared/daemon-client.ts | A:submissionStore | S:只在能确认服务器拒绝或收到匹配回执后清理待决项
-use-submission.ts[AW6T]: F:连接发送草案与受理回执，将队列或 Run 快照应用到当前会话 | R:code:apps/web/src/zones/chat/hooks/pending-submissions.ts | A:useSubmission,applyReceipt | S:旧序号回执不回滚新快照
-useChatWorkspace.ts[AW8L]: F:协调会话快照、审批、引擎选择、带费用确认的提交、队列与活动运行重订 | R:code:apps/web/src/zones/chat/components/EngineChoice.tsx,code:apps/web/src/zones/chat/hooks/watch-run.ts | A:useChatWorkspace | S:实时引导关联具体活动 Run；普通回合沿用已选模型和文件授权
+use-submission.ts[AW6T]: F:将发送草案定向到现有或刚建的会话，处理占座、队列回执与运行快照 | R:code:apps/web/src/zones/chat/hooks/pending-submissions.ts | A:useSubmission,applyReceipt | S:按会话和序号应用回执，较旧数据不能回滚当前运行状态
+useChatWorkspace.ts[AW8L]: F:协调会话与队列快照、引擎、审批和重订，把空白会话的首次创建与定向提交纳入同一次互斥操作 | R:code:apps/web/src/zones/chat/hooks/use-first-send.ts,code:apps/web/src/zones/chat/hooks/use-submission.ts | A:useChatWorkspace | S:首次创建失败保留可重试草稿，正常引导按活动运行派发
 watch-run.ts[IR7S]: F:重订事件并按快照序号恢复丢帧或断流的活动回合 | R:code:apps/web/src/shared/daemon-client.ts | A:watchRun | S:快照与订阅起点对齐后才合并后续帧
+use-first-send.ts[AW6T]: F:共用同步占位锁串起空会话的首次建立与发送，并向输入界面公开正在启动状态 | R:code:apps/web/src/zones/chat/hooks/useChatWorkspace.ts | A:useFirstSend | S:建会话期间抑制重复提交，失败或成功都释放锁，现有会话沿用正常提交
+useAvailableModels.ts[AU5T]: F:读取管理台路由组、启用渠道与模型目录，组装分组选择项并补入预置模型 | R:code:apps/web/src/shared/switchboard-client.ts | A:useAvailableModels,FALLBACK_CHAT_MODELS | S:移除重复选项，效果卸载后丢弃过期查询
 
 ===/<repository>/apps/web/src/zones/git-vault/===
 GitVaultZone.tsx[AU6M]: F:在存档分区协调提交图、分支选择、分页与提交详情 | R:code:apps/web/src/zones/git-vault/hooks/useGitVault.ts | A:GitVaultZone | S:真实会话按绑定工作区加载
@@ -176,11 +182,11 @@ vaultMutations.ts[ID5S]: F:将远端补丁转换为页面详情并计算本地�
 registry.ts[FC5T]: F:登记六个工作区分区的标题、图标与导航标识 | R:code:packages/contracts/src/zone.ts | A:ZONE_MANIFESTS,findZoneManifest | S:-
 
 ===/<repository>/apps/web/src/zones/relay-hub/===
-CredentialPanel.tsx[AI7T]: F:将新输入的渠道密钥交给桌面宿主保存并清理输入框 | R:code:apps/web/src/shared/daemon-client.ts | A:CredentialPanel | S:保存过的凭据不从宿主返回到页面
+CredentialPanel.tsx[AI7T]: F:按已登记的渠道引用填写新密钥，经桌面桥保存并展示写入结果 | R:code:apps/web/src/shared/daemon-client.ts | A:CredentialPanel | S:成功后清空输入，只写页面不取回已存密钥
 RelayHubZone.tsx[AU5M]: F:选择正式渠道总控台或离线预览的路由展示页 | R:code:apps/web/src/zones/relay-hub/switchboard/Switchboard.tsx | A:RelayHubZone | S:-
 index.ts[EU3T]: F:向外壳导出中转路由分区 | R:code:apps/web/src/zones/relay-hub/RelayHubZone.tsx | A:RelayHubZone | S:-
 relay-hub.css[FU3S]: F:排布中转策略选择、渠道列表与状态详情 | R:code:apps/web/src/zones/relay-hub/RelayHubZone.tsx | A:- | S:-
-LiveRelay.tsx[AU7M]: F:用真实逐笔和分组记录呈现路由、引擎、渠道、配额与计量，提供筛选、余额和路由动作 | R:code:apps/web/src/shared/insights-client.ts,code:packages/contracts/src/insights.ts | A:LiveRelay | S:引擎字段按实际尝试协议区分；未知用量与不可比缓存比率单列
+LiveRelay.tsx[AU7M]: F:按渠道、引擎和时间筛选真实路由及用量，在摘要外按需展开每次请求尝试和费用状态 | R:code:apps/web/src/shared/insights-client.ts,code:packages/contracts/src/insights.ts | A:LiveRelay | S:未知用量及不可比较的缓存命中率保留各自标记
 
 ===/<repository>/apps/web/src/zones/studios/===
 PlaceholderZones.tsx[EU3T]: F:为三个工作室分区提供兼容导出 | R:code:apps/web/src/zones/studios/VideoStudioZone.tsx | A:- | S:-
@@ -190,22 +196,22 @@ ImageStudioZone.tsx[AU4M]: F:提供图像工作室的渠道选择、资产预览
 VideoStudioZone.tsx[AU5M]: F:展示模拟视频作业状态与工作室操作 | R:code:apps/web/src/zones/studios/fixtures.ts | A:VideoStudioZone | S:-
 fixtures.ts[TD4M]: F:提供媒体渠道、作业、能力与记忆的工作室预览样本 | R:- | A:INITIAL_VIDEO_JOBS | S:-
 AssetPreview.tsx[AU6S]: F:从已校验的资产加载图像或视频，并在浏览器不支持 AVI 时逐帧绘制实际像素 | R:code:apps/web/src/zones/studios/avi-preview.ts,code:apps/web/src/shared/studio-client.ts | A:AssetPreview | S:挂载失效时中止读取并释放对象 URL
-LiveStudio.tsx[AW8L]: F:在所选工作区协调媒体目录、素材导入、发送预览、作业轮询和血缘重生成 | R:code:apps/web/src/zones/studios/StudioForm.tsx,code:apps/web/src/zones/studios/StudioRecords.tsx | A:LiveStudio | S:回执按请求序号合并，跨区传入首帧需要在当前资产目录复核
-StudioForm.tsx[AU7M]: F:据登记渠道、文稿选区、模板参数与素材生成可预览的媒体请求，并还原历史配方 | R:code:packages/contracts/src/studio.ts | A:StudioForm,initialDraft,originalDraft,buildRequest | S:引用资产缺失即阻断提交，不退化为无参考任务
+LiveStudio.tsx[AW8L]: F:在图像与视频工作区协调授权目录、渠道、素材、配方预览和作业轮询，空白页可通过原生目录选择创建绑定会话 | R:code:apps/web/src/zones/studios/StudioForm.tsx,code:apps/web/src/shared/daemon-client.ts | A:LiveStudio | S:取消选目录不会新建会话，跨区首帧引用必须在当前资产目录重新匹配
+StudioForm.tsx[AU7M]: F:依据登记渠道、参考素材和文稿选区构建媒体请求，按草稿来源记住高级参数的展开选择并回填历史配方 | R:code:packages/contracts/src/studio.ts | A:StudioForm,initialDraft,originalDraft,buildRequest | S:带值字段仍可收起且保留内容，引用素材缺失阻止发送
 StudioRecords.tsx[AU7M]: F:呈现发送内容与配方漂移、资产来源、远单进度和查单取消核销操作 | R:code:packages/contracts/src/studio.ts,code:apps/web/src/zones/studios/AssetPreview.tsx | A:SendPreview,AssetInfo,JobInfo | S:未确认提交的原单保留人工查回动作
 avi-preview.ts[KU6S]: F:按 RIFF 块边界定位未压缩视频流和帧，将原始 BGR 像素转换成画布可用数据 | R:code:apps/web/src/zones/studios/AssetPreview.tsx | A:readAvi | S:限制嵌套层数、块数和帧数，拒绝截断或越界的影像
-live-studio.css[FU3S]: F:布局媒体配方、确认区、资产详情及按实际作业计数绘制的进度条 | R:code:apps/web/src/zones/studios/LiveStudio.tsx,code:apps/web/src/zones/studios/StudioRecords.tsx | A:- | S:-
+live-studio.css[FU3S]: F:布局媒体创作空态、配方、作业及资产详情，仅对已展开高级参数容器应用网格与边框 | R:code:apps/web/src/zones/studios/StudioForm.tsx,code:apps/web/src/zones/studios/LiveStudio.tsx | A:- | S:沿用 hidden 语义同步移除已折叠控件
 
 ===/<repository>/apps/web/test/===
 live-client.test.mjs[TN6T]: F:用真实回环 HTTP 验证浏览器创建会话详情、审批重放和 SSE 订阅起点 | R:code:apps/web/src/shared/daemon-client.ts | A:- | S:测试向 Vite 传入独立 HTTP 服务，避免并行实例争用默认热更新端口
 retry.test.mjs[TR7S]: F:制造回执丢失和事件中断，核验客户端复用请求与快照恢复 | R:code:apps/web/src/zones/chat/hooks/watch-run.ts | A:- | S:验证最终消息无重复文本
 files.test.mjs[TN7S]: F:验证文件客户端、树模型、引用及路径解析行为 | R:code:apps/web/src/shared/workspace-client.ts | A:- | S:-
 collaboration.test.mjs[TN7M]: F:通过浏览器真实 HTTP 客户端验证单树撤权、双树建卡、跨会话筛选与仲裁阻断 | R:code:apps/web/src/shared/collaboration-client.ts,code:packages/core/src/team-routes.ts | A:- | S:检索覆盖含查询分隔符的标题，冲突重派与未授权阶段保持上游零请求
-theme-palette.test.mjs[TU5M]: F:在最小 DOM 挂载 React 入口，验证昼夜令牌、键盘搜索跳区与命令面板状态 | R:code:apps/web/src/theme/CommandPalette.tsx,code:apps/web/src/theme/tokens.ts | A:- | S:测试的 Vite 热更新使用独立 HTTP 服务
+theme-palette.test.mjs[TU5M]: F:在最小 DOM 中验证首启纸面日间、手动切换昼夜、键盘命令筛选与实际跳区 | R:code:apps/web/src/theme/CommandPalette.tsx,code:apps/web/src/theme/tokens.ts | A:- | S:测试用独立 HTTP 服务隔离热更新
 studio.test.mjs[TU7S]: F:验收真实 AVI 的逐帧像素与边界、跨区首帧绑定以及媒体工作台客户请求的正确性 | R:code:apps/web/src/zones/studios/avi-preview.ts,code:apps/web/src/zones/studios/StudioForm.tsx | A:- | S:素材查询尚未完成或工作区不匹配时禁止无参考提交
 insights.test.mjs[TS7T]: F:用真实 Core、两仓和浏览器客户端验证客户查询隔离及记忆回执丢失后的幂等创建 | R:code:apps/web/src/shared/insights-client.ts,code:apps/web/src/zones/extensions/memory-create.ts | A:- | S:同内容重试只生成一条记忆，整个本地查询过程无上游请求
 session-archive.test.mjs[TS7S]: F:验证外部日志归一、损坏工具参数处理、会话归档往返及复盘输出脱敏 | R:code:apps/web/src/session-archive/importers.ts,code:apps/web/src/session-archive/exporter.ts | A:- | S:对 Markdown 和 JSON 同时验证对象内认证头、序列化参数和截断文本中的凭据
-ux-polish.test.mjs[TU6M]: F:在浏览器组件测试中核验八种品牌标志持久切换、快捷键跨区和模板草稿重置 | R:code:apps/web/src/ui/BrandMark.tsx,code:apps/web/src/zones/chat/collaboration/TaskEditor.tsx | A:- | S:模板切换后从提交对象核对实际写目录与验收契约
+ux-polish.test.mjs[TU6M]: F:挂载工作台验证品牌色形与侧栏持久化、模板重置，在回环上游逐次核对空会话按钮和回车同时提交的次数 | R:code:apps/web/src/zones/chat/hooks/use-first-send.ts,code:apps/web/src/theme/IconPickerModal.tsx | A:- | S:建会话失败保留原文且零次调用，重试只建一个会话、一次运行和一次上游请求
 engine-client.test.mjs[TN7T]: F:模拟回环回执丢失，重开浏览器提交存储后核对引擎费用、引导目标和请求键的完整重放 | R:code:apps/web/src/zones/chat/hooks/pending-submissions.ts | A:- | S:首次与恢复两次 HTTP 正文须一致
 schedule-client.test.mjs[TR7T]: F:通过真实 Core 在巡检创建、试跑和停启已受理后丢弃响应，验证重试标识、规则、提案和最终持久状态 | R:code:apps/web/src/shared/schedule-client.ts,code:packages/core/src/schedules.ts | A:- | S:迟到的恢复回执维持用户后续暂停；每次重试使用原 ID，全程未派发推理
 
@@ -216,10 +222,10 @@ schedule-client.test.mjs[TR7T]: F:通过真实 Core 在巡检创建、试跑和�
 
 ===/<repository>/docs/===
 design.md[SG8S]: F:规定产品架构和按步授权的原生协作阶段路线 | R:code:docs/adr/0001-architecture-and-stack.md | A:- | S:未知派单或提交保持预算占用直到核销
-handoff.md[SW7S]: F:交接各阶段使用入口与约束，说明 Windows 离线包、数据库升版、诊断导出、工作树复验和归集位置 | R:code:docs/specs/012-windows-release.md,code:docs/verification.md | A:- | S:应用目录与 profile 独立，旧数据库只支持已知版本；退役工作树不可跟随联接删除共享目标
+handoff.md[SW7S]: F:交接 Windows 离线工作台和六号品牌版入口，说明日夜品牌、工作区首发防重、高级项折叠以及安装核查的隔离范围 | R:code:docs/specs/phase4-00-brand-baseline.md,code:docs/verification.md | A:- | S:安装验收仅用隔离身份的目录及本产品卸载登记元数据
 reuse-registry.md[SG6T]: F:登记项目采用的实现、许可和版本，包括 Magpie 供应商数据、四类冷却、缓存亲和与配置还原 | R:code:THIRD_PARTY_NOTICES.md,code:docs/specs/009-phase3-magpie-switchboard.md | A:- | S:仅接入允许的官方密钥和本机公开 HTTP 路由
 standards.md[SQ6T]: F:约束依赖方向、分区边界、文件尺寸、输入校验与测试证据 | R:code:AGENTS.md | A:- | S:单文件硬上限五百行
-verification.md[SQ7M]: F:汇集各阶段验收，登记 1.0.0 全仓门禁、实装指纹与三轮性能、双端口鉴权、原生诊断及引擎回环证据 | R:code:docs/specs/012-windows-release.md,code:scripts/release-verify.ps1 | A:- | S:三轮均用新用户库并保留系统缓存；首屏包含一次导航，托盘工作集取五次进程树采样中位数
+verification.md[SQ7M]: F:记录品牌版独立发行的安装器及可执行指纹、全仓门禁、首发幂等、实窗配色与媒体折叠回归，并保留 012 历史性能数据 | R:code:docs/specs/phase4-00-brand-baseline.md,code:docs/specs/012-windows-release.md | A:- | S:新旧发行分别给出位置与指纹，端到端与本次进程退出证据分别登记
 
 ===/<repository>/docs/roles/===
 design.md[SU5T]: F:分配六分区交互设计、真实界面验证与里程碑交叉审查职责 | R:code:AGENTS.md | A:- | S:-
@@ -239,7 +245,8 @@ phase3-00-ux-integration.md[SW7T]: F:规定工作台合流、桌面与托盘图�
 009-phase3-magpie-switchboard.md[SW8T]: F:冻结供应商预设、模型亲和路由、独立四协议推理口和四客户端可逆配置开关的实现与验收 | R:code:packages/core/src/switchboard.ts,code:apps/desktop/test/phase3-cli-switch.test.mjs | A:- | S:计数估值标记来源；工具只作协议转换，独立测试 HOME 下核对配置前后像与实际上游计数
 010-phase3-codex-engine.md[SW8T]: F:规定官方 stdio 引擎接入、费用绑定、回合单次授权、实时引导与双层 Windows 验收 | R:code:packages/core/src/engine-session.ts,code:scripts/verify-codex-loopback.mjs | A:- | S:正式窗口使用本机协议夹具，固定版本的官方二进制另以隔离用户目录核验
 011-phase3-cli-and-cron.md[SW8T]: F:规定本机命令行入口、私有握手发现、只读巡检、待办提案与桌面及重启验收 | R:code:packages/cli/src/main.ts,code:packages/core/src/schedules.ts | A:- | S:仅显式 ask 派发推理；定时器只能触发受限的只读操作
-012-windows-release.md[SW8T]: F:给出离线包构建和卸载方法、许可及签名边界，列出正式安装器摘要、三轮实机性能和端口验收结果 | R:code:scripts/release-windows.ps1,code:scripts/release-verify.ps1 | A:- | S:本地交付未签名；冷启动为全新资料库，系统文件缓存保留，工作集可能重复计共享页
+012-windows-release.md[SW8T]: F:给出离线安装与验收方法、签名边界和性能结果，指定品牌版独立目录及三款七层 Windows 图标、四个托盘状态 | R:code:scripts/release-windows.ps1,code:scripts/release-verify.ps1 | A:- | S:旧版及品牌版按各自发行指纹核对，首屏与工作集测量保留系统文件缓存
+phase4-00-brand-baseline.md[SG6T]: F:规定暖白默认主题、六号品牌、图标打包及六区收敛的验收，串联首发幂等、实窗、发行和项目索引门禁 | R:code:scripts/build-brand.py,code:apps/desktop/test/brand-assets.test.mjs | A:- | S:旧发行件保留原址，新增发行使用独立目录并按项目绑定索引验收
 
 ===/<repository>/packages/capability-bus/===
 package.json[FV5T]: F:公开 1.0.0 能力总线的 ESM 入口与声明，登记契约、校验和流式 MCP 依赖及构建测试命令 | R:code:packages/capability-bus/src/index.ts | A:build,typecheck,test | S:-
@@ -430,12 +437,12 @@ health-probe.test.mjs[TN7T]: F:使用真实回环 HTTP 记录巡检方法与请�
 ===/<repository>/scripts/===
 build-package.mjs[OV7T]: F:编译各工作树的包并为裸 Node 分发物复制运行依赖，按依赖版本和锁文件摘要复用复制收据 | R:code:package.json | A:- | S:目标须有包入口且收据匹配才跳过复制，Windows 接受 robocopy 成功状态区间
 prepare-electron.ps1[OV7T]: F:校验固定 Electron 压缩包并准备 Windows 可执行文件 | R:code:apps/desktop/launch.mjs | A:- | S:缓存摘要不符即停止
-build-brand.py[OV5T]: F:从桌面母图生成多尺寸 ICO，从第四套矢量图形生成四种 Windows 托盘状态图 | R:code:apps/desktop/src/tray.ts | A:- | S:-
+build-brand.py[OV5T]: F:从三个定稿 SVG 光栅化生成 P01、P07、P12 的七层 Windows ICO，取 P01 叠加四种托盘状态并缩到三十二像素 | R:code:apps/desktop/src/tray.ts,code:apps/desktop/test/brand-assets.test.mjs | A:- | S:主图标与备选图标共用七个尺寸层级
 test-isolated.mjs[OQ7T]: F:从根测试入口启动只继承必要变量的工作区子进程，分配隔离用户、配置、缓存与临时目录后清理 | R:code:package.json | A:- | S:Windows 测试目录固定在 F 盘，仅删除经真实路径和命名模式复核的本次目录
 verify-codex-loopback-frames.mjs[TQ6T]: F:构造文本或受控命令工具的真实 Responses SSE 序列，为固定版本引擎回环验收返回确定性响应 | R:code:scripts/verify-codex-loopback.mjs | A:frames | S:工具调用的增量、完成事件与最终响应使用同一调用身份
 verify-codex-loopback.mjs[TN8L]: F:用真实官方程序及隔离回环模型验证握手、文本流、登记命令批准和拒绝，核对实际进程、结果与请求数 | R:code:packages/core/src/engine-approvals.ts,code:scripts/verify-codex-loopback-frames.mjs | A:- | S:回环模型不得收到认证；按实际版本输出、工作区零写和本次进程树验证一次性批准
 release-layout.mjs[OV8S]: F:物理装配正式工作台、已构建包、限定运行依赖和 CLI，生成许可、逐文件摘要及编译时的卸载清单 | R:code:scripts/release-windows.ps1,code:apps/desktop/packaging/windows.nsi | A:- | S:要求正式 Web 和 CLI 入口，拒绝包内链接和冲突的依赖版本
-release-verify.ps1[TV8S]: F:验收离线目录与新安装的实际组成、签名状态、安装卸载保护，在独立 F 盘身份下运行多轮窗口及端口检查 | R:code:apps/desktop/test/release-registration.ps1,code:apps/desktop/test/release-window.ps1 | A:- | S:仅首轮检查双端口；卸载后复核额外用户文件、三份独立数据库及原有产品登记
+release-verify.ps1[TV8S]: F:核对 Windows 离线载荷及安装卸载，记录隔离用户的目录和产品卸载登记前后状态，运行冷启动与端口验收 | R:code:apps/desktop/test/release-registration.ps1,code:apps/desktop/test/release-window.ps1 | A:- | S:分别记录隔离目录和卸载登记的比较结果，卸载后复核独立数据库与额外文件
 release-windows.ps1[OV8S]: F:核对固定 Electron、NSIS、rcedit、MinGit 与源码的摘要，从已构建包生成独立目录及安装器 | R:code:scripts/release-layout.mjs,code:apps/desktop/packaging/windows.nsi | A:- | S:显式 Fetch 才下载，文件通过核验后入缓存；已有发行目录禁止覆盖
 
 ===/<repository>/apps/web/src/workspace-dock/===
@@ -498,11 +505,11 @@ studio.test.mjs[TN8M]: F:用回环端口和真实 PNG、AVI 验证三类工作�
 
 ===/<repository>/apps/web/src/zones/extensions/===
 CapabilityCenter.tsx[AU7S]: F:展示受控服务、懒加载工具与工作区技能，处理目录检索、安全模式和开关 | R:code:apps/web/src/shared/insights-client.ts | A:CapabilityCenter | S:更新开关丢弃旧检索；安全模式禁用外部工具检索和技能操作
-LiveExtensions.tsx[AW7S]: F:为绑定工作区的会话组织能力、记忆、巡检和文件入口，在健康页并列显示实际索引状态和诊断导出 | R:code:apps/web/src/zones/extensions/DiagnosticsPanel.tsx,code:apps/web/src/shared/WorkspaceAociStatus.tsx | A:LiveExtensions | S:切换会话后重新挂载工作区面板
-MemoryCenter.tsx[AU8M]: F:检索当前可见记忆与会话，管理分层条目和修订，并确认文件导入导出 | R:code:apps/web/src/shared/insights-client.ts,code:apps/web/src/zones/extensions/memory-create.ts | A:MemoryCenter | S:客户隔离隐藏个人层；文件写出确认前像，创建重试复用原操作键
-extensions.css[FU4S]: F:排布扩展和记忆分区、索引健康状态及实时路由台账的区块与长文本 | R:code:apps/web/src/zones/extensions/LiveExtensions.tsx,code:apps/web/src/zones/relay-hub/LiveRelay.tsx | A:- | S:-
+LiveExtensions.tsx[AW7S]: F:按已授权会话切换扩展、记忆、巡检、索引健康与诊断，桌面空态允许原生选目录并创建绑定会话 | R:code:apps/web/src/zones/extensions/DiagnosticsPanel.tsx,code:apps/web/src/shared/daemon-client.ts | A:LiveExtensions | S:取消目录选择后留在当前页，工作区面板按会话重新挂载
+MemoryCenter.tsx[AU8L]: F:在会话范围内检索记忆、创建修订并检查来源，单独展开文件导入与导出表单 | R:code:apps/web/src/shared/insights-client.ts,code:apps/web/src/zones/extensions/memory-create.ts | A:MemoryCenter | S:客户隔离限制个人层，文件写出确认前像，创建失败重试沿用原操作键
+extensions.css[FU4M]: F:布局能力与记忆工作区、主从设置面板、人工巡检提案及索引健康状态，对长文本和窄窗口分别处理 | R:code:apps/web/src/zones/extensions/LiveExtensions.tsx,code:apps/web/src/zones/extensions/ScheduleCenter.tsx | A:- | S:-
 memory-create.ts[PR7T]: F:沿用记忆新增的会话存储命名空间，按工作区、分类与正文指纹复用未收到回执的请求 ID | R:code:apps/web/src/shared/operation-receipts.ts,code:apps/web/src/zones/extensions/MemoryCenter.tsx | A:prepareCreate,finishCreate | S:临时存储仅含摘要与请求标识
-ScheduleCenter.tsx[AU7M]: F:展示当前会话的真实巡检规则、上次结果和人工提案，可建立、暂停、恢复、试跑和处理待办 | R:code:apps/web/src/shared/schedule-client.ts | A:ScheduleCenter | S:十秒轮询，操作进行时防止重复点击和旧快照覆盖；人工提案仅确认收到或忽略
+ScheduleCenter.tsx[AU7M]: F:并列显示会话巡检创建表单和人工提案，提供规则试跑、暂停恢复、最近结果及连续失败计数 | R:code:apps/web/src/shared/schedule-client.ts | A:ScheduleCenter | S:间隔须为十五到五十二万五千六百之间的整数分钟，提案仅能确认或忽略
 DiagnosticsPanel.tsx[AU6T]: F:在健康页选择最近 1 至 100 条诊断记录，调用桌面窄桥并显示保存、取消或失败结果 | R:code:packages/contracts/src/desktop.ts,code:apps/web/src/zones/extensions/LiveExtensions.tsx | A:DiagnosticsPanel | S:仅桌面模式提供保存；渲染页不接收文档或绝对路径
 
 ===/<repository>/apps/web/src/session-archive/===
@@ -514,12 +521,12 @@ redact.ts[DS8S]: F:清理日志文本和对象中的认证头、Cookie 与常见
 session-archive.css[FU3T]: F:排布会话归档弹窗、导入导出标签、文本预览、错误反馈及操作栏 | R:code:apps/web/src/session-archive/SessionArchiveModal.tsx | A:- | S:-
 
 ===/<repository>/apps/web/src/zones/relay-hub/switchboard/===
-ChannelInventory.tsx[AU7M]: F:按供应商和地区套餐预览渠道、确认带密钥导入、同步模型元数据与发现登记渠道的模型 | R:code:apps/web/src/shared/switchboard-client.ts,code:apps/web/src/zones/relay-hub/switchboard/GatewayTools.tsx | A:ChannelInventory | S:同供应商换分区保留新输入，提交后清理输入，放弃预览通知宿主销毁暂存密钥
-CliSwitches.tsx[AU7M]: F:针对四种 CLI 选择模型和档位，展示受管配置前后像和字段摘要，确认应用或还原与载入快照 | R:code:apps/web/src/shared/switchboard-client.ts,code:packages/contracts/src/switchboard.ts | A:CliSwitches | S:实际写入提交预览 ID，页面只展示脱敏键值差异
-GatewayTools.tsx[AU6T]: F:展示回环推理地址与命令模板，按确认轮换令牌，并探测本机网关的模型及配额窗口 | R:code:packages/contracts/src/switchboard-desktop.ts,code:apps/web/src/shared/switchboard-client.ts | A:GatewayTools | S:复制内容使用环境变量占位，不包含有效令牌
-GroupEditor.tsx[AU7M]: F:按真实渠道模型及档位编辑有序组成员和选路策略，展示额度、冷却及解除动作 | R:code:apps/web/src/shared/switchboard-client.ts,code:packages/contracts/src/switchboard.ts | A:GroupEditor | S:组对外支持的档位取各成员在实际渠道上的交集
+ChannelInventory.tsx[AU7L]: F:从供应商与地区套餐进入渠道配置，管理导入预览、模型发现、手填模型和模型元数据同步 | R:code:apps/web/src/shared/switchboard-client.ts,code:apps/web/src/zones/relay-hub/switchboard/GatewayTools.tsx | A:ChannelInventory | S:放弃预览释放暂存密钥，成功写入后清空输入
+CliSwitches.tsx[AU7M]: F:按客户端卡片选择模型与档位，从脱敏变更预览对话框应用或还原配置，并管理命名快照 | R:code:apps/web/src/shared/switchboard-client.ts,code:packages/contracts/src/switchboard.ts | A:CliSwitches | S:实际写入必须提交宿主已生成的预览标识
+GatewayTools.tsx[AU6S]: F:在折叠区提供本机推理地址与环境变量调用模板，支持确认轮换令牌和探测本机模型及额度 | R:code:packages/contracts/src/switchboard-desktop.ts,code:apps/web/src/shared/switchboard-client.ts | A:GatewayTools | S:命令模板只含环境变量占位符
+GroupEditor.tsx[AU7M]: F:编辑有序渠道组的成员、模型与思考档位，展示选路策略、额度、冷却及手动解除操作 | R:code:apps/web/src/shared/switchboard-client.ts,code:packages/contracts/src/switchboard.ts | A:GroupEditor | S:按真实渠道模型列出档位并求组成员交集
 Switchboard.tsx[AW7S]: F:在路由分区编排渠道凭据、组与遥测、CLI 总控台三个视图和操作状态刷新 | R:code:apps/web/src/shared/switchboard-client.ts,code:apps/web/src/zones/relay-hub/LiveRelay.tsx | A:Switchboard | S:异步更新忽略失效视图；渠道已登记但凭据写入失败时允许刷新后补填
-switchboard.css[FU3T]: F:布局路由管理子导航、渠道组成员、配置差异表和确认预览区 | R:code:apps/web/src/zones/relay-hub/switchboard/Switchboard.tsx | A:- | S:-
+switchboard.css[FU4L]: F:布局路由子导航、供应商清单、组编辑器与四客户端卡片，绘制确认写入对话框和前后配置摘要 | R:code:apps/web/src/zones/relay-hub/switchboard/Switchboard.tsx,code:apps/web/src/zones/relay-hub/switchboard/CliSwitches.tsx | A:- | S:窄屏下字段与操作区域重新排列
 
 ===/<repository>/packages/capability-bus/src/cli-switch/===
 clients.ts[IC8S]: F:把四种 CLI 的合法模型与档位映射至登记配置文件，组织各自网关接管和原生还原字段 | R:code:packages/capability-bus/src/cli-switch/jsonc.ts,code:packages/capability-bus/src/cli-switch/toml-env.ts | A:paths,validateChange,renderFile,keepCodexProvider | S:Codex 不取 max 档位，原生还原保留无密钥的 Porta 提供方表以解析历史会话
