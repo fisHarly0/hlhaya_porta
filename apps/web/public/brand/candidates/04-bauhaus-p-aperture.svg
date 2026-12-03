@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <style>
+    :root {
+      --ic-bg: #030b07;
+      --ic-mid: #08291b;
+      --ic-dark: #051a11;
+      --ic-fg: #00ff9c;
+      --ic-hi: #dcfff0;
+    }
+  </style>
+  <defs>
+    <linearGradient id="bezel-04" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0a2619"/>
+      <stop offset="55%" stop-color="#030b07"/>
+      <stop offset="100%" stop-color="#010503"/>
+    </linearGradient>
+  </defs>
+  <rect x="12" y="12" width="232" height="232" rx="52" fill="url(#bezel-04)" stroke="#00ff9c" stroke-opacity="0.78" stroke-width="3.5"/>
+  <rect x="22" y="22" width="212" height="212" rx="43" fill="none" stroke="#00ff9c" stroke-opacity="0.2" stroke-width="1.2"/>
+  <path fill-rule="evenodd" d="M64 46 H144 C178 46 202 70 202 104 C202 138 178 162 144 162 H108 V210 H64 Z M108 82 V128 H140 C154 128 164 118 164 105 C164 92 154 82 140 82 Z" fill="var(--ic-fg)"/>
+      <path d="M108 128 L144 128 L124 210 L108 210 Z" fill="var(--ic-mid)" opacity="0.85"/>
+      <rect x="112" y="86" width="12" height="124" rx="2" fill="var(--ic-hi)"/>
+      <circle cx="144" cy="105" r="7" fill="var(--ic-hi)"/>
+</svg>

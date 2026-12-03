@@ -23,7 +23,8 @@ export function TaskEditor({ catalog, sessionId, existing, busy, onSubmit, cance
       .map((v) => v.trim())
       .filter(Boolean);
   const set = (parts: Partial<NativeTaskSpec>) => setSpec((s) => ({ ...s, ...parts }));
-  const date = new Date(spec.expiresAt);
+  const parsedTime = Date.parse(spec.expiresAt);
+  const date = Number.isFinite(parsedTime) ? new Date(parsedTime) : new Date(Date.now() + 3600_000);
   const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   return (
     <form
@@ -44,6 +45,8 @@ export function TaskEditor({ catalog, sessionId, existing, busy, onSubmit, cance
               onChange={(e) => {
                 const v = initialSpec(catalog, sessionId, e.target.value);
                 setSpec({ ...v, instruction: spec.instruction });
+                setDirs(v.writableDirs.join('\n'));
+                setPaths(v.contractPaths.join('\n'));
               }}
             >
               <option value="code">代码修改与独立复核</option>
@@ -115,7 +118,8 @@ export function TaskEditor({ catalog, sessionId, existing, busy, onSubmit, cance
               required
               value={local}
               onChange={(e) => {
-                if (e.target.value) set({ expiresAt: new Date(e.target.value).toISOString() });
+                const ts = Date.parse(e.target.value);
+                if (Number.isFinite(ts)) set({ expiresAt: new Date(ts).toISOString() });
               }}
             />
           </label>
@@ -133,6 +137,7 @@ export function TaskEditor({ catalog, sessionId, existing, busy, onSubmit, cance
         <div className="native-inline">
           <Button
             type="submit"
+            variant="primary"
             disabled={busy || !spec.instruction.trim() || spec.steps.some((s) => !s.targets.length)}
           >
             {existing ? '发布新版策略' : '保存待批准任务'}

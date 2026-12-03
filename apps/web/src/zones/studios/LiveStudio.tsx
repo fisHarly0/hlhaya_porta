@@ -9,12 +9,20 @@ import type {
 import { portaClient, type DaemonConnectionConfig } from '../../shared/daemon-client';
 import { studioClient, type StudioClient } from '../../shared/studio-client';
 import { dispatchZoneAction } from '../../shared/zone-bus';
-import { Button } from '../../ui';
+import { Button, SectionHeader, Tag, type TagTone } from '../../ui';
 import { AssetInfo, JobInfo, SendPreview, stateNames, type ApprovalPlan } from './StudioRecords';
 import { buildRequest, initialDraft, originalDraft, StudioForm, type RecipeDraft } from './StudioForm';
 import './studios.css';
 import './live-studio.css';
 type Kind = 'image' | 'video';
+const jobTone = (s: StudioJob['status']): TagTone =>
+  s === 'completed'
+    ? 'ok'
+    : s === 'submit_uncertain'
+      ? 'warn'
+      : s === 'failed' || s === 'cancelled'
+        ? 'danger'
+        : 'info';
 interface Props {
   conn: DaemonConnectionConfig;
   activeSessionId: string;
@@ -350,21 +358,34 @@ function StudioBody({ api, sid, kind, channels, firstFrame, presetPrompt, send }
           />
         )}
         <section className="studio-record">
-          <div className="studio-row">
-            <h3>作业记录</h3>
-            <Button size="sm" disabled={busy} onClick={() => setGetAgain((n) => n + 1)}>
-              刷新作业
-            </Button>
-          </div>
-          {loading ? <p role="status">读取作业中…</p> : !jobs.length && <p>当前工作区尚无此类作业。</p>}
+          <SectionHeader
+            title="作业记录"
+            actions={
+              <Button size="sm" disabled={busy} onClick={() => setGetAgain((n) => n + 1)}>
+                刷新作业
+              </Button>
+            }
+          />
+          {loading ? <p role="status">读取作业中…</p> : !jobs.length && <p className="studio-muted">当前工作区尚无此类作业。</p>}
           <div className="studio-list">
             {jobs.map((j) => (
-              <article key={j.id} data-studio-job={j.id} data-job-status={j.status}>
-                <strong>{stateNames[j.status]}</strong> · {j.request.model} · <code>{j.id}</code>{' '}
-                <Button size="sm" onClick={() => chooseJob(j.id)}>
-                  查看任务
-                </Button>
-                <p>{j.request.prompt.slice(0, 120)}</p>
+              <article
+                key={j.id}
+                className={j.id === jobId ? 'studio-card is-selected' : 'studio-card'}
+                data-studio-job={j.id}
+                data-job-status={j.status}
+              >
+                <div className="studio-card-head">
+                  <div className="studio-card-meta">
+                    <Tag tone={jobTone(j.status)}>{stateNames[j.status]}</Tag>
+                    <span className="mono">{j.request.model}</span>
+                    <code>{j.id}</code>
+                  </div>
+                  <Button size="sm" onClick={() => chooseJob(j.id)}>
+                    查看任务
+                  </Button>
+                </div>
+                <p className="studio-card-prompt">{j.request.prompt.slice(0, 120)}</p>
               </article>
             ))}
           </div>
@@ -380,17 +401,28 @@ function StudioBody({ api, sid, kind, channels, firstFrame, presetPrompt, send }
           />
         )}
         <section className="studio-record">
-          <h3>本地资产</h3>
-          {!loading && !assets.some((a) => a.kind === kind) && <p>暂无资产。</p>}
+          <SectionHeader title="本地资产" />
+          {!loading && !assets.some((a) => a.kind === kind) && <p className="studio-muted">暂无资产。</p>}
           <div className="studio-list">
             {assets
               .filter((a) => a.kind === kind)
               .map((a) => (
-                <article key={a.id} data-studio-asset={a.id} data-asset-sha={a.sha256}>
-                  <code>{a.sha256.slice(0, 16)}</code> · {a.mimeType} · {a.byteLength} 字节{' '}
-                  <Button size="sm" onClick={() => chooseAsset(a.id)}>
-                    查看资产
-                  </Button>
+                <article
+                  key={a.id}
+                  className={a.id === assetId ? 'studio-card is-selected' : 'studio-card'}
+                  data-studio-asset={a.id}
+                  data-asset-sha={a.sha256}
+                >
+                  <div className="studio-card-head">
+                    <div className="studio-card-meta mono">
+                      <code>{a.sha256.slice(0, 16)}</code>
+                      <span>{a.mimeType}</span>
+                      <span>{a.byteLength} 字节</span>
+                    </div>
+                    <Button size="sm" onClick={() => chooseAsset(a.id)}>
+                      查看资产
+                    </Button>
+                  </div>
                 </article>
               ))}
           </div>

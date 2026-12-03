@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <style>
+    :root {
+      --ic-bg: #030b07;
+      --ic-mid: #08291b;
+      --ic-dark: #051a11;
+      --ic-fg: #00ff9c;
+      --ic-hi: #dcfff0;
+    }
+  </style>
+  <defs>
+    <linearGradient id="bezel-01" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0a2619"/>
+      <stop offset="55%" stop-color="#030b07"/>
+      <stop offset="100%" stop-color="#010503"/>
+    </linearGradient>
+  </defs>
+  <rect x="12" y="12" width="232" height="232" rx="52" fill="url(#bezel-01)" stroke="#00ff9c" stroke-opacity="0.78" stroke-width="3.5"/>
+  <rect x="22" y="22" width="212" height="212" rx="43" fill="none" stroke="#00ff9c" stroke-opacity="0.2" stroke-width="1.2"/>
+  <path d="M56 198 V66 L96 50 V182 Z" fill="var(--ic-mid)" stroke="var(--ic-fg)" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M160 50 L200 66 V198 L160 182 Z" fill="var(--ic-dark)" stroke="var(--ic-fg)" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M56 66 L128 38 L200 66 L160 82 L128 70 L96 82 Z" fill="var(--ic-hi)" opacity="0.92"/>
+      <path d="M114 78 L142 78 L142 192 L114 206 Z" fill="var(--ic-fg)"/>
+      <path d="M96 182 L160 182 L192 204 L64 204 Z" fill="none" stroke="var(--ic-fg)" stroke-width="2.6" opacity="0.55"/>
+</svg>

@@ -109,7 +109,24 @@ export function CommandPalette({
       },
     ];
 
-    return [...zoneItems, ...panelItems, ...themeItems];
+    const workflowItems: CommandItem[] = [
+      {
+        id: "workflow:session-archive",
+        group: "会话归档",
+        title: "会话归档：导入外部 CLI 日志 / 导出复盘 Markdown",
+        hint: "兼容 Codex CLI / Claude Code / Gemini CLI 日志脱敏导入与复盘稿下载",
+        keywords: "import export archive markdown jsonl 复盘 导出 导入 归档",
+        run: () => {
+          dispatchZoneAction({ type: "switch_zone", target: "chat" });
+          window.setTimeout(() => {
+            window.dispatchEvent(new CustomEvent("porta:open-session-archive"));
+          }, 0);
+          onClose();
+        },
+      },
+    ];
+
+    return [...zoneItems, ...panelItems, ...workflowItems, ...themeItems];
   }, [filePanel, mode, onClose, onOpenCustomizer, onSelectMode]);
 
   const filtered = useMemo(() => {

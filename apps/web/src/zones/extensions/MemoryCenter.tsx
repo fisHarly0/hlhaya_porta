@@ -9,7 +9,7 @@ import type {
 } from '@hlhaya-porta/contracts';
 import type { InsightsClient } from '../../shared/insights-client';
 import { dispatchZoneAction } from '../../shared/zone-bus';
-import { Button } from '../../ui';
+import { Button, SectionHeader, Tag } from '../../ui';
 import { prepareCreate, finishCreate } from './memory-create';
 const names: Record<MemoryScope, string> = { 'global-user': '个人全局', repo: '工作区', session: '当前会话' };
 const types: Record<MemoryCategory, string> = {
@@ -214,17 +214,26 @@ export function MemoryCenter({ api, sid }: { api: InsightsClient; sid: string })
       aria-label="正式记忆与检索"
       data-memory-policy={view ? (isolated ? 'client-isolated' : 'personal') : undefined}
     >
-      <h3>记忆与检索</h3>
+      <SectionHeader
+        title="记忆与检索"
+        actions={
+          view && (
+            <Tag tone={isolated ? 'warn' : 'ok'}>
+              {isolated ? '接单隔离 client-isolated' : '个人工作区三层记忆'}
+            </Tag>
+          )
+        }
+      />
       {error && <p role="alert">{error}</p>}
       <form
-        className="studio-row"
+        className="ext-inline-bar"
         onSubmit={(e) => {
           e.preventDefault();
           setFilter({ ...filter, query: query.trim() });
         }}
       >
-        <label>
-          关键词
+        <label className="ext-field-inline ext-field-grow">
+          <span>关键词</span>
           <input
             className="ui-input"
             aria-label="检索关键词"
@@ -233,7 +242,7 @@ export function MemoryCenter({ api, sid }: { api: InsightsClient; sid: string })
             onChange={(e) => setQuery(e.target.value)}
           />
         </label>
-        <Button type="submit" disabled={busy}>
+        <Button type="submit" size="sm" variant="primary" disabled={busy}>
           检索记忆与会话
         </Button>
       </form>
@@ -358,21 +367,23 @@ export function MemoryCenter({ api, sid }: { api: InsightsClient; sid: string })
               </p>
             )}
           </details>
-          <h4>匹配记忆（{view.items.length}）</h4>
+          <SectionHeader title={`匹配记忆（${view.items.length}）`} />
           {view.items.map((i) => (
             <MemoryRow key={i.id} item={i} busy={busy} apply={apply} />
           ))}
-          <h4>匹配会话（{view.sessions.length}）</h4>
+          <SectionHeader title={`匹配会话（${view.sessions.length}）`} />
           {view.sessions.map((s) => (
-            <article key={s.id} data-memory-session={s.id}>
-              <strong>{s.title}</strong>
-              <p>{s.summary}</p>
-              <Button
-                size="sm"
-                onClick={() => dispatchZoneAction({ type: 'open_session_in_chat', sessionId: s.id })}
-              >
-                返回此会话
-              </Button>
+            <article className="ext-item" key={s.id} data-memory-session={s.id}>
+              <div className="ext-item-row">
+                <strong>{s.title}</strong>
+                <Button
+                  size="sm"
+                  onClick={() => dispatchZoneAction({ type: 'open_session_in_chat', sessionId: s.id })}
+                >
+                  返回此会话
+                </Button>
+              </div>
+              <p className="ext-muted">{s.summary}</p>
             </article>
           ))}
         </>

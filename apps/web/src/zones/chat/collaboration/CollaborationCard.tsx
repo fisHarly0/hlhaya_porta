@@ -134,11 +134,14 @@ export function CollaborationCard({
                 disabled={busy}
                 onChange={(e) => setSelected(e.target.value)}
               >
-                {tasks.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.spec.instruction}
-                  </option>
-                ))}
+                {tasks.map((t) => {
+                  const cleanTitle = t.spec.instruction.replace(/\s+/g, ' ').trim();
+                  return (
+                    <option key={t.id} value={t.id}>
+                      {cleanTitle.length > 56 ? cleanTitle.slice(0, 56) + '…' : cleanTitle}
+                    </option>
+                  );
+                })}
               </select>
             </label>
           )}

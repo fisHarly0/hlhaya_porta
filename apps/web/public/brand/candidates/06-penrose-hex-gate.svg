@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <style>
+    :root {
+      --ic-bg: #030b07;
+      --ic-mid: #08291b;
+      --ic-dark: #051a11;
+      --ic-fg: #00ff9c;
+      --ic-hi: #dcfff0;
+    }
+  </style>
+  <defs>
+    <linearGradient id="bezel-06" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0a2619"/>
+      <stop offset="55%" stop-color="#030b07"/>
+      <stop offset="100%" stop-color="#010503"/>
+    </linearGradient>
+  </defs>
+  <rect x="12" y="12" width="232" height="232" rx="52" fill="url(#bezel-06)" stroke="#00ff9c" stroke-opacity="0.78" stroke-width="3.5"/>
+  <rect x="22" y="22" width="212" height="212" rx="43" fill="none" stroke="#00ff9c" stroke-opacity="0.2" stroke-width="1.2"/>
+  <polygon points="128,42 202.48,85 202.48,171 128,214 53.52,171 53.52,85" fill="none" stroke="var(--ic-fg)" stroke-width="2" opacity="0.28"/>
+      <path d="M128 42 L198 82 L174 96 L128 70 L82 96 L82 150 L58 164 V82 Z" fill="var(--ic-hi)" stroke="var(--ic-bg)" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M198 82 V168 L128 208 L104 194 L174 154 V96 Z" fill="var(--ic-fg)" stroke="var(--ic-bg)" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M128 208 L58 168 L82 154 L128 180 L152 166 L152 110 L174 96 V154 L128 180 Z" fill="var(--ic-mid)" stroke="var(--ic-fg)" stroke-width="2.2" stroke-linejoin="round"/>
+      <polygon points="128,98 153.98,113 153.98,143 128,158 102.02,143 102.02,113" fill="var(--ic-bg)" stroke="var(--ic-hi)" stroke-width="3.2"/>
+      <circle cx="128" cy="128" r="7" fill="var(--ic-hi)"/>
+</svg>

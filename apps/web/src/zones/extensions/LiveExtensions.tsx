@@ -47,8 +47,8 @@ export function LiveExtensions({
   return (
     <div className="live-extensions" data-extension-workspace={session?.workspaceId}>
       <header className="ext-subnav">
-        <label>
-          工作区会话{' '}
+        <label className="ext-field-inline">
+          <span>工作区会话</span>
           <select
             className="ui-select"
             aria-label="扩展工作区会话"
@@ -63,7 +63,7 @@ export function LiveExtensions({
             ))}
           </select>
         </label>
-        <div className="studio-row">
+        <div className="ext-subnav-tabs">
           {(
             [
               ['tools', '能力与 Skills'],
@@ -71,7 +71,13 @@ export function LiveExtensions({
               ['health', '工作区健康'],
             ] as const
           ).map(([id, label]) => (
-            <Button size="sm" key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>
+            <Button
+              size="sm"
+              key={id}
+              variant={tab === id ? 'primary' : 'default'}
+              aria-pressed={tab === id}
+              onClick={() => setTab(id)}
+            >
               {label}
             </Button>
           ))}

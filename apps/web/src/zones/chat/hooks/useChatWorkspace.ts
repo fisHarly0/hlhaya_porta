@@ -435,6 +435,13 @@ export function useChatWorkspace(
     setStatusNotice("已停止生成：未完成文本标记为已中断，未消费排队项已转为 held 挂起保护。");
   };
 
+  const importLocalSession = (imported: SessionDetail) => {
+    if (conn.mode !== "mock") return;
+    setSessions((prev) => ({ ...prev, [imported.id]: imported }));
+    setActiveId(imported.id);
+    setStatusNotice(`已导入只读外部会话「${imported.title}」（来源：${imported.origin}）。`);
+  };
+
   return {
     treeNodes: buildTreeFromSessions(sessions),
     current,
@@ -452,6 +459,7 @@ export function useChatWorkspace(
     setActiveId,
     createRootSession,
     forkFromMessage,
+    importLocalSession,
     submission,
     sendTurn,
     enqueueInput,

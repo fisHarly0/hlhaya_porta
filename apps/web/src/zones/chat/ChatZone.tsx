@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type {CollaborationOverviewRow} from "@hlhaya-porta/contracts";
+import { SessionArchiveModal } from "../../session-archive";
 import {TeamPanel} from "./collaboration/TeamPanel";
 import {CollaborationOverview} from "./collaboration/CollaborationOverview";
 import { CollaborationCard } from "./collaboration/CollaborationCard";
@@ -32,7 +33,13 @@ export function ChatZone({
   const ws = useChatWorkspace(conn, initialSessionId, onActiveSessionChange);
   const [collaborationSession, setCollaborationSession] = useState("");
   const [overview,setOverview]=useState(false);
+  const [archiveOpen, setArchiveOpen] = useState(false);
   const [target,setTarget]=useState<{kind:'single'|'team';id?:string}>();
+  useEffect(() => {
+    const onOpenArchive = () => setArchiveOpen(true);
+    window.addEventListener("porta:open-session-archive", onOpenArchive);
+    return () => window.removeEventListener("porta:open-session-archive", onOpenArchive);
+  }, []);
   function openTask(row:CollaborationOverviewRow) {
     setTarget({kind:row.kind,id:row.id});
     setCollaborationSession(row.sessionId);
@@ -46,8 +53,16 @@ export function ChatZone({
   return (
     <div className="zone-chat">
       {overview&&<CollaborationOverview conn={conn} open={openTask} close={()=>setOverview(false)}/>}
+      <SessionArchiveModal
+        open={archiveOpen}
+        allowImport={conn.mode === "mock"}
+        currentSession={current}
+        onClose={() => setArchiveOpen(false)}
+        onImportSession={ws.importLocalSession}
+      />
       <div className="chat-session-tools">
         {conn.mode!=="mock"&&<Button size="sm" onClick={()=>setOverview(true)}>全局协作任务</Button>}
+        {conn.mode==="mock"&&<Button size="sm" onClick={()=>setArchiveOpen(true)}>导入外部日志</Button>}
         <WorkspaceChoice conn={conn} roots={roots} value={ws.workspacePath}
           onSelect={ws.setWorkspacePath} onRootsChange={onRootsChange} />
         <SessionGraphPane
@@ -81,6 +96,13 @@ export function ChatZone({
             >
               <Icon name="git" size={13} />
               查看 Git 存档地图
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => setArchiveOpen(true)}
+            >
+              <Icon name="file" size={13} />
+              导出复盘
             </Button>
             <Tag tone={isBusy ? "warn" : "ok"}>{current.runStatus}</Tag>
           </div>

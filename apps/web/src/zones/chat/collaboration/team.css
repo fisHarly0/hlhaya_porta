@@ -13,13 +13,16 @@
   min-height: 3rem;
 }
 .team-overview {
-  width: min(52rem, 90vw);
-  max-height: 80vh;
+  width: min(54rem, 92vw);
+  max-height: 82vh;
+  padding: 14px 18px;
+  background: var(--term-panel);
   color: var(--term-text);
-  border: 1px solid var(--term-line);
+  border: 1px solid var(--term-fg);
+  box-shadow: var(--term-cmdk-shadow);
 }
 .team-overview::backdrop {
-  background: rgb(0 0 0 / 0.5);
+  background: var(--term-scrim);
 }
 .team-filters {
   display: flex;

@@ -17,7 +17,7 @@ export function TeamRequests({
     <section aria-label="跨树接线">
       <header className="native-inline">
         <h4>跨树接线</h4>
-        <Button size="sm" onClick={() => setOpen(!open)}>
+        <Button size="sm" disabled={busy} onClick={() => setOpen(!open)}>
           {open ? '收起接线表单' : '提出接线请求'}
         </Button>
       </header>
@@ -72,7 +72,9 @@ export function TeamRequests({
               接口与验收说明
               <textarea className="ui-textarea" required name="description" aria-label="接线说明" />
             </label>
-            <Button type="submit">发送接线请求</Button>
+            <Button type="submit" variant="primary" disabled={busy}>
+              发送接线请求
+            </Button>
           </fieldset>
         </form>
       )}

@@ -1,5 +1,12 @@
 import { useEffect, useState } from "react";
-import { Button, Icon, SectionHeader } from "../ui";
+import {
+  BRAND_MARK_OPTIONS,
+  BrandMark,
+  Button,
+  Icon,
+  SectionHeader,
+  type BrandMarkVariant,
+} from "../ui";
 import { CommandPalette } from "./CommandPalette";
 import {
   CUSTOM_PRESETS,
@@ -13,6 +20,8 @@ import "./theme-drawer.css";
 interface ThemeDrawerProps {
   open: boolean;
   theme: ThemeState;
+  brandMark?: BrandMarkVariant;
+  onBrandMarkChange?: (next: BrandMarkVariant) => void;
   onChange: (next: ThemeState) => void;
   onClose: () => void;
 }
@@ -107,7 +116,14 @@ export function ThemeModeSwitch({
   );
 }
 
-export function ThemeDrawer({ open, theme, onChange, onClose }: ThemeDrawerProps) {
+export function ThemeDrawer({
+  open,
+  theme,
+  brandMark = "01",
+  onBrandMarkChange,
+  onChange,
+  onClose,
+}: ThemeDrawerProps) {
   if (!open) return null;
 
   const updateCustomPalette = (key: keyof TerminalPalette, value: string) => {
@@ -297,6 +313,31 @@ export function ThemeDrawer({ open, theme, onChange, onClose }: ThemeDrawerProps
             ))}
           </div>
         </section>
+
+        {onBrandMarkChange && (
+          <section>
+            <SectionHeader title="顶栏品牌徽标候选 (01–08)" />
+            <div className="theme-preset-list">
+              {BRAND_MARK_OPTIONS.map((opt) => (
+                <Button
+                  key={opt.code}
+                  size="sm"
+                  variant={brandMark === opt.code ? "primary" : "default"}
+                  className="theme-preset-btn"
+                  onClick={() => onBrandMarkChange(opt.code)}
+                >
+                  <span className="rail-item-label">
+                    <BrandMark variant={opt.code} size={16} />
+                    <span>
+                      #{opt.code} {opt.name}
+                    </span>
+                  </span>
+                  <span className="theme-swatch-tag">{opt.subtitle}</span>
+                </Button>
+              ))}
+            </div>
+          </section>
+        )}
       </aside>
     </div>
   );

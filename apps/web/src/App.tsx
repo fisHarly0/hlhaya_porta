@@ -10,7 +10,15 @@ import {
 import { subscribeZoneActions } from "./shared/zone-bus";
 import { ThemeDrawer, ThemeModeSwitch } from "./theme/ThemeDrawer";
 import { applyThemeToDocument, loadThemeState, saveThemeState, type ThemeState } from "./theme/tokens";
-import { Button, Icon, Tag } from "./ui";
+import {
+  BrandMark,
+  Button,
+  Icon,
+  loadBrandMarkVariant,
+  saveBrandMarkVariant,
+  Tag,
+  type BrandMarkVariant,
+} from "./ui";
 import { FilePanelContext } from "./shared/file-panel";
 import {LiveStudio} from "./zones/studios/LiveStudio";
 import {LiveExtensions} from "./zones/extensions/LiveExtensions";
@@ -28,6 +36,7 @@ import {
 
 export function App() {
   const [theme, setTheme] = useState<ThemeState>(() => loadThemeState());
+  const [brandMark, setBrandMark] = useState<BrandMarkVariant>(() => loadBrandMarkVariant());
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [activeZone, setActiveZone] = useState<ZoneId>("chat");
   const [conn, setConn] = useState<DaemonConnectionConfig>(() => loadConnectionConfig());
@@ -90,10 +99,22 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    saveBrandMarkVariant(brandMark);
+  }, [brandMark]);
+
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setDrawerOpen(false);
         setConnBarOpen(false);
+        return;
+      }
+      if (e.altKey && !e.ctrlKey && !e.metaKey && /^[1-6]$/.test(e.key)) {
+        const targetZone = ZONE_MANIFESTS[Number(e.key) - 1];
+        if (targetZone) {
+          e.preventDefault();
+          setActiveZone(targetZone.id);
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -107,6 +128,7 @@ export function App() {
     <FilePanelContext.Provider value={panel}><div className="porta-shell">
       <header className="porta-topbar">
         <div className="porta-brand">
+          <BrandMark variant={brandMark} size={18} />
           <span className="porta-brand-name">hlhaya_porta</span>
           <Tag tone="info">v0.1.0</Tag>
           <span className="porta-brand-sub">{currentZoneMeta.description}</span>
@@ -258,12 +280,14 @@ export function App() {
 
       <footer className="porta-statusbar">
         <span>127.0.0.1 · window.porta 窄桥 / X-Porta-Token · SQLite WAL 单写队列</span>
-        <span>当前区域: {currentZoneMeta.shortLabel} · Ctrl+Enter 发送回合</span>
+        <span>当前区域: {currentZoneMeta.shortLabel} · Ctrl+K 命令 · Alt+1..6 切区 · Ctrl+Enter 发送回合</span>
       </footer>
 
       <ThemeDrawer
         open={drawerOpen}
         theme={theme}
+        brandMark={brandMark}
+        onBrandMarkChange={setBrandMark}
         onChange={setTheme}
         onClose={() => setDrawerOpen(false)}
       />

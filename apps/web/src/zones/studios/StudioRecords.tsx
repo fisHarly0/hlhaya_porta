@@ -74,16 +74,16 @@ export function SendPreview({
       {request.workflowTemplateId && <p>工作流 {request.workflowTemplateId}</p>}
       {request.params && <pre>{JSON.stringify(request.params, null, 2)}</pre>}
       {preview.changes.map((c, i) => (
-        <div key={i} className="ui-notice" role="status" data-drift-kind={c.kind}>
+        <div key={i} className="ui-notice ui-notice--warn" role="status" data-drift-kind={c.kind}>
           <strong>{driftLabel[c.kind]}</strong>
-          <p>
+          <p className="mono">
             <code>{c.oldValue}</code> → <code>{c.newValue}</code>
           </p>
         </div>
       ))}
       {plan.uncertain && <p role="alert">提交结果尚未确认。可查找已受理的作业，或携原提交键重试。</p>}
       <div className="studio-row">
-        <Button disabled={busy} onClick={submit}>
+        <Button variant="primary" disabled={busy} onClick={submit}>
           {plan.uncertain ? '重试原提交' : '确认提交任务'}
         </Button>
         {plan.uncertain && (
@@ -265,10 +265,20 @@ export function JobInfo({
       <p>
         提交键 <code>{job.request.requestId}</code>
       </p>
-      <p>
+      <p className="mono">
         远端作业 <code>{job.remoteTaskId ?? '尚无回执'}</code> · 进度{' '}
         {job.progressPercent === undefined ? '待上游报告' : job.progressPercent + '%'}
       </p>
+      {job.progressPercent !== undefined && (
+        <div className="studio-progress" aria-hidden="true">
+          <div
+            className="studio-progress-fill"
+            style={{
+              transform: `scaleX(${Math.min(100, Math.max(0, job.progressPercent)) / 100})`,
+            }}
+          />
+        </div>
+      )}
       {job.cancelState !== 'none' && (
         <p>{job.cancelState === 'remote_confirmed' ? '远端已确认取消' : '本地轮询已停止'}</p>
       )}

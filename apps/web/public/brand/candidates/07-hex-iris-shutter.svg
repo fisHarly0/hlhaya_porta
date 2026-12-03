@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <style>
+    :root {
+      --ic-bg: #030b07;
+      --ic-mid: #08291b;
+      --ic-dark: #051a11;
+      --ic-fg: #00ff9c;
+      --ic-hi: #dcfff0;
+    }
+  </style>
+  <defs>
+    <linearGradient id="bezel-07" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0a2619"/>
+      <stop offset="55%" stop-color="#030b07"/>
+      <stop offset="100%" stop-color="#010503"/>
+    </linearGradient>
+  </defs>
+  <rect x="12" y="12" width="232" height="232" rx="52" fill="url(#bezel-07)" stroke="#00ff9c" stroke-opacity="0.78" stroke-width="3.5"/>
+  <rect x="22" y="22" width="212" height="212" rx="43" fill="none" stroke="#00ff9c" stroke-opacity="0.2" stroke-width="1.2"/>
+  <circle cx="128" cy="128" r="94" fill="none" stroke="var(--ic-fg)" stroke-width="3.2"/>
+      <g transform="rotate(0 128 128)"><path d="M128 38 C166 38 198 62 208 98 L156 98 L138 67 Z" fill="var(--ic-mid)" stroke="var(--ic-fg)" stroke-width="3.2" stroke-linejoin="round"/></g><g transform="rotate(60 128 128)"><path d="M128 38 C166 38 198 62 208 98 L156 98 L138 67 Z" fill="var(--ic-mid)" stroke="var(--ic-fg)" stroke-width="3.2" stroke-linejoin="round"/></g><g transform="rotate(120 128 128)"><path d="M128 38 C166 38 198 62 208 98 L156 98 L138 67 Z" fill="var(--ic-mid)" stroke="var(--ic-fg)" stroke-width="3.2" stroke-linejoin="round"/></g><g transform="rotate(180 128 128)"><path d="M128 38 C166 38 198 62 208 98 L156 98 L138 67 Z" fill="var(--ic-mid)" stroke="var(--ic-fg)" stroke-width="3.2" stroke-linejoin="round"/></g><g transform="rotate(240 128 128)"><path d="M128 38 C166 38 198 62 208 98 L156 98 L138 67 Z" fill="var(--ic-mid)" stroke="var(--ic-fg)" stroke-width="3.2" stroke-linejoin="round"/></g><g transform="rotate(300 128 128)"><path d="M128 38 C166 38 198 62 208 98 L156 98 L138 67 Z" fill="var(--ic-mid)" stroke="var(--ic-fg)" stroke-width="3.2" stroke-linejoin="round"/></g>
+      <polygon points="164,128 146,159.18 110,159.18 92,128 110,96.82 146,96.82" fill="var(--ic-bg)" stroke="var(--ic-hi)" stroke-width="4" stroke-linejoin="round"/>
+      <polygon points="144,128 136,141.86 120,141.86 112,128 120,114.14 136,114.14" fill="var(--ic-hi)"/>
+</svg>

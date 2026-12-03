@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { WorkspaceAociStatus } from '@hlhaya-porta/contracts';
-import { Button } from '../ui';
+import { Button, SectionHeader, Tag } from '../ui';
 import type { InsightsClient } from './insights-client';
 export function AociStatus({ api, sessionId }: { api: InsightsClient; sessionId: string }) {
   const [value, setValue] = useState<WorkspaceAociStatus>();
@@ -45,12 +45,21 @@ export function AociStatus({ api, sessionId }: { api: InsightsClient; sessionId:
       data-drift={drift}
       data-orphan={value?.orphan}
     >
-      <div className="studio-row">
-        <h3>AOCI 只读巡检</h3>
-        <Button size="sm" disabled={busy} onClick={() => setVersion((n) => n + 1)}>
-          刷新索引状态
-        </Button>
-      </div>
+      <SectionHeader
+        title="AOCI 只读巡检"
+        actions={
+          <div className="ext-item-actions">
+            {drift !== undefined && (
+              <Tag tone={drift === 0 ? 'ok' : 'warn'}>
+                {drift === 0 ? '0 漂移 · 已对齐' : `漂移 ${drift} 项`}
+              </Tag>
+            )}
+            <Button size="sm" disabled={busy} onClick={() => setVersion((n) => n + 1)}>
+              刷新索引状态
+            </Button>
+          </div>
+        }
+      />
       {busy && <p role="status">正在核对工作区索引…</p>}
       {error && <p role="alert">{error}</p>}
       {value && (

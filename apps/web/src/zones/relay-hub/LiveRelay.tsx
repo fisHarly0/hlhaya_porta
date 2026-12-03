@@ -2,14 +2,21 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { RoutingMode, RoutingView, UsageReport, UsageRole } from '@hlhaya-porta/contracts';
 import { insightsClient } from '../../shared/insights-client';
 import type { DaemonConnectionConfig } from '../../shared/daemon-client';
-import { Button } from '../../ui';
+import { Button, SectionHeader, Tag, type TagTone } from '../../ui';
 import { CredentialPanel } from './CredentialPanel';
+import './relay-hub.css';
 import '../extensions/extensions.css';
 type Filters = { hours: number; channelId: string; model: string; role: UsageRole | '' };
 const initial: Filters = { hours: 24, channelId: '', model: '', role: '' };
 const roles: UsageRole[] = ['planner', 'executor', 'reviewer'];
 const roleLabel = { planner: '规划', executor: '执行', reviewer: '复核' };
 const healthLabel = { healthy: '健康', half_open: '半开探测', open: '已熔断', degraded: '已退化' };
+const healthTone: Record<keyof typeof healthLabel, TagTone> = {
+  healthy: 'ok',
+  half_open: 'warn',
+  open: 'danger',
+  degraded: 'warn',
+};
 const metric = (n: number | null | undefined) => n ?? '未知';
 export function LiveRelay({ conn, refs }: { conn: DaemonConnectionConfig; refs: string[] }) {
   const api = useMemo(() => insightsClient(conn), [conn]);
@@ -123,17 +130,19 @@ export function LiveRelay({ conn, refs }: { conn: DaemonConnectionConfig; refs: 
     <div className="live-relay">
       <CredentialPanel conn={conn} refs={refs} />
       <section className="ext-block" aria-label="正式中转策略">
-        <div className="studio-row">
-          <h3>中转策略与渠道健康</h3>
-          <Button size="sm" disabled={busy} onClick={refresh}>
-            刷新渠道
-          </Button>
-        </div>
+        <SectionHeader
+          title="中转策略与渠道健康"
+          actions={
+            <Button size="sm" disabled={busy} onClick={refresh}>
+              刷新渠道
+            </Button>
+          }
+        />
         {error && <p role="alert">{error}</p>}
         {routing && (
           <>
             <form
-              className="studio-row"
+              className="ext-inline-bar"
               onSubmit={(e) => {
                 e.preventDefault();
                 void action(async () => {
@@ -146,8 +155,8 @@ export function LiveRelay({ conn, refs }: { conn: DaemonConnectionConfig; refs: 
                 });
               }}
             >
-              <label>
-                路由模式
+              <label className="ext-field-inline">
+                <span>路由模式</span>
                 <select
                   className="ui-select"
                   aria-label="路由模式"
@@ -158,40 +167,53 @@ export function LiveRelay({ conn, refs }: { conn: DaemonConnectionConfig; refs: 
                   <option value="aggregation">聚合</option>
                 </select>
               </label>
-              <Button type="submit" disabled={busy || mode === routing.mode}>
+              <Button type="submit" size="sm" variant="primary" disabled={busy || mode === routing.mode}>
                 应用路由模式
               </Button>
+              <span className="ext-muted mono" data-routing-mode={routing.mode}>
+                当前模式 {routing.mode}
+              </span>
             </form>
-            <p data-routing-mode={routing.mode}>当前模式 {routing.mode}</p>
             {routing.channels.map((c) => (
-              <article className="ext-item" key={c.id} data-relay-channel={c.id} data-health={c.health}>
-                <strong>{c.name}</strong> · {c.id} · {c.protocol} · {c.enabled ? '已启用' : '已停用'} ·{' '}
-                {healthLabel[c.health]}
-                {c.canReadBalance && (
-                  <Button
-                    size="sm"
-                    disabled={busy}
-                    onClick={() =>
-                      void action(async () => {
-                        const b = await api.balance(c.id);
-                        if (alive.current)
-                          setBalances((prev) => ({ ...prev, [c.id]: String(b.amount) + ' ' + b.currency }));
-                      })
-                    }
-                  >
-                    查询余额
-                  </Button>
-                )}
-                {balances[c.id] && <span data-balance-channel={c.id}> {balances[c.id]}</span>}
+              <article className="ext-item ext-item-row" key={c.id} data-relay-channel={c.id} data-health={c.health}>
+                <div className="ext-item-main">
+                  <strong>{c.name}</strong>
+                  <code className="mono">{c.id}</code>
+                  <Tag tone="info">{c.protocol}</Tag>
+                  <Tag tone={c.enabled ? 'neutral' : 'warn'}>{c.enabled ? '已启用' : '已停用'}</Tag>
+                  <Tag tone={healthTone[c.health]}>{healthLabel[c.health]}</Tag>
+                </div>
+                <div className="ext-item-actions">
+                  {balances[c.id] && (
+                    <span className="mono" data-balance-channel={c.id}>
+                      {balances[c.id]}
+                    </span>
+                  )}
+                  {c.canReadBalance && (
+                    <Button
+                      size="sm"
+                      disabled={busy}
+                      onClick={() =>
+                        void action(async () => {
+                          const b = await api.balance(c.id);
+                          if (alive.current)
+                            setBalances((prev) => ({ ...prev, [c.id]: String(b.amount) + ' ' + b.currency }));
+                        })
+                      }
+                    >
+                      查询余额
+                    </Button>
+                  )}
+                </div>
               </article>
             ))}
           </>
         )}
       </section>
       <section className="ext-block" aria-label="中转分账遥测">
-        <h3>请求与分角色用量</h3>
+        <SectionHeader title="请求与分角色用量" />
         <form
-          className="studio-row"
+          className="ext-inline-bar"
           onSubmit={(e) => {
             e.preventDefault();
             setFilter({ ...draft });
@@ -259,7 +281,11 @@ export function LiveRelay({ conn, refs }: { conn: DaemonConnectionConfig; refs: 
         {usageError && <p role="alert">{usageError}</p>}
         {usage && (
           <>
-            <p data-total-attempts={usage.totalAttempts} data-total-unknown={usage.unknownUsage}>
+            <p
+              className="ext-status-line mono"
+              data-total-attempts={usage.totalAttempts}
+              data-total-unknown={usage.unknownUsage}
+            >
               尝试 {usage.totalAttempts} 次 · 未知用量 {usage.unknownUsage} 笔
             </p>
             <div className="rh-table-wrap">
@@ -278,19 +304,20 @@ export function LiveRelay({ conn, refs }: { conn: DaemonConnectionConfig; refs: 
                   {usage.groups.map((g, i) => (
                     <tr key={i} data-meter-role={g.role} data-unknown-usage={g.unknownUsage}>
                       <td>
-                        {roleLabel[g.role]} · {g.channelId} · {g.model}
+                        {roleLabel[g.role]} · <span className="mono">{g.channelId}</span> ·{' '}
+                        <span className="mono">{g.model}</span>
                       </td>
-                      <td>
+                      <td className="mono">
                         {g.protocol} · {g.basis}
                       </td>
-                      <td>
+                      <td className="mono">
                         {g.attempts} / {g.unknownUsage}
                       </td>
-                      <td>{g.avgTtftMs === null ? '未知' : g.avgTtftMs + ' ms'}</td>
-                      <td>
+                      <td className="mono">{g.avgTtftMs === null ? '未知' : g.avgTtftMs + ' ms'}</td>
+                      <td className="mono">
                         {metric(g.inputTokens)} / {metric(g.outputTokens)} / {metric(g.cachedInputTokens)}
                       </td>
-                      <td>
+                      <td className="mono">
                         {g.cacheRatio === null ? '不可比' : (g.cacheRatio * 100).toFixed(1) + '%'} · 有效样本{' '}
                         {g.cacheSamples}
                       </td>
@@ -318,19 +345,19 @@ export function LiveRelay({ conn, refs }: { conn: DaemonConnectionConfig; refs: 
                       data-attempt-id={a.requestId}
                       data-usage-known={a.usage.usageKnown}
                     >
-                      <td>
+                      <td className="mono">
                         {a.requestId} #{a.attempt}
                       </td>
                       <td>
-                        {roleLabel[a.role]} · {a.channelId} / {a.upstreamModel}
+                        {roleLabel[a.role]} · <span className="mono">{a.channelId} / {a.upstreamModel}</span>
                       </td>
-                      <td>
+                      <td className="mono">
                         {a.status} {a.httpStatus} {a.errorCode}
                       </td>
-                      <td>
+                      <td className="mono">
                         {a.latencyMs} ms / {a.ttftMs === undefined ? '未知' : a.ttftMs + ' ms'}
                       </td>
-                      <td>
+                      <td className="mono">
                         {a.usage.usageKnown
                           ? '入 ' +
                             metric(a.usage.inputTokens) +

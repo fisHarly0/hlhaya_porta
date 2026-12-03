@@ -275,7 +275,7 @@ export function StudioForm({ draft: d, channels, kind, assets, disabled, set, pr
             </>
           )
         )}
-        <Button disabled={!ch || !d.prompt.trim()} onClick={preview}>
+        <Button variant="primary" disabled={!ch || !d.prompt.trim()} onClick={preview}>
           预览外发内容
         </Button>
       </fieldset>

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <style>
+    :root {
+      --ic-bg: #030b07;
+      --ic-mid: #08291b;
+      --ic-dark: #051a11;
+      --ic-fg: #00ff9c;
+      --ic-hi: #dcfff0;
+    }
+  </style>
+  <defs>
+    <linearGradient id="bezel-08" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0a2619"/>
+      <stop offset="55%" stop-color="#030b07"/>
+      <stop offset="100%" stop-color="#010503"/>
+    </linearGradient>
+  </defs>
+  <rect x="12" y="12" width="232" height="232" rx="52" fill="url(#bezel-08)" stroke="#00ff9c" stroke-opacity="0.78" stroke-width="3.5"/>
+  <rect x="22" y="22" width="212" height="212" rx="43" fill="none" stroke="#00ff9c" stroke-opacity="0.2" stroke-width="1.2"/>
+  <polygon points="68,44 188,44 212,68 212,188 188,212 68,212 44,188 44,68" fill="var(--ic-mid)" fill-opacity="0.32" stroke="var(--ic-fg)" stroke-width="3.8" stroke-linejoin="round"/>
+      <path d="M84 186 V142 L128 112 L172 142 V186" fill="none" stroke="var(--ic-fg)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M84 70 V102 L128 128 L172 102 V70" fill="none" stroke="var(--ic-hi)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="84" cy="70" r="9" fill="var(--ic-bg)" stroke="var(--ic-hi)" stroke-width="4"/>
+      <circle cx="172" cy="70" r="9" fill="var(--ic-bg)" stroke="var(--ic-hi)" stroke-width="4"/>
+      <circle cx="84" cy="186" r="9" fill="var(--ic-bg)" stroke="var(--ic-fg)" stroke-width="4"/>
+      <circle cx="172" cy="186" r="9" fill="var(--ic-bg)" stroke="var(--ic-fg)" stroke-width="4"/>
+      <polygon points="128,96 154,128 128,160 102,128" fill="var(--ic-bg)" stroke="var(--ic-hi)" stroke-width="4.5" stroke-linejoin="round"/>
+      <polygon points="128,114 140,128 128,142 116,128" fill="var(--ic-hi)"/>
+</svg>
