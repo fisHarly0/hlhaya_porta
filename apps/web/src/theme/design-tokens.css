@@ -1,0 +1,50 @@
+/*
+ * 全局设计令牌表（Design Tokens）
+ * 后续审计调整字号、间距、栏宽、密度时只改此文件，业务分区零侵入。
+ */
+
+:root {
+  /* 字体分工：中文说明与长正文用清晰无衬线，代码/SHA/指标/终端标签用等宽 */
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+  --font-mono: "Cascadia Mono", "JetBrains Mono", Consolas, "Microsoft YaHei UI", monospace;
+
+  /* 固定产品级字号阶梯（Operate 模式，不用飘忽的 clamp） */
+  --fs-2xs: 0.6875rem; /* 11px */
+  --fs-xs: 0.75rem;    /* 12px */
+  --fs-sm: 0.8125rem;  /* 13px */
+  --fs-md: 0.875rem;   /* 14px */
+  --fs-lg: 1rem;       /* 16px */
+  --fs-xl: 1.125rem;   /* 18px */
+
+  /* 紧凑而有呼吸感的间距阶梯 */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 28px;
+
+  /* 工作台骨架尺寸 */
+  --topbar-min-h: 44px;
+  --statusbar-min-h: 28px;
+  --rail-w: 184px;
+  --subpane-w: 276px;
+  --inspector-w: 364px;
+
+  /* 动效（IBM Carbon Productive，响应操作而非装饰） */
+  --dur-fast: 110ms;
+  --dur-normal: 170ms;
+  --ease-out: cubic-bezier(0.2, 0, 0.38, 0.9);
+
+  /* 层级 */
+  --z-sticky: 20;
+  --z-drawer: 70;
+  --z-scanlines: 90;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 1ms;
+    --dur-normal: 1ms;
+  }
+}

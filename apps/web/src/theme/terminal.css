@@ -1,25 +1,7 @@
 /*
- * hlhaya_porta 终端工作台核心样式
- * 与 hlhaya API 站点 terminal-ui-standard.md 同源：
- * 直角（0px 圆角）、1px 细框、等宽与清晰中文排版、主按钮描边提亮不用刺眼实心色块。
+ * hlhaya_porta 终端工作台壳层与浏览器原生表面样式
+ * 严格继承 hlhaya API 站点终端直角细框基因，杜绝内联布局样式与卡片套娃。
  */
-
-:root {
-  --dur-fast-01: 70ms;
-  --dur-fast-02: 110ms;
-  --dur-moderate-01: 150ms;
-  --ease-productive: cubic-bezier(0.2, 0, 0.38, 0.9);
-  --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, "Microsoft YaHei UI", monospace;
-  --font-sans: "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  :root {
-    --dur-fast-01: 1ms;
-    --dur-fast-02: 1ms;
-    --dur-moderate-01: 1ms;
-  }
-}
 
 *,
 *::before,
@@ -35,13 +17,28 @@ body,
   margin: 0;
   background: var(--term-bg);
   color: var(--term-text);
-  font-family: var(--font-mono);
-  font-size: 13px;
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
 }
 
-/* CRT 细扫描线：仅在开启扫描线时生效，白天模式自动关闭 */
+code,
+pre,
+kbd,
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+code {
+  font-size: var(--fs-xs);
+  padding: 1px 5px;
+  background: var(--term-raised);
+  border: 1px solid var(--term-line-soft);
+  color: var(--term-bright);
+}
+
 html[data-scanlines="on"] body::before {
   content: "";
   position: fixed;
@@ -50,11 +47,11 @@ html[data-scanlines="on"] body::before {
     to bottom,
     transparent 0,
     transparent 2px,
-    rgba(0, 0, 0, 0.18) 3px,
-    rgba(0, 0, 0, 0.18) 4px
+    rgba(0, 0, 0, 0.16) 3px,
+    rgba(0, 0, 0, 0.16) 4px
   );
   pointer-events: none;
-  z-index: 90;
+  z-index: var(--z-scanlines);
 }
 
 ::selection {
@@ -77,6 +74,10 @@ html[data-scanlines="on"] body::before {
   height: 7px;
 }
 
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
 ::-webkit-scrollbar-thumb {
   background: var(--term-line);
 }
@@ -85,148 +86,36 @@ html[data-scanlines="on"] body::before {
   background: var(--term-dim);
 }
 
-/* ============ 通用终端原语 ============ */
-.term-panel {
-  border: 1px solid var(--term-line);
-  background: var(--term-panel);
-  padding: 12px 14px;
-}
-
-.term-heading {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 10px;
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  color: var(--term-dim);
-}
-
-.term-heading::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: var(--term-line-soft);
-}
-
-.term-tag {
-  display: inline-flex;
-  align-items: center;
-  font-size: 11px;
-  padding: 1px 4px;
-  color: var(--term-dim);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.term-tag::before {
-  content: "[ ";
-}
-
-.term-tag::after {
-  content: " ]";
-}
-
-.term-tag.ok {
-  color: var(--term-ok);
-}
-
-.term-tag.warn {
-  color: var(--term-warn);
-}
-
-.term-tag.danger {
-  color: var(--term-danger);
-}
-
-.term-tag.info {
-  color: var(--term-info);
-}
-
-.term-glow-text {
-  color: var(--term-fg);
-  text-shadow: 0 0 6px var(--term-glow);
-}
-
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  border: 1px solid var(--term-line);
-  background: transparent;
-  color: var(--term-text);
-  font-family: inherit;
-  font-size: 12px;
-  padding: 6px 11px;
-  cursor: pointer;
-  transition:
-    background-color var(--dur-fast-02) var(--ease-productive),
-    border-color var(--dur-fast-02) var(--ease-productive),
-    color var(--dur-fast-02) var(--ease-productive);
-}
-
-.btn:hover:not(:disabled) {
-  border-color: var(--term-fg);
-  color: var(--term-fg);
-  background: var(--term-wash);
-}
-
-.btn:active:not(:disabled) {
-  transform: translateY(1px);
-}
-
-.btn:disabled {
-  opacity: 0.42;
-  cursor: not-allowed;
-}
-
-/* 主按钮遵循 hlhaya 标准：亮描边 + 近白/深墨字 + 淡洗底，不用刺眼实心块 */
-.btn-primary {
-  border-color: var(--term-fg);
-  background: var(--term-wash-strong);
-  color: var(--term-bright);
-  font-weight: 600;
-}
-
-.btn-danger {
-  border-color: var(--term-danger);
-  color: var(--term-danger);
-}
-
-.btn-danger:hover:not(:disabled) {
-  border-color: var(--term-danger);
-  color: var(--term-bright);
-  background: rgba(255, 82, 82, 0.16);
-}
-
-.btn-compact {
-  padding: 3px 8px;
-  font-size: 11px;
-}
-
-.input,
-.select,
-.textarea {
-  border: 1px solid var(--term-line);
+input[type="checkbox"] {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  border: 1px solid var(--term-dim);
   background: var(--term-bg);
-  color: var(--term-bright);
-  font-family: inherit;
-  font-size: 12.5px;
-  padding: 6px 9px;
+  display: inline-grid;
+  place-content: center;
+  cursor: pointer;
 }
 
-.input:focus,
-.select:focus,
-.textarea:focus {
+input[type="checkbox"]:checked {
   border-color: var(--term-fg);
-  outline: none;
+  background: var(--term-fg);
 }
 
-/* ============ 工作台总壳布局 ============ */
+input[type="checkbox"]:checked::before {
+  content: "";
+  width: 7px;
+  height: 4px;
+  border-left: 2px solid var(--term-bg);
+  border-bottom: 2px solid var(--term-bg);
+  transform: translateY(-1px) rotate(-45deg);
+}
+
+/* ============ 工作台外框壳层 ============ */
 .porta-shell {
   display: grid;
-  grid-template-rows: minmax(42px, auto) 1fr minmax(26px, auto);
+  grid-template-rows: minmax(var(--topbar-min-h), auto) 1fr minmax(var(--statusbar-min-h), auto);
   height: 100vh;
   overflow: hidden;
 }
@@ -235,8 +124,8 @@ html[data-scanlines="on"] body::before {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 12px;
-  padding: 6px 14px;
+  gap: var(--sp-2) var(--sp-4);
+  padding: 6px var(--sp-4);
   flex-wrap: wrap;
   border-bottom: 1px solid var(--term-line);
   background: var(--term-panel);
@@ -245,21 +134,51 @@ html[data-scanlines="on"] body::before {
 .porta-brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--sp-2);
+}
+
+.porta-brand-name {
+  font-family: var(--font-mono);
+  font-size: var(--fs-md);
   font-weight: 700;
-  color: var(--term-bright);
+  letter-spacing: -0.02em;
+  color: var(--term-fg);
+  text-shadow: 0 0 6px var(--term-glow);
+}
+
+.porta-brand-sub {
+  font-size: var(--fs-xs);
+  color: var(--term-dim);
 }
 
 .porta-topbar-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   flex-wrap: wrap;
+}
+
+.porta-conn-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-4);
+  border-bottom: 1px solid var(--term-line);
+  background: var(--term-raised);
+}
+
+.porta-conn-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
 }
 
 .porta-body {
   display: grid;
-  grid-template-columns: 196px 1fr;
+  grid-template-columns: var(--rail-w) 1fr;
   min-height: 0;
 }
 
@@ -269,24 +188,40 @@ html[data-scanlines="on"] body::before {
   justify-content: space-between;
   border-right: 1px solid var(--term-line);
   background: var(--term-panel);
-  padding: 10px 8px;
+  padding: var(--sp-2);
   overflow-y: auto;
+}
+
+.porta-rail-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .rail-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--sp-2);
   width: 100%;
-  text-align: left;
-  padding: 8px 9px;
-  margin-bottom: 4px;
+  padding: 8px 10px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--term-text);
   font-family: inherit;
-  font-size: 12px;
+  font-size: var(--fs-sm);
+  text-align: left;
   cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+.rail-item-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
 }
 
 .rail-item:hover {
@@ -298,6 +233,18 @@ html[data-scanlines="on"] body::before {
   border-color: var(--term-fg);
   background: var(--term-wash-strong);
   color: var(--term-bright);
+  font-weight: 600;
+}
+
+.porta-rail-meta {
+  padding: var(--sp-2) 6px 2px;
+  border-top: 1px solid var(--term-line-soft);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: var(--term-dim);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
 }
 
 .porta-main {
@@ -313,10 +260,13 @@ html[data-scanlines="on"] body::before {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 14px;
+  gap: var(--sp-3);
+  padding: 4px var(--sp-4);
+  flex-wrap: wrap;
   border-top: 1px solid var(--term-line);
   background: var(--term-panel);
-  font-size: 11px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
   color: var(--term-dim);
   font-variant-numeric: tabular-nums;
 }
@@ -332,12 +282,20 @@ html[data-scanlines="on"] body::before {
     border-right: none;
     border-bottom: 1px solid var(--term-line);
     overflow-x: auto;
+    padding: 6px var(--sp-2);
+  }
+
+  .porta-rail-nav {
+    flex-direction: row;
     gap: 4px;
   }
 
   .rail-item {
     width: auto;
-    margin-bottom: 0;
     white-space: nowrap;
+  }
+
+  .porta-rail-meta {
+    display: none;
   }
 }

@@ -1,0 +1,465 @@
+/*
+ * GitVaultZone 作用域样式表（.zone-git-vault）
+ * 全部采用设计令牌控制，零内联布局样式。
+ */
+
+.zone-git-vault {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.gv-iflines-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  padding: 7px var(--sp-4);
+  border-bottom: 1px solid var(--term-line);
+  background: var(--term-panel);
+}
+
+.gv-branch-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gv-branch-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border: 1px solid var(--term-line);
+  background: var(--term-bg);
+  color: var(--term-text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  cursor: pointer;
+}
+
+.gv-branch-chip:hover:not(:disabled) {
+  border-color: var(--term-fg);
+  color: var(--term-fg);
+}
+
+.gv-branch-chip.is-current {
+  border-color: var(--term-fg);
+  background: var(--term-wash-strong);
+  color: var(--term-bright);
+  font-weight: 600;
+}
+
+.gv-branch-chip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.gv-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  padding: 7px var(--sp-4);
+  border-bottom: 1px solid var(--term-line-soft);
+  background: var(--term-bg);
+}
+
+.gv-toolbar-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gv-search-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border: 1px solid var(--term-line);
+  background: var(--term-panel);
+}
+
+.gv-search-input {
+  border: none;
+  background: transparent;
+  color: var(--term-bright);
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  padding: 5px 2px;
+  width: 210px;
+}
+
+.gv-search-input:focus {
+  outline: none;
+}
+
+.gv-workbench {
+  display: grid;
+  grid-template-columns: 1fr var(--inspector-w);
+  flex: 1;
+  min-height: 0;
+}
+
+.gv-canvas-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--term-bg);
+}
+
+.gv-canvas-Hud {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: 6px var(--sp-3);
+  border-bottom: 1px solid var(--term-line-soft);
+  background: var(--term-panel);
+  font-size: var(--fs-2xs);
+  color: var(--term-dim);
+}
+
+.gv-zoom-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.gv-viewport {
+  flex: 1;
+  overflow: auto;
+  position: relative;
+  cursor: grab;
+}
+
+.gv-viewport:active {
+  cursor: grabbing;
+}
+
+.gv-world-sizer {
+  position: relative;
+}
+
+.gv-world {
+  position: relative;
+  transform-origin: 0 0;
+}
+
+.gv-edges-svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.gv-node {
+  position: absolute;
+  width: 194px;
+  height: 74px;
+  padding: 7px 10px;
+  border: 1px solid var(--term-line);
+  background: var(--term-panel);
+  color: var(--term-text);
+  font-family: var(--font-sans);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
+}
+
+.gv-node:hover {
+  background: var(--term-raised);
+}
+
+.gv-node.is-selected {
+  background: var(--term-raised);
+  box-shadow: inset 0 0 0 1px var(--term-fg);
+}
+
+.gv-node--folded {
+  border-style: dashed;
+  background: var(--term-bg);
+}
+
+.gv-node.is-muted {
+  opacity: 0.32;
+}
+
+.gv-node-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.gv-node-sha {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--fs-2xs);
+  color: var(--term-fg);
+  font-weight: 600;
+}
+
+.gv-node-badges {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.gv-node-subject {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--term-bright);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gv-node-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--fs-2xs);
+  color: var(--term-dim);
+}
+
+/* ============ 右侧检查器 ============ */
+.gv-inspector {
+  border-left: 1px solid var(--term-line);
+  background: var(--term-panel);
+  padding: var(--sp-3) var(--sp-4);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.gv-summary-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: var(--sp-2);
+  border-bottom: 1px solid var(--term-line-soft);
+}
+
+.gv-commit-meta-row,
+.gv-compare-pair {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gv-commit-subject {
+  margin: 2px 0;
+  font-size: var(--fs-md);
+  color: var(--term-bright);
+}
+
+.gv-commit-body {
+  margin: 4px 0;
+  font-size: var(--fs-xs);
+  color: var(--term-text);
+  line-height: 1.55;
+}
+
+.gv-muted-copy {
+  margin: 0;
+  font-size: var(--fs-2xs);
+  color: var(--term-dim);
+}
+
+.gv-action-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gv-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gv-guard-note {
+  margin: 2px 0 0;
+  font-size: var(--fs-2xs);
+  color: var(--term-warn);
+}
+
+.gv-confirm-box {
+  border: 1px solid var(--term-fg);
+  background: var(--term-raised);
+  padding: var(--sp-2) var(--sp-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.gv-confirm-title {
+  font-size: var(--fs-xs);
+  color: var(--term-bright);
+}
+
+.gv-confirm-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--fs-2xs);
+  color: var(--term-dim);
+}
+
+.gv-confirm-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.gv-file-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--term-line-soft);
+  background: var(--term-bg);
+}
+
+.gv-file-item {
+  border-bottom: 1px solid var(--term-line-soft);
+}
+
+.gv-file-item:last-child {
+  border-bottom: none;
+}
+
+.gv-file-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: 7px 9px;
+  border: none;
+  background: transparent;
+  color: var(--term-text);
+  font-size: var(--fs-2xs);
+  cursor: pointer;
+  text-align: left;
+}
+
+.gv-file-row:hover,
+.gv-file-row.is-open {
+  background: var(--term-wash);
+  color: var(--term-bright);
+}
+
+.gv-file-path {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gv-file-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.gv-stat-add {
+  color: var(--term-ok);
+}
+
+.gv-stat-del {
+  color: var(--term-danger);
+}
+
+.gv-diff-patch {
+  margin: 0;
+  padding: 8px 10px;
+  border-top: 1px solid var(--term-line-soft);
+  background: var(--term-bg);
+  font-size: var(--fs-2xs);
+  overflow-x: auto;
+}
+
+.gv-diff-line {
+  white-space: pre;
+  line-height: 1.5;
+}
+
+.gv-diff-line--add {
+  color: var(--term-ok);
+}
+
+.gv-diff-line--del {
+  color: var(--term-danger);
+}
+
+.gv-diff-line--hunk {
+  color: var(--term-info);
+}
+
+.gv-ledger {
+  margin-top: var(--sp-2);
+  border-top: 1px solid var(--term-line-soft);
+  padding-top: var(--sp-2);
+}
+
+.gv-ledger-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px;
+  border: 1px solid var(--term-line-soft);
+  background: var(--term-bg);
+  color: var(--term-text);
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+
+.gv-ledger-list {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gv-ledger-row {
+  padding: 6px 8px;
+  border: 1px solid var(--term-line-soft);
+  background: var(--term-bg);
+  font-size: var(--fs-2xs);
+}
+
+.gv-ledger-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 2px;
+  color: var(--term-bright);
+}
+
+@media (max-width: 960px) {
+  .gv-workbench {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(280px, 1fr) auto;
+  }
+
+  .gv-inspector {
+    border-left: none;
+    border-top: 1px solid var(--term-line);
+  }
+}
