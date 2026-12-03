@@ -1,11 +1,34 @@
 /*
- * 图像、视频与能力记忆工作台共享布局样式（.zone-studio）
+ * 图像工作台、视频工作台与扩展工作区中心共享样式（.zone-studio / .zone-extensions-hub）
  */
 
 .zone-studio {
   display: grid;
   grid-template-columns: 340px 1fr;
   height: 100%;
+  min-height: 0;
+}
+
+.zone-extensions-hub {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.ext-subnav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  padding: 8px var(--sp-4);
+  border-bottom: 1px solid var(--term-line);
+  background: var(--term-panel);
+}
+
+.ext-dock-host {
+  flex: 1;
   min-height: 0;
 }
 
@@ -27,6 +50,12 @@
   gap: var(--sp-3);
 }
 
+.studio-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-2);
+}
+
 .studio-field {
   display: flex;
   flex-direction: column;
@@ -40,6 +69,21 @@
   align-items: center;
   flex-wrap: wrap;
   gap: var(--sp-2);
+}
+
+.studio-top-gap {
+  margin-top: 6px;
+}
+
+.studio-dim {
+  font-size: var(--fs-2xs);
+  color: var(--term-dim);
+}
+
+.studio-compact-copy {
+  margin: 6px 0 0;
+  line-height: 1.55;
+  color: var(--term-text);
 }
 
 .studio-table-wrap {
@@ -58,6 +102,7 @@
   padding: 8px 10px;
   text-align: left;
   border-bottom: 1px solid var(--term-line-soft);
+  vertical-align: top;
 }
 
 .studio-table th {
@@ -66,7 +111,16 @@
   font-weight: 600;
 }
 
-.studio-slot-box {
+.studio-row-selected {
+  background: var(--term-wash-strong);
+}
+
+.studio-row-muted {
+  opacity: 0.52;
+}
+
+.studio-slot-box,
+.studio-inspector-card {
   padding: var(--sp-2) var(--sp-3);
   border: 1px solid var(--term-line);
   background: var(--term-bg);
@@ -74,7 +128,8 @@
 }
 
 @media (max-width: 900px) {
-  .zone-studio {
+  .zone-studio,
+  .studio-grid-2 {
     grid-template-columns: 1fr;
   }
 
