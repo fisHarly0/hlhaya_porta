@@ -1,3 +1,4 @@
+import { CredentialPanel } from "./CredentialPanel";
 import { useState } from "react";
 import type { RoutingMode } from "@hlhaya-porta/contracts";
 import { portaClient, type DaemonConnectionConfig } from "../../shared/daemon-client";
@@ -23,6 +24,10 @@ interface RelayHubZoneProps {
 }
 
 export function RelayHubZone({ conn, desktopRefs = [] }: RelayHubZoneProps) {
+  if(conn.mode!=="mock") return <CredentialPanel conn={conn} refs={desktopRefs} />;
+  return <RelayPreview conn={conn} desktopRefs={desktopRefs} />;
+}
+function RelayPreview({conn,desktopRefs=[]}:RelayHubZoneProps){
   const [mode, setMode] = useState<RoutingMode>(INITIAL_RELAY_POLICY.mode);
   const [channels, setChannels] = useState<RelayChannelView[]>(INITIAL_RELAY_CHANNELS);
   const [selectedId, setSelectedId] = useState<string>(INITIAL_RELAY_CHANNELS[0].id);

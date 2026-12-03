@@ -16,11 +16,7 @@ export function mapRemoteDetail(remote: GitCommitDetail): RichCommitDetail {
       status: f.status,
       additions: f.additions,
       deletions: f.deletions,
-      hunks: [
-        `@@ 只读文件统计 (${remote.node.shortSha}) @@`,
-        `+${f.additions} 行新增`,
-        `-${f.deletions} 行删除`,
-      ],
+      hunks: [],
     })),
   };
 }

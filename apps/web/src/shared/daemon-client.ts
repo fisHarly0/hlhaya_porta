@@ -15,7 +15,6 @@ import type {
 } from "@hlhaya-porta/contracts";
 import {
   normalizeQueueItem,
-  type ApprovalDecisionResponse,
   type DaemonConnectionConfig,
   type DesktopHostStatus,
   type PortaDesktopBridge,
@@ -68,13 +67,13 @@ export const portaClient = {
   async probeStatus(cfg: DaemonConnectionConfig): Promise<DesktopHostStatus> {
     if (cfg.mode === "desktop") return requireBridge().status();
     const health = await requestEnvelope<HealthStatusPayload>(cfg, "/health", { method: "GET" });
-    return { health, refs: [] };
+    return { health, refs: [], trustedRoots: [] };
   },
 
   async fetchTree(cfg: DaemonConnectionConfig): Promise<ConversationTreeNode[]> {
     if (cfg.mode === "desktop") {
       const bridge = requireBridge();
-      return bridge.sessionTree ? bridge.sessionTree() : [];
+      return bridge.sessionTree();
     }
     return requestEnvelope<ConversationTreeNode[]>(cfg, "/api/sessions/tree", { method: "GET" });
   },
@@ -82,7 +81,7 @@ export const portaClient = {
   async fetchSessions(cfg: DaemonConnectionConfig): Promise<SessionSummary[]> {
     if (cfg.mode === "desktop") {
       const bridge = requireBridge();
-      return bridge.sessions ? bridge.sessions() : [];
+      return bridge.sessions();
     }
     return requestEnvelope<SessionSummary[]>(cfg, "/api/sessions", { method: "GET" });
   },
@@ -90,9 +89,6 @@ export const portaClient = {
   async fetchSession(cfg: DaemonConnectionConfig, sessionId: string): Promise<SessionDetail> {
     if (cfg.mode === "desktop") {
       const bridge = requireBridge();
-      if (!bridge.sessionDetail) {
-        throw new Error("[BRIDGE_METHOD_PENDING] 桌面窄桥尚未暴露 sessionDetail（待 003 接入）");
-      }
       return bridge.sessionDetail(sessionId);
     }
     return requestEnvelope<SessionDetail>(
@@ -106,16 +102,11 @@ export const portaClient = {
     cfg: DaemonConnectionConfig,
     payload: { title: string; model?: string; workspacePath?: string },
   ): Promise<SessionDetail> {
-    if (cfg.mode === "desktop") {
-      return requireBridge().createSession(payload.title, {
-        model: payload.model,
-        workspacePath: payload.workspacePath,
-      });
-    }
-    return requestEnvelope<SessionDetail>(cfg, "/api/sessions", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
+    const {title,...options} = payload;
+    const summary = cfg.mode === "desktop"
+      ? await requireBridge().createSession(title,options)
+      : await requestEnvelope<SessionSummary>(cfg,"/api/sessions",{method:"POST",body:JSON.stringify(payload)});
+    return portaClient.fetchSession(cfg,summary.id);
   },
 
   async forkSession(
@@ -125,9 +116,6 @@ export const portaClient = {
   ): Promise<SessionDetail> {
     if (cfg.mode === "desktop") {
       const bridge = requireBridge();
-      if (!bridge.forkSession) {
-        throw new Error("[BRIDGE_METHOD_PENDING] 桌面窄桥尚未暴露 forkSession（待 003 接入）");
-      }
       return bridge.forkSession(sessionId, payload);
     }
     return requestEnvelope<SessionDetail>(
@@ -174,7 +162,6 @@ export const portaClient = {
   async listQueue(cfg: DaemonConnectionConfig, sessionId: string): Promise<QueueEntryView[]> {
     if (cfg.mode === "desktop") {
       const bridge = requireBridge();
-      if (!bridge.listQueue) return [];
       return (await bridge.listQueue(sessionId)).map(normalizeQueueItem);
     }
     const items = await requestEnvelope<QueuedInputItem[]>(
@@ -192,9 +179,6 @@ export const portaClient = {
   ): Promise<QueueEntryView> {
     if (cfg.mode === "desktop") {
       const bridge = requireBridge();
-      if (!bridge.enqueue) {
-        throw new Error("[BRIDGE_METHOD_PENDING] 桌面窄桥尚未暴露 enqueue（待 003 接入）");
-      }
       return normalizeQueueItem(await bridge.enqueue(sessionId, payload));
     }
     const item = await requestEnvelope<QueuedInputItem>(
@@ -213,9 +197,6 @@ export const portaClient = {
   ): Promise<QueueEntryView> {
     if (cfg.mode === "desktop") {
       const bridge = requireBridge();
-      if (!bridge.queueAction) {
-        throw new Error("[BRIDGE_METHOD_PENDING] 桌面窄桥尚未暴露 queueAction（待 003 接入）");
-      }
       return normalizeQueueItem(await bridge.queueAction(sessionId, entryId, action));
     }
     const item = await requestEnvelope<QueuedInputItem>(
@@ -229,9 +210,6 @@ export const portaClient = {
   async getApproval(cfg: DaemonConnectionConfig, approvalId: string): Promise<ApprovalRequest> {
     if (cfg.mode === "desktop") {
       const bridge = requireBridge();
-      if (!bridge.getApproval) {
-        throw new Error("[BRIDGE_METHOD_PENDING] 桌面窄桥尚未暴露 getApproval（待 003 接入）");
-      }
       return bridge.getApproval(approvalId);
     }
     return requestEnvelope<ApprovalRequest>(
@@ -245,15 +223,12 @@ export const portaClient = {
     cfg: DaemonConnectionConfig,
     approvalId: string,
     approve: boolean,
-  ): Promise<ApprovalDecisionResponse> {
+  ): Promise<ApprovalRequest> {
     if (cfg.mode === "desktop") {
       const bridge = requireBridge();
-      if (!bridge.decideApproval) {
-        throw new Error("[BRIDGE_METHOD_PENDING] 桌面窄桥尚未暴露 decideApproval（待 003 接入）");
-      }
       return bridge.decideApproval(approvalId, approve);
     }
-    return requestEnvelope<ApprovalDecisionResponse>(
+    return requestEnvelope<ApprovalRequest>(
       cfg,
       `/api/approvals/${encodeURIComponent(approvalId)}/decision`,
       { method: "POST", body: JSON.stringify({ approve }) },
@@ -267,9 +242,6 @@ export const portaClient = {
   ): Promise<GitGraphSnapshot> {
     if (cfg.mode === "desktop") {
       const bridge = requireBridge();
-      if (!bridge.gitHistory) {
-        throw new Error("[BRIDGE_METHOD_PENDING] 桌面窄桥尚未暴露 gitHistory（待 003 接入）");
-      }
       return bridge.gitHistory(sessionId, options);
     }
     const params = new URLSearchParams();
@@ -289,9 +261,6 @@ export const portaClient = {
   ): Promise<GitCommitDetail> {
     if (cfg.mode === "desktop") {
       const bridge = requireBridge();
-      if (!bridge.gitCommit) {
-        throw new Error("[BRIDGE_METHOD_PENDING] 桌面窄桥尚未暴露 gitCommit（待 003 接入）");
-      }
       return bridge.gitCommit(sessionId, sha);
     }
     return requestEnvelope<GitCommitDetail>(
@@ -324,50 +293,19 @@ export const portaClient = {
     signal: AbortSignal,
     onSnapshotSequence?: (seq: number) => void,
   ): Promise<void> {
+    if (signal.aborted) return;
     if (cfg.mode === "desktop") {
-      const bridge = requireBridge();
-      if (bridge.subscribeRunEvents) {
-        await new Promise<void>((resolve) => {
-          const dispose = bridge.subscribeRunEvents!(runId, (ev) => {
-            onEvent(ev);
-            if (ev.type === "run_finished") {
-              dispose();
-              resolve();
-            }
-          });
-          signal.addEventListener(
-            "abort",
-            () => {
-              dispose();
-              resolve();
-            },
-            { once: true },
-          );
+      await new Promise<void>((resolve,reject)=>{
+        const dispose = requireBridge().subscribeRunEvents(runId,onEvent,{
+          onOpen:onSnapshotSequence,
+          onClose(error){signal.removeEventListener("abort",abort); if(error) reject(new Error(error)); else resolve();}
         });
-        return;
-      }
-      while (!signal.aborted) {
-        const rec = await bridge.run(runId);
-        if (rec.status !== "running" && rec.status !== "waiting_approval") {
-          onEvent({
-            sequence: rec.lastEventSequence,
-            at: rec.finishedAt ?? new Date().toISOString(),
-            type: "run_finished",
-            sessionId: rec.sessionId,
-            runId: rec.runId,
-            messageId: rec.assistantMessageId,
-            status: rec.status,
-            finishReason: rec.finishReason,
-            errorCode: rec.errorCode,
-            error: rec.errorMessage,
-          });
-          return;
-        }
-        await new Promise((r) => setTimeout(r, 450));
-      }
+        function abort(){dispose();signal.removeEventListener("abort",abort);resolve();}
+        signal.addEventListener("abort",abort,{once:true});
+        if (signal.aborted) abort();
+      });
       return;
     }
-
     const res = await fetch(
       `${cfg.baseUrl.replace(/\/$/, "")}/api/runs/${encodeURIComponent(runId)}/events`,
       {
@@ -391,6 +329,8 @@ export const portaClient = {
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
+    let finished = false;
+    try {
 
     while (true) {
       const { value, done } = await reader.read();
@@ -402,11 +342,13 @@ export const portaClient = {
         for (const line of frame.split("\n")) {
           if (line.startsWith("data:")) {
             const rawJson = line.slice(5).trim();
-            if (rawJson) onEvent(JSON.parse(rawJson) as RuntimeDaemonEvent);
+            if (rawJson) { const event = JSON.parse(rawJson) as RuntimeDaemonEvent; onEvent(event); finished ||= event.type === "run_finished"; }
           }
         }
       }
     }
+    if (!finished && !signal.aborted) throw new Error("SSE_DISCONNECTED");
+    } finally { await reader.cancel().catch(()=>{}); reader.releaseLock(); }
   },
 };
 

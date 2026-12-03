@@ -206,7 +206,7 @@ export function GitVaultZone({ conn, activeSessionId, focusSha }: GitVaultZonePr
         />
 
         {vault.selectedNode && (
-          <SaveInspector
+          <SaveInspector readOnly={conn.mode !== "mock"}
             snapshot={snapshot}
             selectedNode={vault.selectedNode}
             detail={vault.currentDetail}

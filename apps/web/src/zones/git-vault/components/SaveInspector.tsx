@@ -7,6 +7,7 @@ import type { PendingVaultAction } from "../hooks/useGitVault";
 
 interface SaveInspectorProps {
   snapshot: GitGraphSnapshot;
+  readOnly: boolean;
   selectedNode: GitSaveNode;
   detail?: RichCommitDetail;
   files: FileDiffPatch[];
@@ -29,7 +30,7 @@ const STATUS_BADGE: Record<FileDiffPatch["status"], { label: string; tone: "ok" 
 };
 
 export function SaveInspector({
-  snapshot,
+  snapshot, readOnly,
   selectedNode,
   detail,
   files,
@@ -67,7 +68,7 @@ export function SaveInspector({
             <Tag tone="info">B: {comparePair[1]?.slice(0, 7) ?? "请在图中再点选一个存档"}</Tag>
           </div>
           <p className="gv-muted-copy">
-            对比仅扫描提交树快照，不会改动当前分支与未提交文件。点击下方变更文件可展开真实行级差异。
+            {readOnly ? "当前接口只提供单笔提交的文件统计，未提供跨提交差异。" : "点击下方变更文件可展开行级差异。"}
           </p>
         </div>
       ) : (
@@ -144,7 +145,7 @@ export function SaveInspector({
         </div>
       )}
 
-      {!comparing && !pendingAction && (
+      {!readOnly && !comparing && !pendingAction && (
         <div className="gv-action-stack">
           <div className="gv-action-row">
             <Button
@@ -238,6 +239,7 @@ export function SaveInspector({
               </button>
               {expanded && (
                 <pre className="gv-diff-patch mono" aria-label={`${file.path} 差异补丁`}>
+                  {!file.hunks.length && "当前接口仅提供文件增删统计，未提供行级差异。"}
                   {file.hunks.map((line, idx) => {
                     const cls = line.startsWith("+")
                       ? "gv-diff-line--add"

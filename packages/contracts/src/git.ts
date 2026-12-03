@@ -42,9 +42,14 @@ export interface GitGraphSnapshot {
   nextCursor?: string;
 }
 
+export type GitFilePatch =
+  | { kind: "text"; hunks: { header:string; oldStart:number; newStart:number; lines:string[] }[] }
+  | { kind: "empty" | "binary" | "too_large" | "restricted" };
+
 export interface GitChangedFile {
   path: string;
   status: "added" | "modified" | "deleted" | "renamed";
+  patch?: GitFilePatch;
   additions: number;
   deletions: number;
 }

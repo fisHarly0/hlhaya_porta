@@ -1,0 +1,80 @@
+import type {
+  ApprovalRequest,
+  ConversationTreeNode,
+  DaemonEvent,
+  ForkSessionRequest,
+  GitCommitDetail,
+  GitGraphSnapshot,
+  HealthStatusPayload,
+  QueuedInputItem,
+  RunRecord,
+  SessionDetail,
+  SessionSummary,
+  TurnAcceptedResponse,
+} from "./index.js";
+
+export interface QueueEntryView extends QueuedInputItem {
+  held: boolean;
+  state: "queued" | "consumed" | "deleted";
+  runId?: string;
+}
+
+export type QueueOperation = "resume" | "send-now" | "remove";
+
+
+export interface DesktopHostStatus {
+  health: HealthStatusPayload;
+  refs: string[];
+  trustedRoots: string[];
+}
+
+export type RuntimeDaemonEvent = DaemonEvent;
+export interface SubscriptionStatus {
+  onOpen?(sequence: number): void;
+  onClose?(error?: string): void;
+}
+
+export interface PortaDesktopBridge {
+  pickWorkspace(): Promise<{ path: string } | null>;
+  status(): Promise<DesktopHostStatus>;
+  saveCredential(ref: string, value: string): Promise<void>;
+  createSession(
+    title: string,
+    options?: { model?: string; workspacePath?: string },
+  ): Promise<SessionSummary>;
+  turn(
+    sessionId: string,
+    text: string,
+    clientTurnId: string,
+    options?: { model?: string; preferredChannelId?: string; enableReasoning?: boolean },
+  ): Promise<TurnAcceptedResponse>;
+  run(id: string): Promise<RunRecord>;
+  cancel(id: string): Promise<RunRecord>;
+
+  sessions(): Promise<SessionSummary[]>;
+  sessionTree(): Promise<ConversationTreeNode[]>;
+  sessionDetail(id: string): Promise<SessionDetail>;
+  forkSession(sessionId: string, payload: ForkSessionRequest): Promise<SessionDetail>;
+  listQueue(sessionId: string): Promise<QueueEntryView[]>;
+  enqueue(
+    sessionId: string,
+    payload: { clientTurnId: string; text: string; sendNow?: boolean },
+  ): Promise<QueueEntryView>;
+  queueAction(
+    sessionId: string,
+    entryId: string,
+    action: QueueOperation,
+  ): Promise<QueueEntryView>;
+  getApproval(approvalId: string): Promise<ApprovalRequest>;
+  decideApproval(approvalId: string, approve: boolean): Promise<ApprovalRequest>;
+  gitHistory(
+    sessionId: string,
+    options?: { limit?: number; cursor?: string },
+  ): Promise<GitGraphSnapshot>;
+  gitCommit(sessionId: string, sha: string): Promise<GitCommitDetail>;
+  subscribeRunEvents(
+    runId: string,
+    onEvent: (ev: RuntimeDaemonEvent) => void,
+    status?: SubscriptionStatus,
+  ): () => void;
+}

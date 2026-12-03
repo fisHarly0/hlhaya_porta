@@ -27,10 +27,11 @@ export function App() {
   const [activeZone, setActiveZone] = useState<ZoneId>("chat");
   const [conn, setConn] = useState<DaemonConnectionConfig>(() => loadConnectionConfig());
   const [connBarOpen, setConnBarOpen] = useState(false);
-  const [daemonStatus, setDaemonStatus] = useState<string>("模拟联调态");
+  const [daemonStatus, setDaemonStatus] = useState<string>("连接中");
   const [desktopRefs, setDesktopRefs] = useState<string[]>([]);
 
-  const [activeSessionId, setActiveSessionId] = useState<string>("sess-root");
+  const [roots, setRoots] = useState<string[]>([]);
+  const [activeSessionId, setActiveSessionId] = useState<string>("");
   const [chatTargetSessionId, setChatTargetSessionId] = useState<string | undefined>(undefined);
   const [gitFocusSha, setGitFocusSha] = useState<string | undefined>(undefined);
   const [videoFirstFrame, setVideoFirstFrame] = useState<{ assetId: string; prompt?: string }>();
@@ -51,6 +52,7 @@ export function App() {
       .probeStatus(conn)
       .then((res) => {
         setDesktopRefs(res.refs);
+        setRoots(res.trustedRoots);
         setDaemonStatus(
           conn.mode === "desktop"
             ? `桌面窄桥 v${res.health.version}`
@@ -153,6 +155,7 @@ export function App() {
               <div className="porta-conn-controls">
                 <Button
                   size="sm"
+                  disabled={bridgeAvailable}
                   variant={conn.mode === "mock" ? "primary" : "default"}
                   onClick={() => setConn((p) => ({ ...p, mode: "mock" }))}
                 >
@@ -173,6 +176,7 @@ export function App() {
                 </Button>
                 <Button
                   size="sm"
+                  disabled={bridgeAvailable}
                   variant={conn.mode === "live" ? "primary" : "default"}
                   onClick={() => setConn((p) => ({ ...p, mode: "live" }))}
                 >
@@ -205,14 +209,14 @@ export function App() {
           )}
 
           {activeZone === "chat" && (
-            <ChatZone
+            <ChatZone key={conn.mode+conn.baseUrl} roots={roots}
               conn={conn}
-              initialSessionId={chatTargetSessionId}
+              initialSessionId={chatTargetSessionId ?? activeSessionId}
               onActiveSessionChange={setActiveSessionId}
             />
           )}
           {activeZone === "git-vault" && (
-            <GitVaultZone
+            <GitVaultZone key={conn.mode+activeSessionId+conn.baseUrl}
               conn={conn}
               activeSessionId={activeSessionId}
               focusSha={gitFocusSha}

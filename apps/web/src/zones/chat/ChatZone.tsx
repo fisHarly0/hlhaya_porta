@@ -10,12 +10,13 @@ import "./chat.css";
 
 interface ChatZoneProps {
   conn: DaemonConnectionConfig;
+  roots: string[];
   initialSessionId?: string;
   onActiveSessionChange?: (sessionId: string) => void;
 }
 
 export function ChatZone({
-  conn,
+  conn, roots,
   initialSessionId,
   onActiveSessionChange,
 }: ChatZoneProps) {
@@ -24,14 +25,17 @@ export function ChatZone({
 
   return (
     <div className="zone-chat">
+      <div className="chat-session-tools">
+        <label>新会话工作区{conn.mode === "desktop" ? <select aria-label="新会话工作区" value={ws.workspacePath} onChange={e=>ws.setWorkspacePath(e.target.value)}><option value="">仅聊天</option>{roots.map(root=><option key={root}>{root}</option>)}</select> : <input aria-label="新会话工作区" value={ws.workspacePath} onChange={e=>ws.setWorkspacePath(e.target.value)} />}</label>
       <SessionGraphPane
         nodes={ws.treeNodes}
-        activeSessionId={current.id}
+        activeSessionId={current?.id ?? ""}
         onSelectSession={ws.setActiveId}
         onCreateRootSession={ws.createRootSession}
       />
 
-      <section className="chat-main">
+      </div>
+      {!current ? <section className="chat-main"><p>{ws.statusNotice || "请选择工作区并新建会话。"}</p></section> : <section className="chat-main">
         <header className="chat-header">
           <div>
             <h2 className="chat-header-title">{current.title}</h2>
@@ -42,11 +46,11 @@ export function ChatZone({
           <div className="chat-header-actions">
             <Button
               size="sm"
+              disabled={!current.workspacePath}
               onClick={() =>
                 dispatchZoneAction({
                   type: "open_repo_in_git_vault",
-                  repoPath: current.workspacePath ?? "D:\\AAA PROJECT\\hlhaya_porta",
-                  focusSha: "d8eb42d",
+                  repoPath: current.workspacePath!,
                 })
               }
             >
@@ -159,7 +163,7 @@ export function ChatZone({
             </div>
           </div>
         </footer>
-      </section>
+      </section>}
     </div>
   );
 }

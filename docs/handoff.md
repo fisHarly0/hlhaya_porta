@@ -1,5 +1,13 @@
 # 工程交接
 
+## 003 集成协作
+
+集成树基点为 `2d76672`，根依赖与构建合流见 `eab4ed8`。冻结补充见 [003](specs/003-phase1-desktop-web-integration.md)。工程主编 Core、能力总线、桌面宿主与 E2E。界面侧在已有 Web 接线基础上主编 Git 详情加载、失败与演示数据隔离。Web 实际入口统一消费以下传输类型。
+
+- `window.porta.pickWorkspace()` 无参数，返回 `{path:string} | null`。成功后重读 `status().trustedRoots` 并选中新根。取消保留原选项。
+- `GitChangedFile.patch` 含 `kind`。text 的 `hunks[]` 带 `header,oldStart,newStart,lines`，lines 保留 Git 前缀；其余为 empty、binary、too_large、restricted。remote 缺失 patch 时提示数据不可用。
+- `subscribeRunEvents(runId,onEvent,{onOpen(sequence),onClose(error?)})` 返回独立退订函数。错误后客户端重建订阅并核对权威快照。
+
 ## 接续位置
 
 Phase 1 的 001 和 002 已在本地分支 `feat/phase1-relay-core` 实现。基点为 `main@d8eb42d`，工作树为 `F:\hlhaya_porta-worktrees\feat-phase1-relay-core`。仓库版本为 `0.1.0`，本轮提交归入 Unreleased。产品体验工作树负责 `apps/web/**`。批次范围与验收证据见 [001](specs/001-phase1-relay-and-core-daemon.md)、[002](specs/002-phase1-tools-queue-desktop.md) 和 [验证记录](verification.md)。

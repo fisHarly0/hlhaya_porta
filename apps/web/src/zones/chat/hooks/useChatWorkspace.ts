@@ -8,7 +8,8 @@ import {
   type QueueOperation,
 } from "../../../shared/daemon-client";
 import { INITIAL_SESSIONS, buildTreeFromSessions } from "../../../shared/mock-data";
-import { applyStreamDeltaToSession, runSimulatedTurn } from "./mockChatEngine";
+import { watchRun } from "./watch-run";
+import { runSimulatedTurn } from "./mockChatEngine";
 
 let persistedSessionsCache: Record<string, SessionDetail> = INITIAL_SESSIONS;
 let persistedActiveSessionId = "sess-root";
@@ -19,7 +20,7 @@ export function useChatWorkspace(
   onActiveSessionChange?: (sessionId: string) => void,
 ) {
   const [sessions, setSessionsState] = useState<Record<string, SessionDetail>>(
-    () => persistedSessionsCache,
+    () => conn.mode === "mock" ? persistedSessionsCache : {},
   );
   const [activeId, setActiveIdState] = useState<string>(
     () => initialSessionId ?? persistedActiveSessionId,
@@ -30,7 +31,7 @@ export function useChatWorkspace(
   const [decidingApprovalId, setDecidingApprovalId] = useState<string | null>(null);
   const mockAbortRef = useRef<AbortController | null>(null);
   const liveSubAbortRef = useRef<AbortController | null>(null);
-  const subscribedRunIdRef = useRef<string | null>(null);
+  const [workspacePath,setWorkspacePath] = useState("");
 
   const setSessions = (
     updater:
@@ -39,18 +40,18 @@ export function useChatWorkspace(
   ) => {
     setSessionsState((prev) => {
       const next = typeof updater === "function" ? updater(prev) : updater;
-      persistedSessionsCache = next;
+      if (conn.mode === "mock") persistedSessionsCache = next;
       return next;
     });
   };
 
   const setActiveId = (nextId: string) => {
-    persistedActiveSessionId = nextId;
+    if (conn.mode === "mock") persistedActiveSessionId = nextId;
     setActiveIdState(nextId);
   };
 
   useEffect(() => {
-    if (initialSessionId && persistedSessionsCache[initialSessionId]) {
+    if (initialSessionId && sessions[initialSessionId]) {
       setActiveId(initialSessionId);
     }
   }, [initialSessionId]);
@@ -73,38 +74,15 @@ export function useChatWorkspace(
     return fresh;
   };
 
-  const attachRemoteRunStream = (sessionId: string, runId: string) => {
-    if (subscribedRunIdRef.current === runId) return;
-    liveSubAbortRef.current?.abort();
-    const subCtrl = new AbortController();
-    liveSubAbortRef.current = subCtrl;
-    subscribedRunIdRef.current = runId;
-
-    void portaClient
-      .subscribeRunEvents(
-        conn,
-        runId,
-        (ev) => {
-          if (
-            ev.type === "approval_requested" ||
-            ev.type === "stream_reset" ||
-            ev.type === "run_finished"
-          ) {
-            void refreshRemoteSession(sessionId).catch(() => {});
-          }
-          if (ev.type === "text_delta" || ev.type === "reasoning_delta") {
-            setSessions((prev) => {
-              const sess = prev[sessionId];
-              return sess ? { ...prev, [sessionId]: applyStreamDeltaToSession(sess, ev) } : prev;
-            });
-          }
-        },
-        subCtrl.signal,
-      )
-      .finally(() => {
-        if (subscribedRunIdRef.current === runId) subscribedRunIdRef.current = null;
-      });
-  };
+  useEffect(() => {
+    if (conn.mode === "mock" || !current?.activeRunId) return;
+    const ctrl = new AbortController();
+    liveSubAbortRef.current = ctrl;
+    void watchRun(conn,current.id,current.activeRunId,ctrl.signal,detail=>{
+      setSessions(prev=>({...prev,[detail.id]:detail}));
+    },setStatusNotice).catch(e=>{if(!ctrl.signal.aborted)setStatusNotice(String(e));});
+    return () => ctrl.abort();
+  },[conn,current?.id,current?.activeRunId]);
 
   useEffect(() => {
     if (conn.mode === "mock") return;
@@ -112,25 +90,24 @@ export function useChatWorkspace(
     void (async () => {
       try {
         const list = await portaClient.fetchSessions(conn);
-        if (cancelled || list.length === 0) return;
+        if (cancelled) return;
         const details = await Promise.all(
-          list.slice(0, 12).map((s) => portaClient.fetchSession(conn, s.id)),
+          list.map((s) => portaClient.fetchSession(conn, s.id)),
         );
         if (cancelled) return;
         setSessions(Object.fromEntries(details.map((d) => [d.id, d])));
-        const first = details[0];
+        const first = details.find(d=>d.id===initialSessionId) ?? details[0];
         if (first) {
           setActiveId(first.id);
-          if (first.activeRunId) attachRemoteRunStream(first.id, first.activeRunId);
         }
-      } catch {
-        // 窄桥在 003 扩展前保持既有会话状态
+      } catch (err) {
+        if (!cancelled) setStatusNotice(String(err));
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [conn.mode, conn.baseUrl]);
+  }, [conn]);
 
   const createRootSession = async () => {
     if (conn.mode !== "mock") {
@@ -138,7 +115,7 @@ export function useChatWorkspace(
         const created = await portaClient.createSession(conn, {
           title: `新会话 #${Object.keys(sessions).length + 1}`,
           model: selectedModel,
-          workspacePath: "D:\\AAA PROJECT\\hlhaya_porta",
+          workspacePath: workspacePath || undefined,
         });
         setSessions((prev) => ({ ...prev, [created.id]: created }));
         setActiveId(created.id);
@@ -155,7 +132,7 @@ export function useChatWorkspace(
       id,
       title: `新会话 #${Object.keys(sessions).length + 1}`,
       origin: "native",
-      workspacePath: "D:\\AAA PROJECT\\hlhaya_porta",
+      workspacePath: workspacePath || undefined,
       model: selectedModel,
       runStatus: "idle",
       createdAt: now,
@@ -252,7 +229,6 @@ export function useChatWorkspace(
             activeRunId: accepted.run.runId,
           },
         }));
-        attachRemoteRunStream(current.id, accepted.run.runId);
       } catch (err) {
         setStatusNotice(`请求未完成：${err instanceof Error ? err.message : String(err)}`);
       }
@@ -275,8 +251,7 @@ export function useChatWorkspace(
           text: promptText,
           sendNow,
         });
-        const fresh = await refreshRemoteSession(current.id);
-        if (fresh.activeRunId) attachRemoteRunStream(fresh.id, fresh.activeRunId);
+        await refreshRemoteSession(current.id);
         setStatusNotice(sendNow ? "已登记下步优先插话 (Send Now)。" : "已加入当前会话排队队列。");
       } catch (err) {
         setStatusNotice(`入队失败：${err instanceof Error ? err.message : String(err)}`);
@@ -311,8 +286,7 @@ export function useChatWorkspace(
     if (conn.mode !== "mock") {
       try {
         await portaClient.queueAction(conn, current.id, entryId, action);
-        const fresh = await refreshRemoteSession(current.id);
-        if (fresh.activeRunId) attachRemoteRunStream(fresh.id, fresh.activeRunId);
+        await refreshRemoteSession(current.id);
       } catch (err) {
         setStatusNotice(`队列操作失败：${err instanceof Error ? err.message : String(err)}`);
       }
@@ -377,8 +351,7 @@ export function useChatWorkspace(
     try {
       if (conn.mode !== "mock") {
         await portaClient.decideApproval(conn, approvalId, approve);
-        const fresh = await refreshRemoteSession(current.id);
-        if (fresh.activeRunId) attachRemoteRunStream(fresh.id, fresh.activeRunId);
+        await refreshRemoteSession(current.id);
         setStatusNotice(approve ? "已批准执行该受控提案。" : "已拒绝该提案，未修改磁盘文件。");
         return;
       }
@@ -455,6 +428,7 @@ export function useChatWorkspace(
   return {
     treeNodes: buildTreeFromSessions(sessions),
     current,
+    workspacePath,setWorkspacePath,
     isRunning,
     isBusy,
     queueItems,

@@ -1,3 +1,4 @@
+export type * from "./desktop.js";
 export * from "./security.js";
 export * from "./relay.js";
 export * from "./media.js";

@@ -27,16 +27,19 @@ let cachedSnapshot: GitGraphSnapshot = INITIAL_VAULT_SNAPSHOT;
 let cachedDetails: Record<string, RichCommitDetail> = INITIAL_COMMIT_DETAILS;
 let cachedLedger: GitOperationRecord[] = INITIAL_OPERATION_LEDGER;
 
+const emptySnapshot: GitGraphSnapshot = {repoRoot:"",revision:"",currentBranch:"",headSha:"",nodes:[],branches:[],hasMore:false,
+guard:{observedHeadSha:"",isClean:true,stagedCount:0,unstagedCount:0,untrackedCount:0,blocksBranchCheckoutOrReset:false}};
+
 export function useGitVault(
   conn: DaemonConnectionConfig,
   activeSessionId?: string,
   focusSha?: string,
 ) {
-  const [snapshot, setSnapshotState] = useState<GitGraphSnapshot>(() => cachedSnapshot);
-  const [details, setDetailsState] = useState<Record<string, RichCommitDetail>>(() => cachedDetails);
-  const [ledger, setLedgerState] = useState<GitOperationRecord[]>(() => cachedLedger);
+  const [snapshot, setSnapshotState] = useState<GitGraphSnapshot>(() => conn.mode === "mock" ? cachedSnapshot : emptySnapshot);
+  const [details, setDetailsState] = useState<Record<string, RichCommitDetail>>(() => conn.mode === "mock" ? cachedDetails : {});
+  const [ledger, setLedgerState] = useState<GitOperationRecord[]>(() => conn.mode === "mock" ? cachedLedger : []);
 
-  const [selectedSha, setSelectedSha] = useState<string>(focusSha ?? cachedSnapshot.headSha);
+  const [selectedSha, setSelectedSha] = useState<string>(focusSha ?? (conn.mode === "mock" ? cachedSnapshot.headSha : ""));
   const [comparing, setComparing] = useState(false);
   const [comparePair, setComparePair] = useState<string[]>([]);
   const [query, setQuery] = useState("");
@@ -54,7 +57,7 @@ export function useGitVault(
   const updateSnapshot = (updater: (prev: GitGraphSnapshot) => GitGraphSnapshot) => {
     setSnapshotState((prev) => {
       const next = updater(prev);
-      cachedSnapshot = next;
+      if(conn.mode === "mock") cachedSnapshot = next;
       return next;
     });
   };
@@ -78,7 +81,7 @@ export function useGitVault(
         });
         if (!cursor) {
           setSnapshotState(page);
-          cachedSnapshot = page;
+
           if (page.nodes.length > 0) setSelectedSha(page.headSha || page.nodes[0].sha);
         } else {
           updateSnapshot((prev) => {
@@ -122,7 +125,7 @@ export function useGitVault(
           const mapped = mapRemoteDetail(remote);
           setDetailsState((prev) => {
             const next = { ...prev, [sha]: mapped };
-            cachedDetails = next;
+
             return next;
           });
         } catch {
@@ -281,6 +284,7 @@ export function useGitVault(
 
   const displayedFiles: FileDiffPatch[] = useMemo(() => {
     if (!selectedNode) return [];
+    if(conn.mode !== "mock") return comparing ? [] : currentDetail?.files ?? [];
     if (comparing && comparePair.length === 2) {
       const a = details[comparePair[0]]?.files ?? [];
       const b = details[comparePair[1]]?.files ?? [];
@@ -317,7 +321,7 @@ export function useGitVault(
         },
       ]
     );
-  }, [comparing, comparePair, details, currentDetail, selectedNode]);
+  }, [conn.mode, comparing, comparePair, details, currentDetail, selectedNode]);
 
   return {
     snapshot,
