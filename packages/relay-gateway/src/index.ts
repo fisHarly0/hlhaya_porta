@@ -1,0 +1,231 @@
+import { createParser } from 'eventsource-parser';
+import type {
+  RelayChannelConfig,
+  RelayRoutingPolicy,
+  RelayAttemptTelemetry,
+  RelayInvokeRequest,
+  RelayStreamEvent,
+  SemanticStartSignal,
+} from '@hlhaya-porta/contracts';
+import { Breaker } from './breaker.js';
+import { channelSchema, policySchema, candidates, RelayFault } from './config.js';
+import { WireStream } from './stream.js';
+import { makeRequest } from './request.js';
+export { channelSchema, policySchema } from './config.js';
+
+export type CredentialResolver = (ref: string) => Promise<string | null>;
+export interface InvokeOptions {
+  signal?: AbortSignal;
+  onEvent: (event: RelayStreamEvent) => void;
+  onAttempt?: (entry: RelayAttemptTelemetry) => void;
+}
+const defaults = { ttftTimeoutMs: 30_000, idleChunkTimeoutMs: 45_000, totalTimeoutMs: 180_000 };
+
+async function credential(resolve: CredentialResolver, ref: string, signal: AbortSignal) {
+  signal.throwIfAborted();
+  let stop!: () => void;
+  const aborted = new Promise<never>((_, reject) => {
+    stop = () => reject(signal.reason);
+    signal.addEventListener('abort', stop, { once: true });
+  });
+  try {
+    return await Promise.race([resolve(ref), aborted]);
+  } finally {
+    signal.removeEventListener('abort', stop);
+  }
+}
+
+export class RelayGateway {
+  private readonly channels: RelayChannelConfig[];
+  private readonly policy: RelayRoutingPolicy;
+  private readonly breakers = new Map<string, Breaker>();
+  constructor(
+    channels: RelayChannelConfig[],
+    policy: RelayRoutingPolicy,
+    private resolve: CredentialResolver,
+  ) {
+    this.policy = policySchema.parse(policy);
+    this.channels = channelSchema.array().parse(channels);
+    for (const c of this.channels) {
+      if (this.breakers.has(c.id)) throw new RelayFault('DUPLICATE_CHANNEL');
+      this.breakers.set(c.id, new Breaker(this.policy.circuitBreaker));
+    }
+  }
+  health(id: string) {
+    return this.breakers.get(id)?.state();
+  }
+  async invoke(r: RelayInvokeRequest, options: InvokeOptions): Promise<void> {
+    const ordered = candidates(this.channels, this.policy, r.model, r.preferredChannelId);
+    const started = Date.now();
+    const deadline = started + (ordered[0]?.timeouts ?? defaults).totalTimeoutMs;
+    let previous: string | undefined,
+      code = ordered.length ? 'NO_AVAILABLE_CHANNEL' : 'NO_MATCHING_CHANNEL',
+      attempt = 0;
+    const error = (retryable: boolean, afterOutputStarted = false) =>
+      options.onEvent({
+        type: 'error',
+        channelId: previous,
+        code,
+        message: code,
+        retryable,
+        afterOutputStarted,
+      });
+    for (const c of ordered) {
+      if (options.signal?.aborted) {
+        code = 'CANCELLED';
+        return error(false);
+      }
+      if (Date.now() >= deadline) {
+        code = 'TOTAL_TIMEOUT';
+        return error(true);
+      }
+      if (attempt >= this.policy.maxAttempts) break;
+      const release = this.breakers.get(c.id)!.admit();
+      if (!release) continue;
+      attempt++;
+      if (previous)
+        options.onEvent({
+          type: 'channel_failover',
+          fromChannelId: previous,
+          toChannelId: c.id,
+          reason: code,
+          attempt,
+          preOutput: true,
+        });
+      previous = c.id;
+      const upstreamModel = c.modelMapping?.[r.model] ?? r.model;
+      options.onEvent({ type: 'channel_selected', channelId: c.id, attempt, upstreamModel });
+      const begin = Date.now(),
+        time = c.timeouts ?? defaults;
+      const control = new AbortController();
+      const signal = options.signal ? AbortSignal.any([options.signal, control.signal]) : control.signal;
+      let timer: NodeJS.Timeout | undefined,
+        ttftMs: number | undefined,
+        httpStatus: number | undefined,
+        dispatched = false;
+      const arm = (ms: number, reason: string) => {
+        clearTimeout(timer);
+        const remaining = deadline - Date.now();
+        timer = setTimeout(
+          () => control.abort(new RelayFault(remaining <= ms ? 'TOTAL_TIMEOUT' : reason)),
+          Math.max(1, Math.min(remaining, ms)),
+        );
+      };
+      const semantic = (kind: SemanticStartSignal) => {
+        if (ttftMs === undefined) {
+          ttftMs = Date.now() - begin;
+          options.onEvent({ type: 'output_started', channelId: c.id, attempt, firstSignal: kind, ttftMs });
+        }
+        arm(time.idleChunkTimeoutMs, 'IDLE_TIMEOUT');
+      };
+      const stream = new WireStream(c, semantic);
+      const log = (status: RelayAttemptTelemetry['status'], errorCode?: string) => {
+        const uncertain =
+          dispatched && status !== 'succeeded' && (httpStatus === undefined || httpStatus < 400);
+        options.onAttempt?.({
+          requestId: r.requestId,
+          runId: r.runId,
+          sessionId: r.sessionId,
+          attempt,
+          channelId: c.id,
+          protocol: c.protocol,
+          requestedModel: r.model,
+          upstreamModel,
+          outputStarted: ttftMs !== undefined,
+          status,
+          httpStatus,
+          errorCode,
+          ttftMs,
+          usage: uncertain ? { usageKnown: false, billingUncertain: true } : stream.usage,
+          latencyMs: Date.now() - begin,
+          createdAt: new Date().toISOString(),
+        });
+      };
+      arm(time.ttftTimeoutMs, 'TTFT_TIMEOUT');
+      let failure: RelayFault | undefined;
+      try {
+        const key = await credential(this.resolve, c.credentialRef, signal);
+        if (!key) throw new RelayFault('CREDENTIAL_UNAVAILABLE');
+        const req = makeRequest(c, r, upstreamModel, key);
+        dispatched = true;
+        const response = await fetch(req.url, {
+          method: 'POST',
+          headers: req.headers,
+          body: req.body,
+          signal,
+          redirect: 'error',
+        });
+        httpStatus = response.status;
+        if (!response.ok) throw new RelayFault('UPSTREAM_HTTP_' + httpStatus, httpStatus);
+        if (!response.body) throw new RelayFault('PREMATURE_EOF');
+        const parser = createParser({
+          onEvent: (frame) => {
+            if (!stream.done) for (const event of stream.feed(frame.data)) options.onEvent(event);
+          },
+        });
+        const reader = response.body.getReader(),
+          decoder = new TextDecoder('utf-8', { fatal: true });
+        let received = 0;
+        try {
+          while (!stream.done) {
+            const { done, value } = await reader.read();
+            if (done) {
+              parser.feed(decoder.decode());
+              break;
+            }
+            received += value.byteLength;
+            if (received > 16 * 1024 * 1024) throw new RelayFault('STREAM_TOO_LARGE');
+            parser.feed(decoder.decode(value, { stream: true }));
+          }
+        } finally {
+          void reader.cancel().catch(() => {});
+          reader.releaseLock();
+        }
+        if (!stream.done) throw new RelayFault('PREMATURE_EOF');
+      } catch (e) {
+        failure = options.signal?.aborted
+          ? new RelayFault('CANCELLED')
+          : control.signal.reason instanceof RelayFault
+            ? control.signal.reason
+            : e instanceof RelayFault
+              ? e
+              : new RelayFault('UPSTREAM_CONNECTION_ERROR');
+      } finally {
+        clearTimeout(timer);
+        control.abort();
+      }
+      if (!failure) {
+        release('ok');
+        log('succeeded');
+        options.onEvent({
+          type: 'completed',
+          channelId: c.id,
+          finishReason: stream.reason,
+          usage: stream.usage,
+          ttftMs,
+          latencyMs: Date.now() - started,
+        });
+        return;
+      }
+      code = failure.code;
+      const cancelled = code === 'CANCELLED';
+      const retryable =
+        code === 'TTFT_TIMEOUT' ||
+        (failure.httpStatus !== undefined && this.policy.retryOnStatusCodes.includes(failure.httpStatus));
+      release(cancelled || !dispatched ? 'neutral' : 'fault');
+      log(cancelled ? 'cancelled' : 'failed', code);
+      if (ttftMs !== undefined) {
+        if (!cancelled)
+          options.onEvent({
+            type: 'stream_reset',
+            channelId: c.id,
+            reason: code,
+            discardedPartialToolCall: stream.pendingTools,
+          });
+        return error(false, true);
+      }
+      if (!retryable) return error(false);
+    }
+    error(code !== 'NO_MATCHING_CHANNEL');
+  }
+}

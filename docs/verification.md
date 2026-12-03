@@ -1,5 +1,11 @@
 # 验证记录（Verification Log）
 
+## 001 Batch A · 2026-12-03
+
+从 `d8eb42d` 开分支。Windows x64 / Node 24.22.1 / pnpm 11.21.0。根 `pnpm run typecheck`、`pnpm test` 显式构建并检查 contracts、relay-gateway。contracts 1 文件 1 例，网关 2 文件 14 例，均通过。网关测试使用两个本地 HTTP 渠道，断言实际请求数、工具回传的 ID、每次尝试的遥测及断流顺序。真实收费渠道未联调。
+
+依赖取自 npm 官方 registry。安装前以公开包名与版本查询官方 bulk advisories，原候选 Zod 4.1.13 命中 GHSA-mrhx-c7xc-m3w5，改用 4.6.7 后五个锁定版本返回空集。`pnpm install --ignore-scripts`。运行时 zod 4.6.7、eventsource-parser 3.0.6（均 MIT，无传递依赖）。开发依赖 TypeScript 5.9.3（Apache-2.0）、@types/node 24.10.1 和传递依赖 undici-types 7.16.0（均 MIT）。一次性排版工具 Prettier 3.6.2（MIT）仅在 F 盘缓存使用。使用原生 fetch 和 SSE 解析器以保留原始工具参数分片，应用层只有网关执行重试。
+
 本文件记录每个可验收版本的真实入口验证、环境、命令、结果与未验证项；严禁把“未执行”写成“已通过”。
 
 ## 临时开工安全检查记录（2026-12-03）

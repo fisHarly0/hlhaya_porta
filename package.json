@@ -8,8 +8,12 @@
     "node": ">=24.0.0"
   },
   "scripts": {
-    "typecheck": "pnpm -r --if-present typecheck",
-    "test": "pnpm -r --if-present test",
-    "build": "pnpm -r --if-present build"
+    "typecheck": "pnpm run build && pnpm --filter @hlhaya-porta/contracts --fail-if-no-match run typecheck && pnpm --filter @hlhaya-porta/relay-gateway --fail-if-no-match run typecheck",
+    "test": "pnpm run build && pnpm --filter @hlhaya-porta/contracts --fail-if-no-match run test && pnpm --filter @hlhaya-porta/relay-gateway --fail-if-no-match run test",
+    "build": "pnpm --filter @hlhaya-porta/contracts --fail-if-no-match run build && pnpm --filter @hlhaya-porta/relay-gateway --fail-if-no-match run build"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "typescript": "5.9.3"
   }
 }
