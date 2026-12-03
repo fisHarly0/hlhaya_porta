@@ -26,6 +26,9 @@ export interface QueuedInputItem {
   createdAt: string;
   /** true 表示在下一次模型调用边界优先插入，false 表示等当前 Run 结束后顺序执行 */
   sendNow: boolean;
+  held: boolean;
+  state: "queued" | "consumed" | "deleted";
+  runId?: string;
 }
 
 export interface CompactionPolicy {
@@ -143,6 +146,7 @@ export interface RewindRequest {
  * - 001 首单断线重连后客户端先调 GET /api/runs/:runId 与会话详情获取权威快照，运行中可继续订阅实时后续帧。
  */
 export type DaemonEvent =
+  | { sequence: number; at: string; type: "model_step_started"; sessionId: string; runId: string; messageId: string; step: number }
   | {
       sequence: number;
       at: string;

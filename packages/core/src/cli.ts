@@ -3,6 +3,7 @@ import path from 'node:path';
 import { homedir } from 'node:os';
 import { z } from 'zod';
 import { channelSchema, policySchema, RelayGateway } from '@hlhaya-porta/relay-gateway';
+import { profileSchema } from '@hlhaya-porta/capability-bus';
 import { startDaemon } from './index.js';
 
 async function main() {
@@ -10,6 +11,8 @@ async function main() {
   const folder = path.join(env.LOCALAPPDATA ?? homedir(), 'hlhaya_porta');
   const configSchema = z.strictObject({
     channels: z.array(channelSchema),
+    trustedRoots: z.array(z.string().refine(path.isAbsolute)).optional(),
+    checkProfiles: z.array(profileSchema).optional(),
     policy: policySchema,
     defaultModel: z.string().optional(),
     allowedOrigins: z.array(z.string()).optional(),
@@ -26,6 +29,8 @@ async function main() {
           circuitBreaker: { failureThreshold: 3, cooldownMs: 30_000, halfOpenMaxCalls: 1 },
         },
         defaultModel: undefined,
+        trustedRoots: undefined,
+        checkProfiles: undefined,
         allowedOrigins: undefined,
       };
   const gateway = new RelayGateway(config.channels, config.policy, async (ref) =>
@@ -42,6 +47,8 @@ async function main() {
     port,
     gateway,
     defaultModel: config.defaultModel,
+    trustedRoots: config.trustedRoots,
+    checkProfiles: config.checkProfiles,
     allowedOrigins: config.allowedOrigins,
     runtimeHandshakeFile:
       env.HLHAYA_PORTA_HANDSHAKE ??

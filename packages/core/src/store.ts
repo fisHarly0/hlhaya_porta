@@ -14,6 +14,7 @@ import type {
   ModelFinishReason,
   ConversationTreeNode,
 } from '@hlhaya-porta/contracts';
+import { WorkflowStore, workflowSchema } from './workflow-store.js';
 import { runFields, sessionFields, schema } from './schema.js';
 export class ApiFault extends Error {
   constructor(
@@ -31,6 +32,7 @@ function compact<T>(row: object): T {
 export type Terminal = 'completed' | 'cancelled' | 'failed' | 'interrupted';
 
 export class Store {
+  readonly workflow: WorkflowStore;
   private db: DatabaseSync;
   private owner: DatabaseSync;
   constructor(file: string, timeout = 500) {
@@ -41,10 +43,12 @@ export class Store {
         'PRAGMA locking_mode=EXCLUSIVE; BEGIN EXCLUSIVE; CREATE TABLE IF NOT EXISTS owner(id INTEGER); COMMIT;',
       );
       this.db = new DatabaseSync(file, { timeout });
+      this.workflow = new WorkflowStore(this.db, this);
       try {
         this.db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;');
         this.write(() => {
           this.db.exec(schema);
+          this.db.exec(workflowSchema);
           // 已经发出请求但进程未收到最终用量时，保留尝试身份和不确定计费状态供核对。
           this.db
             .exec(`UPDATE usage_logs SET payload=json_set(payload,'$.status','failed','$.errorCode','DAEMON_RESTART',
@@ -78,7 +82,8 @@ export class Store {
     }
   }
   // 这个连接只在同一个 JS 线程使用。回调全部同步，事务之间按调用顺序串行。
-  private write<T>(fn: () => T): T {
+  write<T>(fn: () => T): T {
+    if (this.db.isTransaction) return fn();
     this.db.exec('BEGIN IMMEDIATE');
     try {
       const result = fn();
@@ -169,8 +174,8 @@ export class Store {
         'SELECT id,session_id AS sessionId,boundary AS compactedUpToMessageId,summary AS summaryMarkdown,saved AS savedTokensEstimate,created_at AS createdAt FROM compactions WHERE session_id=? ORDER BY rowid',
         id,
       ),
-      pendingApprovals: [],
-      queuedInputs: [],
+      pendingApprovals: this.workflow.pending(id),
+      queuedInputs: this.workflow.list(id),
       mediaJobs: [],
     };
   }
@@ -225,7 +230,7 @@ export class Store {
       return this.detail(child);
     });
   }
-  accept(id: string, input: CreateTurnRequest): TurnAcceptedResponse {
+  accept(id: string, input: CreateTurnRequest, fromQueue = false): TurnAcceptedResponse {
     return this.write(() => {
       const s = this.session(id),
         model = input.model ?? s.model;
@@ -246,6 +251,13 @@ export class Store {
         if (previous.request_hash !== hash) throw new ApiFault(409, 'IDEMPOTENCY_CONFLICT');
         return { run: this.run(String(previous.id)), deduplicated: true };
       }
+      if (
+        !fromQueue &&
+        this.db
+          .prepare('SELECT 1 FROM queued_inputs WHERE session_id=? AND client_id=?')
+          .get(id, input.clientTurnId)
+      )
+        throw new ApiFault(409, 'TURN_ID_RESERVED');
       if (s.activeRunId) throw new ApiFault(409, 'SESSION_BUSY');
       const run = randomUUID(),
         user = randomUUID(),
@@ -291,6 +303,7 @@ export class Store {
         .run(status, reason ?? null, code ?? null, code ?? null, at, id);
       if (!changed.changes) return;
       const run = this.run(id);
+      if (status !== 'completed') this.workflow.hold(run.sessionId, id);
       if (status === 'completed')
         this.db
           .prepare("UPDATE messages SET commit_state='committed' WHERE id=?")

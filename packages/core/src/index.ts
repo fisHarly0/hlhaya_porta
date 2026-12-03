@@ -1,7 +1,9 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { dirname, resolve, join } from 'node:path';
+import { CapabilityBus, CapabilityFault, type CheckProfile } from '@hlhaya-porta/capability-bus';
+import { workflowRoute } from './workflow-api.js';
 import { z } from 'zod';
 import type {
   ApiEnvelope,
@@ -63,14 +65,31 @@ export interface DaemonOptions extends Partial<Omit<DaemonSecurityConfig, 'host'
   gateway: RelayGateway;
   defaultModel?: string;
   busyTimeoutMs?: number;
+  trustedRoots?: string[];
+  checkProfiles?: CheckProfile[];
 }
 export async function startDaemon(options: DaemonOptions) {
   const token =
     options.bootToken ?? process.env.HLHAYA_PORTA_BOOT_TOKEN ?? randomBytes(32).toString('base64url');
   if (!token) throw new Error('Empty boot token');
   await mkdir(dirname(options.databaseFile), { recursive: true });
+  const buses = new Map<string, CapabilityBus>();
+  const key = (p: string) => (process.platform === 'win32' ? resolve(p).toLowerCase() : resolve(p));
+  for (const root of options.trustedRoots ?? []) {
+    const bus = await CapabilityBus.open(
+      root,
+      join(dirname(options.databaseFile), 'snapshots'),
+      options.checkProfiles,
+    );
+    buses.set(key(root), bus);
+    buses.set(key(bus.workspace.root), bus);
+  }
   const store = new Store(options.databaseFile, options.busyTimeoutMs);
-  const runs = new Runs(store, options.gateway);
+  const busFor = (id: string) => {
+    const root = store.session(id).workspacePath;
+    return root ? buses.get(key(root)) : undefined;
+  };
+  const runs = new Runs(store, options.gateway, busFor);
   let port = 0,
     closing = false;
   let cleanHandshake: (() => Promise<void>) | undefined;
@@ -131,6 +150,8 @@ export async function startDaemon(options: DaemonOptions) {
           if (method === 'POST' && action === 'cancel') return ok(200, runs.cancel(id));
         }
       }
+      const workflow = await workflowRoute(req, url, store, runs, busFor, parse);
+      if (workflow) return ok(workflow.status, workflow.data);
       throw new ApiFault(404, 'NOT_FOUND');
     } catch (e) {
       if (res.headersSent) {
@@ -139,7 +160,11 @@ export async function startDaemon(options: DaemonOptions) {
       }
       const busy = (e as { errcode?: number })?.errcode === 5;
       const fault =
-        e instanceof ApiFault ? e : new ApiFault(busy ? 503 : 500, busy ? 'STORAGE_BUSY' : 'INTERNAL_ERROR');
+        e instanceof CapabilityFault
+          ? new ApiFault(e.code === 'STALE_CURSOR' ? 409 : 400, e.code)
+          : e instanceof ApiFault
+            ? e
+            : new ApiFault(busy ? 503 : 500, busy ? 'STORAGE_BUSY' : 'INTERNAL_ERROR');
       json(res, fault.status, {
         ok: false,
         error: { code: fault.code, message: fault.code, retryable: fault.status === 503 },

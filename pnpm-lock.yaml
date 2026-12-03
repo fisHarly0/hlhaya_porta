@@ -28,6 +28,9 @@ importers:
 
   packages/core:
     dependencies:
+      '@hlhaya-porta/capability-bus':
+        specifier: workspace:*
+        version: link:../capability-bus
       '@hlhaya-porta/contracts':
         specifier: workspace:*
         version: link:../contracts

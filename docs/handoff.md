@@ -1,5 +1,11 @@
 # 持续迭代接续文档（Handoff）
 
+## 002 B 已接线
+
+Core 配置 `trustedRoots` 和 `checkProfiles` 来自宿主。一个 Run 最多 8 次模型调用，每步最多 32 个工具请求；每次模型请求独立记尝试遥测。读取立即执行，写入与检查须经用户审批。未授权的会话根仍可纯聊天。
+
+TODO(ui)：`GET/POST /api/sessions/:id/queue`，入队体为 `{clientTurnId,text,sendNow?}`，可对 `.../queue/:itemId/resume|remove|send-now` 发 POST。展示 held 与 pending，用户点击才恢复挂起项。用 `POST /api/approvals/:id/decision` 传 `{approve:boolean}`，GET 同一审批 ID 查最终状态。Git 读入口为 `GET /api/sessions/:id/git/history?limit=50&cursor=...` 和 `.../git/commits/:sha`。多步 UI 按 model_step_started 和 messageId 更新当前助手消息。停止、失败、重启后的 held 行为与用户决定一致。
+
 ## 002 进展
 
 [002 任务单](specs/002-phase1-tools-queue-desktop.md) 已记录用户拍板的 held 行为。A 批能力总线可独立导入 `CapabilityBus.open(trustedRoot, snapshotDir, checkProfiles)`，返回工作区绑定的工具与 Git 只读适配器。普通会话字段 workspacePath 本身不授予权限。前像按内容哈希保存在 Daemon 数据目录下，由宿主路径配置控制。

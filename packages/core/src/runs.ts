@@ -10,17 +10,8 @@ import type {
 import type { RelayGateway } from '@hlhaya-porta/relay-gateway';
 import { Store, type Terminal } from './store.js';
 
-// 网络回合可能恰好撞上另一个连接的短写锁。释放事件循环后只重试当前 SQLite 写入。
-async function persist<T>(write: () => T): Promise<T> {
-  for (;;) {
-    try {
-      return write();
-    } catch (e) {
-      if ((e as { errcode?: number }).errcode !== 5) throw e;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  }
-}
+import { ToolLoop, persist } from './tool-loop.js';
+import type { CapabilityBus } from '@hlhaya-porta/capability-bus';
 const terminal = (r: RunRecord) => r.status !== 'running' && r.status !== 'waiting_approval';
 type LiveEvent = Exclude<DaemonEvent, { type: 'media_job_updated' | 'compaction_completed' }>;
 type Fields<T> = T extends unknown ? Omit<T, 'sequence' | 'at' | 'sessionId' | 'runId'> : never;
@@ -42,10 +33,15 @@ function finished(r: RunRecord): LiveEvent {
 export class Runs {
   private readonly active = new Map<string, { controller: AbortController; done: Promise<void> }>();
   private readonly listeners = new Map<string, Set<ServerResponse>>();
+  readonly loop: ToolLoop;
+  private closing = false;
   constructor(
     private store: Store,
-    private gateway: RelayGateway,
-  ) {}
+    gateway: RelayGateway,
+    busFor: (id: string) => CapabilityBus | undefined,
+  ) {
+    this.loop = new ToolLoop(store, gateway, busFor);
+  }
   private send(res: ServerResponse, e: LiveEvent) {
     if (res.destroyed) return;
     const frame = 'id: ' + e.sequence + '\ndata: ' + JSON.stringify(e) + '\n\n';
@@ -97,8 +93,16 @@ export class Runs {
   }
   private end(id: string, status: Terminal, reason?: ModelFinishReason, code?: string) {
     const r = this.store.finish(id, status, reason, code);
-    if (r) this.publish(finished(r));
+    if (r) {
+      this.publish(finished(r));
+      if (status === 'completed') this.pump(r.sessionId);
+    }
     return r;
+  }
+  pump(id: string) {
+    if (this.closing) return;
+    const next = this.store.workflow.next(id);
+    if (next) this.start(next.run, next.input);
   }
   start(r: RunRecord, input: CreateTurnRequest) {
     const controller = new AbortController();
@@ -111,8 +115,7 @@ export class Runs {
             assistantMessageId: r.assistantMessageId,
           }),
         );
-        const messages = this.store.messages(r.sessionId, true);
-        const onEvent = (event: RelayStreamEvent) => {
+        const onEvent = (r: RunRecord, event: RelayStreamEvent) => {
           const messageId = r.assistantMessageId;
           switch (event.type) {
             case 'output_started':
@@ -185,22 +188,28 @@ export class Runs {
               break;
           }
         };
-        await this.gateway.invoke(
-          {
-            requestId: r.runId,
-            runId: r.runId,
-            sessionId: r.sessionId,
-            model: r.model,
-            messages,
-            preferredChannelId: input.preferredChannelId,
-            enableReasoning: input.enableReasoning,
-          },
-          {
-            signal: controller.signal,
-            onEvent: (event) => persist(() => onEvent(event)),
-            onDispatch: (entry) => persist(() => this.store.log(entry)),
-            onAttempt: (entry) => persist(() => this.store.log(entry)),
-          },
+        await this.loop.run(
+          r,
+          input,
+          controller.signal,
+          (run, event) => persist(() => onEvent(run, event)),
+          (run, step) =>
+            persist(() =>
+              this.emit(run, { type: 'model_step_started', step, messageId: run.assistantMessageId }),
+            ),
+          (run, approval) => persist(() => this.emit(run, { type: 'approval_requested', approval })),
+          (run, t, status, output) =>
+            persist(() =>
+              this.emit(run, {
+                type: 'tool_activity',
+                toolName: t.toolName,
+                toolCallId: t.toolCallId,
+                messageId: run.assistantMessageId,
+                status,
+                summary: output.summary,
+                anchors: output.anchors,
+              }),
+            ),
         );
       })
       .catch(async () => {
@@ -217,6 +226,7 @@ export class Runs {
     return updated ?? this.store.run(id);
   }
   async close() {
+    this.closing = true;
     for (const [id, task] of this.active) {
       this.end(id, 'interrupted', undefined, 'DAEMON_SHUTDOWN');
       task.controller.abort();
