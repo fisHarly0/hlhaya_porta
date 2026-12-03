@@ -63,11 +63,19 @@ flowchart TB
 
 ## 4. 关键模块机制要点
 
-1. **中转网关（`packages/relay-gateway`）**：四协议原生支持（`openai-chat`、`openai-responses`、`anthropic-messages`、`gemini-native`）；主备 `failover` 与按模型 `aggregation` 双路由；规范化 `reasoning_delta` 与工具调用；全链路 TTFT/Token 遥测。
-2. **对话历史可视化（借鉴 `cccodroid`）**：会话支持 `parentSessionId` 与 `forkedFromMessageId`，可绘出会话分叉树与回合时间线；支持在任意历史消息点触发 **Rewind**（仅撤回文件改动 / 截断并分叉新会话）和 **Fork**，删除进 30 天回收站，支持 Zip 导出/导入。
-3. **Git 存档可视化（移植 `gitviz`）**：直接沿用 `gitviz` 宿主无关可视化核心，坚持“节点对应真实提交、预览不改工作区、有未提交改动阻止切换恢复、试验走独立 worktree”铁律。
-4. **异步媒体渠道（`packages/media-channels`）**：Fire-and-Poll 幂等模型（`idempotencyKey` 防重复扣费），后台 Worker 负责轮询或监听 ComfyUI WebSocket，产物入 SQLite 资产表，支撑 `image-studio` 与 `video-studio` 跨区联动（如图像一键送视频首帧）。
-5. **安全边界**：Windows DPAPI 加密凭据、五级能力风险模型、本地文件 Diff 哈希防冲突提案、无人值守定时任务自动拒绝高危操作并限额。
+1. **本机安全门禁（`packages/contracts/src/security.ts`）**：Core Daemon 仅监听 `127.0.0.1`，每次启动生成随机 `bootToken`，并强制校验 `Origin` 与 `Host` 白名单（参考 `cc-switch` `browser_guard.rs` 与 `cccodroid` `access.mjs`），阻断浏览器跨站访问与 DNS Rebinding。
+2. **中转网关与流式防污染（`packages/relay-gateway`）**：
+   - 四协议原生支持（`openai-chat`、`openai-responses`、`anthropic-messages`、`gemini-native`），配齐 `ttftTimeoutMs` / `idleChunkTimeoutMs` 与渠道熔断器（`CircuitBreakerPolicy`）。
+   - 严格区分**首字前失败**（`preFirstToken=true`，无感 Failover）与**流中途断流**（发出 `stream_reset` 并丢弃未闭合的工具参数分片，绝不拼接残缺 JSON）。
+   - 跨协议切换自动剥离私有思考签名（`ProviderOpaqueMeta`），支持 `<think>` 内联标签剥离与出口工具 Schema 清洗，并通过 `staticSystemPrefix` / `dynamicContextSuffix` 分离保护上游 Prompt Prefix Cache。
+3. **工具懒加载、ACI 接口与防失忆压缩（`packages/capability-bus` & `packages/core`）**：
+   - 常驻 `eager` 核心工具控制在 ≤ 10 个；MCP 与低频扩展工具默认走 `deferred` 一行摘要目录，按需检索展开完整 Schema（参考 *Tool Attention* 与 Anthropic `defer_loading`）。
+   - 工具返回统一采用 `ToolExecutionOutput`（带行号截断范围、`path:line` 锚点与错误后的 `nextActionHint`，借鉴 *SWE-agent* ACI 设计）。
+   - 长会话压缩通过 `CompactionPolicy.pinnedInvariantRefs` 锚定核心安全红线与有效记忆，防止摘要过程静默抹除约束。
+4. **对话历史可视化与外部 CLI 导入（借鉴 `cccodroid` + `cc-switch`）**：原生支持会话分叉树、任意节点 Rewind / Fork、运行中 Queued 插话队列与 30 天回收站；同时预留 `SessionOrigin` 适配器，可导入本机 Codex、Claude Code、Gemini CLI 等历史会话统一可视化复盘。
+5. **Git 存档可视化与快照统一（移植 `gitviz`）**：文件级 Rewind 与提案审批共用 `FileSnapshotRecord` 内容哈希前像，执行恢复前统一检查 `GitWorkspaceGuard`；分支级试验走 `gitviz` 独立 worktree，避免两套回退机制互相覆盖。
+6. **异步媒体渠道与配方血缘（`packages/media-channels`）**：Fire-and-Poll 幂等提交（`idempotencyKey` 防双扣费）；每个生成资产记录 `sha256`、`MediaRecipeSnapshot` 与带角色（`first_frame` / `last_frame` / `style_ref` / `mask` 等）的父资产引用，保证跨天可一键复现。
+7. **三层显式记忆与接单隔离（`packages/contracts/src/memory.ts`）**：记忆分 `global-user`（`USER.md`）、`repo`（`MEMORY.md`，绑定仓库/分支/提交与 `supersededById` 过期链）与 `session` 三层；接单客户项目开启 `clientProjectIsolated: true` 自动阻断个人习惯与无关项目经验串入。
 
 ## 5. 分阶段迭代路线图
 

@@ -9,7 +9,8 @@
   - 构建输出：`F:\dev\build\hlhaya_porta`
   - 可复用缓存：`F:\dev\cache\hlhaya_porta`
   - 并行/实验分支 worktree：`F:\hlhaya_porta-worktrees\<分支名>`
-- **当前阶段与目标**：Phase 0（立项、契约定稿、接单标准化、AOCI 基线与开工安全静态检查）已完成 → 进入 **Phase 1 开发**（中转网关 + Headless Core Daemon + 桌面端初版）。
+- **当前阶段与目标**：Phase 0（立项、六大分区架构、反造轮子复用表、自审增强契约 [ADR-0003](adr/0003-resilience-security-and-context-engineering.md)、接单标准化、AOCI 基线与开工安全静态检查）已完成 → 进入 **Phase 1 开发**。
+- **研究资料接入**：已收录并接入 `D:\AAA PROJECT\AI 工程研究资料\2026-12-03-Agent工具懒加载与安全上下文压缩\采用记录与中文导读.md`（状态：已接入契约、效果待 Phase 1/2 实测验证）。
 - **风险等级**：**中风险**（涉及本地 `127.0.0.1` HTTP/SSE 服务、SQLite 持久化、多协议中转转发与凭据接口边界）。
 - **恢复与回滚路径**：开发工作在 `F:\hlhaya_porta-worktrees\<分支名>` 独立分支进行，不直接污染 `main`；通过 `v0.1.0` 基线标签可随时回退。
 - **开工安全检查状态**：2026-12-03 已完成静态基线检查（详见 [verification.md](verification.md)）；首次 `pnpm install` 引入外部依赖前需复核依赖清单与官方安全公告。

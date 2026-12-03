@@ -14,7 +14,7 @@
 | 项目名称 | 本机快照路径 | 许可证 | 借鉴 / 移植内容 | 注意事项 |
 | :--- | :--- | :--- | :--- | :--- |
 | **cccodroid** | `D:\AAA PROJECT\别人的项目\cccodroid` | Apache-2.0 | 对话历史可视化与操作（`gateway/gw/sessionops.mjs`、`transcript.mjs`、`queue.mjs`、前端 `04-session-flow.js`）：Rewind 回溯、Fork 分叉树、Queued 插话队列（Send Now / Stop only stops）、折叠工具步骤、回收站 30 天与 Zip 导出；定时任务安全约束（`sched.mjs`）；用量月报（`usage.mjs`） | 保留 Apache-2.0 归属声明；只抽其数据模型与交互机制，**不照搬**它过大的单文件前端组织方式（严格按 `docs/standards.md` 拆小模块） |
-| **cc-switch** | `D:\AAA PROJECT\别人的项目\cc-switch` | MIT | 多协议中转网关（OpenAI Chat/Responses、Anthropic、Gemini）、主备故障转移队列（Failover Queue）、按模型聚合路由（Aggregation Mode）、模型名映射、延迟/Token 遥测模型 | 保留 MIT 归属声明；用 TypeScript 实现于 `packages/relay-gateway/` |
+| **cc-switch** | `D:\AAA PROJECT\别人的项目\cc-switch` | MIT | 1) 代理与路由层（`src-tauri/src/proxy/`）：`browser_guard.rs`（本机防跨站守卫）、`circuit_breaker.rs`（渠道熔断）、`failover_switch.rs`（主备切换）、`opaque_state_rectifier.rs`（跨协议思考签名清洗）、`inline_think.rs`（`<think>` 流式剥离）、`gemini_schema.rs`（工具 Schema 清洗）、`cache_injector.rs`（前缀缓存断点）；<br>2) 外部会话解析器（`src-tauri/src/session_manager/providers/`）：支持导入 Codex、Claude Code、Gemini CLI、OpenCode、Antigravity 等本地历史会话进入对话历史可视化区 | 保留 MIT 归属声明；按职责模块化移植为 TypeScript，单文件严守 ≤ 500 行 |
 | **hermes-agent** | `D:\AAA PROJECT\别人的项目\hermes-agent` | MIT | 显式记忆分层（`USER.md` 用户偏好 + `MEMORY.md` 项目/环境工作笔记）与可纠错记忆工具（`tools/memory_tool.py`） | 保留 MIT 归属声明；仅借鉴数据组织与更正语义，不引入 Python 网关运行时 |
 
 ## 3. 成熟开源依赖选型（直接 npm 安装，不自研底层）

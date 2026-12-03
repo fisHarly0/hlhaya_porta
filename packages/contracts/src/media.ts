@@ -14,6 +14,21 @@ export type MediaJobStatus =
   | "failed"
   | "cancelled";
 
+export type MediaReferenceRole =
+  | "first_frame"
+  | "last_frame"
+  | "style_ref"
+  | "subject_ref"
+  | "mask"
+  | "controlnet"
+  | "audio_track";
+
+export interface MediaReferenceInput {
+  assetId: string;
+  role: MediaReferenceRole;
+  weight?: number;
+}
+
 export interface MediaChannelConfig {
   id: string;
   name: string;
@@ -34,19 +49,42 @@ export interface MediaSubmitRequest {
   prompt: string;
   negativePrompt?: string;
   aspectRatio?: string;
-  referenceAssetIds?: string[];
+  model?: string;
+  workflowTemplateId?: string;
+  seed?: number;
+  references?: MediaReferenceInput[];
   params?: Record<string, unknown>;
   sessionId?: string;
+}
+
+/**
+ * 资产生成配方快照：保证任意生图/视频产物隔几天后仍可一键复现完整参数与上下游参考图血缘
+ */
+export interface MediaRecipeSnapshot {
+  channelId: string;
+  driver: MediaChannelDriver;
+  model?: string;
+  workflowTemplateId?: string;
+  prompt: string;
+  negativePrompt?: string;
+  aspectRatio?: string;
+  seed?: number;
+  rawParams?: Record<string, unknown>;
 }
 
 export interface MediaAssetRef {
   id: string;
   kind: MediaKind;
   localPath: string;
+  /** 文件内容哈希，用于去重与完整性校验 */
+  sha256: string;
   mimeType: string;
   width?: number;
   height?: number;
   durationSec?: number;
+  sourceJobId?: string;
+  parentRefs?: MediaReferenceInput[];
+  recipe?: MediaRecipeSnapshot;
   createdAt: string;
 }
 
@@ -59,6 +97,8 @@ export interface MediaJobRecord {
   progressPercent?: number;
   stageMessage?: string;
   remoteTaskId?: string;
+  recipe: MediaRecipeSnapshot;
+  references: MediaReferenceInput[];
   assets: MediaAssetRef[];
   errorMessage?: string;
   createdAt: string;
