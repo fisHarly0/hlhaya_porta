@@ -32,7 +32,7 @@ export function App() {
 
   const [roots, setRoots] = useState<string[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<string>("");
-  const [chatTargetSessionId, setChatTargetSessionId] = useState<string | undefined>(undefined);
+
   const [gitFocusSha, setGitFocusSha] = useState<string | undefined>(undefined);
   const [videoFirstFrame, setVideoFirstFrame] = useState<{ assetId: string; prompt?: string }>();
 
@@ -69,7 +69,7 @@ export function App() {
       if (action.type === "switch_zone") {
         setActiveZone(action.target);
       } else if (action.type === "open_session_in_chat") {
-        setChatTargetSessionId(action.sessionId);
+        setActiveSessionId(action.sessionId);
         setActiveZone("chat");
       } else if (action.type === "open_repo_in_git_vault") {
         setGitFocusSha(action.focusSha);
@@ -209,9 +209,9 @@ export function App() {
           )}
 
           {activeZone === "chat" && (
-            <ChatZone key={conn.mode+conn.baseUrl} roots={roots}
+            <ChatZone key={conn.mode + conn.baseUrl} roots={roots} onRootsChange={setRoots}
               conn={conn}
-              initialSessionId={chatTargetSessionId ?? activeSessionId}
+              initialSessionId={activeSessionId || undefined}
               onActiveSessionChange={setActiveSessionId}
             />
           )}

@@ -398,6 +398,15 @@
   line-height: 1.5;
 }
 
+.gv-line-no {
+  display: inline-block;
+  min-width: 3ch;
+  margin-right: 1ch;
+  text-align: right;
+  color: var(--term-dim);
+  user-select: none;
+}
+
 .gv-diff-line--add {
   color: var(--term-ok);
 }

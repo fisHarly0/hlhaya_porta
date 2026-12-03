@@ -9,6 +9,7 @@ import {
 } from "../../../shared/daemon-client";
 import { INITIAL_SESSIONS, buildTreeFromSessions } from "../../../shared/mock-data";
 import { watchRun } from "./watch-run";
+import { useSubmission, applyReceipt } from "./use-submission";
 import { runSimulatedTurn } from "./mockChatEngine";
 
 let persistedSessionsCache: Record<string, SessionDetail> = INITIAL_SESSIONS;
@@ -23,14 +24,17 @@ export function useChatWorkspace(
     () => conn.mode === "mock" ? persistedSessionsCache : {},
   );
   const [activeId, setActiveIdState] = useState<string>(
-    () => initialSessionId ?? persistedActiveSessionId,
+    () => initialSessionId ?? (conn.mode === "mock" ? persistedActiveSessionId : ""),
   );
   const [input, setInput] = useState("");
   const [selectedModel, setSelectedModel] = useState("gpt-6-astra");
   const [statusNotice, setStatusNotice] = useState("");
   const [decidingApprovalId, setDecidingApprovalId] = useState<string | null>(null);
   const mockAbortRef = useRef<AbortController | null>(null);
-  const liveSubAbortRef = useRef<AbortController | null>(null);
+  const selection = useRef(activeId);
+  const selectionVersion = useRef(0);
+  const readOrder = useRef(0);
+  const latestRead = useRef(new Map<string, number>());
   const [workspacePath,setWorkspacePath] = useState("");
 
   const setSessions = (
@@ -46,47 +50,53 @@ export function useChatWorkspace(
   };
 
   const setActiveId = (nextId: string) => {
+    selectionVersion.current++;
+    selection.current = nextId;
     if (conn.mode === "mock") persistedActiveSessionId = nextId;
     setActiveIdState(nextId);
+    onActiveSessionChange?.(nextId);
   };
 
   useEffect(() => {
-    if (initialSessionId && sessions[initialSessionId]) {
-      setActiveId(initialSessionId);
-    }
+    if (initialSessionId && selection.current !== initialSessionId) setActiveId(initialSessionId);
   }, [initialSessionId]);
 
-  const current = sessions[activeId] ?? Object.values(sessions)[0];
+  const current = sessions[activeId];
   const isRunning = current?.runStatus === "running";
   const isBusy =
     current?.runStatus === "running" || current?.runStatus === "waiting_approval";
   const queueItems: QueueEntryView[] = (current?.queuedInputs ?? []).map(normalizeQueueItem);
 
-  useEffect(() => {
-    if (current?.id && onActiveSessionChange) {
-      onActiveSessionChange(current.id);
-    }
-  }, [current?.id, onActiveSessionChange]);
-
-  const refreshRemoteSession = async (sessionId: string) => {
+  const refreshRemoteSession = async (sessionId: string, signal?: AbortSignal) => {
+    const ticket = ++readOrder.current;
     const fresh = await portaClient.fetchSession(conn, sessionId);
-    setSessions((prev) => ({ ...prev, [fresh.id]: fresh }));
+    if (!signal?.aborted && ticket > (latestRead.current.get(sessionId) ?? 0)) {
+      latestRead.current.set(sessionId, ticket);
+      setSessions((prev) => {
+        const old = prev[sessionId]?.runs;
+        const oldRun = old?.at(-1);
+        const newRun = fresh.runs.at(-1);
+        if (old && (old.length > fresh.runs.length ||
+          (oldRun && newRun?.runId === oldRun.runId && oldRun.lastEventSequence > newRun.lastEventSequence))) return prev;
+        return { ...prev, [sessionId]: fresh };
+      });
+    }
     return fresh;
   };
 
   useEffect(() => {
     if (conn.mode === "mock" || !current?.activeRunId) return;
     const ctrl = new AbortController();
-    liveSubAbortRef.current = ctrl;
-    void watchRun(conn,current.id,current.activeRunId,ctrl.signal,detail=>{
-      setSessions(prev=>({...prev,[detail.id]:detail}));
-    },setStatusNotice).catch(e=>{if(!ctrl.signal.aborted)setStatusNotice(String(e));});
+    void watchRun(conn, current.activeRunId, ctrl.signal,
+      () => refreshRemoteSession(current.id, ctrl.signal), setStatusNotice
+    ).catch((e) => { if (!ctrl.signal.aborted) setStatusNotice(String(e)); });
     return () => ctrl.abort();
-  },[conn,current?.id,current?.activeRunId]);
+  }, [conn, current?.id, current?.activeRunId]);
 
   useEffect(() => {
     if (conn.mode === "mock") return;
     let cancelled = false;
+    const versionAtStart = selectionVersion.current;
     void (async () => {
       try {
         const list = await portaClient.fetchSessions(conn);
@@ -95,10 +105,11 @@ export function useChatWorkspace(
           list.map((s) => portaClient.fetchSession(conn, s.id)),
         );
         if (cancelled) return;
-        setSessions(Object.fromEntries(details.map((d) => [d.id, d])));
-        const first = details.find(d=>d.id===initialSessionId) ?? details[0];
-        if (first) {
-          setActiveId(first.id);
+        // 列表加载期间可能已新建或已取得更新快照。只补齐当时没有的会话。
+        setSessions((prev) => ({ ...Object.fromEntries(details.map((d) => [d.id, d])), ...prev }));
+        if (selectionVersion.current === versionAtStart) {
+          const first = details.find((d) => d.id === selection.current) ?? details[0];
+          if (first) setActiveId(first.id);
         }
       } catch (err) {
         if (!cancelled) setStatusNotice(String(err));
@@ -112,13 +123,14 @@ export function useChatWorkspace(
   const createRootSession = async () => {
     if (conn.mode !== "mock") {
       try {
+        const version = ++selectionVersion.current;
         const created = await portaClient.createSession(conn, {
           title: `新会话 #${Object.keys(sessions).length + 1}`,
           model: selectedModel,
           workspacePath: workspacePath || undefined,
         });
         setSessions((prev) => ({ ...prev, [created.id]: created }));
-        setActiveId(created.id);
+        if (selectionVersion.current === version) setActiveId(created.id);
         setStatusNotice(`已创建会话 ${created.id.slice(0, 8)}`);
       } catch (err) {
         setStatusNotice(`创建会话失败：${err instanceof Error ? err.message : String(err)}`);
@@ -152,12 +164,13 @@ export function useChatWorkspace(
     if (msg.commitState !== "committed") return;
     if (conn.mode !== "mock") {
       try {
+        const version = ++selectionVersion.current;
         const forked = await portaClient.forkSession(conn, current.id, {
           fromMessageId: msg.id,
           title: `分叉自 #${msg.ordinal}: ${current.title.slice(0, 18)}`,
         });
         setSessions((prev) => ({ ...prev, [forked.id]: forked }));
-        setActiveId(forked.id);
+        if (selectionVersion.current === version) setActiveId(forked.id);
         setStatusNotice(`已创建分叉会话 ${forked.id}`);
       } catch (err) {
         setStatusNotice(`分叉请求失败：${err instanceof Error ? err.message : String(err)}`);
@@ -205,33 +218,18 @@ export function useChatWorkspace(
       },
     );
 
+  const submission = useSubmission(conn, current?.id ?? "", (id, receipt) => {
+    latestRead.current.set(id, ++readOrder.current);
+    setSessions(prev => prev[id] ? { ...prev, [id]: applyReceipt(prev[id], receipt) } : prev);
+  }, refreshRemoteSession, setStatusNotice, text => setInput(prev => prev || text));
+
   const sendTurn = async () => {
     const promptText = input.trim();
-    if (!promptText || isBusy) return;
+    if (!promptText || isBusy || submission.pending) return;
     setInput("");
     setStatusNotice("");
-    const clientTurnId = crypto.randomUUID();
-
     if (conn.mode !== "mock") {
-      try {
-        const accepted = await portaClient.createTurn(conn, current.id, {
-          clientTurnId,
-          text: promptText,
-          model: selectedModel,
-          enableReasoning: true,
-        });
-        setStatusNotice(`已占座 Run ${accepted.run.runId}，正在接收实时事件流…`);
-        setSessions((prev) => ({
-          ...prev,
-          [current.id]: {
-            ...prev[current.id],
-            runStatus: accepted.run.status,
-            activeRunId: accepted.run.runId,
-          },
-        }));
-      } catch (err) {
-        setStatusNotice(`请求未完成：${err instanceof Error ? err.message : String(err)}`);
-      }
+      await submission.submit({ kind: "turn", payload: { text: promptText, model: selectedModel, enableReasoning: true } });
       return;
     }
 
@@ -240,24 +238,13 @@ export function useChatWorkspace(
 
   const enqueueInput = async (sendNow: boolean) => {
     const promptText = input.trim();
-    if (!promptText) return;
+    if (!promptText || submission.pending) return;
     setInput("");
-    const clientTurnId = crypto.randomUUID();
-
     if (conn.mode !== "mock") {
-      try {
-        await portaClient.enqueueTurn(conn, current.id, {
-          clientTurnId,
-          text: promptText,
-          sendNow,
-        });
-        await refreshRemoteSession(current.id);
-        setStatusNotice(sendNow ? "已登记下步优先插话 (Send Now)。" : "已加入当前会话排队队列。");
-      } catch (err) {
-        setStatusNotice(`入队失败：${err instanceof Error ? err.message : String(err)}`);
-      }
+      await submission.submit({ kind: "queue", payload: { text: promptText, sendNow } });
       return;
     }
+    const clientTurnId = crypto.randomUUID();
 
     const entry: QueueEntryView = {
       id: `q-${Date.now().toString(36)}`,
@@ -397,8 +384,7 @@ export function useChatWorkspace(
     if (conn.mode !== "mock" && current.activeRunId) {
       try {
         await portaClient.cancelRun(conn, current.activeRunId);
-        liveSubAbortRef.current?.abort();
-        await refreshRemoteSession(current.id).catch(() => {});
+        await refreshRemoteSession(current.id);
         setStatusNotice(`已取消运行 ${current.activeRunId}，未消费队列已转为 held 挂起。`);
       } catch (err) {
         setStatusNotice(`取消失败：${err instanceof Error ? err.message : String(err)}`);
@@ -442,6 +428,7 @@ export function useChatWorkspace(
     setActiveId,
     createRootSession,
     forkFromMessage,
+    submission,
     sendTurn,
     enqueueInput,
     handleQueueAction,

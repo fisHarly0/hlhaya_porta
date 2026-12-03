@@ -10,6 +10,23 @@
   min-height: 0;
 }
 
+.chat-session-tools {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.chat-session-tools .chat-sidebar { flex: 1; }
+.chat-workspace-choice {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  background: var(--term-panel);
+  border-right: 1px solid var(--term-line);
+}
+.chat-workspace-choice select { max-width: 100%; }
+.chat-workspace-choice button { justify-self: start; }
+
 .chat-sidebar {
   border-right: 1px solid var(--term-line);
   background: var(--term-panel);

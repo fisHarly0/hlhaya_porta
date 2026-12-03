@@ -27,15 +27,15 @@ export function GitVaultZone({ conn, activeSessionId, focusSha }: GitVaultZonePr
               type="button"
               className={`gv-branch-chip ${branch.isCurrent ? "is-current" : ""}`}
               disabled={
-                !branch.isCurrent && snapshot.guard.blocksBranchCheckoutOrReset
+                !isRemote && !branch.isCurrent && snapshot.guard.blocksBranchCheckoutOrReset
               }
               title={
                 branch.worktreePath
                   ? `工作树: ${branch.worktreePath}`
-                  : `切换到分支 ${branch.name}`
+                  : isRemote ? `查看分支 ${branch.name} 的提交` : `切换到分支 ${branch.name}`
               }
               onClick={() => {
-                if (branch.isCurrent) {
+                if (isRemote || branch.isCurrent) {
                   vault.selectNode(branch.headSha, false);
                   return;
                 }
@@ -210,6 +210,8 @@ export function GitVaultZone({ conn, activeSessionId, focusSha }: GitVaultZonePr
             snapshot={snapshot}
             selectedNode={vault.selectedNode}
             detail={vault.currentDetail}
+            detailError={vault.detailError}
+            retryDetail={vault.retryDetail}
             files={vault.displayedFiles}
             activeDiffPath={vault.activeDiffPath}
             onToggleDiffPath={(p) =>

@@ -16,6 +16,7 @@ export function mapRemoteDetail(remote: GitCommitDetail): RichCommitDetail {
       status: f.status,
       additions: f.additions,
       deletions: f.deletions,
+      patch: f.patch,
       hunks: [],
     })),
   };

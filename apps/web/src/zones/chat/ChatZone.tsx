@@ -1,4 +1,5 @@
 import type { DaemonConnectionConfig } from "../../shared/daemon-client";
+import { WorkspaceChoice } from "./components/WorkspaceChoice";
 import { dispatchZoneAction } from "../../shared/zone-bus";
 import { Button, Icon, InlineNotice, Tag } from "../../ui";
 import { ApprovalList } from "./components/ApprovalList";
@@ -11,12 +12,13 @@ import "./chat.css";
 interface ChatZoneProps {
   conn: DaemonConnectionConfig;
   roots: string[];
+  onRootsChange: (roots: string[]) => void;
   initialSessionId?: string;
   onActiveSessionChange?: (sessionId: string) => void;
 }
 
 export function ChatZone({
-  conn, roots,
+  conn, roots, onRootsChange,
   initialSessionId,
   onActiveSessionChange,
 }: ChatZoneProps) {
@@ -26,14 +28,14 @@ export function ChatZone({
   return (
     <div className="zone-chat">
       <div className="chat-session-tools">
-        <label>新会话工作区{conn.mode === "desktop" ? <select aria-label="新会话工作区" value={ws.workspacePath} onChange={e=>ws.setWorkspacePath(e.target.value)}><option value="">仅聊天</option>{roots.map(root=><option key={root}>{root}</option>)}</select> : <input aria-label="新会话工作区" value={ws.workspacePath} onChange={e=>ws.setWorkspacePath(e.target.value)} />}</label>
-      <SessionGraphPane
-        nodes={ws.treeNodes}
-        activeSessionId={current?.id ?? ""}
-        onSelectSession={ws.setActiveId}
-        onCreateRootSession={ws.createRootSession}
-      />
-
+        <WorkspaceChoice conn={conn} roots={roots} value={ws.workspacePath}
+          onSelect={ws.setWorkspacePath} onRootsChange={onRootsChange} />
+        <SessionGraphPane
+          nodes={ws.treeNodes}
+          activeSessionId={current?.id ?? ""}
+          onSelectSession={ws.setActiveId}
+          onCreateRootSession={ws.createRootSession}
+        />
       </div>
       {!current ? <section className="chat-main"><p>{ws.statusNotice || "请选择工作区并新建会话。"}</p></section> : <section className="chat-main">
         <header className="chat-header">
@@ -66,6 +68,14 @@ export function ChatZone({
             {ws.statusNotice}
           </InlineNotice>
         )}
+
+        {ws.submission.pending && (
+          <div role="status">
+            <span>{ws.submission.pending.sending ? "正在提交" : "等待确认"} · {ws.submission.pending.request.payload.text.slice(0, 80)}</span>
+            {!ws.submission.pending.sending && <Button size="sm" onClick={() => ws.submission.submit()}>重试原请求</Button>}
+          </div>
+        )}
+        {ws.submission.canRefresh && <Button size="sm" onClick={ws.submission.refresh}>重新读取会话</Button>}
 
         <MessageStream
           messages={current.messages}
@@ -131,7 +141,7 @@ export function ChatZone({
               {isBusy ? (
                 <>
                   <Button
-                    disabled={!ws.input.trim()}
+                    disabled={!ws.input.trim() || Boolean(ws.submission.pending)}
                     onClick={() => ws.enqueueInput(false)}
                   >
                     <Icon name="layers" size={13} />
@@ -139,7 +149,7 @@ export function ChatZone({
                   </Button>
                   <Button
                     variant="primary"
-                    disabled={!ws.input.trim()}
+                    disabled={!ws.input.trim() || Boolean(ws.submission.pending)}
                     onClick={() => ws.enqueueInput(true)}
                   >
                     <Icon name="bolt" size={13} />
@@ -153,7 +163,7 @@ export function ChatZone({
               ) : (
                 <Button
                   variant="primary"
-                  disabled={!ws.input.trim()}
+                  disabled={!ws.input.trim() || Boolean(ws.submission.pending)}
                   onClick={ws.sendTurn}
                 >
                   <Icon name="send" size={13} />

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { FilePatchView } from "./FilePatchView";
 import type { GitGraphSnapshot, GitSaveNode } from "@hlhaya-porta/contracts";
 import { dispatchZoneAction } from "../../../shared/zone-bus";
 import { Button, Icon, SectionHeader, Tag } from "../../../ui";
@@ -10,6 +11,8 @@ interface SaveInspectorProps {
   readOnly: boolean;
   selectedNode: GitSaveNode;
   detail?: RichCommitDetail;
+  detailError?: string;
+  retryDetail: () => void;
   files: FileDiffPatch[];
   activeDiffPath: string | null;
   onToggleDiffPath: (path: string) => void;
@@ -33,6 +36,8 @@ export function SaveInspector({
   snapshot, readOnly,
   selectedNode,
   detail,
+  detailError,
+  retryDetail,
   files,
   activeDiffPath,
   onToggleDiffPath,
@@ -68,7 +73,7 @@ export function SaveInspector({
             <Tag tone="info">B: {comparePair[1]?.slice(0, 7) ?? "请在图中再点选一个存档"}</Tag>
           </div>
           <p className="gv-muted-copy">
-            {readOnly ? "当前接口只提供单笔提交的文件统计，未提供跨提交差异。" : "点击下方变更文件可展开行级差异。"}
+            {readOnly ? "请选择单笔提交查看相对第一父提交的补丁。跨提交对比尚未接入。" : "点击下方变更文件可展开行级差异。"}
           </p>
         </div>
       ) : (
@@ -214,8 +219,15 @@ export function SaveInspector({
       {/* 真实行级 Diff 文件列表 */}
       <SectionHeader
         title="文件变更与行级差异"
-        actions={<span className="mono gv-muted-copy">{files.length} 个文件</span>}
+        actions={(!readOnly || detail) && <span className="mono gv-muted-copy">{files.length} 个文件</span>}
       />
+      {readOnly && !comparing && !detail && (
+        detailError ? <div role="alert">
+          <p>提交详情加载失败 · {detailError}</p>
+          <Button size="sm" onClick={retryDetail}>重试详情</Button>
+        </div> : <p role="status">正在加载提交详情…</p>
+      )}
+      {readOnly && detail && !comparing && files.length === 0 && <p>此提交没有文件变更。</p>}
       <div className="gv-file-list">
         {files.map((file) => {
           const expanded = activeDiffPath === file.path;
@@ -225,6 +237,7 @@ export function SaveInspector({
               <button
                 type="button"
                 className={`gv-file-row ${expanded ? "is-open" : ""}`}
+                aria-expanded={expanded}
                 onClick={() => onToggleDiffPath(file.path)}
               >
                 <span className="gv-file-path">
@@ -238,23 +251,7 @@ export function SaveInspector({
                 </span>
               </button>
               {expanded && (
-                <pre className="gv-diff-patch mono" aria-label={`${file.path} 差异补丁`}>
-                  {!file.hunks.length && "当前接口仅提供文件增删统计，未提供行级差异。"}
-                  {file.hunks.map((line, idx) => {
-                    const cls = line.startsWith("+")
-                      ? "gv-diff-line--add"
-                      : line.startsWith("-")
-                        ? "gv-diff-line--del"
-                        : line.startsWith("@@")
-                          ? "gv-diff-line--hunk"
-                          : "";
-                    return (
-                      <div key={idx} className={`gv-diff-line ${cls}`}>
-                        {line}
-                      </div>
-                    );
-                  })}
-                </pre>
+                <FilePatchView file={file} readOnly={readOnly} />
               )}
             </div>
           );

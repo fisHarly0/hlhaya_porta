@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GitGraphSnapshot } from "@hlhaya-porta/contracts";
 import { portaClient, type DaemonConnectionConfig } from "../../../shared/daemon-client";
 import {
@@ -52,7 +52,10 @@ export function useGitVault(
   const [activeDiffPath, setActiveDiffPath] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<PendingVaultAction | null>(null);
   const [loadingHistory, setLoadingHistory] = useState(false);
+  const historyRequest = useRef(0);
   const [notice, setNotice] = useState<string>("");
+  const [detailFailure, setDetailFailure] = useState<{ sha: string; reason: string }>();
+  const [detailAttempt, setDetailAttempt] = useState(0);
 
   const updateSnapshot = (updater: (prev: GitGraphSnapshot) => GitGraphSnapshot) => {
     setSnapshotState((prev) => {
@@ -73,16 +76,17 @@ export function useGitVault(
   const refreshRemoteHistory = useCallback(
     async (cursor?: string) => {
       if (conn.mode === "mock" || !activeSessionId) return;
+      const ticket = ++historyRequest.current;
       setLoadingHistory(true);
       try {
         const page = await portaClient.fetchGitHistory(conn, activeSessionId, {
           limit: 50,
           cursor,
         });
+        if (ticket !== historyRequest.current) return;
         if (!cursor) {
           setSnapshotState(page);
-
-          if (page.nodes.length > 0) setSelectedSha(page.headSha || page.nodes[0].sha);
+          setSelectedSha((prev) => page.nodes.some(n => n.sha === prev) ? prev : page.headSha || page.nodes[0]?.sha || "");
         } else {
           updateSnapshot((prev) => {
             const seen = new Set(prev.nodes.map((n) => n.sha));
@@ -91,6 +95,7 @@ export function useGitVault(
           });
         }
       } catch (err) {
+        if (ticket !== historyRequest.current) return;
         const msg = err instanceof Error ? err.message : String(err);
         if (cursor && msg.includes("STALE_CURSOR")) {
           setNotice("仓库 HEAD 已演进导致分页游标过期，已自动重拉最新历史首页。");
@@ -99,7 +104,7 @@ export function useGitVault(
         }
         setNotice(`只读 Git 历史同步提示：${msg}`);
       } finally {
-        setLoadingHistory(false);
+        if (ticket === historyRequest.current) setLoadingHistory(false);
       }
     },
     [conn, activeSessionId],
@@ -108,35 +113,27 @@ export function useGitVault(
   useEffect(() => {
     if (conn.mode === "mock") return;
     void refreshRemoteHistory(undefined);
+    return () => { historyRequest.current++; };
   }, [conn.mode, conn.baseUrl, activeSessionId, refreshRemoteHistory]);
 
+  const selectedNode = snapshot.nodes.find((n) => n.sha === selectedSha) ?? snapshot.nodes[0];
+  const detailSha = selectedNode?.sha;
+  const currentDetail = detailSha ? details[detailSha] : undefined;
   useEffect(() => {
-    if (conn.mode === "mock" || !activeSessionId) return;
-    const targets = [selectedSha, ...comparePair].filter(
-      (sha) => sha && sha.length >= 40 && !details[sha],
-    );
-    if (targets.length === 0) return;
+    if (conn.mode === "mock" || !activeSessionId || !detailSha || currentDetail) return;
     let cancelled = false;
-    void (async () => {
-      for (const sha of targets) {
-        try {
-          const remote = await portaClient.fetchGitCommit(conn, activeSessionId, sha);
-          if (cancelled) return;
-          const mapped = mapRemoteDetail(remote);
-          setDetailsState((prev) => {
-            const next = { ...prev, [sha]: mapped };
-
-            return next;
-          });
-        } catch {
-          // 忽略未命中提交详情
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [conn, activeSessionId, selectedSha, comparePair, details]);
+    setDetailFailure(undefined);
+    void portaClient.fetchGitCommit(conn, activeSessionId, detailSha)
+      .then((remote) => {
+        if (cancelled) return;
+        if (remote.node.sha !== detailSha) throw new Error("提交号与请求不一致");
+        setDetailsState((prev) => ({ ...prev, [detailSha]: mapRemoteDetail(remote) }));
+      })
+      .catch((cause) => {
+        if (!cancelled) setDetailFailure({ sha: detailSha, reason: cause instanceof Error ? cause.message : String(cause) });
+      });
+    return () => { cancelled = true; };
+  }, [conn, activeSessionId, detailSha, currentDetail, detailAttempt]);
 
   const matchingShas = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -279,8 +276,7 @@ export function useGitVault(
     setPendingAction(null);
   };
 
-  const selectedNode = snapshot.nodes.find((n) => n.sha === selectedSha) ?? snapshot.nodes[0];
-  const currentDetail = selectedNode ? details[selectedNode.sha] : undefined;
+
 
   const displayedFiles: FileDiffPatch[] = useMemo(() => {
     if (!selectedNode) return [];
@@ -328,6 +324,8 @@ export function useGitVault(
     selectedSha,
     selectedNode,
     currentDetail,
+    detailError: detailSha && detailFailure?.sha === detailSha ? detailFailure.reason : undefined,
+    retryDetail: () => setDetailAttempt((prev) => prev + 1),
     displayedFiles,
     activeDiffPath,
     setActiveDiffPath,

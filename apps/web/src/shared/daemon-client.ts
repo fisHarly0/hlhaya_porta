@@ -64,6 +64,10 @@ function requireBridge(): PortaDesktopBridge {
  * 严格红线：绝不将任何鉴权令牌拼入 URL Query。
  */
 export const portaClient = {
+  async pickWorkspace(cfg: DaemonConnectionConfig) {
+    if (cfg.mode !== "desktop") throw new Error("只有桌面宿主可以授权本机目录");
+    return requireBridge().pickWorkspace();
+  },
   async probeStatus(cfg: DaemonConnectionConfig): Promise<DesktopHostStatus> {
     if (cfg.mode === "desktop") return requireBridge().status();
     const health = await requestEnvelope<HealthStatusPayload>(cfg, "/health", { method: "GET" });
