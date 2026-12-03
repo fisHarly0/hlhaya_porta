@@ -1,5 +1,13 @@
 # 验证记录（Verification Log）
 
+## 007 · 正式图像、视频工作台与原单恢复
+
+根 build/typecheck/test 全部退出 0。36 个测试文件，七包分别通过 1、17、12、30、51、9、12 例，合计 132/132，失败和跳过均为 0。根日志位于 `F:\dev\cache\hlhaya_porta\007-final-{build,typecheck,test,L2}.log`。
+
+Windows Electron 正式工作台三次冷启动，回环图像 generations 1 POST、含参考与蒙版的 edits 1 POST、ComfyUI 1 POST。生成文稿 SHA 前缀 d7338365，工作流前缀 2c96caf8，seed 73。用 PNG（8373b527…d4161e）做视频首帧，关闭整个宿主后按 job-1 续轮询，保持 1 POST。第二笔受理后故意断开回执，重启按原幂等键查得 job-2，仍为 1 POST。AVI（36170133…7a35a）两帧像素及 CAS 文件原始哈希一致。改动文稿至 b2f580fa…d697 与 seed 至 97 后，页面显示两项差异。定向窗口的 15 个 PID 均退出。完整哈希、计数和 PID 见 `007-desktop-studio.log`。
+
+审查补测覆盖截断 PNG 在导入前被拒、凭据缺失时零出网、用户未确认文稿外发时零出网、同渠道 ID 改地址不能查或取消旧单、临时取件失败沿原单恢复、非法远端产物停止轮询、首帧尚在加载时禁止遗漏素材提交。验收使用本地协议端，实际商业供应商与实际余额未接入。
+
 ## 006 · 双树分工、改版与托管
 
 Windows、Node 24.22.1、pnpm 11.21.0。根 build、typecheck、test 均退出 0。32 个测试文件，七包分别通过 1、17、5、30、48、8、9 例，合计 118/118，跳过 0。日志在 `F:\dev\cache\hlhaya_porta\006-final-{build,typecheck,test,L2}.log`。

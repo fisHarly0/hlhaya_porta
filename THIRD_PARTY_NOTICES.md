@@ -1,5 +1,7 @@
 # 第三方许可
 
+007 的媒体驱动按公开协议实现。项目自制回环夹具生成用于验收的 PNG 和 AVI。运行时沿用现有锁文件中的依赖。
+
 ## Rice-dog/code-codex
 
 工作区树、页签和草稿实现改编自固定版本 37dae6105b397eb789abb976f1c897a5f6bc0def。来源文件和改编范围见 [工作区面板声明](apps/web/src/workspace-dock/NOTICE-CODE-CODEX.md)。[上游许可证](https://github.com/Rice-dog/code-codex/blob/37dae6105b397eb789abb976f1c897a5f6bc0def/LICENSE)

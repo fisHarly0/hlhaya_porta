@@ -1,6 +1,7 @@
 import type { NativeCatalog, NativeTask, NativeTaskAction, NativeTaskSpec } from "./collaboration.js";
 import type { CollaborationOverviewRow, OverviewQuery, TeamSpec, TeamCard, TeamAction } from "./team.js";
 import type { WorkspaceFileBridge, WorkspaceSelection } from "./workspace-files.js";
+import type {StudioAsset,StudioBytes,StudioChannel,StudioImport,StudioJob,StudioJobAction,StudioPreview,StudioQuery,StudioRequest} from "./studio.js";
 import type {
   ApprovalRequest,
   ConversationTreeNode,
@@ -33,6 +34,16 @@ export interface SubscriptionStatus {
 }
 
 export interface PortaDesktopBridge extends WorkspaceFileBridge {
+  studioCatalog():Promise<StudioChannel[]>;
+  studioPreview(request:StudioRequest):Promise<StudioPreview>;
+  studioSubmit(request:StudioRequest,confirmation?:string):Promise<StudioJob>;
+  studioJobs(query:StudioQuery):Promise<StudioJob[]>;
+  studioJob(sessionId:string,id:string):Promise<StudioJob>;
+  studioAssets(query:StudioQuery):Promise<StudioAsset[]>;
+  studioAsset(sessionId:string,id:string):Promise<StudioAsset>;
+  studioJobAction(sessionId:string,id:string,action:StudioJobAction):Promise<StudioJob>;
+  studioImport(input:StudioImport):Promise<StudioAsset>;
+  studioBytes(sessionId:string,id:string):Promise<StudioBytes>;
   collaborationOverview(query?: OverviewQuery): Promise<CollaborationOverviewRow[]>;
   teamCreate(spec: TeamSpec): Promise<TeamCard>;
   teamDetail(id: string): Promise<TeamCard>;

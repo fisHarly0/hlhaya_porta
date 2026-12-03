@@ -12,6 +12,7 @@ import { ThemeDrawer, ThemeModeSwitch } from "./theme/ThemeDrawer";
 import { applyThemeToDocument, loadThemeState, saveThemeState, type ThemeState } from "./theme/tokens";
 import { Button, Icon, Tag } from "./ui";
 import { FilePanelContext } from "./shared/file-panel";
+import {LiveStudio} from "./zones/studios/LiveStudio";
 import { WorkspaceDock } from "./workspace-dock";
 import { useWorkspaceDock } from "./workspace-dock/useWorkspaceDock";
 import { ChatZone } from "./zones/chat";
@@ -232,12 +233,17 @@ export function App() {
           {activeZone === "relay-hub" && (
             <RelayHubZone conn={conn} desktopRefs={desktopRefs} />
           )}
-          {activeZone === "image-studio" && <ImageStudioPreviewZone />}
-          {activeZone === "video-studio" && (
-            <VideoStudioPreviewZone
-              firstFrameAssetId={videoFirstFrame?.assetId}
-              presetPrompt={videoFirstFrame?.prompt}
-            />
+          {(activeZone === "image-studio" || activeZone === "video-studio") && (
+            conn.mode !== "mock" ? (
+              <LiveStudio key={conn.mode + conn.baseUrl + activeZone}
+                kind={activeZone === "image-studio" ? "image" : "video"}
+                conn={conn} activeSessionId={activeSessionId} selectSession={setActiveSessionId}
+                firstFrame={activeZone === "video-studio" ? videoFirstFrame?.assetId : undefined}
+                presetPrompt={activeZone === "video-studio" ? videoFirstFrame?.prompt : undefined}
+              />
+            ) : activeZone === "image-studio" ? <ImageStudioPreviewZone /> : (
+              <VideoStudioPreviewZone firstFrameAssetId={videoFirstFrame?.assetId} presetPrompt={videoFirstFrame?.prompt} />
+            )
           )}
           {activeZone === "extensions" && <ExtensionsPreviewZone />}
         </main>

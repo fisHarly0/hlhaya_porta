@@ -33,7 +33,9 @@ function compact<T>(row: object): T {
 }
 export type Terminal = 'completed' | 'cancelled' | 'failed' | 'interrupted';
 
+import { StudioStore } from './studio-store.js';
 export class Store {
+  readonly studio: StudioStore;
   readonly native: NativeLedger;
   readonly files: FileLedger;
   readonly workflow: WorkflowStore;
@@ -51,6 +53,7 @@ export class Store {
       this.files = new FileLedger(this.db);
       try {
         this.native = new NativeLedger(this.db);
+        this.studio = new StudioStore(this.db);
         this.db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;');
         this.write(() => {
           this.db.exec(schema);

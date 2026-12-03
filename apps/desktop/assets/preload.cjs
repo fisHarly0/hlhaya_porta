@@ -1,5 +1,15 @@
 const { contextBridge, ipcRenderer } = require('electron');
 const bindings = {
+  studioCatalog: 'studioCatalog',
+  studioPreview: 'studioPreview',
+  studioSubmit: 'studioSubmit',
+  studioJobs: 'studioJobs',
+  studioJob: 'studioJob',
+  studioAssets: 'studioAssets',
+  studioAsset: 'studioAsset',
+  studioJobAction: 'studioJobAction',
+  studioImport: 'studioImport',
+  studioBytes: 'studioBytes',
   collaborationOverview: 'collaborationOverview',
   teamCreate: 'teamCreate',
   teamDetail: 'teamDetail',

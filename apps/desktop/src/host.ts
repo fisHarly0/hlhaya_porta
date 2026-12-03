@@ -1,5 +1,5 @@
 import { fork } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { readFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -15,14 +15,21 @@ const request = z.strictObject({
 const ready = z.strictObject({ type: z.literal('ready'), port: z.number().int().min(1).max(65535) });
 const configRefs = z.object({
   trustedRoots: z.array(z.string()).default([]),
-  channels: z.array(z.object({ credentialRef: z.string().min(1).max(256), enabled: z.boolean() })),
+  channels: z
+    .array(z.object({ credentialRef: z.string().min(1).max(256), enabled: z.boolean() }))
+    .default([]),
+  mediaChannels: z
+    .array(z.object({ credentialRef: z.string().min(1).max(256).optional(), enabled: z.boolean() }))
+    .default([]),
 });
 export async function startHost(dataDir: string, configFile?: string) {
   await mkdir(dataDir, { recursive: true });
   const config = configFile
     ? configRefs.parse(JSON.parse(await readFile(configFile, 'utf8')))
-    : { channels: [], trustedRoots: [] };
-  const refs = config.channels.filter((c) => c.enabled).map((c) => c.credentialRef);
+    : { channels: [], mediaChannels: [], trustedRoots: [] };
+  const refs = [...config.channels, ...config.mediaChannels].flatMap((c) =>
+    c.enabled && c.credentialRef ? [c.credentialRef] : [],
+  );
   const vault = new Vault(path.join(dataDir, 'credentials.sqlite'), new Set(refs));
   const token = randomBytes(32).toString('base64url');
   const allowed = new Set([
@@ -52,6 +59,9 @@ export async function startHost(dataDir: string, configFile?: string) {
       HLHAYA_PORTA_PORT: '0',
       HLHAYA_PORTA_DB: path.join(dataDir, 'core.sqlite'),
       HLHAYA_PORTA_BOOT_TOKEN: token,
+      ...(process.env.HLHAYA_PORTA_MEDIA_DIR
+        ? { HLHAYA_PORTA_MEDIA_DIR: process.env.HLHAYA_PORTA_MEDIA_DIR }
+        : {}),
       ...(configFile ? { HLHAYA_PORTA_CONFIG: configFile } : {}),
     },
   });
@@ -146,6 +156,52 @@ export async function startHost(dataDir: string, configFile?: string) {
       }),
     refs: [...new Set(refs)],
     api,
+    async mediaBytes(sessionId: string, id: string) {
+      if (!z.uuid().safeParse(sessionId).success || !z.uuid().safeParse(id).success)
+        throw Error('INVALID_MEDIA_ID');
+      const response = await fetch(origin + '/api/media/assets/' + id + '/bytes?sessionId=' + sessionId, {
+        headers: { Authorization: 'Bearer ' + token },
+        redirect: 'error',
+        signal: AbortSignal.timeout(30000),
+      });
+      if (!response.ok || !response.body) {
+        await response.body?.cancel();
+        throw Error('MEDIA_BYTES_UNAVAILABLE');
+      }
+      const mimeType = response.headers.get('content-type')?.split(';')[0]?.trim() ?? '';
+      const limit = 24 * 1024 * 1024;
+      const reader = response.body.getReader();
+      try {
+        if (
+          !['image/png', 'image/webp', 'image/jpeg', 'video/mp4', 'video/webm', 'video/x-msvideo'].includes(
+            mimeType,
+          ) ||
+          Number(response.headers.get('content-length')) > limit
+        )
+          throw Error('UNSUPPORTED_MEDIA_BYTES');
+        const parts: Uint8Array[] = [];
+        let length = 0;
+        while (true) {
+          const chunk = await reader.read();
+          if (chunk.done) break;
+          length += chunk.value.byteLength;
+          if (length > limit) throw Error('MEDIA_BYTES_LIMIT');
+          parts.push(chunk.value);
+        }
+        if (!length) throw Error('MEDIA_BYTES_EMPTY');
+        const bytes = Buffer.concat(parts, length);
+        const sha256 = createHash('sha256').update(bytes).digest('hex');
+        if (
+          response.headers.get('x-porta-sha256') !== sha256 ||
+          Number(response.headers.get('content-length')) !== length
+        )
+          throw Error('ASSET_HASH_MISMATCH');
+        return { mimeType, bytesBase64: bytes.toString('base64'), sha256 };
+      } finally {
+        await reader.cancel().catch(() => {});
+        reader.releaseLock();
+      }
+    },
     save: (ref: string, value: string) => vault.save(ref, value),
     close,
     exited,

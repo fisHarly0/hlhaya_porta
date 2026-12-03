@@ -215,3 +215,5 @@ export class LocalMediaAdapter {
     }
   }
 }
+export * from './studio-drivers.js';
+export { inspectAsset as inspectStudioAsset } from './studio-assets.js';

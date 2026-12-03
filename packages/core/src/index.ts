@@ -14,7 +14,16 @@ import type {
   DaemonRuntimeHandshake,
 } from '@hlhaya-porta/contracts';
 import { RelayGateway } from '@hlhaya-porta/relay-gateway';
-import { LocalMediaAdapter } from '@hlhaya-porta/media-channels';
+import {
+  LocalMediaAdapter,
+  StudioDrivers,
+  MediaFault,
+  type StudioChannelConfig,
+} from '@hlhaya-porta/media-channels';
+import { StudioCas } from './studio-cas.js';
+import { StudioService } from './studio-service.js';
+import { studioRoute } from './studio-routes.js';
+export { studioInput, studioActionInput, studioImportInput, studioSubmitInput } from './studio-inputs.js';
 import type { MediaChannelConfig } from '@hlhaya-porta/contracts';
 import { NativeService } from './native-service.js';
 export { nativeSpecInput, nativeActionInput } from './native-policy.js';
@@ -76,7 +85,9 @@ export interface DaemonOptions extends Partial<Omit<DaemonSecurityConfig, 'host'
   busyTimeoutMs?: number;
   trustedRoots?: string[];
   checkProfiles?: CheckProfile[];
-  mediaChannels?: MediaChannelConfig[];
+  mediaChannels?: StudioChannelConfig[];
+  mediaDirectory?: string;
+  mediaCredential?: (ref: string) => Promise<string | undefined>;
 }
 export async function startDaemon(options: DaemonOptions) {
   const token =
@@ -108,7 +119,14 @@ export async function startDaemon(options: DaemonOptions) {
     return bus.workspace.root;
   }
   for (const root of options.trustedRoots ?? []) await registerWorkspace(root);
-  const nativeMedia = new LocalMediaAdapter(options.mediaChannels ?? []);
+  const nativeMedia = new LocalMediaAdapter(
+    (options.mediaChannels ?? []).filter((c) => c.driver === 'local-mock') as MediaChannelConfig[],
+  );
+  const studioDrivers = new StudioDrivers(
+    (options.mediaChannels ?? []).filter((c) => c.driver !== 'local-mock'),
+    options.mediaCredential ?? (async () => undefined),
+  );
+  const cas = await StudioCas.open(options.mediaDirectory ?? join(dirname(options.databaseFile), 'media'));
   const store = new Store(options.databaseFile, options.busyTimeoutMs);
   files = new WorkspaceFiles(store);
   for (const bus of buses.values()) files.register(bus);
@@ -134,10 +152,18 @@ export async function startDaemon(options: DaemonOptions) {
     return bus;
   };
   const runs = new Runs(store, options.gateway, busFor);
+  const studio = new StudioService(
+    store.studio,
+    cas,
+    studioDrivers,
+    busFor,
+    new Map(options.mediaChannels?.map((c) => [c.id, c.pollIntervalMs ?? 1000])),
+  );
   let native: NativeService;
   try {
     native = new NativeService(store.native, options.gateway, nativeMedia, busFor);
   } catch (e) {
+    await studio.close();
     store.close();
     throw e;
   }
@@ -167,6 +193,17 @@ export async function startDaemon(options: DaemonOptions) {
       if (res.writableEnded) return;
       const ok = (status: number, data: unknown) => json(res, status, { ok: true, data });
       if (method === 'GET' && p === '/health') return ok(200, { status: 'ok', version });
+      if (p.startsWith('/api/media/')) {
+        const task = studioRoute(req, res, url, studio, parse);
+        activeFileRequests.add(task);
+        try {
+          const data = await task;
+          if (!res.writableEnded) ok(200, data);
+          return;
+        } finally {
+          activeFileRequests.delete(task);
+        }
+      }
       if (p.startsWith('/api/collaboration/')) {
         const task = native.route(req, url, parse);
         activeFileRequests.add(task);
@@ -238,14 +275,16 @@ export async function startDaemon(options: DaemonOptions) {
       }
       const busy = (e as { errcode?: number })?.errcode === 5;
       const fault =
-        e instanceof CapabilityFault
-          ? new ApiFault(
-              ['STALE_CURSOR', 'PREIMAGE_CONFLICT', 'WRITE_BUSY'].includes(e.code) ? 409 : 400,
-              e.code,
-            )
-          : e instanceof ApiFault
-            ? e
-            : new ApiFault(busy ? 503 : 500, busy ? 'STORAGE_BUSY' : 'INTERNAL_ERROR');
+        e instanceof MediaFault
+          ? new ApiFault(400, e.code)
+          : e instanceof CapabilityFault
+            ? new ApiFault(
+                ['STALE_CURSOR', 'PREIMAGE_CONFLICT', 'WRITE_BUSY'].includes(e.code) ? 409 : 400,
+                e.code,
+              )
+            : e instanceof ApiFault
+              ? e
+              : new ApiFault(busy ? 503 : 500, busy ? 'STORAGE_BUSY' : 'INTERNAL_ERROR');
       json(res, fault.status, {
         ok: false,
         error: { code: fault.code, message: fault.code, retryable: fault.status === 503 },
@@ -278,7 +317,7 @@ export async function startDaemon(options: DaemonOptions) {
         closing = true;
         const stopped = new Promise<void>((resolve) => server.close(() => resolve()));
         try {
-          await Promise.all([native.close(), runs.close()]);
+          await Promise.all([native.close(), runs.close(), studio.close()]);
         } finally {
           server.closeAllConnections();
           await stopped;
@@ -296,6 +335,7 @@ export async function startDaemon(options: DaemonOptions) {
   } catch (e) {
     server.closeAllConnections();
     server.close();
+    await studio.close();
     store.close();
     throw e;
   }

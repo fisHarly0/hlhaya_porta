@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import { z } from 'zod';
 import { channelSchema, policySchema, RelayGateway } from '@hlhaya-porta/relay-gateway';
 import { profileSchema } from '@hlhaya-porta/capability-bus';
+import { studioChannelSchema } from '@hlhaya-porta/media-channels';
 import { parentCredentials } from './host-credentials.js';
 import { startDaemon } from './index.js';
 
@@ -14,23 +15,26 @@ async function main() {
     channels: z.array(channelSchema),
     mediaChannels: z
       .array(
-        z.strictObject({
-          id: z.string(),
-          name: z.string(),
-          kind: z.enum(['image', 'video']),
-          driver: z.literal('local-mock'),
-          enabled: z.boolean(),
-          endpointUrl: z.string(),
-          supportedModels: z.array(z.string()).optional(),
-          modelMapping: z.record(z.string(), z.string()).optional(),
-          capabilities: z
-            .strictObject({
-              supportsUpstreamIdempotencyKey: z.boolean(),
-              supportsQueryByIdempotencyKey: z.boolean(),
-              supportsRemoteCancel: z.boolean(),
-            })
-            .optional(),
-        }),
+        z.union([
+          studioChannelSchema,
+          z.strictObject({
+            id: z.string(),
+            name: z.string(),
+            kind: z.enum(['image', 'video']),
+            driver: z.literal('local-mock'),
+            enabled: z.boolean(),
+            endpointUrl: z.string(),
+            supportedModels: z.array(z.string()).optional(),
+            modelMapping: z.record(z.string(), z.string()).optional(),
+            capabilities: z
+              .strictObject({
+                supportsUpstreamIdempotencyKey: z.boolean(),
+                supportsQueryByIdempotencyKey: z.boolean(),
+                supportsRemoteCancel: z.boolean(),
+              })
+              .optional(),
+          }),
+        ]),
       )
       .optional(),
     trustedRoots: z.array(z.string().refine(path.isAbsolute)).optional(),
@@ -56,13 +60,16 @@ async function main() {
         checkProfiles: undefined,
         allowedOrigins: undefined,
       };
-  const gateway = new RelayGateway(
-    config.channels,
-    config.policy,
-    env.HLHAYA_PORTA_HOST_BRIDGE === '1'
-      ? parentCredentials(new Set(config.channels.filter((c) => c.enabled).map((c) => c.credentialRef)))
-      : async (ref) => (/^HLHAYA_PORTA_CREDENTIAL_[A-Z0-9_]+$/.test(ref) ? (env[ref] ?? null) : null),
+  const mediaRefs = (config.mediaChannels ?? []).flatMap((c) =>
+    c.enabled && 'credentialRef' in c && c.credentialRef ? [c.credentialRef] : [],
   );
+  const resolveCredential =
+    env.HLHAYA_PORTA_HOST_BRIDGE === '1'
+      ? parentCredentials(
+          new Set([...config.channels.filter((c) => c.enabled).map((c) => c.credentialRef), ...mediaRefs]),
+        )
+      : async (ref: string) => (/^HLHAYA_PORTA_CREDENTIAL_[A-Z0-9_]+$/.test(ref) ? (env[ref] ?? null) : null);
+  const gateway = new RelayGateway(config.channels, config.policy, resolveCredential);
   const port = z.coerce
     .number()
     .int()
@@ -77,6 +84,8 @@ async function main() {
     trustedRoots: config.trustedRoots,
     checkProfiles: config.checkProfiles,
     mediaChannels: config.mediaChannels,
+    mediaDirectory: env.HLHAYA_PORTA_MEDIA_DIR,
+    mediaCredential: async (ref) => (await resolveCredential(ref)) ?? undefined,
     allowedOrigins: config.allowedOrigins,
     runtimeHandshakeFile:
       env.HLHAYA_PORTA_HANDSHAKE ??

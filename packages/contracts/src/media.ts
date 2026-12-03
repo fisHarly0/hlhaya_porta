@@ -3,6 +3,8 @@ export type MediaKind = "image" | "video" | "audio";
 export type MediaChannelDriver =
   | "local-mock"
   | "openai-images"
+  | "http-async-video"
+  | "comfyui-local"
   | "async-rest-poll"
   | "comfyui-workflow"
   | "custom-plugin";

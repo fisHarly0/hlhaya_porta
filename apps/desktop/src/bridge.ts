@@ -8,6 +8,9 @@ import {
   nativeActionInput,
   teamSpecInput,
   teamActionInput,
+  studioInput,
+  studioActionInput,
+  studioImportInput,
 } from '@hlhaya-porta/core';
 import type { startHost } from './host.js';
 import { Subscriptions } from './subscriptions.js';
@@ -45,6 +48,38 @@ export function installBridge(
   const session = (key: string) => '/api/sessions/' + key;
   const nativeTasks = '/api/collaboration/tasks';
   const teams = '/api/collaboration/teams';
+  const media = '/api/media/';
+  const mediaQuery = z.strictObject({ sessionId: id, kind: z.enum(['image', 'video']).optional() });
+  bind('studioCatalog', z.tuple([]), () => host.api(media + 'catalog'));
+  bind('studioPreview', z.tuple([studioInput]), (payload) => host.api(media + 'preview', payload));
+  bind(
+    'studioSubmit',
+    z.tuple([
+      studioInput,
+      z
+        .string()
+        .regex(/^[a-f0-9]{64}$/)
+        .optional(),
+    ]),
+    (request, confirmation?:string) => host.api(media + 'jobs', { request, confirmation }),
+  );
+  bind('studioImport', z.tuple([studioImportInput]), (payload) => host.api(media + 'import', payload));
+  for (const [rpc, name] of [
+    ['studioAssets', 'assets'],
+    ['studioJobs', 'jobs'],
+  ] as const) {
+    bind(rpc, z.tuple([mediaQuery]), ({ sessionId, kind }) => {
+      const q = new URLSearchParams({ sessionId });
+      if (kind) q.set('kind', kind);
+      return host.api(media + name + '?' + q);
+    });
+  }
+  bind('studioJob', z.tuple([id, id]), (s, k) => host.api(media + 'jobs/' + k + '?sessionId=' + s));
+  bind('studioAsset', z.tuple([id, id]), (s, k) => host.api(media + 'assets/' + k + '?sessionId=' + s));
+  bind('studioBytes', z.tuple([id, id]), (s, k) => host.mediaBytes(s, k));
+  bind('studioJobAction', z.tuple([id, id, studioActionInput]), (sessionId, k, action) =>
+    host.api(media + 'jobs/' + k + '/actions', { sessionId, action }),
+  );
   const filters = z.strictObject({
     query: z.string().max(256).optional(),
     status: z.enum(['active', 'review', 'uncertain', 'completed', 'revoked']).optional(),
@@ -68,7 +103,7 @@ export function installBridge(
         .regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/)
         .optional(),
     ]),
-    (key, run, sha?: string) => host.api(teams + '/' + key + '/delivery/' + run + (sha ? '?sha=' + sha : '')),
+    (key, run, sha?:string) => host.api(teams + '/' + key + '/delivery/' + run + (sha ? '?sha=' + sha : '')),
   );
   bind('collaborationCatalog', z.tuple([id]), (s) => host.api('/api/collaboration/catalog?sessionId=' + s));
   bind('collaborationList', z.tuple([id]), (s) => host.api(nativeTasks + '?sessionId=' + s));
