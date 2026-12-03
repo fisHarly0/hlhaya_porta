@@ -111,6 +111,19 @@ export function CommandPalette({
 
     const workflowItems: CommandItem[] = [
       {
+        id: "workflow:icon-picker",
+        group: "品牌视觉",
+        title: "打开品牌与托盘图标挑选台（16 款候选）",
+        hint: "对比 #01–#08 精密几何矢量与 #09–#16 立体工业质感及 16×16 托盘四态",
+        keywords: "icon logo brand tray 图标 徽标 托盘 挑选",
+        run: () => {
+          onClose();
+          window.setTimeout(() => {
+            window.dispatchEvent(new CustomEvent("porta:open-icon-picker"));
+          }, 0);
+        },
+      },
+      {
         id: "workflow:session-archive",
         group: "会话归档",
         title: "会话归档：导入外部 CLI 日志 / 导出复盘 Markdown",

@@ -317,7 +317,7 @@ export function ThemeDrawer({
 
         {onBrandMarkChange && (
           <section>
-            <SectionHeader title="顶栏品牌徽标候选 (01–08)" />
+            <SectionHeader title="顶栏品牌徽标候选 (01–16)" />
             <div className="theme-preset-list">
               {BRAND_MARK_OPTIONS.map((opt) => (
                 <Button

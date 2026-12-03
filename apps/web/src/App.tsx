@@ -9,15 +9,20 @@ import {
 } from "./shared/daemon-client";
 import { subscribeZoneActions } from "./shared/zone-bus";
 import { ThemeDrawer, ThemeModeSwitch } from "./theme/ThemeDrawer";
+import { IconPickerModal } from "./theme/IconPickerModal";
 import { applyThemeToDocument, loadThemeState, saveThemeState, type ThemeState } from "./theme/tokens";
 import {
   BrandMark,
   Button,
+  HEX_GATE_PALETTES,
   Icon,
   loadBrandMarkVariant,
+  loadHexGatePalette,
   saveBrandMarkVariant,
+  saveHexGatePalette,
   Tag,
   type BrandMarkVariant,
+  type HexGatePalette,
 } from "./ui";
 import { FilePanelContext } from "./shared/file-panel";
 import {LiveStudio} from "./zones/studios/LiveStudio";
@@ -37,7 +42,12 @@ import {
 export function App() {
   const [theme, setTheme] = useState<ThemeState>(() => loadThemeState());
   const [brandMark, setBrandMark] = useState<BrandMarkVariant>(() => loadBrandMarkVariant());
+  const [hexPalette, setHexPalette] = useState<HexGatePalette>(() => loadHexGatePalette());
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [iconPickerOpen, setIconPickerOpen] = useState<boolean>(() => {
+    if (typeof window === "undefined" || !window.location?.search) return false;
+    return new URLSearchParams(window.location.search).get("icon-picker") === "1";
+  });
   const [activeZone, setActiveZone] = useState<ZoneId>("chat");
   const [conn, setConn] = useState<DaemonConnectionConfig>(() => loadConnectionConfig());
   const [connBarOpen, setConnBarOpen] = useState(false);
@@ -103,9 +113,20 @@ export function App() {
   }, [brandMark]);
 
   useEffect(() => {
+    saveHexGatePalette(hexPalette);
+  }, [hexPalette]);
+
+  useEffect(() => {
+    const onOpenPicker = () => setIconPickerOpen(true);
+    window.addEventListener("porta:open-icon-picker", onOpenPicker);
+    return () => window.removeEventListener("porta:open-icon-picker", onOpenPicker);
+  }, []);
+
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setDrawerOpen(false);
+        setIconPickerOpen(false);
         setConnBarOpen(false);
         return;
       }
@@ -123,18 +144,35 @@ export function App() {
 
   const currentZoneMeta = findZoneManifest(activeZone);
   const bridgeAvailable = hasDesktopBridge();
+  const effectiveHexPalette =
+    theme.mode === "day" && hexPalette.id === "P01"
+      ? (HEX_GATE_PALETTES.find((p) => p.id === "P07") ?? hexPalette)
+      : theme.mode === "night" && hexPalette.id === "P07"
+        ? (HEX_GATE_PALETTES.find((p) => p.id === "P01") ?? hexPalette)
+        : hexPalette;
 
   return (
     <FilePanelContext.Provider value={panel}><div className="porta-shell">
       <header className="porta-topbar">
         <div className="porta-brand">
-          <BrandMark variant={brandMark} size={18} />
+          <BrandMark variant={brandMark} hexPalette={effectiveHexPalette} size={18} />
           <span className="porta-brand-name">hlhaya_porta</span>
           <Tag tone="info">v{__PORTA_VERSION__}</Tag>
           <span className="porta-brand-sub">{currentZoneMeta.description}</span>
         </div>
 
         <div className="porta-topbar-actions">
+          <Button
+            size="sm"
+            variant="primary"
+            title="打开 #06 彭罗斯六角回环配色与图标挑选台"
+            onClick={() => setIconPickerOpen(true)}
+          >
+            <BrandMark variant={brandMark} hexPalette={effectiveHexPalette} size={13} />
+            <span>
+              挑选图标 (#{brandMark === "06" ? `06·${effectiveHexPalette.id}` : brandMark})
+            </span>
+          </Button>
           {conn.mode !== "mock" && <Button size="sm" onClick={() => panel.show(panel.binding?.path)}>工作区文件</Button>}
           <Button
             size="sm"
@@ -290,6 +328,16 @@ export function App() {
         onBrandMarkChange={setBrandMark}
         onChange={setTheme}
         onClose={() => setDrawerOpen(false)}
+      />
+      <IconPickerModal
+        open={iconPickerOpen}
+        selected={brandMark}
+        hexPalette={hexPalette}
+        mode={theme.mode}
+        onSelect={setBrandMark}
+        onHexPaletteChange={setHexPalette}
+        onSelectMode={(mode) => setTheme((prev) => ({ ...prev, mode }))}
+        onClose={() => setIconPickerOpen(false)}
       />
     </div></FilePanelContext.Provider>
   );

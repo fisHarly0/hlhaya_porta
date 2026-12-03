@@ -163,13 +163,13 @@ test("8 套品牌徽标实时切换、Alt+数字跨区跳转与 TaskEditor 模�
   const { BRAND_MARK_OPTIONS, BrandMark } = await vite.ssrLoadModule("/src/ui/BrandMark.tsx");
   const { TaskEditor } = await vite.ssrLoadModule("/src/zones/chat/collaboration/TaskEditor.tsx");
 
-  assert.equal(BRAND_MARK_OPTIONS.length, 8);
+  assert.equal(BRAND_MARK_OPTIONS.length, 16);
   const host = makeElement("div", doc);
   doc.body.appendChild(host);
   const root = createRoot(host);
   t.after(() => act(() => root.unmount()));
 
-  // 1. 验证全部 8 款品牌徽标均可无错渲染
+  // 1. 验证全部 16 款品牌徽标均可无错渲染
   for (const opt of BRAND_MARK_OPTIONS) {
     await act(async () => {
       root.render(React.createElement(BrandMark, { variant: opt.code, size: 20 }));
@@ -177,21 +177,35 @@ test("8 套品牌徽标实时切换、Alt+数字跨区跳转与 TaskEditor 模�
     assert.ok(collect(host, (n) => n.tagName === "SVG").length === 1);
   }
 
-  // 2. 验证 App 内调色台切换徽标持久化与 Alt+3 快捷键切区
+  // 2. 验证顶栏「挑选图标」弹窗打开并选中 #14 持久化 + Alt+3 快捷键切区
   await act(async () => {
     root.render(React.createElement(App));
   });
-  const drawerBtn = collect(host, (n) => n.tagName === "BUTTON" && n.textContent.includes("调色台"))[0];
-  assert.ok(drawerBtn);
+  const pickerBtn = collect(host, (n) => n.tagName === "BUTTON" && n.textContent.includes("挑选图标"))[0];
+  assert.ok(pickerBtn);
   await act(async () => {
-    propsOf(drawerBtn).onClick({ preventDefault() {}, stopPropagation() {} });
+    propsOf(pickerBtn).onClick({ preventDefault() {}, stopPropagation() {} });
   });
-  const opt04 = collect(host, (n) => n.tagName === "BUTTON" && n.textContent.includes("#04"))[0];
-  assert.ok(opt04);
+  const optP03 = collect(host, (n) => n.tagName === "BUTTON" && n.textContent.includes("P03"))[0];
+  assert.ok(optP03);
   await act(async () => {
-    propsOf(opt04).onClick({ preventDefault() {}, stopPropagation() {} });
+    propsOf(optP03).onClick({ preventDefault() {}, stopPropagation() {} });
   });
-  assert.equal(store.get("porta:brand-mark-variant"), "04");
+  assert.match(store.get("porta:hex-gate-palette"), /"id":"P03"/);
+  const shapesTab = collect(
+    host,
+    (n) => n.tagName === "BUTTON" && n.textContent.includes("切换其他造型"),
+  )[0];
+  assert.ok(shapesTab);
+  await act(async () => {
+    propsOf(shapesTab).onClick({ preventDefault() {}, stopPropagation() {} });
+  });
+  const opt14 = collect(host, (n) => n.tagName === "BUTTON" && n.textContent.includes("#14"))[0];
+  assert.ok(opt14);
+  await act(async () => {
+    propsOf(opt14).onClick({ preventDefault() {}, stopPropagation() {} });
+  });
+  assert.equal(store.get("porta:brand-mark-variant"), "14");
 
   await act(async () => {
     for (const fn of winListeners.keydown ?? []) {
