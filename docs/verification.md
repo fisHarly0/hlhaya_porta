@@ -1,5 +1,11 @@
 # 验证记录（Verification Log）
 
+## Phase 3 开场 · Windows 六分区与四态托盘
+
+根 build、typecheck、test 退出码均为 0。47 个测试文件，共 152/152 通过，跳过 0。Electron 45.6.0 实窗验证覆盖 DPAPI 重启鉴权 2/2、52 个真实 Git 提交、12 次本机模拟推理以及双树托盘驻留后继续复核。验收核对了本次拉起的 PID 已退出。四态优先级与导出脱敏各新增一条回归。L2 为 PASS 9、WARN 0、FAIL 0。
+
+复现时把用户目录、临时文件和工具配置指向 F 盘沙盒。日志位于 `F:\dev\cache\hlhaya_porta\phase3-stage0-isolated-{build,typecheck,test,L2}.log`。曾捕获磁盘先于 SQLite 收据可见、并发刷新期间按钮重建、Windows 目录选择器控件尚未就绪三种验收时序，已按实际收据和控件状态等待。
+
 ## 008 · 扩展、记忆、遥测与 AOCI
 
 Windows Electron 正式六区页面、Node 24.22.1、pnpm 11.21.0。已授权内部仓录入两条个人偏好与一条仓库记忆。客户仓强制 includeGlobalUser=true 时结果仍为零条私有记忆；真实客户模型请求中三段私有正文均出现 0 次，客户自己的会话记忆正常出现。按聊天正文和标题检索，客户只取回本仓会话。没有已压缩摘要时取已提交的用户/助手正文摘录，不纳入工具输出和推理片段。

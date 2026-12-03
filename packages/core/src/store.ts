@@ -37,6 +37,7 @@ function compact<T>(row: object): T {
 }
 export type Terminal = 'completed' | 'cancelled' | 'failed' | 'interrupted';
 
+import { trayActivity } from './tray-activity.js';
 import { StudioStore } from './studio-store.js';
 export class Store {
   readonly studio: StudioStore;
@@ -46,6 +47,7 @@ export class Store {
   readonly memories: MemoryLedger;
   readonly usage: UsageLedger;
   readonly workflow: WorkflowStore;
+  trayActivity() { return trayActivity(this.db); }
   private db: DatabaseSync;
   private owner: DatabaseSync;
   constructor(file: string, timeout = 500) {

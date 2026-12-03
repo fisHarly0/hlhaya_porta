@@ -20,9 +20,10 @@ export const BRAND_MARK_OPTIONS: readonly BrandMarkMeta[] = [
 ] as const;
 
 const BRAND_STORAGE_KEY = "porta:brand-mark-variant";
+export const DEFAULT_BRAND_MARK: BrandMarkVariant = "04";
 
 export function loadBrandMarkVariant(): BrandMarkVariant {
-  if (typeof window === "undefined") return "01";
+  if (typeof window === "undefined") return DEFAULT_BRAND_MARK;
   try {
     const raw = window.localStorage.getItem(BRAND_STORAGE_KEY);
     if (raw && BRAND_MARK_OPTIONS.some((o) => o.code === raw)) {
@@ -31,7 +32,7 @@ export function loadBrandMarkVariant(): BrandMarkVariant {
   } catch {
     // 忽略受限环境下的 localStorage 读取异常
   }
-  return "01";
+  return DEFAULT_BRAND_MARK;
 }
 
 export function saveBrandMarkVariant(variant: BrandMarkVariant): void {
@@ -48,7 +49,7 @@ interface BrandMarkProps extends SVGProps<SVGSVGElement> {
   size?: number;
 }
 
-export function BrandMark({ variant = "01", size = 18, ...rest }: BrandMarkProps) {
+export function BrandMark({ variant = DEFAULT_BRAND_MARK, size = 18, ...rest }: BrandMarkProps) {
   const base = {
     width: size,
     height: size,

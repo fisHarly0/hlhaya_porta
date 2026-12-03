@@ -20,8 +20,7 @@ export function driver(window) {
       ').at(' +
       (last ? -1 : 0) +
       ')';
-    await wait('Boolean(' + expr + ')', label);
-    await js('(' + expr + ').click()');
+    await wait('(()=>{const b=' + expr + ';if(!b)return false;b.click();return true})()',label);
   }
   async function input(selector, value) {
     const expr = 'document.querySelector(' + q(selector) + ')';

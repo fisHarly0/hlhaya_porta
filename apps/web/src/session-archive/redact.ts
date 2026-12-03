@@ -11,14 +11,11 @@ interface RedactionRule {
 
 const RULES: RedactionRule[] = [
   {
-    label: "authorization",
-    pattern: /\b(Authorization\s*:\s*Bearer\s+)[^\s"'`]+/gi,
-    replace: "$1[REDACTED:BEARER]",
-  },
-  {
-    label: "porta-token",
-    pattern: /\b(X-Porta-Token\s*:\s*)[^\s"'`]+/gi,
-    replace: "$1[REDACTED:PORTA_TOKEN]",
+    label: "header",
+    // A text log can include quoted Digest parameters or a partial object after a header.
+    // Structured payloads are handled separately, preserving their other fields.
+    pattern: /\b((?:proxy-authorization|authorization|x-api-key|api-key|x-goog-api-key|x-porta-token|set-cookie|cookie)["']?[ \t]*[:=][ \t]*)[^\r\n]+/gi,
+    replace: "$1[REDACTED:HEADER]",
   },
   {
     label: "porta-env-cred",
@@ -53,6 +50,15 @@ export interface RedactResult {
 }
 
 export function redactSecrets(input: string): RedactResult {
+  const start = input.trimStart()[0];
+  if (start === "{" || start === "[") {
+    let parsed: unknown;
+    try { parsed = JSON.parse(input); } catch { /* Logs can contain partial JSON. */ }
+    if (parsed !== undefined) {
+      const safe = redactUnknown(parsed);
+      return { text: safe.redactionCount ? JSON.stringify(safe.value) : input, redactionCount: safe.redactionCount };
+    }
+  }
   let text = input;
   let redactionCount = 0;
   for (const rule of RULES) {
@@ -82,7 +88,7 @@ export function redactUnknown(value: unknown): { value: unknown; redactionCount:
     let total = 0;
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      if (/^(authorization|x-api-key|api-key|x-goog-api-key|x-porta-token)$/i.test(k)) {
+      if (/^(proxy-authorization|authorization|x-api-key|api-key|x-goog-api-key|x-porta-token|set-cookie|cookie)$/i.test(k)) {
         total++;
         out[k] = "[REDACTED:HEADER]";
       } else {

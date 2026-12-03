@@ -28,7 +28,7 @@ public static class PortaFixtureDialog {
     EnumWindows((hwnd,data)=>{
       int pid; GetWindowThreadProcessId(hwnd,out pid); if(pid!=process || !IsWindowVisible(hwnd))return true;
       var cls=new StringBuilder(100);GetClassName(hwnd,cls,100);
-      if(cls.ToString()!="#32770")return true;
+      if(cls.ToString()!="#32770" || GetDlgItem(hwnd,0x480)==IntPtr.Zero || GetDlgItem(hwnd,1)==IntPtr.Zero || GetDlgItem(hwnd,2)==IntPtr.Zero)return true;
       for(var p=GetWindow(hwnd,4);p!=IntPtr.Zero;p=GetWindow(p,4)){
         if(p==owner){found=hwnd;return false;}
       }
@@ -56,8 +56,12 @@ if ($Action -eq 'cancel') {
   $target = (Resolve-Path -LiteralPath $Folder).Path
   [PortaFixtureDialog]::SetFolder($dialog,$target)
   [PortaFixtureDialog]::Click($dialog,1)
-  Start-Sleep -Milliseconds 700
-  if ([PortaFixtureDialog]::Find($OwnerPid,[intptr]$OwnerWindow) -eq $dialog) { [PortaFixtureDialog]::Click($dialog,1) }
+  # Shell navigation can take several seconds. Only confirm the same owned dialog.
+  while ([DateTime]::UtcNow -lt $deadline) {
+    Start-Sleep -Milliseconds 1000
+    if ([PortaFixtureDialog]::Find($OwnerPid,[intptr]$OwnerWindow) -ne $dialog) { break }
+    [PortaFixtureDialog]::Click($dialog,1)
+  }
 }
 while ([PortaFixtureDialog]::IsWindow($dialog) -and [PortaFixtureDialog]::IsWindowVisible($dialog) -and [DateTime]::UtcNow -lt $deadline) {
   Start-Sleep -Milliseconds 100
@@ -65,4 +69,4 @@ while ([PortaFixtureDialog]::IsWindow($dialog) -and [PortaFixtureDialog]::IsWind
 if ([PortaFixtureDialog]::IsWindowVisible($dialog)) { throw 'Owned folder dialog did not close' }
 Write-Output ('Native picker '+$Action+' verified for PID '+$OwnerPid)
 
-} finally { if ([PortaFixtureDialog]::Find($OwnerPid,[intptr]$OwnerWindow) -eq $dialog) { [PortaFixtureDialog]::Click($dialog,2) } }
+} finally { if ([PortaFixtureDialog]::Find($OwnerPid,[intptr]$OwnerWindow) -eq $dialog) { try { [PortaFixtureDialog]::Click($dialog,2) } catch { Write-Verbose $_ } } }

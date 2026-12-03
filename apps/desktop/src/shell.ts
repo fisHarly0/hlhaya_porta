@@ -1,4 +1,5 @@
-import { app, BrowserWindow, Menu, Tray } from 'electron';
+import { BrowserWindow } from 'electron';
+import { installTray } from './tray.js';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { installBridge } from './bridge.js';
 import { startHost } from './host.js';
@@ -6,7 +7,7 @@ const page = fileURLToPath(new URL('../../web/dist/index.html', import.meta.url)
 export async function startShell(dataDir: string, configFile?: string, visible = true) {
   const host = await startHost(dataDir, configFile);
   let window: BrowserWindow | undefined,
-    tray: Tray | undefined,
+    stopTray: (() => void) | undefined,
     closing = false;
   let unbind: (() => void) | undefined;
   function reveal() {
@@ -18,13 +19,14 @@ export async function startShell(dataDir: string, configFile?: string, visible =
   async function close() {
     closing = true;
     unbind?.();
-    tray?.destroy();
+    stopTray?.();
     if (window && !window.isDestroyed()) window.destroy();
     await host.close();
   }
   try {
     window = new BrowserWindow({
       title: 'hlhaya porta',
+      icon: fileURLToPath(new URL('./brand/porta.ico', import.meta.url)),
       width: 1280,
       height: 820,
       minWidth: 920,
@@ -50,15 +52,7 @@ export async function startShell(dataDir: string, configFile?: string, visible =
     window.webContents.session.setPermissionCheckHandler(() => false);
     unbind = installBridge(window.webContents, pathToFileURL(page).href, host);
     await window.loadFile(page);
-    tray = new Tray(await app.getFileIcon(process.execPath, { size: 'small' }));
-    tray.setToolTip('hlhaya porta');
-    tray.setContextMenu(
-      Menu.buildFromTemplate([
-        { label: '打开', click: reveal },
-        { label: '退出', click: () => app.quit() },
-      ]),
-    );
-    tray.on('click', reveal);
+    stopTray = installTray(() => host.api('/api/activity'), reveal);
     window.on('close', (event) => {
       if (!closing) {
         event.preventDefault();

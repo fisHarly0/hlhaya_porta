@@ -163,6 +163,9 @@ export async function exerciseFiles(page, win, dir, faults) {
   );
   await click('保存手改');
   await expectBytes(manual);
+  // 文件替换先于 SQLite 收据提交。等正式桥查到收据后再验哈希。
+  const waitReceipt = (predicate) => until(async () => (await ledger()).some(predicate), '文件变更收据');
+  await waitReceipt(c => c.actor === 'manual-save');
   let history = await ledger();
   const saved = history.find((c) => c.actor === 'manual-save');
   assert.equal(saved.beforeSha256, logs.hashes.baseline);
@@ -216,7 +219,7 @@ export async function exerciseFiles(page, win, dir, faults) {
   await click('刷新文件审阅');
   await action('[data-change-actor="manual-save"]', '撤回此项改动');
   await expectBytes(original);
-  assert.ok((await ledger()).some((c) => c.actor === 'undo' && c.revertsChangeId === agent.id));
+  await waitReceipt(c => c.actor === 'undo' && c.revertsChangeId === agent.id);
   await send('CREATE_PROPOSAL');
   const created = await latestApproval();
   await click('批准执行');
@@ -287,7 +290,8 @@ export async function exerciseFiles(page, win, dir, faults) {
   await click('确认恢复此文件');
   await expectBytes(original);
   history = await ledger();
-  const restore = history.find((c) => c.actor === 'vault-restore');
+  await waitReceipt(c => c.actor === 'vault-restore');
+  const restore = (await ledger()).find((c) => c.actor === 'vault-restore');
   for (const actor of ['manual-save', 'agent-proposal', 'vault-restore'])
     await wait('Boolean(document.querySelector(\'[data-change-actor="' + actor + '"]\'))');
   assert.equal(restore.commitSha, git(a.rootPath, 'rev-parse', 'HEAD'));

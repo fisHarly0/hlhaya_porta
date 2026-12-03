@@ -100,17 +100,16 @@ export function exportSessionToMarkdown(
           bodyLines.push(`- 工具调用：\`${clean(part.toolName)}\` (\`${part.toolCallId}\`)`, "");
         }
       } else if (part.type === "tool_result") {
-        const serialized =
-          typeof part.toolResult === "string"
-            ? part.toolResult
-            : JSON.stringify(part.toolResult, null, 2);
         if (includeToolPayloads) {
+          const safe = redactUnknown(part.toolResult);
+          redactionCount += safe.redactionCount;
+          const serialized = typeof safe.value === "string" ? safe.value : JSON.stringify(safe.value, null, 2);
           bodyLines.push(
             "<details>",
             `<summary>工具结果：${clean(part.toolName)} (${part.isError ? "失败" : "完成"})</summary>`,
             "",
             "```text",
-            clean(serialized),
+            serialized,
             "```",
             "",
             "</details>",

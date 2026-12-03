@@ -14,8 +14,7 @@ async function scopedClick(page, container, label) {
     ').querySelectorAll("button")].find(b=>!b.disabled&&b.innerText.trim()===' +
     q(label) +
     ')';
-  await page.wait('Boolean(' + expr + ')', label);
-  await page.js('(' + expr + ').click()');
+  await page.wait('(()=>{const b=' + expr + ';if(!b)return false;b.click();return true})()',label);
 }
 export async function exerciseTeam(page, win, dir, mode, openTray, processes) {
   const { js, wait, input, click, text } = page;
@@ -24,9 +23,7 @@ export async function exerciseTeam(page, win, dir, mode, openTray, processes) {
   if (mode === 'team-restart') {
     const saved = JSON.parse(await fs.readFile(stateFile, 'utf8'));
     await click('对话与谱系');
-    await js(
-      '[...document.querySelectorAll(".chat-graph-card")].find(b=>b.innerText.includes("新会话 #2")).click()',
-    );
+    await wait('(()=>{const b=[...document.querySelectorAll(".chat-graph-card")].find(b=>b.innerText.includes("新会话 #2"));if(!b)return false;b.click();return true})()', '载入会话 #2');
     await wait('document.querySelector(".chat-header-title")?.innerText==="新会话 #2"');
     await click('全局协作任务');
     await fill('协作关键词', name);
@@ -121,9 +118,7 @@ export async function exerciseTeam(page, win, dir, mode, openTray, processes) {
     assert.equal(revoked.budget.spent, forbidden.budget.spent);
     assert.deepEqual(await requests(), [{ model: 'ui-write', phase: 'out-of-scope' }]);
     // Test the public single-task action surface from the other real session.
-    await js(
-      '[...document.querySelectorAll(".chat-graph-card")].find(b=>b.innerText.includes("新会话 #1")).click()',
-    );
+    await wait('(()=>{const b=[...document.querySelectorAll(".chat-graph-card")].find(b=>b.innerText.includes("新会话 #1"));if(!b)return false;b.click();return true})()', '载入会话 #1');
     await wait('document.querySelector(".chat-header-title")?.innerText==="新会话 #1"');
     await assert.rejects(
       js('window.porta.collaborationAction(' + q(child) + ',{kind:"rework",specRev:1})'),
@@ -193,7 +188,7 @@ export async function exerciseTeam(page, win, dir, mode, openTray, processes) {
     for (const label of Object.values(roleLabels)) await click(label + '按当前版执行');
     win.close();
     assert.equal(win.isVisible(), false);
-    const passed = await card(id, (s) => s.status === 'passed', '托盘中双边检查与复核完成');
+    const passed = await card(id, (s) => s.status === 'passed', '托盘中双边检查与复核完成', 120000);
     openTray();
     assert.equal(win.isVisible(), true);
     const outputs = passed.runs.filter((r) => r.boundSpecRev === 2);

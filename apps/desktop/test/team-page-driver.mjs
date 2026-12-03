@@ -96,7 +96,7 @@ export function teamPage(page, dir) {
     await click('发布双树新版');
     await wait('!document.querySelector(".team-editor")', '改版提交成功');
   }
-  const card = (id, p, label) => eventually(label, () => getCard(id), p);
+  const card = (id, p, label, timeout) => eventually(label, () => getCard(id), p, timeout);
   const requests = async () =>
     (await fs.readFile(path.join(dir, 'team-posts.log'), 'utf8'))
       .trim()

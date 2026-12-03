@@ -9,6 +9,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
@@ -46,9 +47,20 @@ for (const [name, version] of Object.entries(manifest.dependencies || {})) {
   const external = JSON.parse(readFileSync(path.join(source, 'package.json'), 'utf8'));
   if (Object.keys(external.dependencies || {}).length)
     throw new Error('Runtime dependency needs transitive packaging: ' + name);
-  cpSync(source, path.join(built, 'node_modules', name), {
-    recursive: true,
-    filter: (p) => path.basename(p) !== 'node_modules',
-  });
+  const destination = path.join(built, 'node_modules', name);
+  const receipt=path.join(built, '.runtime-'+name.replaceAll('/','_')+'.sha256');
+  const identity=createHash('sha256').update(external.name+'@'+external.version+'\n')
+    .update(readFileSync(path.join(root,'pnpm-lock.yaml'))).digest('hex');
+  if(existsSync(path.join(destination,'package.json')) && existsSync(receipt) && readFileSync(receipt,'utf8')===identity) continue;
+  if (process.platform === 'win32') {
+    // 冻结依赖含大量小文件。按大小和时间增量复制，保留裸 Node 产物的独立性。
+    const copy = spawnSync(path.join(process.env.SystemRoot, 'System32', 'robocopy.exe'),
+      [source, destination, '/E', '/XJ', '/XD', 'node_modules', '/MT:8', '/R:1', '/W:1',
+        '/NJH', '/NJS', '/NFL', '/NDL', '/NP'], { windowsHide: true });
+    if (copy.status === null || copy.status >= 8) throw Error('Runtime dependency copy failed: ' + name);
+  } else {
+    cpSync(source, destination, { recursive: true, filter: (p) => path.basename(p) !== 'node_modules' });
+  }
+  writeFileSync(receipt, identity);
 }
 console.log(built);

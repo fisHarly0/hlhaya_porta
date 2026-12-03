@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { DEFAULT_BRAND_MARK } from "../ui/BrandMark";
 import {
   BRAND_MARK_OPTIONS,
   BrandMark,
@@ -119,7 +120,7 @@ export function ThemeModeSwitch({
 export function ThemeDrawer({
   open,
   theme,
-  brandMark = "01",
+  brandMark = DEFAULT_BRAND_MARK,
   onBrandMarkChange,
   onChange,
   onClose,

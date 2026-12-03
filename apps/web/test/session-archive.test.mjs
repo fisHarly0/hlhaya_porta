@@ -130,3 +130,33 @@ test("外部 Codex CLI / Claude Code JSONL 导入自动脱敏、丢弃残损工�
   assert.equal(roundTrip.detectedFormat, "porta-archive");
   assert.equal(roundTrip.session.messages.length, importedCodex.session.messages.length);
 });
+
+test("Markdown 与 JSON 归档同时隐去嵌套请求头、序列化工具参数及非 JSON 输出中的凭据", async (t) => {
+  const { exportSessionToMarkdown, exportSessionToArchiveJson } = await loadArchiveModules(t);
+  const args = { payload: [{ headers: { "x-api-key": "fixture-header-A", "x-normal": "trace-007" } }] };
+  const nested = JSON.stringify({ headers: { Authorization: "Basic fixture-header-B" } });
+  const result = { body: nested, headers: [{ "X-GoOg-Api-Key": "fixture-header-C" }], status: 200 };
+  const raw = 'response headers:\nAuthorization: Digest realm="fixture-header-D", nonce="fixture-header-D2"\nx-porta-token: fixture-header-E\nresponse complete';
+  const partial = '{"x-api-key": "fixture-header-F';
+  const session = {
+    id: "test", origin: "porta", title: "fixture", model: "test", messages: [{
+      ordinal: 1, commitState: "committed", createdAt: "2026-12-03T04:00:00Z", role: "tool",
+      parts: [
+        { type: "tool_call", toolCallId: "1", toolName: "request", toolArgsJson: JSON.stringify(args) },
+        ...[result, raw, partial].map(toolResult => ({type:"tool_result",toolName:"request",toolResult})),
+      ],
+    }],
+  };
+  const md = exportSessionToMarkdown(session);
+  const archive = exportSessionToArchiveJson(session);
+  for (const text of [md.markdown, archive.json]) {
+    assert.doesNotMatch(text, /fixture-header-/);
+    assert.match(text, /trace-007/);
+    assert.match(text, /response complete/);
+  }
+  const round = JSON.parse(archive.json).session.messages[0].parts;
+  assert.equal(JSON.parse(round[0].toolArgsJson).payload[0].headers["x-normal"], "trace-007");
+  assert.equal(JSON.parse(round[1].toolResult.body).headers.Authorization, "[REDACTED:HEADER]");
+  assert.equal(md.redactionCount, 6);
+  assert.equal(archive.envelope.redactionCount, 6);
+});

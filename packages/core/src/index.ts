@@ -219,6 +219,7 @@ export async function startDaemon(options: DaemonOptions) {
       if (res.writableEnded) return;
       const ok = (status: number, data: unknown) => json(res, status, { ok: true, data });
       if (method === 'GET' && p === '/health') return ok(200, { status: 'ok', version });
+      if (method === 'GET' && p === '/api/activity') return ok(200, { state: store.trayActivity() });
       if (p.startsWith('/api/media/')) {
         const task = studioRoute(req, res, url, studio, parse);
         activeFileRequests.add(task);
