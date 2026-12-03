@@ -46,7 +46,7 @@ pnpm run build
 
 ## 合流与索引收口
 
-建议复核集成 HEAD 和根门禁后，若主仓仍是此次验证的祖先，在干净主仓通过 `git merge --ff-only feat/phase1-integration` 接收已经验证的历史。若主仓已分叉，先回集成树合入新基点并复测。保留两条源工作树至负责人确认。004 由单独任务接续。
+建议复核集成 HEAD 和根门禁后，若主仓仍是此次验证的祖先，在干净主仓通过 `git merge --ff-only feat/phase1-integration` 接收已经验证的历史。若主仓已分叉，先回集成树合入新基点并复测。保留两条源工作树至负责人确认。收尾时工程源仍在 `b8faeb9`，界面源已独立推进到 `1572bd3`（共享工作区面板和三个工作台）。本单合流与 E2E 的界面基点为 `1543841`。后续接入 `1572bd3` 时单独合流并重测。集成树的 `docs/specs/004-phase1-shared-workspace-files.md` 为另一会话留下的未跟踪草案，保留原位。
 
 合入后，用 `E:\dev\tools\aoci-code\0.2.0-rc2\aoci.exe --repo "D:\AAA PROJECT\hlhaya_porta" status` 核对项目身份与索引布局。本轮开场是 `authoring_required`，0 条语义条目。收到授权后按项目绑定的正式 Guide 建立缺失条目、核对变更与真实源码，再运行 verify，并将索引更新独立提交。合入主仓、索引写入和推送均留待负责人决定。
 
