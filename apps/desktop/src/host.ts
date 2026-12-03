@@ -43,6 +43,7 @@ export async function startHost(dataDir: string, configFile?: string) {
     'programfiles',
     'userprofile',
     'home',
+    'hlhaya_porta_cli_home',
     'lang',
     'systemdrive',
   ]);
@@ -77,7 +78,7 @@ export async function startHost(dataDir: string, configFile?: string) {
   let port: number;
   try {
     port = await new Promise<number>((resolve, reject) => {
-      const timer = setTimeout(() => finish(new Error('Core startup timed out')), 10000);
+      const timer = setTimeout(() => finish(new Error('Core startup timed out')), 30000);
       const fail = () => finish(new Error('Core exited before ready'));
       function finish(error?: Error, value?: number) {
         clearTimeout(timer);
@@ -119,7 +120,8 @@ export async function startHost(dataDir: string, configFile?: string) {
       headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
       redirect: 'error',
-      signal: AbortSignal.timeout(10000),
+      signal: AbortSignal.timeout(p.startsWith('/api/switchboard/')?120000:
+        /^\/api\/sessions\/[^/]+\/extensions\/aoci$/.test(p) || p.startsWith('/api/diagnostics?')?75000:10000),
     });
     const envelope = z
       .discriminatedUnion('ok', [
@@ -201,6 +203,12 @@ export async function startHost(dataDir: string, configFile?: string) {
         await reader.cancel().catch(() => {});
         reader.releaseLock();
       }
+    },
+    async saveSwitchCredential(channelId:string,value:string){
+      if(!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(channelId))throw Error('INVALID_CHANNEL_ID');
+      const ref='switchboard/'+channelId, current=z.object({channels:z.array(z.object({id:z.string(),credentialRef:z.string().optional()}))}).parse(await api('/api/switchboard/state'));
+      if(!current.channels.some(c=>c.id===channelId&&c.credentialRef===ref))throw Error('UNAUTHORIZED_CREDENTIAL');
+      await vault.saveManaged(ref,value);
     },
     save: (ref: string, value: string) => vault.save(ref, value),
     close,

@@ -39,6 +39,8 @@ export { memoryCommandInput, usageQueryInput } from './insight-routes.js';
 import { guard, handshake } from './security.js';
 import { readFileSync, realpathSync } from 'node:fs';
 export { Store } from './store.js';
+export {gatewayTemplate} from '@hlhaya-porta/contracts';
+export {previewProviderImport,groupSchema as switchboardGroupInput} from '@hlhaya-porta/relay-gateway';
 export { workspaceKey, workspaceInputs, selectionsInput } from './file-inputs.js';
 import { selectionsInput } from './file-inputs.js';
 import { WorkspaceFiles, workspaceId } from './workspace-files.js';
@@ -87,6 +89,7 @@ function json<T>(res: ServerResponse, status: number, value: ApiEnvelope<T>) {
 export interface DaemonOptions extends Partial<Omit<DaemonSecurityConfig, 'host'>> {
   databaseFile: string;
   gateway: RelayGateway;
+  switchboard?:import('./switchboard.js').SwitchOptions;
   defaultModel?: string;
   busyTimeoutMs?: number;
   trustedRoots?: string[];
@@ -193,6 +196,7 @@ export async function startDaemon(options: DaemonOptions) {
     store.close();
     throw e;
   }
+  let switchboard:Awaited<ReturnType<Store['openSwitchboard']>>|undefined;
   let port = 0,
     closing = false;
   let cleanHandshake: (() => Promise<void>) | undefined;
@@ -220,6 +224,15 @@ export async function startDaemon(options: DaemonOptions) {
       const ok = (status: number, data: unknown) => json(res, status, { ok: true, data });
       if (method === 'GET' && p === '/health') return ok(200, { status: 'ok', version });
       if (method === 'GET' && p === '/api/activity') return ok(200, { state: store.trayActivity() });
+      if (p.startsWith('/api/switchboard/') && switchboard) {
+        if (method==='GET' && p==='/api/switchboard/state')return ok(200,switchboard.state());
+        if (method==='POST'){
+          const svc=switchboard;
+          const task=parse(req,z.unknown()).then(body=>svc.action(p.slice('/api/switchboard/'.length),body));
+          activeFileRequests.add(task);try{return ok(200,await task);}finally{activeFileRequests.delete(task);}
+        }
+        throw new ApiFault(404,'NOT_FOUND');
+      }
       if (p.startsWith('/api/media/')) {
         const task = studioRoute(req, res, url, studio, parse);
         activeFileRequests.add(task);
@@ -337,6 +350,7 @@ export async function startDaemon(options: DaemonOptions) {
     }
   });
   try {
+    if(options.switchboard)switchboard=await store.openSwitchboard(dirname(options.databaseFile),options.gateway,options.switchboard);
     await new Promise<void>((resolve, reject) => {
       server.once('error', reject);
       server.listen(options.port ?? 0, '127.0.0.1', () => {
@@ -362,7 +376,7 @@ export async function startDaemon(options: DaemonOptions) {
         closing = true;
         const stopped = new Promise<void>((resolve) => server.close(() => resolve()));
         try {
-          await Promise.all([native.close(), runs.close(), studio.close(), extensions.close()]);
+          await Promise.all([switchboard?.close(),native.close(), runs.close(), studio.close(), extensions.close()]);
         } finally {
           server.closeAllConnections();
           await stopped;
@@ -380,7 +394,7 @@ export async function startDaemon(options: DaemonOptions) {
   } catch (e) {
     server.closeAllConnections();
     server.close();
-    await Promise.all([studio.close(), extensions.close(), native.close(), runs.close()]);
+    await Promise.all([switchboard?.close(),studio.close(), extensions.close(), native.close(), runs.close()]);
     store.close();
     throw e;
   }

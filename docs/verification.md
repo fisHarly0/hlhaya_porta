@@ -1,5 +1,11 @@
 # 验证记录（Verification Log）
 
+## 009 · 双端口、缓存亲和与四客户端配置
+
+根 build / typecheck / test 均退出 0，55 个测试文件，184/184 通过，跳过 0；L2 为 PASS 9、WARN 0、FAIL 0。正式 Windows 窗口覆盖预设确认、路由组、遥测、四个客户端的配置预览与取消、前像冲突、Profile、令牌轮换、原生恢复。隔离验收在 F 盘临时用户目录运行，配置场景上游生成请求 0，本次窗口及其子进程全部退出。四协议回环推理和管理口交叉令牌拒绝另有独立集成测试。
+
+复验日志位于 `F:\dev\cache\hlhaya_porta\phase3-009-final-{build,typecheck,test,L2}.log`。曾捕获 Windows 文件共享期间原子替换返回 EPERM，修复后回归确认重试前重新校验前像。另对首次 AOCI 扫描单独设置超时，保留对正常交互的原等待上限。
+
 ## Phase 3 开场 · Windows 六分区与四态托盘
 
 根 build、typecheck、test 退出码均为 0。47 个测试文件，共 152/152 通过，跳过 0。Electron 45.6.0 实窗验证覆盖 DPAPI 重启鉴权 2/2、52 个真实 Git 提交、12 次本机模拟推理以及双树托盘驻留后继续复核。验收核对了本次拉起的 PID 已退出。四态优先级与导出脱敏各新增一条回归。L2 为 PASS 9、WARN 0、FAIL 0。

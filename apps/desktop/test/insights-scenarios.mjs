@@ -45,6 +45,31 @@ export async function exerciseInsights(page, dir, processes) {
     await choose('扩展工作区会话', sid);
     await click(tab);
   }
+  async function refreshIndex(session, expectedDrift, expectedOrphan) {
+    // One AOCI scan can perform both the status and deep child-process reads.
+    const selector = '[aria-label="当前工作区索引状态"]';
+    await eventually('等待自动巡检结束', () => js(
+      '(()=>{const b=document.querySelector('+q(selector)+')?.querySelector("button");return !!b&&!b.disabled})()'
+    ), Boolean, 75000);
+    // Observe the full manual refresh; a matching snapshot from the automatic scan is insufficient.
+    const result = await js(`new Promise((resolve, reject) => {
+      const card=document.querySelector(${q(selector)}), button=card.querySelector('button');
+      const timer=setTimeout(()=>{observer.disconnect();reject(Error('手动巡检超时 '+card.innerText))},75000);
+      let started=false;
+      const observer=new MutationObserver(records=>{
+        if(records.some(r=>r.attributeName==='disabled'&&r.oldValue===null))started=true;
+        if(started&&!button.disabled){
+          clearTimeout(timer);observer.disconnect();resolve({...card.dataset,error:card.querySelector('[role=alert]')?.innerText});
+        }
+      });
+      observer.observe(card,{subtree:true,attributes:true,attributeOldValue:true,attributeFilter:['disabled']});
+      button.click();
+    })`);
+    assert.equal(result.error,undefined);
+    assert.equal(result.aociWorkspace,session.workspaceId);
+    assert.equal(result.drift,String(expectedDrift));
+    if(expectedOrphan!==undefined)assert.equal(result.orphan,String(expectedOrphan));
+  }
   await click('中转路由');
   await input(field('渠道密钥'), 'extension-window-token');
   await click('加密写入');
@@ -63,13 +88,7 @@ export async function exerciseInsights(page, dir, processes) {
     [client, 1],
   ]) {
     await ext(s.id, '工作区健康');
-    await click('刷新索引状态');
-    await wait(
-      'document.querySelector("[data-aoci-workspace]")?.dataset.aociWorkspace===' +
-        q(s.workspaceId) +
-        ' && document.querySelector("[data-aoci-workspace]").dataset.drift===' +
-        q(String(expected)),
-    );
+    await refreshIndex(s,expected);
     await text(s.workspacePath);
   }
   const managed = path.join(root, 'README.md'),
@@ -77,12 +96,7 @@ export async function exerciseInsights(page, dir, processes) {
   await fs.rename(managed, outside);
   try {
     await ext(internal.id, '工作区健康');
-    await click('刷新索引状态');
-    await wait(
-      'document.querySelector("[data-aoci-workspace]")?.dataset.aociWorkspace===' +
-        q(internal.workspaceId) +
-        ' && document.querySelector("[data-aoci-workspace]").dataset.orphan==="1" && document.querySelector("[data-aoci-workspace]").dataset.drift==="1"',
-    );
+    await refreshIndex(internal,1,1);
     const only = await js('window.porta.workspaceAoci(' + q(internal.id) + ')');
     assert.deepEqual([only.missing, only.stale, only.unbaselined, only.orphan], [0, 0, 0, 1]);
   } finally {
@@ -216,6 +230,7 @@ export async function exerciseInsights(page, dir, processes) {
   );
   assert.equal((await records()).filter((x) => x.name === 'save_card').length, 1);
   await click('中转路由');
+  await click('路由组与分账遥测');
   await choose('路由模式', 'aggregation');
   await click('应用路由模式');
   await eventually(

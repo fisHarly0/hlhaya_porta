@@ -212,8 +212,10 @@ export class NativeExecution {
       {
         signal,
         beforeSend: (i) => {
-          demand(i.channelId === a.target.channelId && i.upstreamModel === a.upstreamModel, 'TARGET_DENIED');
-          gate({});
+          const grouped=i.groupId!==undefined && 'group/'+i.groupId===a.target.channelId;
+          demand(grouped ? this.gateway.resolvePin(a.target.channelId,a.target.model)===a.upstreamModel
+            : i.channelId===a.target.channelId && i.upstreamModel===a.upstreamModel,'TARGET_DENIED');
+          gate({actualChannel:i.channelId,upstreamModel:i.upstreamModel,groupId:i.groupId});
         },
         onEvent: (e) => {
           if (e.type === 'text_delta') {
@@ -229,11 +231,18 @@ export class NativeExecution {
         onAttempt: (t) => {
           this.record?.(t, s.capability === 'review' ? 'reviewer' : 'executor');
           telemetry = t;
+          if(t.groupId && t.dispatched && !t.outputStarted && (t.httpStatus===402 || t.httpStatus===429)){
+            ledger.change(id,(row,log)=>{
+              const grant=row.attempts.find(x=>x.id===a.id)!;
+              if(grant.status==='dispatched' && grant.held){grant.crossed=false;grant.status='registered';
+                log('member_rejected',{channelId:t.channelId,httpStatus:t.httpStatus},grant);}
+            });
+          }
         },
       },
     );
     if (err && telemetry?.status !== 'succeeded') {
-      if (telemetry?.httpStatus === 429 || err === 'NO_AVAILABLE_CHANNEL') {
+      if (telemetry?.httpStatus === 429 || (telemetry?.groupId && telemetry.httpStatus===402) || err === 'NO_AVAILABLE_CHANNEL') {
         this.negative(id, a.id, err);
         return;
       }

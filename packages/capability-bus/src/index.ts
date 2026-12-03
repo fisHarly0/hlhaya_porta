@@ -262,3 +262,5 @@ export { ManagedExecutors, runCheck, type ExecutorOwner } from './managed-execut
 export { writeScopedFile } from './scoped-write.js';
 export { assertDeliveryPath, commitDelivery } from './delivery-commit.js';
 export { teamConflicts, allowTeamWrite, assertTeamClean } from './team-paths.js';
+
+export * from './cli-switch/index.js';

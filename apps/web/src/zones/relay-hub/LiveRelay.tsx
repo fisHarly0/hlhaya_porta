@@ -3,7 +3,7 @@ import type { RoutingMode, RoutingView, UsageReport, UsageRole } from '@hlhaya-p
 import { insightsClient } from '../../shared/insights-client';
 import type { DaemonConnectionConfig } from '../../shared/daemon-client';
 import { Button, SectionHeader, Tag, type TagTone } from '../../ui';
-import { CredentialPanel } from './CredentialPanel';
+
 import './relay-hub.css';
 import '../extensions/extensions.css';
 type Filters = { hours: number; channelId: string; model: string; role: UsageRole | '' };
@@ -17,8 +17,13 @@ const healthTone: Record<keyof typeof healthLabel, TagTone> = {
   open: 'danger',
   degraded: 'warn',
 };
+const affinityLabels = {
+  first: '首次选择成员', off: '亲和已关闭', session: '沿用本会话的成员', turn: '工具链内沿用成员',
+  cache: '沿用近期缓存', cold: '上次缓存已冷却', 'no-cache': '上次缓存量不足', 'new-turn': '新回合重新选路',
+  resting: '原成员冷却中', spent: '原成员配额接近耗尽', gone: '原成员已退出路由组',
+};
 const metric = (n: number | null | undefined) => n ?? '未知';
-export function LiveRelay({ conn, refs }: { conn: DaemonConnectionConfig; refs: string[] }) {
+export function LiveRelay({ conn }: { conn: DaemonConnectionConfig }) {
   const api = useMemo(() => insightsClient(conn), [conn]);
   const [routing, setRouting] = useState<RoutingView>(),
     [mode, setMode] = useState<RoutingMode>('failover');
@@ -128,7 +133,7 @@ export function LiveRelay({ conn, refs }: { conn: DaemonConnectionConfig; refs: 
     });
   return (
     <div className="live-relay">
-      <CredentialPanel conn={conn} refs={refs} />
+
       <section className="ext-block" aria-label="正式中转策略">
         <SectionHeader
           title="中转策略与渠道健康"
@@ -333,6 +338,7 @@ export function LiveRelay({ conn, refs }: { conn: DaemonConnectionConfig; refs: 
                   <tr>
                     <th>请求</th>
                     <th>角色与目标</th>
+                    <th>调用来源 / 亲和原因</th>
                     <th>结果</th>
                     <th>耗时 / TTFT</th>
                     <th>用量</th>
@@ -350,6 +356,10 @@ export function LiveRelay({ conn, refs }: { conn: DaemonConnectionConfig; refs: 
                       </td>
                       <td>
                         {roleLabel[a.role]} · <span className="mono">{a.channelId} / {a.upstreamModel}</span>
+                      </td>
+                      <td data-affinity-why={a.affinityWhy}>
+                        {a.clientAgent ?? 'Porta'}{a.groupId && ' · group/' + a.groupId}
+                        {a.affinityWhy && ' · ' + affinityLabels[a.affinityWhy] + ' (' + a.affinityWhy + ')'}
                       </td>
                       <td className="mono">
                         {a.status} {a.httpStatus} {a.errorCode}

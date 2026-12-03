@@ -19,6 +19,7 @@ export const channelSchema = z
           (u.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)))
       );
     }),
+    managed:z.boolean().optional(),noKey:z.boolean().optional(),localMagpie:z.boolean().optional(),
     credentialRef: z.string().min(1),
     balanceEndpoint: z.string().min(1).max(2048).optional(),
     enabled: z.boolean(),
@@ -50,7 +51,7 @@ export const channelSchema = z
     timeouts: true,
     parseInlineThinkTag: true,
     sanitizeToolSchema: true,
-  });
+  }).refine(c=>!(c.noKey||c.localMagpie) || ['localhost','127.0.0.1','[::1]'].includes(new URL(c.baseUrl).hostname));
 
 export const policySchema = z.object({
   mode: z.enum(['failover', 'aggregation']),

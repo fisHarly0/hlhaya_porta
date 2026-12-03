@@ -1,7 +1,17 @@
-import { BrowserWindow, dialog, ipcMain, type WebContents, type IpcMainInvokeEvent } from 'electron';
+import {
+  BrowserWindow,
+  clipboard,
+  dialog,
+  ipcMain,
+  type WebContents,
+  type IpcMainInvokeEvent,
+} from 'electron';
 import { z } from 'zod';
 import {
   workspaceInputs,
+  previewProviderImport,
+  gatewayTemplate,
+  switchboardGroupInput,
   memoryCommandInput,
   usageQueryInput,
   workspaceKey,
@@ -48,6 +58,116 @@ export function installBridge(
     label = z.string().trim().min(1).max(300),
     text = z.string().min(1).max(256000);
   const session = (key: string) => '/api/sessions/' + key;
+  const board = (method: string, body?: object) => host.api('/api/switchboard/' + method, body);
+  const channel = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/),
+    model = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_./:@+~-]{0,199}$/);
+  const effort = z.enum(['low', 'medium', 'high', 'xhigh', 'max']);
+  const cliChange = z.strictObject({
+    client: z.enum(['codex', 'claude', 'gemini', 'opencode']),
+    mode: z.enum(['native', 'gateway']),
+    model: model.optional(),
+    effort: effort.optional(),
+  });
+  const provider = z.strictObject({
+    presetId: channel,
+    regionId: channel.optional(),
+    channelId: channel,
+    name: label.optional(),
+    models: z.array(model).max(256).optional(),
+  });
+
+  const confirmReceipt = z.object({ channelId: channel, credentialRef: label.optional() });
+  let staged: { id: string; channelId: string; key?: string } | undefined,
+    expiry: ReturnType<typeof setTimeout> | undefined,
+    epoch = 0;
+  function clearImport() {
+    ++epoch;
+    clearTimeout(expiry);
+    staged = undefined;
+  }
+  async function saveNewKey(reply: unknown, key?: string) {
+    const r = confirmReceipt.parse(reply);
+    if (key) {
+      if (r.credentialRef !== 'switchboard/' + r.channelId) throw Error('SWITCHBOARD_CREDENTIAL_NOT_SAVED');
+      try {
+        await host.saveSwitchCredential(r.channelId, key);
+      } catch {
+        throw Error('SWITCHBOARD_CREDENTIAL_NOT_SAVED');
+      }
+    }
+    return r;
+  }
+  bind('switchboardState', z.tuple([]), () => board('state'));
+  bind('switchboardCopyTemplate', z.tuple([z.enum(['curl', 'env'])]), async (kind) => {
+    const { gateway } = z.object({ gateway: z.object({ origin: z.string() }) }).parse(await board('state'));
+    clipboard.writeText(gatewayTemplate(kind, gateway.origin));
+  });
+  bind('switchboardPreviewImport', z.tuple([z.string().min(1).max(16384)]), async (raw) => {
+    clearImport();
+    const seq = epoch;
+    const parsed = previewProviderImport(raw);
+    const url = new URL(raw),
+      fragment = new URLSearchParams(url.hash.slice(1).replace(/^\?/, ''));
+    url.searchParams.delete('key');
+    fragment.delete('key');
+    url.hash = fragment.toString();
+    const result = await board('preview-import', { link: url.href });
+    const checked = z.object({ previewId: id, channel: z.object({ id: channel }) }).parse(result);
+    if (checked.channel.id !== parsed.channel.id) throw Error('IMPORT_RECEIPT_MISMATCH');
+    if (seq !== epoch || contents.isDestroyed()) throw Error('PREVIEW_EXPIRED');
+    staged = { id: checked.previewId, channelId: checked.channel.id, key: parsed.secret };
+    expiry = setTimeout(clearImport, 120000);
+    expiry.unref();
+    return { previewId: checked.previewId, channel: parsed.channel };
+  });
+  bind('switchboardDiscardImport', z.tuple([id]), (key) => {
+    if (staged?.id === key) clearImport();
+  });
+  bind('switchboardConfirmImport', z.tuple([id]), async (previewId) => {
+    const pending = staged;
+    if (!pending || pending.id !== previewId) throw Error('PREVIEW_EXPIRED');
+    clearImport();
+    const receipt = confirmReceipt.parse(await board('confirm-import', { previewId }));
+    if (receipt.channelId !== pending.channelId) throw Error('IMPORT_RECEIPT_MISMATCH');
+    return saveNewKey(receipt, pending.key);
+  });
+  bind(
+    'switchboardAdd',
+    z.tuple([provider, z.string().min(1).max(4096).optional()]),
+    async (p, key?: string) => {
+      const receipt = confirmReceipt.parse(await board('add', p));
+      if (receipt.channelId !== p.channelId) throw Error('IMPORT_RECEIPT_MISMATCH');
+      return saveNewKey(receipt, key);
+    },
+  );
+  bind('switchboardDiscover', z.tuple([channel]), (channelId) => board('discover', { channelId }));
+  bind('switchboardSyncModels', z.tuple([]), () => board('sync-models', {}));
+  bind('switchboardProbeMagpie', z.tuple([]), () => board('probe-magpie', {}));
+  bind('switchboardSaveGroup', z.tuple([switchboardGroupInput]), async (group) => {
+    await board('save-group', { group });
+  });
+  bind(
+    'switchboardUnrest',
+    z.tuple([switchboardGroupInput.shape.id, model.optional()]),
+    async (channelId, model?: string) => {
+      await board('unrest', { channelId, model });
+    },
+  );
+  bind('switchboardRotate', z.tuple([]), async () => {
+    await board('rotate', {});
+  });
+  bind(
+    'switchboardPreviewCli',
+    z.tuple([z.strictObject({ changes: z.array(cliChange).min(1).max(4) })]),
+    (p) => board('preview-cli', p),
+  );
+  bind('switchboardApplyCli', z.tuple([id]), async (previewId) => {
+    await board('apply-cli', { previewId });
+  });
+  bind('switchboardSaveProfile', z.tuple([label]), async (name) => {
+    await board('save-profile', { name });
+  });
+  bind('switchboardPreviewProfile', z.tuple([label]), (name) => board('preview-profile', { name }));
   const nativeTasks = '/api/collaboration/tasks';
   const teams = '/api/collaboration/teams';
   const media = '/api/media/';
@@ -180,9 +300,10 @@ export function installBridge(
       picking = false;
     }
   });
-  bind('save', z.tuple([z.string().min(1).max(256), z.string().min(1).max(16384)]), (ref, key) =>
-    host.save(ref, key),
-  );
+  bind('save', z.tuple([z.string().min(1).max(256), z.string().min(1).max(16384)]), async (ref, key) => {
+    if (!ref.startsWith('switchboard/')) return host.save(ref, key);
+    await host.saveSwitchCredential(ref.slice('switchboard/'.length), key);
+  });
   const createOptions = z.strictObject({
     model: label.optional(),
     workspacePath: z.string().min(1).max(4096).optional(),
@@ -257,10 +378,17 @@ export function installBridge(
   bind('ack', z.tuple([id, z.int().nonnegative()]), (key, seq) => subs.ack(key, seq));
   bind('unsubscribe', z.tuple([id]), (key) => subs.stop(key));
   contents.on('did-start-navigation', (details) => {
-    if (details.isMainFrame && !details.isSameDocument) subs.clear();
+    if (details.isMainFrame && !details.isSameDocument) {
+      subs.clear();
+      clearImport();
+    }
   });
-  contents.on('render-process-gone', () => subs.clear());
+  contents.on('render-process-gone', () => {
+    subs.clear();
+    clearImport();
+  });
   const close = () => {
+    clearImport();
     subs.clear();
     for (const topic of installed.splice(0)) ipcMain.removeHandler(topic);
   };

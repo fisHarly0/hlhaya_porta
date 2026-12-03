@@ -1,4 +1,6 @@
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import { openSwitchboard,type SwitchOptions } from './switchboard.js';
+import type {RelayGateway} from '@hlhaya-porta/relay-gateway';
 import { NativeLedger } from './native-ledger.js';
 import { ExtensionSettings } from './extension-settings.js';
 import { MemoryLedger } from './memory-ledger.js';
@@ -47,6 +49,9 @@ export class Store {
   readonly memories: MemoryLedger;
   readonly usage: UsageLedger;
   readonly workflow: WorkflowStore;
+  openSwitchboard(dir:string, gateway:RelayGateway, options:SwitchOptions){
+    return openSwitchboard(this.db,dir,gateway,options,t=>this.log(t));
+  }
   trayActivity() { return trayActivity(this.db); }
   private db: DatabaseSync;
   private owner: DatabaseSync;

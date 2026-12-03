@@ -84,7 +84,7 @@ export function makeRequest(
   let route: string, body: Wire;
   const common = { model, stream: true, temperature: r.temperature };
   if (c.protocol === 'openai-chat') {
-    headers.set('authorization', 'Bearer ' + key);
+    if(key) headers.set('authorization', 'Bearer ' + key);
     route = '/chat/completions';
     const rows: Wire[] = system ? [{ role: 'system', content: system }] : [];
     for (const m of messages) {
@@ -116,12 +116,13 @@ export function makeRequest(
     body = {
       ...common,
       messages: rows,
+      reasoning_effort:r.effort,
       max_completion_tokens: r.maxTokens,
       stream_options: { include_usage: true },
       tools: tools?.map((t) => ({ type: 'function', function: t })),
     };
   } else if (c.protocol === 'openai-responses') {
-    headers.set('authorization', 'Bearer ' + key);
+    if(key) headers.set('authorization', 'Bearer ' + key);
     route = '/responses';
     const input: Wire[] = [];
     for (const m of messages)
@@ -152,11 +153,11 @@ export function makeRequest(
       input,
       max_output_tokens: r.maxTokens,
       tools: tools?.map((t) => ({ type: 'function', ...t })),
-      reasoning: r.enableReasoning ? { summary: 'auto' } : undefined,
+      reasoning: r.enableReasoning || r.effort ? { summary: 'auto', effort:r.effort } : undefined,
       include: r.enableReasoning ? ['reasoning.encrypted_content'] : undefined,
     };
   } else if (c.protocol === 'anthropic-messages') {
-    headers.set('x-api-key', key);
+    if(key) headers.set('x-api-key', key);
     headers.set('anthropic-version', '2023-06-01');
     route = '/messages';
     const rows: Wire[] = [];
@@ -188,11 +189,12 @@ export function makeRequest(
       ...common,
       system: system || undefined,
       messages: rows,
+      output_config:r.effort?{effort:r.effort}:undefined,
       max_tokens: r.maxTokens ?? 4096,
       tools: tools?.map((t) => ({ name: t.name, description: t.description, input_schema: t.parameters })),
     };
   } else {
-    headers.set('x-goog-api-key', key);
+    if(key) headers.set('x-goog-api-key', key);
     route =
       '/models/' + encodeURIComponent(model.replace(/^models\//, '')) + ':streamGenerateContent?alt=sse';
     const contents: Wire[] = [];
@@ -221,7 +223,7 @@ export function makeRequest(
       generationConfig: {
         temperature: r.temperature,
         maxOutputTokens: r.maxTokens,
-        thinkingConfig: r.enableReasoning ? { includeThoughts: true } : undefined,
+        thinkingConfig: r.enableReasoning||r.effort ? { includeThoughts: true,thinkingLevel:r.effort?.toUpperCase() } : undefined,
       },
       tools: tools?.length
         ? [

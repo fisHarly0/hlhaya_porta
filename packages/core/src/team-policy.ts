@@ -6,9 +6,9 @@ const id = z.uuid(),
 const path = z.string().min(1).max(1024),
   paths = z.array(path).max(64);
 const target = z.strictObject({
-  channelId: z.string().regex(/^[\w.-]{1,100}$/),
+  channelId: z.string().regex(/^(?:group\/)?[\w.-]{1,100}$/),
   model: z.string().min(1).max(200),
-});
+}).refine(t=>!t.channelId.startsWith('group/')||t.model===t.channelId);
 const slot = z.strictObject({
   sessionId: id,
   writablePaths: paths,

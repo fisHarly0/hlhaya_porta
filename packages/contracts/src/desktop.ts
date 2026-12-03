@@ -35,7 +35,8 @@ export interface SubscriptionStatus {
 
 import type {InsightsBridge} from './insights.js';
 import type {ExtensionState,ExtensionTool,WorkspaceAociStatus} from './extensions.js';
-export interface PortaDesktopBridge extends WorkspaceFileBridge, InsightsBridge {
+import type { SwitchboardDesktopBridge } from './switchboard-desktop.js';
+export interface PortaDesktopBridge extends WorkspaceFileBridge, InsightsBridge, SwitchboardDesktopBridge {
  extensionsState(sessionId:string):Promise<ExtensionState>;
  setExtensionSafeMode(sessionId:string,enabled:boolean):Promise<ExtensionState>;
  setMcpServer(sessionId:string,id:string,enabled:boolean):Promise<ExtensionState>;

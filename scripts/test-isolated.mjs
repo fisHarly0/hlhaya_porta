@@ -1,0 +1,65 @@
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+
+const parent =
+  process.platform === 'win32' ? 'F:/dev/cache/hlhaya_porta/test-homes' : path.join(tmpdir(), 'porta-test-homes');
+mkdirSync(parent, { recursive: true });
+const home = mkdtempSync(path.join(realpathSync(parent), 'run-'));
+const env = {};
+const inherit = new Set([
+  'path',
+  'systemroot',
+  'windir',
+  'systemdrive',
+  'comspec',
+  'pathext',
+  'programfiles',
+  'programfiles(x86)',
+  'programdata',
+  'number_of_processors',
+  'processor_architecture',
+  'lang',
+  'ci',
+  'hlhaya_porta_build_root',
+  'hlhaya_porta_electron',
+]);
+for (const [k, v] of Object.entries(process.env)) if (inherit.has(k.toLowerCase())) env[k] = v;
+for (const [key, sub] of Object.entries({
+  HOME: 'home',
+  USERPROFILE: 'home',
+  APPDATA: 'roaming',
+  LOCALAPPDATA: 'local',
+  CODEX_HOME: 'codex',
+  XDG_CONFIG_HOME: 'xdg',
+  XDG_CACHE_HOME: 'cache',
+  PNPM_HOME: 'pnpm',
+  TEMP: 'tmp',
+  TMP: 'tmp',
+  HLHAYA_PORTA_TEST_ROOT: 'tests',
+  HLHAYA_PORTA_CLI_HOME: 'home',
+  npm_config_cache: 'cache/npm',
+})) {
+  env[key] = path.join(home, sub);
+  mkdirSync(env[key], { recursive: true });
+}
+env.GIT_CONFIG_GLOBAL = path.join(home, 'home', '.gitconfig');
+env.GIT_CONFIG_NOSYSTEM = '1';
+env.npm_config_userconfig = path.join(home, 'home', '.npmrc');
+const pnpm = process.env.npm_execpath;
+if (!pnpm || !path.isAbsolute(pnpm)) throw Error('请从 pnpm test 运行');
+const native = /\.exe$/i.test(pnpm);
+try {
+  const result = spawnSync(
+    native ? pnpm : process.execPath,
+    [...(native ? [] : [pnpm]), 'run', 'test:workspace'],
+    { env, stdio: 'inherit', windowsHide: true },
+  );
+  process.exitCode = result.status ?? 1;
+} finally {
+  const target = realpathSync(home);
+  if (path.dirname(target) !== realpathSync(parent) || !path.basename(target).startsWith('run-'))
+    throw Error('测试目录校验失败');
+  rmSync(target, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 });
+}

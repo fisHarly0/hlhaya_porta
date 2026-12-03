@@ -1,0 +1,224 @@
+import { lookup } from 'node:dns/promises';
+import { BlockList, isIP } from 'node:net';
+import { request as requestHttp } from 'node:http';
+import { request as requestHttps } from 'node:https';
+import { Readable } from 'node:stream';
+import { assertPreset, PresetFault, type PresetEndpoints } from './preset-types.js';
+
+const excluded = new BlockList();
+for (const [address, bits] of [
+  ['0.0.0.0', 8],
+  ['10.0.0.0', 8],
+  ['100.64.0.0', 10],
+  ['127.0.0.0', 8],
+  ['169.254.0.0', 16],
+  ['172.16.0.0', 12],
+  ['192.0.0.0', 24],
+  ['192.0.2.0', 24],
+  ['192.31.196.0', 24],
+  ['192.52.193.0', 24],
+  ['192.88.99.0', 24],
+  ['192.168.0.0', 16],
+  ['192.175.48.0', 24],
+  ['198.18.0.0', 15],
+  ['198.51.100.0', 24],
+  ['203.0.113.0', 24],
+  ['224.0.0.0', 4],
+  ['240.0.0.0', 4],
+  ['168.63.129.16', 32],
+] as const)
+  excluded.addSubnet(address, bits, 'ipv4');
+const globalV6 = new BlockList();
+globalV6.addSubnet('2000::', 3, 'ipv6');
+for (const [address, bits] of [
+  ['2001::', 23],
+  ['2001:db8::', 32],
+  ['2002::', 16],
+  ['3fff::', 20],
+  ['2620:4f:8000::', 48],
+] as const)
+  excluded.addSubnet(address, bits, 'ipv6');
+function publicAddress(address: string) {
+  const family = isIP(address);
+  if (family === 4) return !excluded.check(address, 'ipv4');
+  return family === 6 && globalV6.check(address, 'ipv6') && !excluded.check(address, 'ipv6');
+}
+export function verifiedAddress(results: readonly { address: string }[]): string {
+  assertPreset(results.length > 0 && results.every((r) => publicAddress(r.address)), 'PRIVATE_ENDPOINT');
+  return results[0].address;
+}
+function localName(host: string) {
+  return ['localhost', '127.0.0.1', '[::1]'].includes(host);
+}
+export function presetUrl(raw: string, allowQuery = false): URL {
+  assertPreset(
+    typeof raw === 'string' &&
+      raw.length <= 2048 &&
+      raw.trim() === raw &&
+      !/[\\\u0000-\u0020\u007f]/.test(raw),
+    'INVALID_ENDPOINT',
+  );
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    throw new PresetFault('INVALID_ENDPOINT');
+  }
+  assertPreset(!u.username && !u.password && !u.hash && (allowQuery || !u.search), 'INVALID_ENDPOINT');
+  const local = localName(u.hostname);
+  if (local) {
+    const authority = raw.match(/^[a-z]+:\/\/([^/?#]+)/i)?.[1];
+    assertPreset(
+      authority && /^(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]+)?$/i.test(authority),
+      'INVALID_ENDPOINT',
+    );
+  }
+  const host = u.hostname.replace(/^\[|\]$/g, '');
+  assertPreset(u.protocol === 'https:' || (local && u.protocol === 'http:'), 'INSECURE_ENDPOINT');
+  if (!local) {
+    assertPreset(
+      !u.hostname.endsWith('.') &&
+        !/(^|\.)(?:localhost|local|internal|lan|home|test|invalid)$/.test(u.hostname),
+      'PRIVATE_ENDPOINT',
+    );
+    assertPreset(isIP(host) ? publicAddress(host) : u.hostname.includes('.'), 'PRIVATE_ENDPOINT');
+  }
+  return u;
+}
+export function presetGatewayBase(
+  e: PresetEndpoints,
+  protocol: 'openai-chat' | 'openai-responses' | 'anthropic-messages' | 'gemini-native',
+): string {
+  const key = (
+    {
+      'openai-chat': 'chat',
+      'openai-responses': 'responses',
+      'anthropic-messages': 'anthropic',
+      'gemini-native': 'gemini',
+    } as const
+  )[protocol];
+  const raw = e[key];
+  assertPreset(raw, 'PROTOCOL_NOT_CONFIGURED');
+  const u = presetUrl(raw);
+  let base = u.href.replace(/\/+$/, '');
+  if (key === 'anthropic' && u.pathname !== '/' && !/\/v1$/.test(base)) base += '/v1';
+  return base;
+}
+export interface PresetFetchInit {
+  method?: string;
+  headers?: RequestInit['headers'];
+  body?: string;
+  signal?: AbortSignal;
+}
+export async function presetFetch(raw: string, init: PresetFetchInit = {}): Promise<Response> {
+  const u = presetUrl(raw, true),
+    method = init.method ?? 'GET';
+  assertPreset(['GET', 'HEAD', 'POST'].includes(method), 'UNSUPPORTED_METHOD');
+  const signal = init.signal ?? AbortSignal.timeout(120000);
+  signal.throwIfAborted();
+  let address = u.hostname.replace(/^\[|\]$/g, '');
+  if (u.hostname === 'localhost') address = '127.0.0.1';
+  else if (!isIP(address)) {
+    const query = lookup(address, { all: true, verbatim: true });
+    const results = await new Promise<Awaited<typeof query>>((resolve, reject) => {
+      const stopped = () => reject(new PresetFault('REQUEST_CANCELLED'));
+      signal.addEventListener('abort', stopped, { once: true });
+      query
+        .then(resolve, () => reject(new PresetFault('PROVIDER_UNREACHABLE')))
+        .finally(() => signal.removeEventListener('abort', stopped));
+      if (signal.aborted) stopped();
+    });
+    signal.throwIfAborted();
+    address = verifiedAddress(results);
+  }
+  const headers = new Headers(init.headers);
+  for (const key of [
+    'host',
+    'proxy-authorization',
+    'proxy-connection',
+    'connection',
+    'transfer-encoding',
+    'content-length',
+    'upgrade',
+    'te',
+    'trailer',
+  ]) {
+    assertPreset(!headers.has(key), 'UNSAFE_HEADER');
+  }
+  headers.set('accept-encoding', 'identity');
+  headers.set('host', u.host);
+  const secure = u.protocol === 'https:';
+  return new Promise((resolve, reject) => {
+    // Connect to the already validated address. Preserve the intended host for the HTTP Host field and TLS verification.
+    const send = secure ? requestHttps : requestHttp;
+    const req = send(
+      {
+        hostname: address,
+        port: u.port || undefined,
+        path: u.pathname + u.search,
+        method,
+        headers: Object.fromEntries(headers),
+        agent: false,
+        signal,
+        ...(secure ? { rejectUnauthorized: true } : {}),
+        ...(secure && !isIP(u.hostname.replace(/^\[|\]$/g, '')) ? { servername: u.hostname } : {}),
+      },
+      (response) => {
+        const status = response.statusCode ?? 0;
+        if (status < 200 || status > 599) {
+          response.destroy();
+          reject(new PresetFault('INVALID_PROVIDER_STATUS'));
+          return;
+        }
+        if (status >= 300 && status < 400) {
+          response.destroy();
+          reject(new PresetFault('REDIRECT_DENIED'));
+          return;
+        }
+        const headerMap = new Headers();
+        for (const [key, value] of Object.entries(response.headers)) {
+          if (value === undefined) continue;
+          for (const cell of Array.isArray(value) ? value : [value]) headerMap.append(key, cell);
+        }
+        const empty = method === 'HEAD' || status === 204 || status === 205;
+        if (empty) response.resume();
+        resolve(
+          new Response(empty ? null : (Readable.toWeb(response) as ReadableStream<Uint8Array>), {
+            status,
+            headers: headerMap,
+          }),
+        );
+      },
+    );
+    req.once('error', () =>
+      reject(new PresetFault(signal.aborted ? 'REQUEST_CANCELLED' : 'PROVIDER_UNREACHABLE')),
+    );
+    req.end(init.body);
+  });
+}
+export async function boundedJson(response: Response, limit: number): Promise<unknown> {
+  if (!response.ok || !response.body) {
+    await response.body?.cancel();
+    throw new PresetFault('PROVIDER_REQUEST_FAILED');
+  }
+  const reader = response.body.getReader(),
+    chunks: Buffer[] = [];
+  let length = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      length += value.byteLength;
+      assertPreset(length <= limit, 'CATALOG_TOO_LARGE');
+      chunks.push(Buffer.from(value));
+    }
+    try {
+      return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)));
+    } catch {
+      throw new PresetFault('INVALID_PROVIDER_JSON');
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+}

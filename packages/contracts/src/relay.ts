@@ -40,6 +40,9 @@ export const FORBIDDEN_EXTRA_HEADER_NAMES = [
 ] as const;
 
 export interface RelayChannelConfig {
+  managed?: boolean;
+  noKey?: boolean;
+  localMagpie?: boolean;
   id: string;
   name: string;
   protocol: RelayProtocol;
@@ -133,6 +136,8 @@ export interface ModelToolDefinition {
 }
 
 export interface RelayInvokeRequest {
+  effort?: import('./switchboard.js').ReasoningEffort;
+  clientAgent?: string;
   requestId: string;
   sessionId?: string;
   runId?: string;
@@ -176,6 +181,9 @@ export interface RelayUsageMetrics {
 }
 
 export interface RelayAttemptTelemetry {
+  clientAgent?:string;
+  groupId?:string;
+  affinityWhy?:import('./switchboard.js').AffinityWhy;
   requestId: string;
   sessionId?: string;
   runId?: string;

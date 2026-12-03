@@ -38,6 +38,9 @@ async function main() {
         ]),
       )
       .optional(),
+    cliConfigHome:z.string().refine(path.isAbsolute).optional(),
+    inferencePort:z.number().int().min(0).max(65535).optional(),
+    magpieOrigin:z.url().optional(),metadataSource:z.url().optional(),
     trustedRoots: z.array(z.string().refine(path.isAbsolute)).optional(),
     checkProfiles: z.array(profileSchema).optional(),
     mcpServers: extensionInputs.servers.optional(),
@@ -52,7 +55,7 @@ async function main() {
   const config = env.HLHAYA_PORTA_CONFIG
     ? configSchema.parse(JSON.parse(await readFile(env.HLHAYA_PORTA_CONFIG, 'utf8')))
     : {
-        channels: [],
+        channels: [], cliConfigHome:undefined,inferencePort:undefined,magpieOrigin:undefined,metadataSource:undefined,
         mediaChannels: undefined,
         policy: {
           mode: 'failover' as const,
@@ -91,6 +94,7 @@ async function main() {
   const daemon = await startDaemon({
     databaseFile: env.HLHAYA_PORTA_DB ?? path.join(folder, 'core.sqlite'),
     port,
+    switchboard:{home:env.HLHAYA_PORTA_CLI_HOME??config.cliConfigHome??homedir(),resolve:resolveCredential,port:config.inferencePort,magpieOrigin:config.magpieOrigin,metadataSource:config.metadataSource},
     gateway,
     defaultModel: config.defaultModel,
     trustedRoots: config.trustedRoots,

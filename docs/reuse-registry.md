@@ -17,6 +17,7 @@
 
 | 项目名称 | 本机快照路径 | 许可证 | 借鉴 / 移植内容 | 注意事项 |
 | :--- | :--- | :--- | :--- | :--- |
+| **yetone/magpie** | `D:\AAA PROJECT\别人的项目\magpie`，`f18d4e886bd4edcfe03faec1df0645274706cf2d` | MIT，© 2026 yetone | TypeScript 重写供应商预设、前缀缓存亲和、四类冷却，以及 JSON/JSONC/TOML/ENV 配置局部编辑与 stash 恢复 | 仅对接允许的官方 API 和本机公开 HTTP 网关。许可证全文见根 THIRD_PARTY_NOTICES.md。 |
 | **cccodroid** | `D:\AAA PROJECT\别人的项目\cccodroid` | Apache-2.0 | 复用 `gateway/gw/queue.mjs` 的同会话串行与客户端幂等号思路（注意其 Send Now 与 `rewindFiles` 依赖 Claude CLI 进程注入，普通 HTTP 模型调用改为在下一轮模型调用边界消费插话，文件回退走本仓 `FileSnapshotRecord`）；Fork 直接按本仓消息 `ordinal` 实现，无需搬其 JSONL 修复逻辑 | 保留 Apache-2.0 归属声明；严格按 `docs/standards.md` 拆小模块 |
 | **cc-switch** | `D:\AAA PROJECT\别人的项目\cc-switch` | MIT | 1) 代理与路由层（`src-tauri/src/proxy/`）：候选选站看 `provider_router.rs`（`failover_switch.rs` 主管切站后去重与通知），移植半开名额释放（`circuit_breaker.rs`）、`<think>` 拆包（`inline_think.rs`）、同协议不同来源密文隔离（`opaque_state_rectifier.rs`）与 Gemini `parameters` / `parametersJsonSchema` 适配（`gemini_schema.rs`）；注意其 `browser_guard.rs` 默认拒一切带 Origin 请求，本仓改为精确匹配 `allowedOrigins` + `OPTIONS` 预检以兼容本地 Web；<br>2) 外部会话解析器（`src-tauri/src/session_manager/providers/`） | 保留 MIT 归属声明；底层 AI SDK 显式设 `maxRetries: 0`，避免与网关 `maxAttempts` 叠加 |
 | **hermes-agent** | `D:\AAA PROJECT\别人的项目\hermes-agent` | MIT | 显式记忆分层（`USER.md` 用户偏好 + `MEMORY.md` 项目/环境工作笔记）与可纠错记忆工具（`tools/memory_tool.py`） | 保留 MIT 归属声明；仅借鉴数据组织与更正语义，不引入 Python 网关运行时 |
