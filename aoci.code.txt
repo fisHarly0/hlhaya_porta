@@ -5,7 +5,7 @@
 .gitattributes[FV5T]: F:统一文本工作树为 LF，稳定跨平台原始字节指纹 | R:- | A:- | S:覆盖用户 autocrlf 设置
 .gitignore[FS5T]: F:排除凭据、构建产物及 SQLite 主库与旁文件 | R:- | A:- | S:保留脱敏 .env.example
 AGENTS.md[SG8S]: F:规定文件归属、依赖方向、接单门禁及仓库索引治理 | R:code:docs/roles/engineering.md | A:- | S:索引语义写入以项目绑定计划和证据为准
-CHANGELOG.md[SV5T]: F:区分已发布的契约骨架与未发布的三批桌面工程 | R:code:VERSION | A:- | S:内部整理不触发版本号变化
+CHANGELOG.md[SV5T]: F:记录首版骨架和待发布的四批桌面功能 | R:code:VERSION | A:- | S:-
 LICENSE[SG3T]: F:授予项目的 MIT 使用及再分发许可 | R:- | A:- | S:再分发保留版权与许可
 README.md[SG5T]: F:交代桌面 Agent 的规划、目录和协作入口 | R:code:docs/design.md | A:- | S:-
 SECURITY.md[SS7T]: F:规定凭据保管、文件审批、付费媒体任务的安全底线 | R:code:apps/desktop/src/vault.ts | A:- | S:异步媒体提交需携带幂等键
@@ -13,9 +13,10 @@ VERSION[FV4T]: F:记录当前发布版本 0.1.0 | R:code:package.json | A:- | S:
 package.json[FV7T]: F:固定 Node 与 pnpm 环境，按依赖顺序运行六包构建检查和测试 | R:code:pnpm-workspace.yaml | A:build,typecheck,test | S:缺包筛选会失败，根测试先构建
 pnpm-workspace.yaml[FV5T]: F:定义 pnpm 同时发现包与应用的工作区边界 | R:code:package.json | A:- | S:-
 tsconfig.base.json[FV5T]: F:规定共享的严格类型检查、NodeNext 模块和声明产物设置 | R:- | A:- | S:-
+THIRD_PARTY_NOTICES.md[SG6T]: F:保留文件树移植所用上游版本与 MIT 许可 | R:code:apps/web/src/workspace-dock/NOTICE-CODE-CODEX.md | A:- | S:-
 
 ===/<repository>/apps/desktop/assets/===
-preload.cjs[IS8T]: F:向隔离渲染世界公开白名单方法与可退订的事件订阅 | R:code:apps/desktop/src/bridge.ts | A:window.porta | S:订阅确认与 IPC 事件对象留在预加载层
+preload.cjs[IS8T]: F:向隔离页面公开受控文件、会话与可退订事件方法 | R:code:apps/desktop/src/bridge.ts | A:window.porta | S:不公开通用 IPC
 shell-ui.js[AU3T]: F:驱动旧宿主页的状态、写凭据与创建会话表单 | R:code:apps/desktop/assets/shell.html | A:- | S:-
 shell.css[FU2T]: F:定义旧宿主表单的间距、背景和提示区域 | R:code:apps/desktop/assets/shell.html | A:- | S:-
 shell.html[EU3T]: F:提供早期桌面壳调试表单与本地脚本入口 | R:code:apps/desktop/assets/shell-ui.js | A:- | S:正式入口加载 Web 构建页
@@ -27,7 +28,7 @@ stage.mjs[OV4T]: F:将 preload 与桌面静态资源复制到实际 dist 目标 
 tsconfig.json[FV4T]: F:配置桌面主程序 TypeScript 输入、输出与 DOM 库 | R:code:tsconfig.base.json | A:- | S:-
 
 ===/<repository>/apps/desktop/src/===
-bridge.ts[IS9S]: F:将主窗口受信 frame 的白名单调用验证后转给宿主与 Core | R:code:apps/desktop/src/host.ts,code:apps/desktop/src/subscriptions.ts | A:installBridge | S:导航或销毁释放订阅，目录授权经过原生选择器
+bridge.ts[IS9S]: F:校验窗口来源和白名单入参后代理文件、会话操作与原生目录授权 | R:code:packages/core/src/index.ts | A:installBridge | S:导航释放原有订阅
 host.ts[AI9S]: F:启动私有 Core 子进程，以随机令牌代理回环请求、凭据与授权 | R:code:apps/desktop/src/vault.ts,code:packages/core/src/cli.ts | A:startHost | S:凭据解析只通过父子进程通道
 main.ts[EU7T]: F:建立 Electron 单实例应用、数据目录并管理工作台生命周期 | R:code:apps/desktop/src/shell.ts | A:- | S:重复启动唤回已有窗口
 shell.ts[RU8T]: F:装配沙箱窗口、托盘、窄桥并挂载同一构建树的六分区页面 | R:code:apps/desktop/src/bridge.ts,code:apps/desktop/src/host.ts | A:startShell | S:禁止导航、弹窗和权限申请
@@ -37,15 +38,20 @@ workspace-grants.ts[II7T]: F:用关联 ID 向 Core 私有通道注册原生选�
 
 ===/<repository>/apps/desktop/test/===
 desktop.test.mjs[TI7S]: F:启动真实宿主并验证 DPAPI、重启鉴权及隔离界面 | R:code:apps/desktop/test/electron-runner.mjs | A:- | S:用测试专属数据目录与模拟中转
-electron-runner.mjs[TQ6S]: F:在真实 Electron 内观察宿主进程、托盘及桥行为并驱动验收 | R:code:apps/desktop/src/main.ts | A:- | S:加载生产入口
+electron-runner.mjs[TQ7S]: F:从正式 Electron 入口驱动工作台并记录进程与桥接口 | R:code:apps/desktop/test/run-test-electron.mjs | A:- | S:-
 native-picker.ps1[TU6T]: F:操作测试窗口持有的原生目录对话框 | R:code:apps/desktop/test/picker-driver.mjs | A:- | S:匹配 PID 和 owner 后才发送窗口消息
 page-driver.mjs[TU5T]: F:在正式页面查找和操作按钮、输入框及提示文本 | R:code:apps/desktop/test/workbench-scenarios.mjs | A:driver | S:-
 picker-driver.mjs[TU5T]: F:从页面触发目录授权并启动限定窗口的选择器操作 | R:code:apps/desktop/test/native-picker.ps1 | A:pickFolder | S:-
 process-check.mjs[TR6T]: F:检查本次验收记录的具体 PID 是否全部退出 | R:code:apps/desktop/test/workbench.test.mjs | A:verifyExited | S:仅探测本次登记的 PID
 stream-window.test.mjs[TM6T]: F:验证订阅积压、帧确认及请求取消释放流 | R:code:apps/desktop/src/subscriptions.ts | A:- | S:-
 workbench-scenarios.mjs[TU7S]: F:从正式页面操作会话、审批、队列、重订和 Git 详情 | R:code:apps/desktop/test/page-driver.mjs | A:- | S:包含断流与窗口刷新后重订
-workbench.test.mjs[TW7M]: F:构造临时 Git 仓和可控模型上游并运行桌面闭环验收 | R:code:apps/desktop/test/workbench-scenarios.mjs | A:- | S:验证实际文件与本次应用进程清理
+workbench.test.mjs[TW7S]: F:用真实临时 Git 仓和回环上游验收桌面会话与工具 | R:code:apps/desktop/test/workbench-scenarios.mjs | A:- | S:-
 workspace-grants.test.mjs[TI6T]: F:验证慢注册、确认前不可见及断开后拒绝未决授权 | R:code:apps/desktop/src/workspace-grants.ts | A:- | S:-
+file-fixture.mjs[TQ6S]: F:构造真实临时文件仓和按场景回复的模拟上游 | R:code:apps/desktop/test/files.test.mjs | A:fixtureUpstream | S:-
+file-panel-driver.mjs[TU5T]: F:在真实文件面板定位控件并等待磁盘与页面状态 | R:code:apps/desktop/test/file-scenarios.mjs | A:panelDriver | S:-
+file-scenarios.mjs[TU7M]: F:操作正式窗口验证编辑、引用、前像冲突与 Git 单文件恢复 | R:code:apps/desktop/test/file-fixture.mjs | A:exerciseFiles | S:-
+files.test.mjs[TW7T]: F:使用临时仓与回环上游启动真实文件面板端到端验收 | R:code:apps/desktop/test/run-test-electron.mjs | A:- | S:检查真实 tsc 结果
+run-test-electron.mjs[TR6T]: F:运行固定 Electron 验收入口并核查本次应用子进程退出 | R:code:apps/desktop/test/process-check.mjs | A:runTestElectron | S:-
 
 ===/<repository>/apps/web/===
 .gitignore[FV2T]: F:忽略 Web 本地依赖、静态产物及 Vite 缓存 | R:- | A:- | S:-
@@ -55,14 +61,19 @@ tsconfig.json[FV4T]: F:配置浏览器 JSX 与打包解析并直接检查契约�
 vite.config.ts[FV6T]: F:按工作树计算产物与缓存目录并使用相对静态资源地址 | R:code:apps/desktop/src/shell.ts | A:- | S:emptyOutDir 只能清本工作树的输出
 
 ===/<repository>/apps/web/src/===
-App.tsx[AU8M]: F:管理工作台六区切换、会话焦点、连接与主题设置 | R:code:apps/web/src/shared/zone-bus.ts,code:apps/web/src/zones/registry.ts | A:App | S:跨区动作由外壳路由
+App.tsx[AU8M]: F:管理工作台六区、会话焦点、连接与跨区共用文件面板 | R:code:apps/web/src/shared/file-panel.ts | A:App | S:-
 main.tsx[EU5T]: F:挂载 React 严格模式根节点并引入全局主题样式 | R:code:apps/web/src/App.tsx | A:- | S:-
 
 ===/<repository>/apps/web/src/shared/===
-daemon-client.ts[IN8M]: F:把会话、队列、审批、Git 与事件订阅适配为统一客户端 | R:code:apps/web/src/shared/desktop-bridge.ts | A:portaClient | S:桌面分支不读取 Bearer，创建摘要后再取详情
+daemon-client.ts[IN8M]: F:把会话、审批、Git 和事件流适配为统一 HTTP 或桌面客户端 | R:code:apps/web/src/shared/desktop-bridge.ts | A:portaClient,requestEnvelope | S:创建成功后另取详情
 desktop-bridge.ts[II7T]: F:识别 window.porta 并管理浏览器的守护进程连接配置 | R:code:packages/contracts/src/desktop.ts | A:loadConnectionConfig,saveConnectionConfig | S:桌面宿主优先，清理历史连接缓存
 mock-data.ts[TD4M]: F:供应预览模式的中转渠道、费用样本、会话、队列与审批数据 | R:- | A:INITIAL_SESSIONS | S:-
 zone-bus.ts[CM6T]: F:分发类型化跨区动作并管理订阅生命周期 | R:code:packages/contracts/src/zone.ts | A:dispatchZoneAction,subscribeZoneActions | S:-
+GitPatchView.tsx[CU5T]: F:展示真实 Git 补丁、行级样式与不可展示原因 | R:code:packages/contracts/src/git.ts | A:GitPatchView | S:-
+ProposalComparison.tsx[CU5T]: F:比较磁盘与提案正文并展示增删或换行差异 | R:code:apps/web/src/workspace-dock/components/PreviewEditorPane.tsx | A:compareProposal,ProposalComparison | S:-
+file-locations.ts[KU4T]: F:从文本中提取文件位置并将工具结果转为可检索正文 | R:- | A:fileLocationRanges,findFileLocations,toolResultText | S:-
+file-panel.ts[CU5T]: F:提供跨分区的共享文件面板上下文 | R:code:apps/web/src/workspace-dock/useWorkspaceDock.ts | A:FilePanelContext,useFilePanel | S:-
+workspace-client.ts[IN7T]: F:为已授权文件操作选择桌面桥或回环 HTTP 传输 | R:code:apps/web/src/shared/daemon-client.ts | A:workspaceClient | S:模拟模式拒绝真实文件请求
 
 ===/<repository>/apps/web/src/theme/===
 ThemeDrawer.tsx[AU5M]: F:提供日夜模式、配色预设和自定义主题设置抽屉 | R:code:apps/web/src/theme/tokens.ts | A:ThemeDrawer,ThemeModeSwitch | S:-
@@ -73,27 +84,27 @@ tokens.ts[DU5M]: F:加载保存终端主题，将色板和自定义样式写入�
 
 ===/<repository>/apps/web/src/ui/===
 Icon.tsx[CU3M]: F:以类型化名称选取内联 SVG 图标 | R:- | A:Icon | S:-
-Primitives.tsx[CU5S]: F:提供共用按钮、标签、通知、标题与富文本片段 | R:code:apps/web/src/shared/zone-bus.ts | A:Button,Tag,RichText | S:-
+Primitives.tsx[CU5S]: F:渲染通用交互控件、富文本与可导航文件位置 | R:code:apps/web/src/shared/file-locations.ts | A:Button,Tag,RichText | S:-
 index.ts[CU4T]: F:集中导出图标与各分区复用的展示组件 | R:code:apps/web/src/ui/Primitives.tsx | A:- | S:-
 primitives.css[FU3M]: F:定义通用按钮、标签、提示及富文本样式 | R:code:apps/web/src/ui/Primitives.tsx | A:- | S:-
 
 ===/<repository>/apps/web/src/zones/chat/===
-ChatZone.tsx[AU7S]: F:组装会话图、工作区授权、消息、审批和插话输入 | R:code:apps/web/src/zones/chat/hooks/useChatWorkspace.ts | A:ChatZone | S:停止使用显式取消操作
+ChatZone.tsx[AU7S]: F:组合聊天、授权根、文件引用、审批和插话控件 | R:code:apps/web/src/zones/chat/hooks/useChatWorkspace.ts | A:ChatZone | S:-
 chat.css[FU4L]: F:排布会话侧栏、时间线、队列、审批与输入控件 | R:code:apps/web/src/zones/chat/ChatZone.tsx | A:- | S:-
 index.ts[EU3T]: F:向外壳导出对话分区 | R:code:apps/web/src/zones/chat/ChatZone.tsx | A:ChatZone | S:-
 
 ===/<repository>/apps/web/src/zones/chat/components/===
-ApprovalList.tsx[AU6S]: F:展示分类审批卡及提案内容，按审批状态提供决定操作 | R:code:packages/contracts/src/capability.ts | A:ApprovalList | S:-
-MessageStream.tsx[AU5S]: F:渲染分段对话和流式内容并提供消息分叉操作 | R:code:packages/contracts/src/session.ts | A:MessageStream | S:-
+ApprovalList.tsx[AU6S]: F:呈现审批提案与磁盘差异并关联工作区编辑草稿 | R:code:apps/web/src/shared/ProposalComparison.tsx | A:ApprovalList | S:-
+MessageStream.tsx[AU6S]: F:展示逐段消息、工具结果、文件位置与分叉入口 | R:code:apps/web/src/shared/file-locations.ts | A:MessageStream | S:-
 QueueBar.tsx[AU5T]: F:展示未消费插话并提供恢复、立即发送与移除操作 | R:code:packages/contracts/src/session.ts | A:QueueBar | S:-
 SessionGraphPane.tsx[AU5S]: F:从父子会话关系生成侧栏树与运行状态提示 | R:code:packages/contracts/src/session.ts | A:SessionGraphPane | S:-
 WorkspaceChoice.tsx[II6T]: F:在新会话前选取已有根或调用原生目录授权 | R:code:apps/web/src/shared/daemon-client.ts | A:WorkspaceChoice | S:选择返回后与宿主已授权根复核
 
 ===/<repository>/apps/web/src/zones/chat/hooks/===
 mockChatEngine.ts[TM4S]: F:驱动离线模拟回合并按消息 ID 合并流式内容 | R:code:apps/web/src/shared/mock-data.ts | A:runSimulatedTurn | S:-
-pending-submissions.ts[PR7S]: F:按传输目标及会话保留提交草案与重试标识 | R:code:apps/web/src/shared/daemon-client.ts | A:submissionStore | S:发送结果未知时沿用相同 clientTurnId
+pending-submissions.ts[PR7S]: F:按传输与会话持久化发送草案及其文件选区 | R:code:packages/contracts/src/session.ts | A:submissionStore | S:重试保留客户端请求键
 use-submission.ts[AW6T]: F:连接发送草案与受理回执，将队列或 Run 快照应用到当前会话 | R:code:apps/web/src/zones/chat/hooks/pending-submissions.ts | A:useSubmission,applyReceipt | S:旧序号回执不回滚新快照
-useChatWorkspace.ts[AW8L]: F:编排选会话、发送、订阅、插话、审批和分叉的聊天状态 | R:code:apps/web/src/zones/chat/hooks/watch-run.ts,code:apps/web/src/zones/chat/hooks/use-submission.ts | A:useChatWorkspace | S:切换会话只释放观察，停止生成需显式请求
+useChatWorkspace.ts[AW8L]: F:编排聊天状态、审批、队列、文件选区与快照重订 | R:code:apps/web/src/zones/chat/hooks/watch-run.ts | A:useChatWorkspace | S:停止显式取消运行
 watch-run.ts[IR7S]: F:重订事件并按快照序号恢复丢帧或断流的活动回合 | R:code:apps/web/src/shared/daemon-client.ts | A:watchRun | S:快照与订阅起点对齐后才合并后续帧
 
 ===/<repository>/apps/web/src/zones/git-vault/===
@@ -104,8 +115,8 @@ git-vault.css[FU4L]: F:定义存档树轨道、分支筛选、详情和补丁样
 index.ts[EU3T]: F:向外壳导出存档分区 | R:code:apps/web/src/zones/git-vault/GitVaultZone.tsx | A:GitVaultZone | S:-
 
 ===/<repository>/apps/web/src/zones/git-vault/components/===
-FilePatchView.tsx[AU5T]: F:按行类型着色补丁并呈现缺少可显示补丁的原因 | R:code:apps/web/src/zones/git-vault/hooks/vaultMutations.ts | A:FilePatchView | S:-
-SaveInspector.tsx[AU5M]: F:展示选中存档、文件统计与 Diff，调度存档交互 | R:code:apps/web/src/zones/git-vault/components/FilePatchView.tsx | A:SaveInspector | S:-
+FilePatchView.tsx[AU5T]: F:按数据来源渲染历史提交真实补丁或预览夹具 | R:code:apps/web/src/shared/GitPatchView.tsx | A:FilePatchView | S:-
+SaveInspector.tsx[AU6M]: F:展示提交及文件差异并衔接单文件存档恢复 | R:code:apps/web/src/shared/file-panel.ts | A:SaveInspector | S:-
 SaveMapCanvas.tsx[AU5M]: F:绘制提交轨道与连线，处理画布定位及节点选择 | R:code:apps/web/src/zones/git-vault/engine.ts | A:SaveMapCanvas | S:-
 
 ===/<repository>/apps/web/src/zones/git-vault/hooks/===
@@ -122,12 +133,17 @@ index.ts[EU3T]: F:向外壳导出中转路由分区 | R:code:apps/web/src/zones/
 relay-hub.css[FU3S]: F:排布中转策略选择、渠道列表与状态详情 | R:code:apps/web/src/zones/relay-hub/RelayHubZone.tsx | A:- | S:-
 
 ===/<repository>/apps/web/src/zones/studios/===
-PlaceholderZones.tsx[AU4M]: F:提供图像、视频与扩展分区的交互预览，接收跨区动作 | R:code:apps/web/src/shared/zone-bus.ts | A:ImageStudioPreviewZone,VideoStudioPreviewZone,ExtensionsPreviewZone | S:-
-studios.css[FU3T]: F:排布媒体工作室表单、任务内容与扩展列表 | R:code:apps/web/src/zones/studios/PlaceholderZones.tsx | A:- | S:-
+PlaceholderZones.tsx[EU3T]: F:为三个工作室分区提供兼容导出 | R:code:apps/web/src/zones/studios/VideoStudioZone.tsx | A:- | S:-
+studios.css[FU3S]: F:定义工作室表单、扩展子导航与内容区域样式 | R:code:apps/web/src/zones/studios/ExtensionsZone.tsx | A:- | S:-
+ExtensionsZone.tsx[AU5M]: F:展示能力与记忆分区并接入工作区文件入口 | R:code:apps/web/src/zones/studios/fixtures.ts | A:ExtensionsZone | S:-
+ImageStudioZone.tsx[AU4M]: F:提供图像工作室的渠道选择、资产预览及跨区动作 | R:code:apps/web/src/zones/studios/fixtures.ts | A:ImageStudioZone | S:使用预览数据
+VideoStudioZone.tsx[AU5M]: F:展示模拟视频作业状态与工作室操作 | R:code:apps/web/src/zones/studios/fixtures.ts | A:VideoStudioZone | S:-
+fixtures.ts[TD4M]: F:提供媒体渠道、作业、能力与记忆的工作室预览样本 | R:- | A:INITIAL_VIDEO_JOBS | S:-
 
 ===/<repository>/apps/web/test/===
 live-client.test.mjs[TN6T]: F:用真实 Core HTTP 验证浏览器创建详情、重复审批和 SSE 起点 | R:code:apps/web/src/shared/daemon-client.ts | A:- | S:-
 retry.test.mjs[TR7S]: F:制造回执丢失和事件中断，核验客户端复用请求与快照恢复 | R:code:apps/web/src/zones/chat/hooks/watch-run.ts | A:- | S:验证最终消息无重复文本
+files.test.mjs[TN7S]: F:验证文件客户端、树模型、引用及路径解析行为 | R:code:apps/web/src/shared/workspace-client.ts | A:- | S:-
 
 ===/<repository>/docs/adr/===
 0001-architecture-and-stack.md[SG7T]: F:确定全栈 TypeScript、独立 Daemon、协议网关及媒体驱动边界 | R:code:docs/design.md | A:- | S:桌面宿主可替换，Core 保持无界面依赖
@@ -135,11 +151,11 @@ retry.test.mjs[TR7S]: F:制造回执丢失和事件中断，核验客户端复�
 0003-resilience-security-and-context-engineering.md[SS8T]: F:确定回环鉴权、流中断处理、懒加载工具和记忆作用域 | R:code:packages/contracts/src/relay.ts | A:- | S:首段有效输出后禁止换渠道续写
 
 ===/<repository>/docs/===
-design.md[SG7T]: F:定义产品分区、技术分层及从桌面闭环到多端的阶段路线 | R:code:docs/adr/0001-architecture-and-stack.md | A:- | S:路线中包含尚未交付的能力
-handoff.md[SW7T]: F:交代工程基点、启动方式、队列与事件约定、合流验收状态 | R:code:docs/verification.md | A:- | S:动态工作区授权随宿主退出失效
-reuse-registry.md[SG6T]: F:登记可复用自有资产、参考项目、许可证和基础依赖 | R:code:docs/standards.md | A:- | S:移植外部代码须保留第三方许可
+design.md[SG8S]: F:规定产品架构和按步授权的原生协作阶段路线 | R:code:docs/adr/0001-architecture-and-stack.md | A:- | S:未知派单或提交保持预算占用直到核销
+handoff.md[SW7T]: F:记录四批工程交接、真实窗口入口和授权边界 | R:code:docs/verification.md | A:- | S:-
+reuse-registry.md[SG6T]: F:登记资产、依赖与文件树移植的固定版本许可 | R:code:THIRD_PARTY_NOTICES.md | A:- | S:-
 standards.md[SQ6T]: F:约束依赖方向、分区边界、文件尺寸、输入校验与测试证据 | R:code:AGENTS.md | A:- | S:单文件硬上限五百行
-verification.md[SQ7S]: F:保存实时窗口、裸进程及前后端各批门禁的实测证据 | R:code:docs/handoff.md | A:- | S:历史验证结论按对应提交解读
+verification.md[SQ7S]: F:记录四批实机、产物、工具链与门禁的验收证据 | R:code:docs/handoff.md | A:- | S:历史结果按验收基点解读
 
 ===/<repository>/docs/roles/===
 design.md[SU5T]: F:分配六分区交互设计、真实界面验证与里程碑交叉审查职责 | R:code:AGENTS.md | A:- | S:-
@@ -149,20 +165,26 @@ engineering.md[SW6T]: F:分配契约后端宿主及门禁职责，规定可自�
 001-phase1-relay-and-core-daemon.md[SW7T]: F:冻结四协议网关与 SQLite 守护进程的范围、行为与验收 | R:code:packages/core/src/index.ts,code:packages/relay-gateway/src/index.ts | A:- | S:裸 Node 启动产物属于验收
 002-phase1-tools-queue-desktop.md[SW7T]: F:定义能力总线、插话工具循环和桌面凭据宿主三批交付 | R:code:packages/core/src/tool-loop.ts | A:- | S:未消费排队项在失败或重启后挂起
 003-phase1-desktop-web-integration.md[SW8T]: F:冻结正式桌面集成、原生授权、历史补丁和真实窗口测试矩阵 | R:code:apps/desktop/test/workbench.test.mjs | A:- | S:已提交补丁与未提交工作区差异分属不同批次
+004-phase1-shared-workspace-files.md[SW8T]: F:冻结共用文件面板的端口、前像约束及正常冲突矩阵 | R:code:packages/contracts/src/workspace-files.ts | A:- | S:-
 
 ===/<repository>/packages/capability-bus/===
 package.json[FV5T]: F:声明能力总线导出、构建及契约和验证依赖 | R:code:packages/capability-bus/src/index.ts | A:- | S:-
 tsconfig.json[FV3T]: F:指定能力总线源码范围及发行目录 | R:code:tsconfig.base.json | A:- | S:-
 
 ===/<repository>/packages/capability-bus/src/===
-git-patch.ts[ID7T]: F:解析受限的真实提交补丁，为过大、二进制与敏感路径给出状态 | R:code:packages/capability-bus/src/workspace.ts | A:commitFiles | S:禁用外部 diff 及 textconv，并限制单文件和整响应
-git.ts[ID7S]: F:从获准工作区读取 Git 历史页、分支和指定提交详情 | R:code:packages/capability-bus/src/git-patch.ts | A:GitReader | S:游标绑定历史版本，过期须重读
-index.ts[AE8S]: F:对模型暴露受控工作区工具，按需加载技能与命令定义 | R:code:packages/capability-bus/src/workspace.ts,code:packages/capability-bus/src/process.ts | A:CapabilityBus | S:高风险操作先生成给用户查看的提案
-process.ts[IS7T]: F:在指定工作目录执行固定程序并约束输出、超时和取消 | R:code:packages/capability-bus/src/index.ts | A:runProgram | S:使用参数数组启动，程序与参数由宿主配置
-workspace.ts[DS9M]: F:验证根身份及路径，读取文件并执行校验哈希的提案替换 | R:code:packages/contracts/src/capability.ts | A:Workspace,CapabilityFault | S:保存前像后复核路径和内容，拒绝重解析和多硬链接文件
+git-patch.ts[ID7T]: F:解析真实提交补丁并限制文件数与响应字节数 | R:code:packages/capability-bus/src/workspace.ts | A:commitFiles,parseHunks | S:禁用外部 diff 和 textconv
+git.ts[ID7S]: F:读取受控工作区历史、提交详情与文件差异 | R:code:packages/capability-bus/src/git-files.ts | A:GitReader | S:游标绑定历史版本
+index.ts[AE8M]: F:向模型提供受控读文件、文件提案、检查和延迟加载的能力 | R:code:packages/capability-bus/src/workspace.ts | A:CapabilityBus | S:写操作经提案与前像验证
+process.ts[IS7T]: F:限定工作目录、超时与输出预算运行固定程序 | R:code:packages/capability-bus/src/index.ts | A:runProcess,runProgram | S:显式参数数组启动
+workspace.ts[DS9M]: F:逐段核验路径身份并执行字节哈希约束的文件读取与替换 | R:code:packages/capability-bus/src/write-lock.ts | A:Workspace | S:写前复核路径、前像和文件链接数
+file-data.ts[DS7T]: F:统一文件字节解码、哈希、变更钩子和提案差异 | R:code:packages/capability-bus/src/workspace.ts | A:CapabilityFault,decode,digest | S:完整文本上限 128 KiB
+git-files.ts[ID8M]: F:读取工作区未提交差异并准备与执行单文件恢复 | R:code:packages/capability-bus/src/workspace.ts | A:GitFiles | S:-
+workspace-directory.ts[ID6T]: F:分页枚举可见目录项并校验目录指纹与游标 | R:code:packages/capability-bus/src/workspace.ts | A:directoryPage | S:目录变化后旧游标失效
+write-lock.ts[RR7T]: F:利用本机独占监听按目标路径串行执行文件写入 | R:code:packages/capability-bus/src/file-data.ts | A:withFileLock | S:锁随进程释放
 
 ===/<repository>/packages/capability-bus/test/===
 bus.test.mjs[TS7S]: F:用真实磁盘和 Git 仓验证路径防护、审批提案及历史补丁 | R:code:packages/capability-bus/src/workspace.ts,code:packages/capability-bus/src/git.ts | A:- | S:含合并提交第一父差异
+workspace.test.mjs[TS7M]: F:在真实文件与 Git 仓验证分页、原始字节、恢复和受限差异 | R:code:packages/capability-bus/src/git-files.ts | A:- | S:-
 
 ===/<repository>/packages/contracts/===
 package.json[FV5T]: F:以 ESM 公开契约的运行时代码及类型声明 | R:code:packages/contracts/src/index.ts | A:- | S:-
@@ -170,15 +192,16 @@ tsconfig.json[FV3T]: F:约束契约包的源码根与声明发行目录 | R:code
 
 ===/<repository>/packages/contracts/src/===
 capability.ts[CE7T]: F:定义能力风险、工具输出、文件前像和审批对象的共享类型 | R:code:packages/core/src/workflow-store.ts | A:CapabilityDescriptor,FileSnapshotRecord,ApprovalRequest | S:审批被接受与副作用已应用分属不同状态
-desktop.ts[CI8T]: F:规定渲染层可访问的桌面方法、队列操作和订阅通知 | R:code:apps/desktop/src/bridge.ts | A:PortaDesktopBridge,DesktopHostStatus | S:订阅返回取消函数，停止生成另调 cancel
+desktop.ts[CI8T]: F:规定桌面工作区文件、会话和受限订阅方法 | R:code:packages/contracts/src/workspace-files.ts | A:PortaDesktopBridge | S:-
 git.ts[CD6T]: F:定义提交节点、分页图、修改统计和可区分原因的补丁结果 | R:code:packages/capability-bus/src/git.ts | A:GitGraphSnapshot,GitCommitDetail,GitFilePatch | S:-
-index.ts[CG6T]: F:汇总桌面、会话、网关、能力、媒体及跨区的公开契约 | R:code:packages/contracts/src/relay.ts | A:- | S:桌面契约以类型导出
+index.ts[CG6T]: F:导出工作区文件、桌面、会话与渠道的公共契约 | R:code:packages/contracts/src/workspace-files.ts | A:- | S:-
 media.ts[CW7S]: F:规定媒体渠道能力、提交、状态、轮询与取消的持久作业协议 | R:code:packages/contracts/src/session.ts | A:MediaSubmitRequest,MediaJobRecord | S:本地停止轮询与上游确认取消分开记录
 memory.ts[CD5T]: F:声明记忆作用域、条目状态与工作区记忆策略 | R:- | A:MemoryItem,WorkspaceMemoryPolicy | S:-
 relay.ts[CN8M]: F:规定渠道选择、协议消息、流式输出、遥测及网关错误边界 | R:code:packages/relay-gateway/src/index.ts | A:RelayProtocol,FORBIDDEN_EXTRA_HEADER_NAMES | S:附加头不能覆盖鉴权；错误标识有效输出是否已开始
 security.ts[CS7T]: F:定义启动握手、健康探针和统一成功或错误响应封套 | R:code:packages/core/src/security.ts | A:DaemonRuntimeHandshake,ApiEnvelope | S:握手材料只交给受信客户端
-session.ts[CM8M]: F:定义会话分支、队列、Run 快照和可按序恢复的事件 | R:code:packages/core/src/runs.ts | A:SessionDetail,RunRecord,QueuedInputItem | S:消费位置与持久消息、模型步应保持可关联
+session.ts[CM8M]: F:规定会话、排队、运行事件和携带文件引用的提交类型 | R:code:packages/contracts/src/workspace-files.ts | A:CreateTurnRequest,SessionDetail,RunRecord | S:-
 zone.ts[CU5T]: F:定义六分区标识及打开存档、媒体传送等跨区动作 | R:code:apps/web/src/shared/zone-bus.ts | A:ZoneId,CrossZoneAction | S:-
+workspace-files.ts[CD8T]: F:声明工作区身份、目录分页、原始文本和幂等保存恢复桥 | R:code:packages/contracts/src/git.ts | A:WorkspaceSelection,WorkspaceFileBridge | S:写请求携带操作 ID 和预期哈希
 
 ===/<repository>/packages/contracts/test/===
 exports.test.mjs[TS4T]: F:通过已编译公开入口核验凭据头保留策略 | R:code:packages/contracts/src/index.ts | A:- | S:-
@@ -190,14 +213,17 @@ tsconfig.json[FV3T]: F:配置 Core 源码编译与产物目录 | R:code:tsconfig
 ===/<repository>/packages/core/src/===
 cli.ts[EW8S]: F:加载宿主或独立配置，组装网关并启动真实 Core 进程 | R:code:packages/core/src/index.ts,code:packages/core/src/host-credentials.ts | A:- | S:父进程凭据通道只在受控宿主模式启用
 host-credentials.ts[II8T]: F:按允许引用通过带随机关联 ID 的父子通道解析凭据 | R:code:apps/desktop/src/host.ts | A:parentCredentials | S:断线或不在白名单时不提供凭据
-index.ts[EN9M]: F:组装鉴权回环服务、受信任根、会话路由与运行调度 | R:code:packages/core/src/runs.ts,code:packages/core/src/workflow-api.ts | A:startDaemon | S:注册的原生目录才可新绑定为会话工作区
+index.ts[EN9M]: F:启动鉴权回环服务并按授权根路由文件、会话和调度操作 | R:code:packages/core/src/workspace-files.ts | A:startDaemon | S:原生目录授权需绑定真实根身份
 runs.ts[AM8M]: F:维护 Run 执行、订阅序号、终态广播与队列调度 | R:code:packages/core/src/tool-loop.ts,code:packages/core/src/store.ts | A:Runs | S:关闭订阅不取消生成
-schema.ts[PD8T]: F:定义 SQLite 会话、消息、运行、压缩记录及渠道尝试日志和查询投影 | R:code:packages/core/src/store.ts | A:schema | S:数据库对活动回合及会话内客户端请求键施加唯一约束
+schema.ts[PD8T]: F:定义 SQLite 会话运行及尝试日志结构与持久行投影 | R:code:packages/core/src/store.ts | A:schema | S:活动回合及客户端请求键有唯一约束
 security.ts[MS9S]: F:校验回环请求凭据与来源，管理握手文件及独占数据目录 | R:code:packages/core/src/index.ts | A:- | S:令牌摘要定长比较，握手文件限制访问
-store.ts[PD9M]: F:持久化会话分叉、消息、Run 和尝试遥测，恢复未完成状态 | R:code:packages/core/src/schema.ts,code:packages/core/src/workflow-store.ts | A:Store,ApiFault | S:同会话请求身份绑定内容，重启中断的尝试标记计费未知
-tool-loop.ts[AW9S]: F:执行分步模型与工具循环，在调用边界消费插话并等待或处理审批 | R:code:packages/core/src/workflow-store.ts,code:packages/capability-bus/src/index.ts | A:ToolLoop,persist | S:SQLite 忙重试持久化，不重发已经产生副作用的模型请求
+store.ts[PD9M]: F:持久化会话与运行，组合文件账本及工作流事务 | R:code:packages/core/src/file-ledger.ts,code:packages/core/src/schema.ts | A:Store,ApiFault | S:-
+tool-loop.ts[AW9M]: F:执行分步模型与工具调用并关联审批、前像及文件回执 | R:code:packages/core/src/workflow-store.ts | A:ToolLoop,persist | S:已产生副作用的操作不可因 SQLite 忙而重发
 workflow-api.ts[EN7T]: F:路由队列与审批动作及会话绑定的只读 Git 查询 | R:code:packages/core/src/workflow-store.ts,code:packages/core/src/runs.ts | A:workflowRoute | S:审批决定返回当前审批对象
-workflow-store.ts[PD8M]: F:持久化队列、工具步与审批，原子认领待执行决定 | R:code:packages/core/src/store.ts | A:WorkflowStore,workflowSchema | S:终止或重启挂起未消费项，已认领副作用不会自动重放
+workflow-store.ts[PD8M]: F:持久化工具步、插话队列及可原子认领的审批 | R:code:packages/core/src/store.ts | A:WorkflowStore | S:终止或恢复时挂起尚未消费的队列项
+file-inputs.ts[MS8T]: F:严格校验授权工作区文件动作与文件选区输入 | R:code:packages/contracts/src/workspace-files.ts | A:workspaceInputs,selectionsInput | S:-
+file-ledger.ts[PD8S]: F:按工作区和操作身份持久化文件写入意图、前像和最终回执 | R:code:packages/core/src/store.ts | A:FileLedger,workspaceId | S:-
+workspace-files.ts[EN8S]: F:按授权根处理文件读写、恢复与引用行校验 | R:code:packages/core/src/file-inputs.ts,code:packages/core/src/file-ledger.ts | A:- | S:出站前复核选区版本
 
 ===/<repository>/packages/core/test/===
 artifact.test.mjs[TR7S]: F:从裸 Node 启动产物验证握手、数据库及进程收束 | R:code:packages/core/src/cli.ts | A:- | S:直接运行编译产物
@@ -205,6 +231,7 @@ http.test.mjs[TN7S]: F:用真实 HTTP 检验鉴权、来源校验、事件流及
 storage.test.mjs[TD7S]: F:检验 SQLite 单写、忙锁、持久化与异常恢复 | R:code:packages/core/src/store.ts | A:- | S:使用实际连接与独立线程制造竞争
 util.mjs[TQ5S]: F:建立真实回环模拟上游及独立测试目录并读取 SSE 帧 | R:code:packages/core/src/index.ts | A:fixture,readFrame | S:-
 workflow.test.mjs[TW7M]: F:以模拟模型、真实文件和 SQLite 验证队列与审批工具循环 | R:code:packages/core/src/tool-loop.ts | A:- | S:覆盖重复决定、停止和崩溃后的挂起
+files.test.mjs[TS8S]: F:检验真实文件路由、工作区身份、幂等回执与选区出网前复核 | R:code:packages/core/src/workspace-files.ts | A:- | S:-
 
 ===/<repository>/packages/relay-gateway/===
 package.json[FV5T]: F:声明协议网关的 ESM 发行入口、契约、SSE 解析与 Zod 依赖 | R:code:packages/relay-gateway/src/index.ts | A:- | S:-
@@ -225,3 +252,18 @@ routing.test.mjs[TR7S]: F:模拟首字超时、流中断和半开探测以验证
 ===/<repository>/scripts/===
 build-package.mjs[OV7T]: F:按工作树创建包产物目录并生成裸 Node 可识别的包结构 | R:code:package.json | A:- | S:产物与包依赖须在真实目标位置仍可解析
 prepare-electron.ps1[OV7T]: F:校验固定 Electron 压缩包并准备 Windows 可执行文件 | R:code:apps/desktop/launch.mjs | A:- | S:缓存摘要不符即停止
+
+===/<repository>/apps/web/src/workspace-dock/===
+NOTICE-CODE-CODEX.md[SG5T]: F:保留移植文件浏览器模型的上游署名与许可 | R:code:THIRD_PARTY_NOTICES.md | A:- | S:-
+WorkspaceDock.tsx[AU6T]: F:在共用侧面板展示已授权工作区的文件树与预览 | R:code:apps/web/src/shared/file-panel.ts | A:WorkspaceDock | S:-
+contracts.ts[CD5T]: F:定义文件浏览器节点、目录页、增量变化和扁平行 | R:code:packages/contracts/src/workspace-files.ts | A:FlatWorkspaceRow | S:-
+index.ts[EU3T]: F:导出共享工作区面板 | R:code:apps/web/src/workspace-dock/WorkspaceDock.tsx | A:WorkspaceDock | S:-
+tab-draft-store.ts[PD6T]: F:按工作区与相对路径管理页签身份、草稿冲突和脱离草稿池 | R:code:packages/contracts/src/workspace-files.ts | A:DetachedDraftPool,isTabDirty | S:草稿保留基准字节哈希
+tree-model.ts[KU6M]: F:管理已加载目录、展开节点、过期响应丢弃与文件树过滤 | R:code:apps/web/src/workspace-dock/contracts.ts | A:WorkspaceTreeModel | S:节点和已加载目录分别限额
+useWorkspaceDock.ts[AW8M]: F:协调已授权根、页签草稿、文件操作、引用及冲突审阅 | R:code:apps/web/src/shared/workspace-client.ts | A:useWorkspaceDock | S:页签键绑定工作区和相对路径
+workspace-dock.css[FU4M]: F:布局共享文件侧栏、目录树、编辑与窄窗口浮层 | R:code:apps/web/src/workspace-dock/WorkspaceDock.tsx | A:- | S:-
+
+===/<repository>/apps/web/src/workspace-dock/components/===
+FileReview.tsx[AU7S]: F:显示工作区差异、变更来源和单文件恢复操作 | R:code:apps/web/src/shared/GitPatchView.tsx | A:FileReview | S:-
+FileTreePane.tsx[AU6T]: F:展示可展开过滤的工作区文件树与目录分页操作 | R:code:apps/web/src/workspace-dock/tree-model.ts | A:FileTreePane | S:-
+PreviewEditorPane.tsx[AU7S]: F:管理文件页签、编辑引用及冲突对照和审阅入口 | R:code:apps/web/src/workspace-dock/components/FileReview.tsx | A:PreviewEditorPane | S:-
