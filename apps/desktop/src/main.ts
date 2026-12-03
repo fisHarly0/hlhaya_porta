@@ -4,7 +4,9 @@ import { mkdirSync } from 'node:fs';
 import { startShell } from './shell.js';
 
 app.setName('hlhaya porta');
-const dataDir = path.join(app.getPath('appData'), 'hlhaya_porta');
+const profile=process.env.HLHAYA_PORTA_PROFILE_DIR;
+if(profile && !path.isAbsolute(profile)) throw Error('PROFILE_MUST_BE_ABSOLUTE');
+const dataDir = profile ?? path.join(app.getPath('appData'), 'hlhaya_porta');
 mkdirSync(dataDir, { recursive: true });
 app.setPath('userData', dataDir);
 app.setPath('sessionData', dataDir);

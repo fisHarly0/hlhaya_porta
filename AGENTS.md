@@ -4,7 +4,7 @@
 
 `hlhaya_porta` 是一款直连个人中转站、一体化但高度模块化的个人全能桌面 Agent。
 
-- **当前版本**：见根目录 `VERSION`（与 `package.json` 保持单一版本源一致，当前 `0.1.0`），持续迭代记录见 [CHANGELOG.md](CHANGELOG.md)。
+- **当前版本**：见根目录 `VERSION`（与 `package.json` 保持单一版本源一致），持续迭代记录见 [CHANGELOG.md](CHANGELOG.md)。
 - **技术栈**：TypeScript Monorepo（pnpm workspace）、Node.js 24+ Headless Core Daemon、SQLite、Electron 桌面壳（预留 Tauri 替换边界）、React 前端界面（`apps/web`）、MCP SDK。
 - **运行平台与路径**：Windows 优先（PowerShell 环境），兼顾跨平台路径处理；主线仓固定在 `D:\AAA PROJECT\hlhaya_porta`，构建产物放 `F:\dev\build\hlhaya_porta`，缓存放 `F:\dev\cache\hlhaya_porta`，并行开发/实验分支（git worktree）统一放 `F:\hlhaya_porta-worktrees\<分支名>`，不污染 C 盘。
 

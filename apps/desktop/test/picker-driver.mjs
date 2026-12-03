@@ -4,7 +4,13 @@ import { promisify } from 'node:util';
 import { execFile } from 'node:child_process';
 
 const execute = promisify(execFile);
-export async function pickFolder(page, window, folder) {
+export function pickFolder(page, window, folder) {
+  return pick(page, window, folder, folder ? 'select' : 'cancel', '选择并授权文件夹');
+}
+export function saveDiagnosticFile(page, window, file) {
+  return pick(page, window, file, file ? 'save' : 'cancel-save', '导出脱敏诊断');
+}
+async function pick(page, window, target, action, button) {
   const powershell = path.join(process.env.SystemRoot, 'System32/WindowsPowerShell/v1.0/powershell.exe');
   const handle = window.getNativeWindowHandle();
   const hwnd = handle.length === 8 ? handle.readBigUInt64LE() : BigInt(handle.readUInt32LE());
@@ -20,9 +26,9 @@ export async function pickFolder(page, window, folder) {
     '-OwnerWindow',
     String(hwnd),
     '-Action',
-    folder ? 'select' : 'cancel',
+    action,
   ];
-  if (folder) args.push('-Folder', folder);
+  if (target) args.push('-Folder', target);
   const select = execute(powershell, args, { windowsHide: true, timeout: 65000, encoding: 'utf8' });
-  await Promise.all([select, page.click('选择并授权文件夹')]);
+  await Promise.all([select, page.click(button)]);
 }

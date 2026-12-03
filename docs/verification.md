@@ -1,5 +1,21 @@
 # 验证记录（Verification Log）
 
+## 012 · Windows 1.0.0 发行实测
+
+最终根 build、typecheck、test 均退出 0，8 个包、70 个测试文件、201/201 通过，失败和跳过均为 0。正式窗口用例含原生保存框。L2 为 PASS 9、WARN 0、FAIL 0；impeccable 输出 `[]`；业务、测试和发布脚本的最大单文件为 485 行。根门禁证据在 `F:\dev\cache\hlhaya_porta\phase3-012-final-{build,typecheck,test,L2}.log`。
+
+最终安装器 `hlhaya-porta-1.0.0-setup-x64.exe` 为 163,709,110 字节，SHA-256 为 `ade183a42e9876a019ae9afa61cfd4235d51b779211aae1a2d1b6135f69707fc`。独立目录为 523,534,972 字节；除清单本身外，1,433 个载荷文件的摘要全部匹配，链接数为 0。安装器与桌面 EXE 均未签名。生产和正式窗口验收运行 Electron 45.6.0；工作区沿用锁定的 Electron 45.5.0 开发类型。
+
+| 首次建库样本 | 首屏可操作 | 托盘进程树工作集中位数 |
+|---|---:|---:|
+| 1 | 4,124 ms | 478.3 MiB |
+| 2 | 2,839 ms | 478.2 MiB |
+| 3 | 2,852 ms | 481.3 MiB |
+
+每次退出所有产品进程后使用新的 F 盘 profile，保留 Windows 文件缓存。每轮工作集取五次采样的中位数，共享内存页可能重复计入。每轮随包 CLI 实测 help/status，15 个桌面进程与 6 个 CLI 进程全部退出。实装包交叉使用两种作用域令牌分别返回 403/401，合法推理口模型目录返回 200。卸载后用户追加的文件和配置数据库仍在。独立验收记录为 `F:\dev\cache\hlhaya_porta\release-benchmarks\report-c826e2af7649452c9c3685ed5a0260aa\verification.json`。
+
+诊断导出通过正式页面两次打开系统“另存为”，使用隔离 Documents，分别取消和保存一条健康记录。导出文件不含测试密钥、DPAPI 密文字节、管理令牌与路径。首轮发现测试驱动误选目录输入框；后续按预填文件名定位、写入并读回，再确认保存。用随包 Core 编译产物重跑官方 0.153.4，7 次回环 POST、3 次真实命令审批、工作区写入 0、残留 PID 0。证据另见 `012-diagnostics-window.log`、`012-portable-official.log` 和 `012-pid-audit.json`。
+
 ## 011 · CLI、巡检与托盘
 
 8 个工作区包根 build、typecheck、test 均退出 0，68 个测试文件，198/198 通过，跳过 0。源码最长 480 行；L2 为 PASS 9、WARN 0、FAIL 0。正式页实际建立 4 条持久化规则，2 张提案分别确认和忽略，托盘状态随之清除。Git 连败 3 次后暂停，工作区原字节一致，上游仅收到 1 次无凭据 HEAD，生成回合数 0。该窗口跟踪的 5 个进程全部退出。

@@ -130,7 +130,7 @@ export function App() {
         <div className="porta-brand">
           <BrandMark variant={brandMark} size={18} />
           <span className="porta-brand-name">hlhaya_porta</span>
-          <Tag tone="info">v0.1.0</Tag>
+          <Tag tone="info">v{__PORTA_VERSION__}</Tag>
           <span className="porta-brand-sub">{currentZoneMeta.description}</span>
         </div>
 

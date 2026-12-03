@@ -91,6 +91,7 @@ export interface PortaDesktopBridge extends WorkspaceFileBridge, InsightsBridge,
   collaborationAction(id: string, action: NativeTaskAction): Promise<NativeTask>;
   pickWorkspace(): Promise<{ path: string } | null>;
   status(): Promise<DesktopHostStatus>;
+  exportDiagnostics(sessionId:string,limit?:number):Promise<{saved:boolean;filename?:string}>;
   schedules(sessionId:string):Promise<{rules:ScheduleRule[];proposals:ScheduleProposal[]}>;
   createSchedule(input:ScheduleInput):Promise<ScheduleRule>;
   scheduleAction(sessionId:string,id:string,action:'pause'|'resume'|'run',requestId?:string):Promise<ScheduleRule>;

@@ -1,3 +1,4 @@
+import { app } from 'electron';
 import { fork } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -59,6 +60,7 @@ export async function startHost(dataDir: string, configFile?: string) {
     env: {
       ...env,
       ELECTRON_RUN_AS_NODE: '1',
+      ...(app.isPackaged && process.resourcesPath===path.join(path.dirname(process.execPath),'resources')?{HLHAYA_PORTA_PACKAGED_GIT:'1'}:{}),
       HLHAYA_PORTA_HOST_BRIDGE: '1',
       HLHAYA_PORTA_HANDSHAKE:path.join(dataDir,'runtime.json'),
       HLHAYA_PORTA_PORT: '0',

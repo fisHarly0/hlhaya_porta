@@ -7,6 +7,7 @@ import { Button } from '../../ui';
 import { CapabilityCenter } from './CapabilityCenter';
 import { MemoryCenter } from './MemoryCenter';
 import { ScheduleCenter } from './ScheduleCenter';
+import { DiagnosticsPanel } from './DiagnosticsPanel';
 import { AociStatus } from '../../shared/WorkspaceAociStatus';
 import './extensions.css';
 type Tab = 'tools' | 'memory' | 'health' | 'schedules';
@@ -102,7 +103,7 @@ export function LiveExtensions({
           ) : tab === 'schedules' ? (
             <ScheduleCenter conn={conn} sid={session.id}/>
           ) : (
-            <AociStatus api={api} sessionId={session.id} />
+            <><AociStatus api={api} sessionId={session.id} /><DiagnosticsPanel conn={conn} sid={session.id} /></>
           )}
         </div>
       )}

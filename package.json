@@ -1,6 +1,6 @@
 {
   "name": "hlhaya-porta",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Personal all-in-one modular desktop AI Agent connecting personal relay stations, async image/video channels, and extensible tools.",
   "packageManager": "pnpm@11.21.0",
@@ -8,6 +8,7 @@
     "node": ">=24.0.0"
   },
   "scripts": {
+    "release:windows": "pwsh -NoProfile -File scripts/release-windows.ps1",
     "typecheck": "pnpm run build && pnpm --filter @hlhaya-porta/contracts --fail-if-no-match run typecheck && pnpm --filter @hlhaya-porta/relay-gateway --fail-if-no-match run typecheck && pnpm --filter @hlhaya-porta/media-channels --fail-if-no-match run typecheck && pnpm --filter @hlhaya-porta/capability-bus --fail-if-no-match run typecheck && pnpm --filter @hlhaya-porta/core --fail-if-no-match run typecheck && pnpm --filter @hlhaya-porta/desktop --fail-if-no-match run typecheck && pnpm --filter @hlhaya-porta/web --fail-if-no-match run typecheck && pnpm --filter @hlhaya-porta/cli --fail-if-no-match run typecheck",
     "test": "node scripts/test-isolated.mjs",
     "test:workspace": "pnpm run build && pnpm --filter @hlhaya-porta/contracts --fail-if-no-match run test && pnpm --filter @hlhaya-porta/relay-gateway --fail-if-no-match run test && pnpm --filter @hlhaya-porta/media-channels --fail-if-no-match run test && pnpm --filter @hlhaya-porta/capability-bus --fail-if-no-match run test && pnpm --filter @hlhaya-porta/core --fail-if-no-match run test && pnpm --filter @hlhaya-porta/desktop --fail-if-no-match run test && pnpm --filter @hlhaya-porta/web --fail-if-no-match run test && pnpm --filter @hlhaya-porta/cli --fail-if-no-match run test",

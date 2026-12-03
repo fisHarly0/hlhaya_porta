@@ -1,3 +1,4 @@
+import {readFileSync} from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
@@ -15,6 +16,7 @@ const cacheDir = path.join(windows ? "F:/dev/cache/hlhaya_porta" : tmpdir(), che
 
 export default defineConfig({
   base: "./",
+  define:{__PORTA_VERSION__:JSON.stringify(readFileSync(path.resolve(__dirname,'../../VERSION'),'utf8').trim())},
   plugins: [
     react(),
     {
@@ -44,6 +46,9 @@ export default defineConfig({
   build: {
     outDir: path.join(buildDir, "packages/web/dist"),
     emptyOutDir: true,
+    rollupOptions: {
+      output: { manualChunks: { "react-runtime": ["react", "react-dom/client"] } },
+    },
   },
   server: {
     host: "127.0.0.1",

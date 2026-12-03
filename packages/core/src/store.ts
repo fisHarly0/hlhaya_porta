@@ -1,6 +1,7 @@
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { openSwitchboard,type SwitchOptions } from './switchboard.js';
 import type {RelayGateway} from '@hlhaya-porta/relay-gateway';
+import { Diagnostics } from './diagnostics.js';
 import { Schedules } from './schedules.js';
 import { NativeLedger } from './native-ledger.js';
 import { ExtensionSettings } from './extension-settings.js';
@@ -53,6 +54,9 @@ export class Store {
   openSwitchboard(dir:string, gateway:RelayGateway, options:SwitchOptions){
     return openSwitchboard(this.db,dir,gateway,options,t=>this.log(t));
   }
+  diagnostics(...args:ConstructorParameters<typeof Diagnostics> extends [unknown,...infer A]?A:never) {
+    return new Diagnostics(this.db,...args);
+  }
   schedules(...args:ConstructorParameters<typeof Schedules> extends [unknown,...infer A]?A:never) {
     return new Schedules(this.db,...args);
   }
@@ -67,9 +71,11 @@ export class Store {
         'PRAGMA locking_mode=EXCLUSIVE; BEGIN EXCLUSIVE; CREATE TABLE IF NOT EXISTS owner(id INTEGER); COMMIT;',
       );
       this.db = new DatabaseSync(file, { timeout });
-      this.workflow = new WorkflowStore(this.db, this);
-      this.files = new FileLedger(this.db);
       try {
+        const schemaVersion = Number(this.db.prepare('PRAGMA user_version').get()!.user_version);
+        if (schemaVersion !== 0 && schemaVersion !== 1) throw new Error('UNSUPPORTED_DATABASE_VERSION');
+        this.workflow = new WorkflowStore(this.db, this);
+        this.files = new FileLedger(this.db);
         this.memories = new MemoryLedger(this.db);
         this.usage = new UsageLedger(this.db);
         this.extensionSettings = new ExtensionSettings(this.db);
@@ -78,6 +84,7 @@ export class Store {
         this.db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;');
         this.write(() => {
           this.db.exec(schema);
+          if (schemaVersion === 0) this.db.exec('PRAGMA user_version=1');
           this.db.exec(workflowSchema);
           this.db.exec('CREATE TABLE IF NOT EXISTS schedule_proposals(id TEXT PRIMARY KEY,session TEXT NOT NULL,rule TEXT NOT NULL,body TEXT NOT NULL)');
           this.db.exec(fileLedgerSchema);

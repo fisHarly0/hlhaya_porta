@@ -1,0 +1,31 @@
+Windows runtime source and license inventory
+
+Electron 45.6.0 (published win32-x64 distribution, MIT)
+https://github.com/electron/electron/releases/tag/v45.6.0
+Electron's LICENSE and Chromium's LICENSES.chromium.html remain next to Porta.exe.
+Only the application name, icon and Windows version resources were changed.
+
+Git for Windows MinGit 2.56.1.windows.2 (unmodified upstream ZIP contents)
+https://github.com/git-for-windows/git/releases/tag/v2.56.1.windows.2
+The accompanying git-for-windows-v2.56.1.windows.2.tar.gz contains the Git source at that release.
+The complete binary component/version inventory is resources/portable-git/etc/package-versions.txt.
+The upstream GPL and component notices are in resources/portable-git/LICENSE.txt,
+ucrt64/share/licenses and usr/share/licenses within that directory.
+Git for Windows SDK build recipes and package source locations:
+https://gitforwindows.org/technical-overview.html
+https://gitforwindows.org/package-management
+To collect the matching dependent source packages on the official Git for Windows SDK,
+use build-extra/get-sources.sh --mingit <absolute path to etc/package-versions.txt>.
+Pinned collector: https://github.com/git-for-windows/build-extra/blob/90357eb9ea0a7b169a205cb5f51b564b978703b8/get-sources.sh
+https://github.com/git-for-windows/build-extra
+https://github.com/git-for-windows/MINGW-packages
+https://github.com/git-for-windows/MSYS2-packages
+https://packages.msys2.org/
+
+NSIS 3.13 builds the installer (see NSIS-LICENSE.txt).
+https://sourceforge.net/projects/nsis/files/NSIS%203/3.13/
+Electron rcedit 2.0.0 is a build-time tool (MIT).
+https://github.com/electron/rcedit/releases/tag/v2.0.0
+
+Published dependency licenses for the renderer are in notices.
+Published backend dependency licenses remain next to each module under resources/app/node_modules.

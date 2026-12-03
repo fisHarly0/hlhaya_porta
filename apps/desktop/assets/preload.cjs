@@ -16,6 +16,7 @@ const bindings = {
   switchboardApplyCli: 'switchboardApplyCli',
   switchboardSaveProfile: 'switchboardSaveProfile',
   switchboardPreviewProfile: 'switchboardPreviewProfile',
+  exportDiagnostics: 'exportDiagnostics',
   schedules: 'schedules',
   createSchedule: 'createSchedule',
   scheduleAction: 'scheduleAction',

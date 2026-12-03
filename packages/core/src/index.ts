@@ -205,6 +205,7 @@ export async function startDaemon(options: DaemonOptions) {
   }
   let switchboard:Awaited<ReturnType<Store['openSwitchboard']>>|undefined;
   const schedules=store.schedules(busFor,options.gateway,aociProgram);
+  const diagnostics=store.diagnostics(options.gateway,version,busFor,aociProgram);
   let port = 0,
     closing = false;
   let cleanHandshake: (() => Promise<void>) | undefined;
@@ -232,6 +233,10 @@ export async function startDaemon(options: DaemonOptions) {
       const ok = (status: number, data: unknown) => json(res, status, { ok: true, data });
       if (method === 'GET' && p === '/health') return ok(200, { status: 'ok', version });
       if (method === 'GET' && p === '/api/activity') return ok(200, { state: store.trayActivity() });
+      if(p==='/api/diagnostics' && method==='GET'){
+        const task=diagnostics.snapshot(url);activeFileRequests.add(task);
+        try{return ok(200,await task);}finally{activeFileRequests.delete(task);}
+      }
       if(p==='/api/schedules'||p.startsWith('/api/schedules/')){
         const task=schedules.route(req,url,parse);activeFileRequests.add(task);
         try{return ok(200,await task);}finally{activeFileRequests.delete(task);}
@@ -391,6 +396,7 @@ export async function startDaemon(options: DaemonOptions) {
     function close() {
       return (closeTask ??= (async () => {
         closing = true;
+        diagnostics.close();
         const stopped = new Promise<void>((resolve) => server.close(() => resolve()));
         try {
           await Promise.all([schedules.close(),switchboard?.close(),native.close(), runs.close(), studio.close(), extensions.close()]);
@@ -409,6 +415,7 @@ export async function startDaemon(options: DaemonOptions) {
     }
     return { port, url: 'http://127.0.0.1:' + port, close, registerWorkspace };
   } catch (e) {
+    diagnostics.close();
     server.closeAllConnections();
     server.close();
     await Promise.all([schedules.close(),switchboard?.close(),studio.close(), extensions.close(), native.close(), runs.close()]);

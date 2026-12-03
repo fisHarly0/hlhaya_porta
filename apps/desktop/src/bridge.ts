@@ -1,4 +1,5 @@
 import {
+  app,
   BrowserWindow,
   clipboard,
   dialog,
@@ -7,6 +8,9 @@ import {
   type IpcMainInvokeEvent,
 } from 'electron';
 import { z } from 'zod';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { open, rename, unlink } from 'node:fs/promises';
 import {
   workspaceInputs,
   previewProviderImport,
@@ -309,6 +313,53 @@ export function installBridge(
     refs: host.refs,
     trustedRoots: host.trustedRoots,
   }));
+  let exporting = false;
+  bind('exportDiagnostics', z.tuple([id, z.int().min(1).max(100).optional()]), async (s, limit = 20) => {
+    const window = BrowserWindow.fromWebContents(contents);
+    if (!window || exporting) throw Error('DIAGNOSTIC_DIALOG_BUSY');
+    exporting = true;
+    try {
+      const result = await dialog.showSaveDialog(window, {
+        title: '保存脱敏诊断包',
+        defaultPath: path.join(app.getPath('documents'), 'porta-diagnostics-' + new Date().toISOString().replace(/[:.]/g, '-') + '.json'),
+        filters: [{ name: 'JSON 诊断包', extensions: ['json'] }],
+        properties: ['dontAddToRecent', 'showOverwriteConfirmation'],
+      });
+      if (result.canceled || !result.filePath) return { saved: false };
+      const file = result.filePath;
+      if (!path.isAbsolute(file) || path.extname(file).toLowerCase() !== '.json')
+        throw Error('DIAGNOSTIC_JSON_REQUIRED');
+      const data = await host.api(
+        '/api/diagnostics?' + new URLSearchParams({ sessionId: s, limit: String(limit) }),
+      );
+      const payload = JSON.stringify(data, null, 2);
+      if (!payload || Buffer.byteLength(payload) > 2 * 1024 * 1024) throw Error('DIAGNOSTIC_SIZE_LIMIT');
+      const temp = path.join(path.dirname(file), '.porta-diagnostics-' + randomUUID() + '.tmp');
+      const handle = await open(temp, 'wx', 0o600);
+      try {
+        try {
+          await handle.writeFile(payload + '\n', 'utf8');
+          await handle.sync();
+        } finally {
+          await handle.close();
+        }
+        await rename(temp, file);
+      } catch (e) {
+        await unlink(temp).catch((cleanupError) => { if (cleanupError.code !== 'ENOENT') throw cleanupError; });
+        throw e;
+      }
+      return { saved: true, filename: path.basename(file) };
+    } catch (e) {
+      if (
+        e instanceof Error &&
+        ['DIAGNOSTIC_JSON_REQUIRED', 'DIAGNOSTIC_SIZE_LIMIT', 'WORKSPACE_NOT_AUTHORIZED'].includes(e.message)
+      )
+        throw e;
+      throw Error('DIAGNOSTIC_EXPORT_FAILED');
+    } finally {
+      exporting = false;
+    }
+  });
   let picking = false;
   bind('pickWorkspace', z.tuple([]), async () => {
     const window = BrowserWindow.fromWebContents(contents);

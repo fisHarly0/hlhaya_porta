@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { gitProgram } from './git-program.js';
 import { createHash } from 'node:crypto';
 import type { GitGraphSnapshot, GitSaveNode, GitCommitDetail, GitBranchLine } from '@hlhaya-porta/contracts';
 import { Workspace, requireOk } from './workspace.js';
@@ -28,9 +29,7 @@ function nodes(raw: string, head: string): GitSaveNode[] {
 export class GitReader {
   constructor(
     private ws: Workspace,
-    private program = process.platform === 'win32'
-      ? path.join(process.env.ProgramFiles ?? 'C:/Program Files', 'Git/cmd/git.exe')
-      : '/usr/bin/git',
+    private program = gitProgram,
   ) {}
   private run(args: string[], signal: AbortSignal, byteLimit = 2 * 1024 * 1024) {
     return runProgram(

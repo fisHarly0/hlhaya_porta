@@ -2,6 +2,12 @@
 
 直连个人中转站、一体化但高度模块化的个人全能桌面 Agent。
 
+## Windows 1.0.0
+
+安装版运行 `hlhaya-porta-1.0.0-setup-x64.exe`，独立目录直接启动 `portable\Porta.exe`。安装包内含 Electron、Node 运行时和 MinGit。打开「中转路由」配置渠道；在「对话与谱系」创建会话并绑定工作区。安装目录的 `porta.cmd status` 可查看正在运行的守护进程。在「扩展与记忆」可导出最近的脱敏诊断记录。
+
+本机重新构建、安装、卸载与复验步骤见 [Windows 发布任务单](docs/specs/012-windows-release.md)。
+
 ## 核心特性规划
 
 - **解耦运行态**：本地 Headless Core Daemon（HTTP + SSE/WS + SQLite），桌面端优先（Electron），同套契约兼容 Web UI、CLI 与 IM 网关扩展。

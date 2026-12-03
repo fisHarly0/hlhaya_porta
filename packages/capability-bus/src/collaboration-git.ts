@@ -6,10 +6,8 @@ import { runProcess } from './process.js';
 
 export const shaObject = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/;
 export const budget = 32 * 1024 * 1024;
-export const git =
-  process.platform === 'win32'
-    ? path.join(process.env.ProgramFiles ?? 'C:/Program Files', 'Git/cmd/git.exe')
-    : '/usr/bin/git';
+export { gitProgram as git } from './git-program.js';
+import { gitProgram as git } from './git-program.js';
 export function exactPath(file: string) {
   requireOk(!file.includes('\\') && isWorkspacePathAllowed(file), 'PATH_DENIED');
 }
