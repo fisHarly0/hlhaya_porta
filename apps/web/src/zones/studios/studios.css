@@ -1,0 +1,85 @@
+/*
+ * 图像、视频与能力记忆工作台共享布局样式（.zone-studio）
+ */
+
+.zone-studio {
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  height: 100%;
+  min-height: 0;
+}
+
+.studio-form-pane {
+  border-right: 1px solid var(--term-line);
+  background: var(--term-panel);
+  padding: var(--sp-3) var(--sp-4);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.studio-content-pane {
+  padding: var(--sp-3) var(--sp-4);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.studio-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: var(--fs-xs);
+  color: var(--term-dim);
+}
+
+.studio-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.studio-table-wrap {
+  border: 1px solid var(--term-line-soft);
+  overflow-x: auto;
+}
+
+.studio-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-xs);
+}
+
+.studio-table th,
+.studio-table td {
+  padding: 8px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--term-line-soft);
+}
+
+.studio-table th {
+  background: var(--term-panel);
+  color: var(--term-dim);
+  font-weight: 600;
+}
+
+.studio-slot-box {
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--term-line);
+  background: var(--term-bg);
+  font-size: var(--fs-xs);
+}
+
+@media (max-width: 900px) {
+  .zone-studio {
+    grid-template-columns: 1fr;
+  }
+
+  .studio-form-pane {
+    border-right: none;
+    border-bottom: 1px solid var(--term-line);
+  }
+}

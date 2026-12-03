@@ -1,0 +1,301 @@
+/*
+ * hlhaya_porta 终端工作台壳层与浏览器原生表面样式
+ * 严格继承 hlhaya API 站点终端直角细框基因，杜绝内联布局样式与卡片套娃。
+ */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  border-radius: 0;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: var(--term-bg);
+  color: var(--term-text);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+code,
+pre,
+kbd,
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+code {
+  font-size: var(--fs-xs);
+  padding: 1px 5px;
+  background: var(--term-raised);
+  border: 1px solid var(--term-line-soft);
+  color: var(--term-bright);
+}
+
+html[data-scanlines="on"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 2px,
+    rgba(0, 0, 0, 0.16) 3px,
+    rgba(0, 0, 0, 0.16) 4px
+  );
+  pointer-events: none;
+  z-index: var(--z-scanlines);
+}
+
+::selection {
+  background: var(--term-fg);
+  color: var(--term-bg);
+}
+
+:focus-visible {
+  outline: 1px solid var(--term-fg);
+  outline-offset: 2px;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--term-line) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--term-line);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--term-dim);
+}
+
+input[type="checkbox"] {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  border: 1px solid var(--term-dim);
+  background: var(--term-bg);
+  display: inline-grid;
+  place-content: center;
+  cursor: pointer;
+}
+
+input[type="checkbox"]:checked {
+  border-color: var(--term-fg);
+  background: var(--term-fg);
+}
+
+input[type="checkbox"]:checked::before {
+  content: "";
+  width: 7px;
+  height: 4px;
+  border-left: 2px solid var(--term-bg);
+  border-bottom: 2px solid var(--term-bg);
+  transform: translateY(-1px) rotate(-45deg);
+}
+
+/* ============ 工作台外框壳层 ============ */
+.porta-shell {
+  display: grid;
+  grid-template-rows: minmax(var(--topbar-min-h), auto) 1fr minmax(var(--statusbar-min-h), auto);
+  height: 100vh;
+  overflow: hidden;
+}
+
+.porta-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-4);
+  padding: 6px var(--sp-4);
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--term-line);
+  background: var(--term-panel);
+}
+
+.porta-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.porta-brand-name {
+  font-family: var(--font-mono);
+  font-size: var(--fs-md);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--term-fg);
+  text-shadow: 0 0 6px var(--term-glow);
+}
+
+.porta-brand-sub {
+  font-size: var(--fs-xs);
+  color: var(--term-dim);
+}
+
+.porta-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+.porta-conn-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-4);
+  border-bottom: 1px solid var(--term-line);
+  background: var(--term-raised);
+}
+
+.porta-conn-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.porta-body {
+  display: grid;
+  grid-template-columns: var(--rail-w) 1fr;
+  min-height: 0;
+}
+
+.porta-rail {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-right: 1px solid var(--term-line);
+  background: var(--term-panel);
+  padding: var(--sp-2);
+  overflow-y: auto;
+}
+
+.porta-rail-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rail-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--term-text);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+.rail-item-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.rail-item:hover {
+  background: var(--term-wash);
+  color: var(--term-fg);
+}
+
+.rail-item.is-active {
+  border-color: var(--term-fg);
+  background: var(--term-wash-strong);
+  color: var(--term-bright);
+  font-weight: 600;
+}
+
+.porta-rail-meta {
+  padding: var(--sp-2) 6px 2px;
+  border-top: 1px solid var(--term-line-soft);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: var(--term-dim);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.porta-main {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--term-bg);
+}
+
+.porta-statusbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: 4px var(--sp-4);
+  flex-wrap: wrap;
+  border-top: 1px solid var(--term-line);
+  background: var(--term-panel);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: var(--term-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 900px) {
+  .porta-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+
+  .porta-rail {
+    flex-direction: row;
+    border-right: none;
+    border-bottom: 1px solid var(--term-line);
+    overflow-x: auto;
+    padding: 6px var(--sp-2);
+  }
+
+  .porta-rail-nav {
+    flex-direction: row;
+    gap: 4px;
+  }
+
+  .rail-item {
+    width: auto;
+    white-space: nowrap;
+  }
+
+  .porta-rail-meta {
+    display: none;
+  }
+}

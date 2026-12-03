@@ -1,0 +1,233 @@
+/*
+ * 共享终端原子组件样式（Button / Tag / SectionHeader / Input / Notice / RichText）
+ * 后续统一修改按钮密度、边框对比度或标签形态时，只改本文件即可全局生效。
+ */
+
+.ui-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--term-line);
+  background: transparent;
+  color: var(--term-text);
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  line-height: 1.25;
+  padding: 6px 11px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.ui-btn:hover:not(:disabled) {
+  border-color: var(--term-fg);
+  color: var(--term-fg);
+  background: var(--term-wash);
+}
+
+.ui-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.ui-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.ui-btn--primary {
+  border-color: var(--term-fg);
+  background: var(--term-wash-strong);
+  color: var(--term-bright);
+  font-weight: 600;
+}
+
+.ui-btn--danger {
+  border-color: var(--term-danger);
+  color: var(--term-danger);
+}
+
+.ui-btn--danger:hover:not(:disabled) {
+  border-color: var(--term-danger);
+  background: rgba(255, 82, 82, 0.14);
+  color: var(--term-bright);
+}
+
+.ui-btn--quiet {
+  border-color: transparent;
+  color: var(--term-dim);
+}
+
+.ui-btn--quiet:hover:not(:disabled) {
+  border-color: var(--term-line);
+  color: var(--term-bright);
+}
+
+.ui-btn--sm {
+  padding: 4px 8px;
+  font-size: var(--fs-2xs);
+}
+
+.ui-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  line-height: 1.2;
+  padding: 1px 4px;
+  color: var(--term-dim);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ui-tag::before {
+  content: "[";
+}
+
+.ui-tag::after {
+  content: "]";
+}
+
+.ui-tag--ok {
+  color: var(--term-ok);
+}
+
+.ui-tag--warn {
+  color: var(--term-warn);
+}
+
+.ui-tag--danger {
+  color: var(--term-danger);
+}
+
+.ui-tag--info {
+  color: var(--term-info);
+}
+
+.ui-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  margin: var(--sp-3) 0 var(--sp-2);
+}
+
+.ui-section-head:first-child {
+  margin-top: 0;
+}
+
+.ui-section-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex: 1;
+  margin: 0;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--term-bright);
+}
+
+.ui-section-title::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--term-line-soft);
+}
+
+.ui-input,
+.ui-select,
+.ui-textarea {
+  border: 1px solid var(--term-line);
+  background: var(--term-bg);
+  color: var(--term-bright);
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  padding: 6px 9px;
+}
+
+.ui-input--mono {
+  font-family: var(--font-mono);
+}
+
+.ui-input:focus,
+.ui-select:focus,
+.ui-textarea:focus {
+  border-color: var(--term-fg);
+  outline: none;
+}
+
+.ui-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: 6px var(--sp-4);
+  border-bottom: 1px solid var(--term-line);
+  background: var(--term-raised);
+  font-size: var(--fs-xs);
+  color: var(--term-text);
+}
+
+.ui-notice--warn {
+  border-bottom-color: var(--term-warn);
+  color: var(--term-warn);
+}
+
+.ui-notice--danger {
+  border-bottom-color: var(--term-danger);
+  color: var(--term-danger);
+}
+
+.ui-rich-text {
+  max-width: 72ch;
+  color: var(--term-bright);
+  font-size: var(--fs-sm);
+  line-height: 1.65;
+}
+
+.ui-rich-text p {
+  margin: 0 0 var(--sp-2);
+}
+
+.ui-rich-text p:last-child {
+  margin-bottom: 0;
+}
+
+.ui-rich-text ul,
+.ui-rich-text ol {
+  margin: 0 0 var(--sp-2);
+  padding-left: 20px;
+}
+
+.ui-rich-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 5px;
+  border: 1px solid var(--term-line);
+  background: var(--term-wash);
+  color: var(--term-fg);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.ui-rich-link:hover {
+  border-color: var(--term-fg);
+  background: var(--term-wash-strong);
+}
+
+.ui-code-block {
+  margin: var(--sp-2) 0;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--term-line-soft);
+  background: var(--term-bg);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  overflow-x: auto;
+}
