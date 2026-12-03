@@ -3,11 +3,11 @@ import { createHash } from 'node:crypto';
 import type {
   GitGraphSnapshot,
   GitSaveNode,
-  GitChangedFile,
   GitCommitDetail,
   GitBranchLine,
 } from '@hlhaya-porta/contracts';
 import { Workspace, requireOk } from './workspace.js';
+import { commitFiles } from './git-patch.js';
 import { runProgram } from './process.js';
 const format = '%H%x00%P%x00%s%x00%an%x00%aI%x00%D';
 function nodes(raw: string, head: string): GitSaveNode[] {
@@ -35,13 +35,13 @@ export class GitReader {
       ? path.join(process.env.ProgramFiles ?? 'C:/Program Files', 'Git/cmd/git.exe')
       : '/usr/bin/git',
   ) {}
-  private run(args: string[], signal: AbortSignal) {
+  private run(args: string[], signal: AbortSignal, byteLimit = 2 * 1024 * 1024) {
     return runProgram(
       this.program,
       ['--no-pager', '-c', 'core.fsmonitor=false', '-c', 'core.untrackedCache=false', ...args],
       this.ws.root,
       signal,
-      2 * 1024 * 1024,
+      byteLimit,
       true,
     );
   }
@@ -156,36 +156,15 @@ export class GitReader {
   async detail(sha: string, signal: AbortSignal = new AbortController().signal): Promise<GitCommitDetail> {
     await this.root(signal);
     requireOk(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i.test(sha), 'INVALID_COMMIT');
+    requireOk((await this.run(['cat-file', '-t', sha], signal)).trim() === 'commit', 'INVALID_COMMIT');
     const head = (await this.run(['rev-parse', '--verify', 'HEAD'], signal)).trim();
     const node = nodes(
       await this.run(['show', '-s', '-z', '--decorate=short', '--format=' + format, sha, '--'], signal),
       head,
     )[0];
     const body = (await this.run(['show', '-s', '--format=%b', sha, '--'], signal)).trimEnd();
-    const base = ['diff-tree', '--root', '--no-commit-id', '-r', '-M', '--no-ext-diff', '--no-textconv'];
-    const tree = [...(node.parents.length ? [node.parents[0]] : []), sha, '--'];
-    const stats = (await this.run([...base, '--numstat', '-z', ...tree], signal)).split('\0');
-    const counts = new Map<string, [number, number]>();
-    for (let i = 0; i < stats.length && stats[i]; i++) {
-      const match = stats[i].match(/^(\d+|-)\t(\d+|-)\t([\s\S]*)$/);
-      if (!match) continue;
-      const name = match[3] || stats[(i += 2)];
-      counts.set(name, [Number(match[1]) || 0, Number(match[2]) || 0]);
-    }
-    const names = (await this.run([...base, '--name-status', '-z', ...tree], signal)).split('\0');
-    const files: GitChangedFile[] = [];
-    for (let i = 0; names[i]; ) {
-      const kind = names[i++][0];
-      let name = names[i++];
-      if (kind === 'R') name = names[i++];
-      const [additions, deletions] = counts.get(name) ?? [0, 0];
-      files.push({
-        path: name,
-        status: kind === 'R' ? 'renamed' : kind === 'A' ? 'added' : kind === 'D' ? 'deleted' : 'modified',
-        additions,
-        deletions,
-      });
-    }
+    const tree = [...node.parents.slice(0, 1), sha, '--'];
+    const files = await commitFiles(tree, this.run.bind(this), signal);
     return { node, body, files };
   }
 }

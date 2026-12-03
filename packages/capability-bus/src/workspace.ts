@@ -14,6 +14,20 @@ export function requireOk(test: unknown, code: string): asserts test {
 const digest = (data: string | Buffer) => createHash('sha256').update(data).digest('hex');
 const protectedName =
   /^(?:\.git(?:modules|config|credentials)?|\.hg|\.svn|\.aoci|node_modules|\.env(?:[._-].*)?|\.ssh|\.aws|\.npmrc|\.netrc|\.pypirc|con|prn|aux|nul|(?:com|lpt)[1-9¹²³](?:\..*)?)$|\.(?:pem|key|pfx|p12|kdbx)$/i;
+export function isWorkspacePathAllowed(file: string): boolean {
+  const parts = file.replaceAll('\\', '/').split('/');
+  return file.length <= 1024 &&
+    parts.every(
+      (s) =>
+        s &&
+        s !== '.' &&
+        s !== '..' &&
+        !/[<>:"|?*~\x00-\x1f]/.test(s) &&
+        !/[. ]$/.test(s) &&
+        !protectedName.test(s) &&
+        !s.startsWith('.porta-tmp-'),
+    );
+}
 const limit = 128 * 1024;
 export interface FileProposal {
   kind: 'file-diff';
@@ -74,20 +88,7 @@ export class Workspace {
   async locate(file: string, opts: { missing?: boolean; directory?: boolean } = {}) {
     await this.verify();
     const parts = file.replaceAll('\\', '/').split('/');
-    requireOk(
-      file.length <= 1024 &&
-        parts.every(
-          (s) =>
-            s &&
-            s !== '.' &&
-            s !== '..' &&
-            !/[<>:"|?*~\x00-\x1f]/.test(s) &&
-            !/[. ]$/.test(s) &&
-            !protectedName.test(s) &&
-            !s.startsWith('.porta-tmp-'),
-        ),
-      'PATH_DENIED',
-    );
+    requireOk(isWorkspacePathAllowed(file), 'PATH_DENIED');
     let target = this.root;
     for (const [i, p] of parts.entries()) {
       target = path.join(target, p);
