@@ -212,3 +212,4 @@ export {
 export { ManagedExecutors, runCheck, type ExecutorOwner } from './managed-executors.js';
 export { writeScopedFile } from './scoped-write.js';
 export { assertDeliveryPath, commitDelivery } from './delivery-commit.js';
+export { teamConflicts, allowTeamWrite, assertTeamClean } from './team-paths.js';

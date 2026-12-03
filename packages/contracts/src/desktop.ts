@@ -1,4 +1,5 @@
 import type { NativeCatalog, NativeTask, NativeTaskAction, NativeTaskSpec } from "./collaboration.js";
+import type { CollaborationOverviewRow, OverviewQuery, TeamSpec, TeamCard, TeamAction } from "./team.js";
 import type { WorkspaceFileBridge, WorkspaceSelection } from "./workspace-files.js";
 import type {
   ApprovalRequest,
@@ -32,6 +33,11 @@ export interface SubscriptionStatus {
 }
 
 export interface PortaDesktopBridge extends WorkspaceFileBridge {
+  collaborationOverview(query?: OverviewQuery): Promise<CollaborationOverviewRow[]>;
+  teamCreate(spec: TeamSpec): Promise<TeamCard>;
+  teamDetail(id: string): Promise<TeamCard>;
+  teamAction(id: string, action: TeamAction): Promise<TeamCard>;
+  teamDelivery(id: string, runId: string, sha?: string): Promise<GitCommitDetail>;
   collaborationCatalog(sessionId: string): Promise<NativeCatalog>;
   collaborationCreate(spec: NativeTaskSpec): Promise<NativeTask>;
   collaborationList(sessionId: string): Promise<NativeTask[]>;

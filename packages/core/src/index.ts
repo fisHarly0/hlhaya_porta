@@ -18,6 +18,7 @@ import { LocalMediaAdapter } from '@hlhaya-porta/media-channels';
 import type { MediaChannelConfig } from '@hlhaya-porta/contracts';
 import { NativeService } from './native-service.js';
 export { nativeSpecInput, nativeActionInput } from './native-policy.js';
+export { teamSpecInput, teamActionInput } from './team-policy.js';
 import { Store, ApiFault } from './store.js';
 import { Runs } from './runs.js';
 import { guard, handshake } from './security.js';

@@ -46,6 +46,7 @@ export interface TaskRow extends Omit<NativeTask, 'attempts' | 'audit'> {
   candidate: number;
   feedback?: { attemptId: string; round: number; reason: string };
   revisions: NativeTaskSpec[];
+  initialSpecRev?: number;
   pins: string[][];
   revoked: boolean;
 }
@@ -53,8 +54,11 @@ type Change<T> = (
   row: TaskRow,
   log: (event: string, details?: Record<string, unknown>, a?: Attempt) => void,
 ) => T;
+import { TeamLedger, type NewLink } from './team-ledger.js';
 export class NativeLedger {
+  readonly teams: TeamLedger;
   constructor(private db: DatabaseSync) {
+    this.teams = new TeamLedger(db);
     db.exec(`CREATE TABLE IF NOT EXISTS native_tasks(id TEXT PRIMARY KEY, request_key TEXT NOT NULL UNIQUE, session TEXT NOT NULL, body TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS native_audit(task TEXT NOT NULL,seq INTEGER NOT NULL,entry TEXT NOT NULL,PRIMARY KEY(task,seq));
       CREATE TRIGGER IF NOT EXISTS native_audit_append_update BEFORE UPDATE ON native_audit BEGIN SELECT RAISE(ABORT,'APPEND_ONLY'); END;
@@ -127,7 +131,7 @@ export class NativeLedger {
       return result;
     });
   }
-  create(spec: NativeTaskSpec, key: string, base: Binding, pins: string[][]) {
+  create(spec: NativeTaskSpec, key: string, base: Binding, pins: string[][], link?: NewLink) {
     return this.tx(() => {
       const dup = this.db.prepare('SELECT id FROM native_tasks WHERE request_key=?').get(spec.requestId);
       if (dup) {
@@ -138,7 +142,8 @@ export class NativeLedger {
       const id = randomUUID();
       const r: TaskRow = {
         id,
-        specRev: 1,
+        specRev: link?.rev ?? 1,
+        initialSpecRev: link?.rev ?? 1,
         spec,
         workspaceKey: key,
         base,
@@ -150,7 +155,7 @@ export class NativeLedger {
         pins,
         status: 'ready',
         epoch: randomUUID(),
-        ackSpecRev: { executor: 1, reviewer: 1 },
+        ackSpecRev: { executor: link?.rev ?? 1, reviewer: link?.rev ?? 1 },
         budget: { limit: spec.maxCalls, held: 0, spent: 0 },
         attempts: [],
         deliveries: [],
@@ -158,7 +163,12 @@ export class NativeLedger {
       this.db
         .prepare('INSERT INTO native_tasks VALUES(?,?,?,?)')
         .run(id, spec.requestId, spec.sessionId, JSON.stringify(r));
-      this.log(id, 'policy_approved', { specRev: 1, policyHash: sha(JSON.stringify(spec)), base });
+      if (link) this.teams.attach(link, id, key, base.contractHash);
+      this.log(id, 'policy_approved', {
+        specRev: link?.rev ?? 1,
+        policyHash: sha(JSON.stringify(spec)),
+        base,
+      });
       return id;
     });
   }
@@ -239,6 +249,7 @@ export class NativeLedger {
     };
   }
   reserve(r: TaskRow, target: NativeTarget, stepIndex = r.next): Attempt {
+    this.teams.guard(r, true);
     const s = r.spec.steps[stepIndex];
     const approved = s?.targets[r.candidate];
     demand(

@@ -88,12 +88,17 @@ export async function finishDelivery(
   const files = new Map(prev.flatMap((x) => x.files ?? []).map((x) => [x.relativePath, x]));
   const old = files.get(p.data.relativePath);
   if (old) demand(old.afterSha256 === p.data.expectedSha256, 'PREIMAGE_CONFLICT');
+  const guardWrite = () => {
+    live();
+    ledger.teams.write(r, p.data.relativePath);
+  };
+  const team = ledger.teams.write(r, p.data.relativePath);
   await assertDeliveryPath(bus, expected, p.data.relativePath, signal);
   const write = await writeScopedFile(
     bus,
-    { directories: spec.writableDirs, ...p.data },
+    { directories: team ? [''] : spec.writableDirs, ...p.data },
     signal,
-    live,
+    guardWrite,
     (change) => {
       ledger.change(id, (row, log) => {
         const grant = row.attempts.find((x) => x.id === a.id)!;
@@ -118,7 +123,7 @@ export async function finishDelivery(
       message: 'feat，task，tijiao shouquan jiaofu',
     },
     signal,
-    live,
+    guardWrite,
   );
   ledger.change(id, (row, log) => {
     const grant = row.attempts.find((x) => x.id === a.id)!;

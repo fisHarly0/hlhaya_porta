@@ -1,4 +1,7 @@
 import { useState } from "react";
+import type {CollaborationOverviewRow} from "@hlhaya-porta/contracts";
+import {TeamPanel} from "./collaboration/TeamPanel";
+import {CollaborationOverview} from "./collaboration/CollaborationOverview";
 import { CollaborationCard } from "./collaboration/CollaborationCard";
 import { useFilePanel } from "../../shared/file-panel";
 import type { DaemonConnectionConfig } from "../../shared/daemon-client";
@@ -28,13 +31,23 @@ export function ChatZone({
 }: ChatZoneProps) {
   const ws = useChatWorkspace(conn, initialSessionId, onActiveSessionChange);
   const [collaborationSession, setCollaborationSession] = useState("");
+  const [overview,setOverview]=useState(false);
+  const [target,setTarget]=useState<{kind:'single'|'team';id?:string}>();
+  function openTask(row:CollaborationOverviewRow) {
+    setTarget({kind:row.kind,id:row.id});
+    setCollaborationSession(row.sessionId);
+    ws.setActiveId(row.sessionId);
+    setOverview(false);
+  }
   const { current, isRunning, isBusy } = ws;
   const panel = useFilePanel();
   const quotes = panel.quotes[current?.id ?? ""] ?? [];
 
   return (
     <div className="zone-chat">
+      {overview&&<CollaborationOverview conn={conn} open={openTask} close={()=>setOverview(false)}/>}
       <div className="chat-session-tools">
+        {conn.mode!=="mock"&&<Button size="sm" onClick={()=>setOverview(true)}>全局协作任务</Button>}
         <WorkspaceChoice conn={conn} roots={roots} value={ws.workspacePath}
           onSelect={ws.setWorkspacePath} onRootsChange={onRootsChange} />
         <SessionGraphPane
@@ -55,7 +68,7 @@ export function ChatZone({
           <div className="chat-header-actions">
             {conn.mode !== "mock" && <Button size="sm" disabled={!current.workspacePath}
               aria-expanded={collaborationSession === current.id}
-              onClick={() => setCollaborationSession(collaborationSession === current.id ? "" : current.id)}>协作任务</Button>}
+              onClick={() => {setTarget(undefined);setCollaborationSession(collaborationSession === current.id ? "" : current.id)}}>协作任务</Button>}
             <Button
               size="sm"
               disabled={!current.workspacePath}
@@ -72,9 +85,11 @@ export function ChatZone({
             <Tag tone={isBusy ? "warn" : "ok"}>{current.runStatus}</Tag>
           </div>
         </header>
-        {collaborationSession === current.id && current.workspacePath &&
-          <CollaborationCard key={current.id} conn={conn} sessionId={current.id} root={current.workspacePath}
-            onClose={() => setCollaborationSession("")}/>}
+        {collaborationSession === current.id && current.workspacePath && (target?.kind === 'team'
+          ? <TeamPanel key={current.id + (target.id??'new')} conn={conn} sessionId={current.id} initialId={target.id}
+              single={()=>setTarget({kind:'single'})} close={()=>setCollaborationSession("")}/>
+          : <CollaborationCard key={current.id} conn={conn} sessionId={current.id} root={current.workspacePath}
+              initialId={target?.id} onTeam={()=>setTarget({kind:'team'})} onClose={() => setCollaborationSession("")}/>)}
 
         {ws.statusNotice && (
           <InlineNotice onDismiss={() => ws.setStatusNotice("")}>

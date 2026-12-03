@@ -82,10 +82,12 @@ async function run() {
     for (const metric of app.getAppMetrics()) processes.add(metric.pid);
   });
   if (process.env.PORTA_INTEGRATION === '1') app.once('window-all-closed', () => {}); // 先核对销毁时订阅清理，再触发托盘菜单的退出动作。
-  if (process.env.PORTA_INTEGRATION?.startsWith('native-')) {
-    const { exerciseCollaboration } = await import('./native-scenarios.mjs');
+  if (/^(?:native|team)-/.test(process.env.PORTA_INTEGRATION ?? '')) {
+    const exercise = process.env.PORTA_INTEGRATION.startsWith('team-')
+      ? (await import('./team-scenarios.mjs')).exerciseTeam
+      : (await import('./native-scenarios.mjs')).exerciseCollaboration;
     const open = () => {const item=trayMenu.items.find(i=>i.label==='打开'); item.click(item,win);};
-    await exerciseCollaboration(page, win, dir, process.env.PORTA_INTEGRATION, open, processes);
+    await exercise(page, win, dir, process.env.PORTA_INTEGRATION, open, processes);
   } else if (process.env.PORTA_INTEGRATION === 'files') {
     const { exerciseFiles } = await import('./file-scenarios.mjs');
     await exerciseFiles(page, win, dir, faults);
@@ -96,7 +98,7 @@ async function run() {
     assert.equal(await page.js('typeof window.require'), 'undefined');
     assert.deepEqual(
       (await page.js('Object.keys(window.porta)')).sort(),
-      'status pickWorkspace saveCredential createSession turn run cancel sessions sessionTree sessionDetail forkSession listQueue enqueue queueAction getApproval decideApproval gitHistory gitCommit subscribeRunEvents listWorkspaces listDirectory readText saveText workingDiff fileChanges undoFile restoreFile previewRestore collaborationCatalog collaborationCreate collaborationList collaborationTask collaborationAction'
+      'status pickWorkspace saveCredential createSession turn run cancel sessions sessionTree sessionDetail forkSession listQueue enqueue queueAction getApproval decideApproval gitHistory gitCommit subscribeRunEvents listWorkspaces listDirectory readText saveText workingDiff fileChanges undoFile restoreFile previewRestore collaborationCatalog collaborationCreate collaborationList collaborationTask collaborationAction collaborationOverview teamCreate teamDetail teamAction teamDelivery'
         .split(' ')
         .sort(),
     );

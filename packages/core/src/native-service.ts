@@ -7,6 +7,9 @@ import type { RelayGateway } from '@hlhaya-porta/relay-gateway';
 import { LocalMediaAdapter } from '@hlhaya-porta/media-channels';
 import { NativeExecution } from './native-execute.js';
 import { recoveryEvidence } from './native-recovery.js';
+import { TeamService } from './team-service.js';
+import { teamRoute } from './team-routes.js';
+import type { NewLink } from './team-ledger.js';
 import { NativeLedger, demand, sha, type Attempt, type TaskRow } from './native-ledger.js';
 import { nativeSpecInput, nativeActionInput } from './native-policy.js';
 import { workspaceId } from './file-ledger.js';
@@ -30,6 +33,7 @@ async function taskBaseline(bus: CapabilityBus, spec: NativeTaskSpec) {
   };
 }
 export class NativeService {
+  readonly teams: TeamService;
   private pool = new ManagedExecutors();
   private active = new Map<string, { cancel: AbortController; done: Promise<void> }>();
   private execute: NativeExecution;
@@ -41,6 +45,7 @@ export class NativeService {
     private media: LocalMediaAdapter,
     private busFor: (sessionId: string) => CapabilityBus | undefined,
   ) {
+    this.teams = new TeamService(db, this, busFor);
     this.execute = new NativeExecution(db, gateway, media);
     for (const id of db.ids()) {
       const row = db.get(id);
@@ -84,7 +89,7 @@ export class NativeService {
       );
     return { targets: [...text, ...this.media.catalog()], checks: bus.checkProfiles().map((p) => p.id) };
   }
-  private validate(spec: NativeTaskSpec) {
+  validatePolicy(spec: NativeTaskSpec) {
     const now = Date.now();
     demand(
       Date.parse(spec.expiresAt) > now && Date.parse(spec.expiresAt) <= now + 31 * 86400000,
@@ -111,11 +116,11 @@ export class NativeService {
       }),
     );
   }
-  async create(spec: NativeTaskSpec) {
-    const pins = this.validate(spec),
+  async create(spec: NativeTaskSpec, link?: NewLink) {
+    const pins = this.validatePolicy(spec),
       bus = this.bus(spec.sessionId);
     const base = await taskBaseline(bus, spec);
-    return this.db.view(this.db.create(spec, workspaceId(bus), base, pins));
+    return this.db.view(this.db.create(spec, workspaceId(bus), base, pins, link));
   }
   async detail(id: string) {
     const r = this.db.get(id),
@@ -157,7 +162,9 @@ export class NativeService {
     if (op.kind === 'query') {
       const a = initial.attempts.find(unknown);
       demand(a && ['image', 'video'].includes(a.capability), 'NO_QUERYABLE_JOB');
-      const s = initial.revisions[a.boundSpecRev - 1]!.steps.find((x) => x.id === a.stepId)!;
+      const s = initial.revisions[a.boundSpecRev - (initial.initialSpecRev ?? 1)]!.steps.find(
+        (x) => x.id === a.stepId,
+      )!;
       const receipt = await this.media.lookup(
         a.target.channelId,
         a.idempotencyKey,
@@ -181,7 +188,7 @@ export class NativeService {
       return this.detail(id);
     }
     if (op.kind === 'accept') await this.detail(id);
-    const pins = op.kind === 'revise' ? this.validate(op.spec) : undefined;
+    const pins = op.kind === 'revise' ? this.validatePolicy(op.spec) : undefined;
     const base =
       op.kind === 'revise'
         ? await taskBaseline(this.bus(initial.spec.sessionId, initial.workspaceKey), op.spec)
@@ -383,16 +390,24 @@ export class NativeService {
   }
   async route(req: IncomingMessage, url: URL, parse: Parse) {
     const [, api, name, resource, id, last, extra] = url.pathname.split('/');
+    if (api === 'api' && name === 'collaboration' && ['teams', 'overview'].includes(resource ?? ''))
+      return teamRoute(req, url, parse, this.teams, this, this.db);
     if (api !== 'api' || name !== 'collaboration' || extra !== undefined)
       throw new ApiFault(404, 'NOT_FOUND');
     if (resource === 'catalog' && !id && req.method === 'GET')
       return this.catalog(url.searchParams.get('sessionId') ?? '');
     if (resource === 'tasks') {
+      if (id && this.db.teams.link(id)) throw new ApiFault(403, 'TEAM_SCOPE_REQUIRED');
       if (!id && req.method === 'POST') return this.create(await parse(req, nativeSpecInput));
       if (!id && req.method === 'GET') {
         const session = url.searchParams.get('sessionId') ?? '';
         this.bus(session);
-        return Promise.all(this.db.ids(session).map((i) => this.detail(i)));
+        return Promise.all(
+          this.db
+            .ids(session)
+            .filter((i) => !this.db.teams.link(i))
+            .map((i) => this.detail(i)),
+        );
       }
       if (id && !last && req.method === 'GET') return this.detail(id);
       if (id && last === 'actions' && req.method === 'POST')

@@ -114,6 +114,7 @@ export class NativeExecution {
       guard();
       ledger.change(id, (row, log) => {
         const attempt = row.attempts.find((x) => x.id === a.id)!;
+        ledger.teams.guard(row, false);
         demand(!attempt.crossed && attempt.status === 'registered', 'DUPLICATE_DISPATCH');
         attempt.crossed = true;
         attempt.status = 'dispatched';

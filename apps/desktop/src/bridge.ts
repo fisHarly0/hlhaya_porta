@@ -1,6 +1,14 @@
 import { BrowserWindow, dialog, ipcMain, type WebContents, type IpcMainInvokeEvent } from 'electron';
 import { z } from 'zod';
-import { workspaceInputs, workspaceKey, selectionsInput, nativeSpecInput, nativeActionInput } from '@hlhaya-porta/core';
+import {
+  workspaceInputs,
+  workspaceKey,
+  selectionsInput,
+  nativeSpecInput,
+  nativeActionInput,
+  teamSpecInput,
+  teamActionInput,
+} from '@hlhaya-porta/core';
 import type { startHost } from './host.js';
 import { Subscriptions } from './subscriptions.js';
 
@@ -36,11 +44,39 @@ export function installBridge(
     text = z.string().min(1).max(256000);
   const session = (key: string) => '/api/sessions/' + key;
   const nativeTasks = '/api/collaboration/tasks';
+  const teams = '/api/collaboration/teams';
+  const filters = z.strictObject({
+    query: z.string().max(256).optional(),
+    status: z.enum(['active', 'review', 'uncertain', 'completed', 'revoked']).optional(),
+    workspaceId: workspaceKey.optional(),
+  });
+  bind('collaborationOverview', z.tuple([filters.optional()]), (query = {}) =>
+    host.api('/api/collaboration/overview?' + new URLSearchParams(query).toString()),
+  );
+  bind('teamCreate', z.tuple([teamSpecInput]), (spec) => host.api(teams, spec));
+  bind('teamDetail', z.tuple([id]), (key) => host.api(teams + '/' + key));
+  bind('teamAction', z.tuple([id, teamActionInput]), (key, action) =>
+    host.api(teams + '/' + key + '/actions', action),
+  );
+  bind(
+    'teamDelivery',
+    z.tuple([
+      id,
+      id,
+      z
+        .string()
+        .regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/)
+        .optional(),
+    ]),
+    (key, run, sha?: string) => host.api(teams + '/' + key + '/delivery/' + run + (sha ? '?sha=' + sha : '')),
+  );
   bind('collaborationCatalog', z.tuple([id]), (s) => host.api('/api/collaboration/catalog?sessionId=' + s));
   bind('collaborationList', z.tuple([id]), (s) => host.api(nativeTasks + '?sessionId=' + s));
   bind('collaborationCreate', z.tuple([nativeSpecInput]), (spec) => host.api(nativeTasks, spec));
   bind('collaborationTask', z.tuple([id]), (key) => host.api(nativeTasks + '/' + key));
-  bind('collaborationAction', z.tuple([id, nativeActionInput]), (key, body) => host.api(nativeTasks + '/' + key + '/actions', body));
+  bind('collaborationAction', z.tuple([id, nativeActionInput]), (key, body) =>
+    host.api(nativeTasks + '/' + key + '/actions', body),
+  );
   const run = (key: string) => '/api/runs/' + key;
   bind('status', z.tuple([]), async () => ({
     health: await host.api('/health'),

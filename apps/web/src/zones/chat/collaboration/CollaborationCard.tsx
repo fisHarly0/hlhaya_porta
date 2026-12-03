@@ -12,11 +12,15 @@ export function CollaborationCard({
   sessionId,
   root,
   onClose,
+  onTeam,
+  initialId,
 }: {
   conn: DaemonConnectionConfig;
   sessionId: string;
   root: string;
   onClose(): void;
+  onTeam(): void;
+  initialId?: string;
 }) {
   const api = useMemo(() => collaborationClient(conn), [conn]);
   const [catalog, setCatalog] = useState<NativeCatalog>();
@@ -37,7 +41,12 @@ export function CollaborationCard({
         if (version !== ticket.current) return;
         setCatalog(choices);
         setTasks(history);
-        setSelected(history[0]?.id ?? '');
+        if (initialId && !history.some((task) => task.id === initialId)) {
+          setSelected('');
+          setError('当前会话找不到指定的历史协作任务。');
+          return;
+        }
+        setSelected(initialId ?? history[0]?.id ?? '');
       })
       .catch((e) => {
         if (version === ticket.current) setError(String(e));
@@ -46,7 +55,7 @@ export function CollaborationCard({
       alive.current = false;
       ++ticket.current;
     };
-  }, [api, sessionId]);
+  }, [api, sessionId, initialId]);
   function install(task: NativeTask) {
     setTasks((list) => [task, ...list.filter((t) => t.id !== task.id)]);
   }
@@ -99,6 +108,9 @@ export function CollaborationCard({
     <section aria-label="原生协作任务" className="native-card">
       <header className="native-inline">
         <h3>原生协作任务</h3>
+        <Button size="sm" disabled={busy} onClick={onTeam}>
+          双工作树
+        </Button>
         <Button size="sm" onClick={onClose}>
           收起任务卡
         </Button>
