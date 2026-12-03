@@ -27,7 +27,9 @@ const checkSaveDialogs = process.env.PORTA_INTEGRATION === 'phase3-diagnostics' 
 app.setPath('userData', path.join(dir, 'electron-user'));
 app.setPath('sessionData', app.getPath('userData'));
 app.commandLine.appendSwitch('disable-gpu');
-process.env.HLHAYA_PORTA_CONFIG = path.join(dir, 'config.json');
+if (process.env.PORTA_INTEGRATION?.startsWith('phase4-013-') && process.env.PORTA_INTEGRATION !== 'phase4-013-explicit')
+  delete process.env.HLHAYA_PORTA_CONFIG;
+else process.env.HLHAYA_PORTA_CONFIG = path.join(dir, 'config.json');
 const nativeFetch = globalThis.fetch;
 const streams = new Map();
 const faults = { gitDetail: 0, gitPages: [] };
@@ -83,7 +85,11 @@ async function run() {
   win.webContents.on('did-finish-load', () => {
     for (const metric of app.getAppMetrics()) processes.add(metric.pid);
   });
-  if (process.env.PORTA_INTEGRATION === 'phase3-diagnostics') {
+  if (process.env.PORTA_INTEGRATION?.startsWith('phase4-013-')) {
+    const { exerciseZeroConfig } = await import('./phase4-zero-config-scenarios.mjs');
+    await exerciseZeroConfig(page, win, dir, process.env.PORTA_INTEGRATION.slice('phase4-013-'.length));
+    console.log('ZERO_CONFIG_WINDOW_PASS');
+  } else if (process.env.PORTA_INTEGRATION === 'phase3-diagnostics') {
     const { exerciseDiagnostics } = await import('./phase3-diagnostics-scenarios.mjs');
     await exerciseDiagnostics(page, win, dir);
     checkSaveDialogs();
@@ -137,6 +143,7 @@ async function run() {
     assert.deepEqual(
       (await page.js('Object.keys(window.porta)')).sort(),
       'status pickWorkspace saveCredential createSession turn run cancel sessions sessionTree sessionDetail forkSession listQueue enqueue queueAction getApproval decideApproval gitHistory gitCommit subscribeRunEvents listWorkspaces listDirectory readText saveText workingDiff fileChanges undoFile restoreFile previewRestore collaborationCatalog collaborationCreate collaborationList collaborationTask collaborationAction collaborationOverview teamCreate teamDetail teamAction teamDelivery studioCatalog studioPreview studioSubmit studioJobs studioJob studioAssets studioAsset studioJobAction studioImport studioBytes workspaceMemory changeMemory routingStatus switchRouting relayUsage channelBalance extensionsState setExtensionSafeMode setMcpServer setWorkspaceSkill searchExtensionTools workspaceAoci switchboardState switchboardCopyTemplate switchboardPreviewImport switchboardDiscardImport switchboardConfirmImport switchboardAdd switchboardDiscover switchboardSyncModels switchboardProbeMagpie switchboardSaveGroup switchboardUnrest switchboardRotate switchboardPreviewCli switchboardApplyCli switchboardSaveProfile switchboardPreviewProfile engineStatus schedules createSchedule scheduleAction scheduleProposal exportDiagnostics'
+        .concat(' engineSettings engineRescan engineSave customChannelSave customChannelEnabled customChannelDelete customChannelProbe')
         .split(' ')
         .sort(),
     );

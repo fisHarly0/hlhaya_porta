@@ -1,0 +1,81 @@
+.settings-dialog {
+  width: min(34rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 3rem);
+  overflow: auto;
+  padding: var(--sp-4);
+  color: var(--term-text);
+  background: var(--term-panel);
+  border: 1px solid var(--term-fg);
+  box-shadow: var(--term-cmdk-shadow);
+}
+.settings-dialog::backdrop {
+  background: var(--term-scrim);
+}
+.settings-dialog > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: var(--sp-3);
+}
+.settings-dialog h2 {
+  font-size: var(--fs-lg);
+  margin: 0;
+}
+.settings-dialog .settings-fields,
+.settings-dialog label {
+  display: grid;
+  gap: 0.4rem;
+}
+.settings-dialog .settings-fields {
+  gap: 0.85rem;
+}
+.settings-dialog label,
+.settings-dialog dt {
+  font-size: var(--fs-xs);
+  color: var(--term-dim);
+}
+.settings-dialog input,
+.settings-dialog select,
+.settings-dialog textarea {
+  width: 100%;
+}
+.settings-dialog .settings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.7rem;
+}
+.settings-dialog dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.4rem 0.75rem;
+  margin: 0;
+}
+.settings-dialog dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.settings-dialog .settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+.settings-dialog .settings-note {
+  margin: 0;
+  color: var(--term-dim);
+  font-size: var(--fs-xs);
+  overflow-wrap: anywhere;
+}
+.settings-dialog [role='alert'] {
+  overflow-wrap: anywhere;
+}
+.settings-dialog .settings-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.settings-dialog .settings-check input {
+  width: auto;
+}

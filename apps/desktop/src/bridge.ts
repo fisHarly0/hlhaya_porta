@@ -30,6 +30,7 @@ import {
 } from '@hlhaya-porta/core';
 import type { startHost } from './host.js';
 import { Subscriptions } from './subscriptions.js';
+import { installChannelBridge } from './channel-bridge.js';
 
 export function installBridge(
   contents: WebContents,
@@ -80,7 +81,12 @@ export function installBridge(
     models: z.array(model).max(256).optional(),
   });
 
-  const confirmReceipt = z.object({ channelId: channel, credentialRef: label.optional() });
+  installChannelBridge(bind, contents, host);
+  const confirmReceipt = z.object({
+    channelId: channel,
+    credentialRef: label.optional(),
+    credentialRevision: z.uuid().optional(),
+  });
   let staged: { id: string; channelId: string; key?: string } | undefined,
     expiry: ReturnType<typeof setTimeout> | undefined,
     epoch = 0;
@@ -92,14 +98,15 @@ export function installBridge(
   async function saveNewKey(reply: unknown, key?: string) {
     const r = confirmReceipt.parse(reply);
     if (key) {
-      if (r.credentialRef !== 'switchboard/' + r.channelId) throw Error('SWITCHBOARD_CREDENTIAL_NOT_SAVED');
+      if (r.credentialRef !== 'switchboard/' + r.channelId || !r.credentialRevision)
+        throw Error('SWITCHBOARD_CREDENTIAL_NOT_SAVED');
       try {
-        await host.saveSwitchCredential(r.channelId, key);
+        await host.saveSwitchCredential(r.channelId, key, r.credentialRevision);
       } catch {
         throw Error('SWITCHBOARD_CREDENTIAL_NOT_SAVED');
       }
     }
-    return r;
+    return { channelId: r.channelId, credentialRef: r.credentialRef };
   }
   bind('switchboardState', z.tuple([]), () => board('state'));
   bind('switchboardCopyTemplate', z.tuple([z.enum(['curl', 'env'])]), async (kind) => {
@@ -377,7 +384,7 @@ export function installBridge(
     }
   });
   bind('save', z.tuple([z.string().min(1).max(256), z.string().min(1).max(16384)]), async (ref, key) => {
-    if (!ref.startsWith('switchboard/')) return host.save(ref, key);
+    if (host.refs.includes(ref) || !ref.startsWith('switchboard/')) return host.save(ref, key);
     await host.saveSwitchCredential(ref.slice('switchboard/'.length), key);
   });
   const createOptions = z.strictObject({

@@ -1,5 +1,12 @@
 const { contextBridge, ipcRenderer } = require('electron');
 const bindings = {
+  engineSettings: 'engineSettings',
+  engineRescan: 'engineRescan',
+  engineSave: 'engineSave',
+  customChannelSave: 'customChannelSave',
+  customChannelEnabled: 'customChannelEnabled',
+  customChannelDelete: 'customChannelDelete',
+  customChannelProbe: 'customChannelProbe',
   switchboardState: 'switchboardState',
   switchboardCopyTemplate: 'switchboardCopyTemplate',
   switchboardPreviewImport: 'switchboardPreviewImport',

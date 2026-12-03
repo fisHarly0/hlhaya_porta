@@ -97,7 +97,35 @@ export interface SwitchboardConfigPreview {
     edits: { key: string; before: string; after: string }[];
   }[];
 }
+export interface EngineSettingsView {
+  source: 'config' | 'manual' | 'discovered' | 'none';
+  model: string;
+  executable?: string;
+  available: boolean;
+}
+export interface CustomChannelInput {
+  id: string;
+  name: string;
+  protocol: import('./relay.js').RelayProtocol;
+  baseUrl: string;
+  models: string[];
+  modelMapping?: Record<string,string>;
+  mode: 'create' | 'edit';
+}
+export interface ChannelProbe {
+  checkedAt: string;
+  connectivity: 'ok' | 'failed';
+  ttftMs: number | null;
+  tools: 'ok' | 'unsupported' | 'failed' | 'unknown';
+  reasoning: 'ok' | 'unsupported' | 'failed' | 'unknown';
+  diagnostic: string;
+}
 export interface SwitchboardChannel {
+  managed?: boolean;
+  credentialRevision?: string;
+  baseUrl?: string;
+  modelMapping?: Record<string,string>;
+  probe?: ChannelProbe;
   id: string;
   channelId: string;
   name: string;

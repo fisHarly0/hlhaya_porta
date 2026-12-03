@@ -1,4 +1,5 @@
 import type {
+  ChannelProbe, CustomChannelInput, EngineSettingsView,
   ProviderImportDraft,
   ProviderModel,
   RoutingGroup,
@@ -25,6 +26,13 @@ export function gatewayTemplate(kind: 'curl' | 'env', origin: string): string {
 }
 
 export interface SwitchboardDesktopBridge {
+  engineSettings(): Promise<EngineSettingsView>;
+  engineRescan(): Promise<EngineSettingsView>;
+  engineSave(model: string, pickExecutable: boolean): Promise<EngineSettingsView | null>;
+  customChannelSave(input: CustomChannelInput, key?: string): Promise<{channelId: string}>;
+  customChannelEnabled(id: string, enabled: boolean): Promise<{channelId: string}>;
+  customChannelDelete(id: string, detachGroups?: string[]): Promise<{deleted: boolean; groups: string[]}>;
+  customChannelProbe(id: string): Promise<ChannelProbe>;
   switchboardCopyTemplate(kind: 'curl' | 'env'): Promise<void>;
   switchboardState(): Promise<SwitchboardState>;
   switchboardPreviewImport(raw: string): Promise<{ previewId: string; channel: ProviderImportDraft }>;

@@ -26,10 +26,11 @@ import {
   type CredentialResolver,
 } from '@hlhaya-porta/relay-gateway';
 import { ApiFault } from './store.js';
+import { ChannelManager, channelIdInput, modelInput, providerModel, type ChannelRow } from './channel-manager.js';
 import { openSwitchCli } from './switch-cli.js';
 import { listenInference } from './inference-server.js';
-const ident = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/);
-const model = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_./:@+~-]{0,199}$/);
+const ident = channelIdInput;
+const model = modelInput;
 const level = z.enum(['low', 'medium', 'high', 'xhigh', 'max']);
 const empty = z.strictObject({});
 const change = z.strictObject({
@@ -47,10 +48,11 @@ function input<T>(s: z.ZodType<T>, b: unknown) {
 const bad = (code: string, status = 400): never => {
   throw new ApiFault(status, code);
 };
-type ChannelRow = { config: RelayChannelConfig; preset: ResolvedPreset; models: ProviderModel[] };
 export type SwitchOptions = {
   home: string;
   resolve: CredentialResolver;
+  erase?: (ref:string)=>Promise<void>;
+  reservedCredentialRefs?: string[];
   port?: number;
   magpieOrigin?: string;
   metadataSource?: string;
@@ -71,13 +73,17 @@ export async function openSwitchboard(
   const registered = new Map<string, ChannelRow>();
   for (const row of db.prepare('SELECT payload FROM switch_channels').all()) {
     const saved: ChannelRow = JSON.parse(String(row.payload));
+    if(!saved.revision) {
+      saved.revision=randomUUID();
+      db.prepare('UPDATE switch_channels SET payload=? WHERE id=?').run(JSON.stringify(saved),saved.config.id);
+    }
     gw.register(saved.config);
     registered.set(saved.config.id, saved);
   }
   for (const row of db.prepare('SELECT payload FROM switch_groups').all())
-    gw.saveGroup(JSON.parse(String(row.payload)));
+    gw.groups.save(JSON.parse(String(row.payload)));
   const groups = () => [...gw.groups.groups.values()];
-  const simple = (id: string): ProviderModel => ({ id, name: id, reasoning: false, supportedReasoningLevels: [] });
+  const simple = providerModel;
   function forChannel(c: string, m: string) {
     const r = registered.get(c),
       declared = r?.models.find((x) => x.id === m) ?? simple(m);
@@ -124,6 +130,7 @@ export async function openSwitchboard(
     await server.close();
     throw e;
   }
+  const manager=new ChannelManager(db,gw,registered,options.erase,new Set(options.reservedCredentialRefs),log);
   const previews = new Map<string, { row: ProviderImportDraft; until: number }>();
   function state(): SwitchboardState {
     return {
@@ -133,6 +140,9 @@ export async function openSwitchboard(
         .describeChannels()
         .map((c) => ({
           ...c,
+          credentialRef:manager.pending(c.id)?undefined:c.credentialRef,
+          credentialRevision:registered.get(c.id)?.revision,
+          probe:registered.get(c.id)?.probe ?? manager.staticResult(c),
           modelDetails: c.models.map((m) => forChannel(c.id, m)),
           presetId: registered.get(c.id)?.preset.id,
           regionId: registered.get(c.id)?.preset.regionId,
@@ -146,7 +156,7 @@ export async function openSwitchboard(
     };
   }
   function add(id: string, name: string, p: ResolvedPreset, ids: string[]) {
-    if (gw.describeChannels().some((c) => c.id === id)) return bad('DUPLICATE_CHANNEL', 409);
+    manager.ensureNew(id);
     const protocol = p.chat
       ? 'openai-chat'
       : p.responses
@@ -170,7 +180,7 @@ export async function openSwitchboard(
     };
     if (config.noKey && !['127.0.0.1', 'localhost', '[::1]'].includes(new URL(baseUrl).hostname))
       return bad('LOCAL_GATEWAY_REQUIRED');
-    const row = { config, preset: p, models: ids.map(simple) };
+    const row = { config, preset: p, models: ids.map(simple), revision:randomUUID() };
     db.prepare('INSERT INTO switch_channels VALUES(?,?)').run(id, JSON.stringify(row));
     try {
       gw.register(config);
@@ -179,9 +189,10 @@ export async function openSwitchboard(
       throw e;
     }
     registered.set(id, row);
-    return { channelId: id, credentialRef: p.noKey ? undefined : config.credentialRef };
+    return { channelId: id, credentialRef: p.noKey ? undefined : config.credentialRef, credentialRevision:row.revision };
   }
   function persistModels(row: ChannelRow, found: ProviderModel[]) {
+    if(registered.get(row.config.id)!==row || manager.pending(row.config.id)) throw new ApiFault(409,'CHANNEL_CHANGED');
     const ids = found.map((m) => m.id);
     if (groups().some((g) => g.members.some((m) => m.channelId === row.config.id && !ids.includes(m.model))))
       return bad('GROUP_MODEL_IN_USE', 409);
@@ -191,6 +202,7 @@ export async function openSwitchboard(
     registered.set(row.config.id, next);
   }
   async function action(path: string, b: unknown) {
+    if (path === 'channels' || path.startsWith('channels/')) return manager.action(path,b);
     if (path === 'preview-import') {
       const { link } = input(z.strictObject({ link: z.string().max(16384) }), b);
       const { channel, secret } = previewProviderImport(link);
@@ -247,11 +259,12 @@ export async function openSwitchboard(
       const { channelId } = input(z.strictObject({ channelId: ident }), b),
         row = registered.get(channelId);
       if (!row) return bad('MANAGED_CHANNEL_REQUIRED');
-      const found = await providerModels(
-        row.preset,
-        row.preset.noKey ? undefined : ((await options.resolve(row.config.credentialRef)) ?? undefined),
-        { metadata, signal: AbortSignal.timeout(15000) },
-      );
+      if (!row.config.enabled || manager.pending(channelId)) return bad('CHANNEL_DISABLED', 409);
+      const key = row.preset.noKey ? undefined : (await options.resolve(row.config.credentialRef)) ?? undefined;
+      if (registered.get(channelId)?.revision !== row.revision || manager.pending(channelId))
+        return bad('CHANNEL_CHANGED', 409);
+      const preset = !key && row.config.optionalLocalKey ? { ...row.preset, id: 'custom-local', noKey: true } : row.preset;
+      const found = await providerModels(preset, key, { metadata, signal: AbortSignal.timeout(15000) });
       persistModels(row, found);
       return { models: found };
     }
@@ -316,7 +329,7 @@ export async function openSwitchboard(
   }
   return {
     state,
-    close: server.close,
+    async close(){ await Promise.all([manager.close(),server.close()]); },
     async action(path: string, b: unknown) {
       try {
         return await action(path, b);

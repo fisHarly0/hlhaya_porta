@@ -5,7 +5,9 @@ import type {
   RelayAttemptTelemetry,
   RunRecord,
 } from '@hlhaya-porta/contracts';
-import { EngineRpc, type EngineConfig } from './engine-rpc.js';
+import { EngineRpc } from './engine-rpc.js';
+import { EngineSettings } from './engine-settings.js';
+import type { EngineProgram } from './engine-program.js';
 import { EngineTurn, identify, type EngineCallbacks } from './engine-session.js';
 import { reviewEngineItem, type EngineApproval } from './engine-approvals.js';
 import { Store, ApiFault } from './store.js';
@@ -15,7 +17,7 @@ export class Engines {
   private readonly guards = new Set<AbortController>();
   private steering = new Map<string, Promise<void>>();
   constructor(
-    readonly config: EngineConfig | undefined,
+    readonly settings: EngineSettings,
     private store: Store,
     private busFor: (sid: string) => CapabilityBus | undefined,
     private fixture?: string,
@@ -24,24 +26,26 @@ export class Engines {
       for (const controller of this.guards) controller.abort();
     };
   }
-  async status(id: string) {
+  get config() { return this.settings.current(); }
+  async status(id: string, config = this.config) {
     this.store.session(id);
     const bus = this.busFor(id);
     const defaults = { engine: 'codex-app-server', available: false, billingLabel: '费用来源待核验' };
     const native = { engine: 'porta-native', available: true, billingLabel: '个人中转渠道' };
     if (this.store.extensionSettings.safe())
       return { engines: [native, { ...defaults, unavailableReason: 'SAFE_MODE' }] };
-    if (!this.config || !bus)
+    if (!config || !bus)
       return {
         engines: [
           native,
-          { ...defaults, unavailableReason: this.config ? 'WORKSPACE_NOT_AUTHORIZED' : 'ENGINE_UNAVAILABLE' },
+          { ...defaults, unavailableReason: config ? 'WORKSPACE_NOT_AUTHORIZED' : 'ENGINE_UNAVAILABLE' },
         ],
       };
     await bus.workspace.verify();
-    const rpc = new EngineRpc(this.config, bus.workspace.root, this.fixture);
+    if (!this.settings.matches(config)) return { engines: [native, { ...defaults, unavailableReason: 'ENGINE_UNAVAILABLE' }] };
+    const rpc = new EngineRpc(config, bus.workspace.root, this.fixture);
     try {
-      return { engines: [native, await identify(rpc, this.config, bus.workspace.root)] };
+      return { engines: [native, await identify(rpc, config, bus.workspace.root)] };
     } catch {
       return { engines: [native, { ...defaults, unavailableReason: 'ENGINE_UNAVAILABLE' }] };
     } finally {
@@ -51,12 +55,15 @@ export class Engines {
   async preflight(id: string, input: CreateTurnRequest) {
     if (this.store.extensionSettings.safe()) throw new ApiFault(409, 'SAFE_MODE');
     if (!this.busFor(id)) throw new ApiFault(403, 'WORKSPACE_NOT_AUTHORIZED');
-    const s = (await this.status(id)).engines[1];
+    const config = this.config;
+    if (!config) throw new ApiFault(409, 'ENGINE_UNAVAILABLE');
+    const s = (await this.status(id, config)).engines[1];
     if (!s?.available || !('billingFingerprint' in s)) throw new ApiFault(409, 'ENGINE_UNAVAILABLE');
-    if (input.model !== undefined && input.model !== this.config?.model)
+    if (input.model !== undefined && input.model !== config.model)
       throw new ApiFault(409, 'ENGINE_MODEL_MISMATCH');
     if (s.billingFingerprint !== input.billingFingerprint)
       throw new ApiFault(409, 'BILLING_FINGERPRINT_CHANGED');
+    return config;
   }
   async invoke(args: {
     sid: string;
@@ -64,21 +71,25 @@ export class Engines {
     text: string;
     fingerprint: string;
     role: 'planner' | 'executor';
-    model: string;
+    model?: string;
+    frozen?: EngineProgram;
     signal: AbortSignal;
     beforeDispatch?: () => void;
     ask?: Ask;
     delta: EngineCallbacks['delta'];
   }) {
     const bus = this.busFor(args.sid);
-    if (!this.config || !bus) throw new ApiFault(403, 'ENGINE_UNAVAILABLE');
+    const config = args.frozen ?? this.config;
+    if (!config || !bus) throw new ApiFault(403, 'ENGINE_UNAVAILABLE');
     if (this.store.extensionSettings.safe()) throw new ApiFault(409, 'SAFE_MODE');
-    if (args.model !== this.config.model) throw new ApiFault(409, 'ENGINE_MODEL_MISMATCH');
+    const model = args.model ?? config.model;
+    if (model !== config.model) throw new ApiFault(409, 'ENGINE_MODEL_MISMATCH');
     await bus.workspace.verify();
+    if (!this.settings.matches(config)) throw new ApiFault(409, 'ENGINE_PROGRAM_CHANGED');
     const workspace = this.store.session(args.sid).workspaceId!;
     const prior =
       args.role === 'planner' ? this.store.engineThread(args.sid, workspace, args.fingerprint) : undefined;
-    const turn = new EngineTurn(this.config, bus.workspace.root, this.fixture);
+    const turn = new EngineTurn(config, bus.workspace.root, this.fixture);
     const guard = new AbortController();
     this.guards.add(guard);
     const signal = AbortSignal.any([args.signal, guard.signal]);
@@ -94,8 +105,8 @@ export class Engines {
       channelId: 'codex-app-server',
       protocol: 'codex-app-server',
       engine: 'codex-cli',
-      requestedModel: args.model,
-      upstreamModel: args.model,
+      requestedModel: model,
+      upstreamModel: model,
       outputStarted: false,
       status: 'in_flight',
       latencyMs: 0,
@@ -105,7 +116,7 @@ export class Engines {
     };
     try {
       await turn.perform(
-        { text: args.text, model: args.model, fingerprint: args.fingerprint, prior },
+        { text: args.text, model, fingerprint: args.fingerprint, prior },
         {
           beforeDispatch: () => {
             signal.throwIfAborted();

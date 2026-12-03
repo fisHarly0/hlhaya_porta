@@ -6,9 +6,11 @@ import { z } from 'zod';
 import { channelSchema, policySchema, RelayGateway } from '@hlhaya-porta/relay-gateway';
 import { profileSchema } from '@hlhaya-porta/capability-bus';
 import { studioChannelSchema } from '@hlhaya-porta/media-channels';
+import { parentManagedEraser } from './managed-credential.js';
 import { parentCredentials } from './host-credentials.js';
 import { startDaemon, extensionInputs } from './index.js';
 import { engineConfig } from './engine-rpc.js';
+import { settingsInput } from './engine-settings.js';
 
 async function main() {
   const env = process.env;
@@ -97,7 +99,8 @@ async function main() {
   const daemon = await startDaemon({
     databaseFile: env.HLHAYA_PORTA_DB ?? path.join(folder, 'core.sqlite'),
     port,
-    switchboard:{home:env.HLHAYA_PORTA_CLI_HOME??config.cliConfigHome??homedir(),resolve:resolveCredential,port:config.inferencePort,magpieOrigin:config.magpieOrigin,metadataSource:config.metadataSource},
+    switchboard:{erase:env.HLHAYA_PORTA_HOST_BRIDGE === '1' ? parentManagedEraser() : async()=>{},
+      reservedCredentialRefs:[...config.channels.map(c=>c.credentialRef),...(config.mediaChannels??[]).flatMap(c=>'credentialRef' in c && c.credentialRef ? [c.credentialRef]:[])],home:env.HLHAYA_PORTA_CLI_HOME??config.cliConfigHome??homedir(),resolve:resolveCredential,port:config.inferencePort,magpieOrigin:config.magpieOrigin,metadataSource:config.metadataSource},
     gateway,
     defaultModel: config.defaultModel,
     codexEngine:config.codexEngine,
@@ -128,6 +131,7 @@ async function main() {
   process.once('SIGINT', stop);
   // 嵌入桌面宿主时可通过父进程 IPC 优雅关闭，Windows 不必模拟 POSIX 信号。
   if (process.send) {
+    const picked = settingsInput.required().extend({type:z.literal('set-picked-engine'), id:z.uuid()});
     const grant = z.strictObject({
       type: z.literal('register-workspace'),
       id: z.uuid(),
@@ -135,6 +139,14 @@ async function main() {
     });
     process.on('message', (message) => {
       if (env.HLHAYA_PORTA_HOST_BRIDGE === '1') {
+        const choice = picked.safeParse(message);
+        if (choice.success) {
+          let settings = null;
+          try { settings = daemon.enginePick(choice.data.model, choice.data.executable); }
+          catch { /* 路径失效或宿主配置只读时，保留当前设置。 */ }
+          if (process.connected) process.send?.({type:'picked-engine-result',id:choice.data.id,settings}, undefined, {}, () => {});
+          return;
+        }
         const req = grant.safeParse(message);
         if (req.success) {
           const reply = (root: string | null) => {

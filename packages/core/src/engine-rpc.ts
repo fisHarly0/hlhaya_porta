@@ -1,6 +1,6 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { once } from 'node:events';
-import { isAbsolute } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { z } from 'zod';
 
 export const engineConfig = z.strictObject({
@@ -43,16 +43,19 @@ export class EngineRpc {
   private tail = '';
   onEvent: (v: WireEvent) => void = () => {};
   onEnd: () => void = () => {};
-  constructor(config: EngineConfig, cwd: string, fixture?: string) {
+  constructor(config: EngineConfig & { npmEntry?: string }, cwd: string, fixture?: string) {
     // 测试夹具只通过进程内构造器注入。HTTP 和磁盘配置均不能指定脚本参数。
     const env = Object.fromEntries(
       Object.entries(process.env).filter(([key]) => allowed.has(key.toLowerCase())),
     );
+    const viaNpm = !!config.npmEntry && !fixture;
+    if (viaNpm && process.versions.electron) env.ELECTRON_RUN_AS_NODE = '1';
     this.child = spawn(
-      config.executable,
+      viaNpm ? process.execPath : config.executable,
       fixture
         ? [fixture]
         : [
+            ...(viaNpm ? [config.npmEntry!] : []),
             'app-server',
             '--listen',
             'stdio://',
@@ -72,10 +75,27 @@ export class EngineRpc {
         env,
         shell: false,
         windowsHide: true,
+        detached: viaNpm && process.platform !== 'win32',
         stdio: ['pipe', 'pipe', 'pipe'],
       },
     );
     this.exit = once(this.child, 'close').catch(() => {});
+    if (viaNpm) this.stopWrapper = () => {
+      // 官方 JS 再派生原生进程；先传 EOF，迟迟不退才回收本次子树。
+      const child = this.child;
+      child.stdin.end();
+      const timer = setTimeout(() => {
+        if (!child.pid || child.exitCode !== null || child.signalCode !== null) return;
+        if (process.platform === 'win32') {
+          const killer = spawn(join(process.env.SystemRoot ?? 'C:\\Windows', 'System32/taskkill.exe'),
+            ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore', shell: false });
+          killer.once('error', () => child.kill());
+        } else {
+          try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill(); }
+        }
+      }, 800);
+      void this.exit.then(() => clearTimeout(timer));
+    };
     this.child.stderr.resume();
     this.child.stdin.on('error', () => this.stop());
     this.child.on('error', () => this.stop());
@@ -148,6 +168,7 @@ export class EngineRpc {
       }
     });
   }
+  private stopWrapper?: () => void;
   private stop() {
     if (this.stopped) return;
     this.stopped = true;
@@ -156,8 +177,8 @@ export class EngineRpc {
       p.reject(Error('ENGINE_CLOSED'));
     }
     this.pending.clear();
-    this.child.stdin.destroy();
-    this.child.kill();
+    if (this.stopWrapper) this.stopWrapper();
+    else { this.child.stdin.destroy(); this.child.kill(); }
     this.onEnd();
   }
   async close() {

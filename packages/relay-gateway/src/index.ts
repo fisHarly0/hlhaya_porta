@@ -24,6 +24,7 @@ export { channelSchema, policySchema } from './config.js';
 
 export type CredentialResolver = (ref: string) => Promise<string | null>;
 export interface InvokeOptions {
+  capabilityProbe?: boolean;
   signal?: AbortSignal;
   onEvent: (event: RelayStreamEvent) => void | Promise<void>;
   /** 在所有异步准备与出站审计后检查该次调用的最终授权；拒绝不会尝试其他渠道。 */
@@ -70,6 +71,20 @@ export class RelayGateway {
     this.breakers.set(c.id, new Breaker(this.policy.circuitBreaker));
     this.channels.push(c);
   }
+  replaceManaged(input: RelayChannelConfig) {
+    const next = channelSchema.parse(input);
+    const i = this.channels.findIndex(c => c.id === next.id && c.managed);
+    if (i < 0 || !next.managed) throw new RelayFault('MANAGED_CHANNEL_REQUIRED');
+    this.channels[i] = next;
+    this.breakers.set(next.id, new Breaker(this.policy.circuitBreaker));
+  }
+  removeManaged(id: string) {
+    const i = this.channels.findIndex(c => c.id === id && c.managed);
+    if (i < 0) throw new RelayFault('MANAGED_CHANNEL_REQUIRED');
+    this.channels.splice(i, 1);
+    this.breakers.delete(id);
+    this.groups.unrest(id);
+  }
   models(id: string, models: string[]) {
     const c = this.channels.find((c) => c.id === id);
     if (c) c.supportedModels = [...new Set(models)];
@@ -106,6 +121,7 @@ export class RelayGateway {
       enabled: c.enabled,
       protocol: c.protocol,
       credentialRef: c.noKey ? undefined : c.credentialRef,
+      baseUrl:c.baseUrl, managed:!!c.managed, modelMapping:c.modelMapping ? {...c.modelMapping}:undefined,
       models: [...new Set([...(c.supportedModels ?? []), ...Object.keys(c.modelMapping ?? {})])],
     }));
   }
@@ -246,6 +262,7 @@ export class RelayGateway {
         return error(true);
       }
       if (attempt >= this.policy.maxAttempts) break;
+      if (!this.channels.includes(c) || !c.enabled) continue;
       const release = this.breakers.get(c.id)!.admit();
       if (!release) continue;
       attempt++;
@@ -293,7 +310,7 @@ export class RelayGateway {
         }
         arm(time.idleChunkTimeoutMs, 'IDLE_TIMEOUT');
       };
-      const stream = new WireStream(c, semantic);
+      const stream = new WireStream(options.capabilityProbe ? {...c,parseInlineThinkTag:true} : c, semantic);
       const telemetry = (status: RelayAttemptTelemetry['status'], errorCode?: string): RelayAttemptTelemetry => {
         const uncertain =
           dispatched &&
@@ -335,7 +352,7 @@ export class RelayGateway {
             ? 'magpie'
             : ''
           : await credential(this.resolve, c.credentialRef, signal);
-        if (!key && !c.noKey) throw new RelayFault('CREDENTIAL_UNAVAILABLE');
+        if (!key && !c.noKey && !c.optionalLocalKey) throw new RelayFault('CREDENTIAL_UNAVAILABLE');
         const req = makeRequest(
           c,
           member ? { ...r, effort: r.effort ?? member.effort } : r,
@@ -347,6 +364,7 @@ export class RelayGateway {
           signal.throwIfAborted();
           if (group && pinned && this.resolvePin(r.model, r.model) !== pinned) throw new RelayFault('PIN_CHANGED');
           await options.beforeSend?.(telemetry('in_flight'));
+          if (!this.channels.includes(c) || !c.enabled) throw new RelayFault('CHANNEL_CHANGED');
         } catch (e) {
           gateDenied = true;
           const reason = (e as { code?: unknown })?.code;
@@ -362,7 +380,7 @@ export class RelayGateway {
           body: req.body,
           signal,
         };
-        const response = c.managed
+        const response = c.managed || options.capabilityProbe
           ? await presetFetch(req.url, init)
           : await fetch(req.url, { ...init, redirect: 'error' });
         httpStatus = response.status;

@@ -1,6 +1,7 @@
 import { gatewayTemplate, type PortaDesktopBridge as Bridge } from '@hlhaya-porta/contracts';
 import { requestEnvelope, requireBridge, type DaemonConnectionConfig } from './daemon-client';
 export type BoardState = Awaited<ReturnType<Bridge['switchboardState']>>;
+export type CustomChannel = Parameters<Bridge['customChannelSave']>[0];
 export type AddChannel = Parameters<Bridge['switchboardAdd']>[0];
 export type BoardGroup = Parameters<Bridge['switchboardSaveGroup']>[0];
 export type CliChoice = Parameters<Bridge['switchboardPreviewCli']>[0];
@@ -22,6 +23,34 @@ export function switchboardClient(conn: DaemonConnectionConfig) {
   }
   return {
     state: () => route((b) => b.switchboardState(), 'state'),
+    saveCustom: (input: CustomChannel, key?: string) => {
+      if (key && conn.mode !== 'desktop') throw Error('请在桌面端加密保存密钥。');
+      const path =
+        input.mode === 'create' ? 'channels' : 'channels/' + encodeURIComponent(input.id) + '/edit';
+      const { id, name, protocol, baseUrl, models, modelMapping, mode } = input;
+      const definition = {
+        id,
+        name,
+        protocol,
+        baseUrl,
+        models,
+        ...(modelMapping ? { modelMapping } : {}),
+        mode,
+      };
+      return route((b) => b.customChannelSave(definition, key), path, definition);
+    },
+    enableCustom: (id: string, enabled: boolean) =>
+      route((b) => b.customChannelEnabled(id, enabled), 'channels/' + encodeURIComponent(id) + '/enabled', {
+        enabled,
+      }),
+    deleteCustom: (id: string, detachGroups?: string[]) =>
+      route(
+        (b) => b.customChannelDelete(id, detachGroups),
+        'channels/' + encodeURIComponent(id) + '/delete',
+        { detachGroups },
+      ),
+    probeCustom: (id: string) =>
+      route((b) => b.customChannelProbe(id), 'channels/' + encodeURIComponent(id) + '/probe', {}),
     copyTemplate: (kind: 'curl' | 'env', origin: string) =>
       conn.mode === 'desktop'
         ? requireBridge().switchboardCopyTemplate(kind)

@@ -3,6 +3,8 @@ import { Button, SectionHeader, Tag } from '../../../ui';
 import type { ImportPreview } from '../../../shared/switchboard-client';
 import type { BoardOps } from './Switchboard';
 import { GatewayTools } from './GatewayTools';
+import { ChannelList } from './ChannelList';
+import { CustomChannelForm } from './CustomChannelForm';
 
 const FEATURED_VENDOR_IDS = [
   'deepseek',
@@ -20,7 +22,7 @@ const FEATURED_VENDOR_IDS = [
   'ollama',
 ];
 
-export function ChannelInventory({ state, api, busy, perform, desktop }: BoardOps & { desktop: boolean }) {
+export function ChannelInventory({ state, api, busy, perform, desktop, error }: BoardOps & { desktop: boolean; error: string }) {
   const [family, setFamily] = useState('all');
   const [presetId, setPreset] = useState('');
   const [regionId, setRegion] = useState('');
@@ -29,11 +31,11 @@ export function ChannelInventory({ state, api, busy, perform, desktop }: BoardOp
   const [secret, setSecret] = useState('');
   const [custom, setCustom] = useState('');
   const [showMore, setShowMore] = useState(false);
+  const [newChannel, setNewChannel] = useState(false);
   const [link, setLink] = useState('');
   const [preview, setPreview] = useState<ImportPreview>();
   const [confirm, setConfirm] = useState(false);
   const [message, setMessage] = useState('');
-  const [discovery, setDiscovery] = useState<Record<string, string[]>>({});
 
   useEffect(
     () => () => {
@@ -92,89 +94,24 @@ export function ChannelInventory({ state, api, busy, perform, desktop }: BoardOp
 
   return (
     <>
-      <section className="sb-card">
-        <SectionHeader
-          title={`已登记渠道 (${state.channels.length})`}
-          actions={
-            <Button
-              size="sm"
-              variant="quiet"
-              disabled={busy}
-              onClick={() =>
-                void perform(
-                  () => api.sync(),
-                  (r) => setMessage('已同步模型元数据 ' + r.count + ' 项'),
-                )
-              }
-            >
-              同步 models.dev 元数据
-            </Button>
-          }
-        />
-        {state.channels.length === 0 ? (
-          <p className="sb-note">尚未添加渠道，点击下方常用供应商磁贴即可一键接入。</p>
-        ) : (
-          <table className="sb-table">
-            <thead>
-              <tr>
-                <th>渠道</th>
-                <th>模型目录</th>
-                <th>操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              {state.channels.map((c) => {
-                const models = discovery[c.id] ?? c.models;
-                return (
-                  <tr key={c.id} data-provider-channel={c.id}>
-                    <td>
-                      <strong>{c.name ?? c.id}</strong>{' '}
-                      <code>{c.id}</code>
-                    </td>
-                    <td className="sb-models-cell">
-                      {models.length ? models.join('、') : <span className="sb-note">尚无模型</span>}
-                    </td>
-                    <td>
-                      <Button
-                        size="sm"
-                        variant="quiet"
-                        disabled={busy || !c.presetId}
-                        onClick={() =>
-                          void perform(
-                            () => api.discover(c.id),
-                            (r) =>
-                              setDiscovery((prev) => ({
-                                ...prev,
-                                [c.id]: r.models.map((m) => m.id),
-                              })),
-                          )
-                        }
-                      >
-                        发现模型
-                      </Button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        )}
-      </section>
+      <ChannelList {...{ state, api, busy, perform, desktop, error }} onMessage={setMessage} />
 
       <section className="sb-card" aria-label="供应商预设">
         <SectionHeader
           title="快速接入新供应商"
-          actions={
+          actions={<div className="sb-actions">
+            <Button size="sm" disabled={busy} onClick={() => setNewChannel(true)}>+ 自定义私有渠道</Button>
             <Button
               size="sm"
               variant="quiet"
               onClick={() => setShowMore((v) => !v)}
             >
               {showMore ? '收起高级选项' : '自定义 ID / 模型'}
-            </Button>
+            </Button></div>
           }
         />
 
+        {newChannel && <CustomChannelForm {...{ desktop, busy, api, perform, error }} onClose={() => setNewChannel(false)} />}
         <div className="sb-vendor-tiles" role="group" aria-label="常用供应商快捷选择">
           {featuredPresets.map((p) => {
             const active = preset?.id === p.id;

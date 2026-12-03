@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { engineStatus, type EngineInfo } from '../../../shared/engine-status';
 import type { DaemonConnectionConfig } from '../../../shared/daemon-client';
 import { Button } from '../../../ui';
+import { EngineSettings } from './EngineSettings';
 
 export function useEngineChoice(
   conn: DaemonConnectionConfig,
@@ -39,6 +40,7 @@ export function useEngineChoice(
   const authorized = !!fingerprint && approval === key;
   return {
     engine,
+    desktop: conn.mode === 'desktop',
     info,
     codex,
     authorized,
@@ -58,6 +60,7 @@ export function useEngineChoice(
 }
 
 export function EngineChoice({ model, busy }: { model: ReturnType<typeof useEngineChoice>; busy: boolean }) {
+  const [settingsOpen, setSettingsOpen] = useState(false);
   return (
     <div className="chat-engine-bar" aria-label="执行引擎与费用来源">
       <label className="chat-composer-pill">
@@ -75,6 +78,14 @@ export function EngineChoice({ model, busy }: { model: ReturnType<typeof useEngi
       </label>
       {model.codex && (
         <div className="chat-codex-gate">
+          {model.desktop && (
+            <Button size="sm" variant="quiet" disabled={busy} onClick={() => setSettingsOpen(true)}>
+              引擎设置
+            </Button>
+          )}
+          {model.desktop && settingsOpen && (
+            <EngineSettings onClose={() => setSettingsOpen(false)} onChanged={model.refresh} />
+          )}
           {model.info ? (
             <span className="chat-codex-meta" data-engine-billing={model.engine}>
               {model.info.version && 'v' + model.info.version + ' · '}

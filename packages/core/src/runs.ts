@@ -11,6 +11,7 @@ import type { RelayGateway } from '@hlhaya-porta/relay-gateway';
 import { Store, type Terminal } from './store.js';
 
 import type { Engines } from './engine-service.js';
+import type { EngineProgram } from './engine-program.js';
 import { ToolLoop, persist } from './tool-loop.js';
 import type { CapabilityBus } from '@hlhaya-porta/capability-bus';
 const terminal = (r: RunRecord) => r.status !== 'running' && r.status !== 'waiting_approval';
@@ -113,7 +114,7 @@ export class Runs {
     const next = this.store.workflow.next(id);
     if (next) this.start(next.run, next.input);
   }
-  start(r: RunRecord, input: CreateTurnRequest) {
+  start(r: RunRecord, input: CreateTurnRequest, frozen?: EngineProgram) {
     const controller = new AbortController();
     const done = Promise.resolve()
       .then(async () => {
@@ -199,7 +200,7 @@ export class Runs {
         };
         if(input.engine==='codex-app-server' && this.engines) {
           await this.engines.invoke({sid:r.sessionId,runId:r.runId,text:input.text,
-            fingerprint:input.billingFingerprint!,role:'planner',model:input.model??this.engines.config!.model,
+            fingerprint:input.billingFingerprint!,role:'planner',model:input.model,frozen,
             signal:controller.signal,delta:(kind,delta)=>onEvent(r,{type:kind==='text'?'text_delta':'reasoning_delta',delta}),
             ask:async(call,proposal,approvalSignal)=>{
               const a=this.store.workflow.proposeEngine(r,call,proposal);

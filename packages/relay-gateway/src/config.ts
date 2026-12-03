@@ -19,7 +19,7 @@ export const channelSchema = z
           (u.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)))
       );
     }),
-    managed:z.boolean().optional(),noKey:z.boolean().optional(),localMagpie:z.boolean().optional(),
+    optionalLocalKey:z.boolean().optional(),managed:z.boolean().optional(),noKey:z.boolean().optional(),localMagpie:z.boolean().optional(),
     credentialRef: z.string().min(1),
     balanceEndpoint: z.string().min(1).max(2048).optional(),
     enabled: z.boolean(),
@@ -51,7 +51,7 @@ export const channelSchema = z
     timeouts: true,
     parseInlineThinkTag: true,
     sanitizeToolSchema: true,
-  }).refine(c=>!(c.noKey||c.localMagpie) || ['localhost','127.0.0.1','[::1]'].includes(new URL(c.baseUrl).hostname));
+  }).refine(c=>!(c.noKey||c.localMagpie||c.optionalLocalKey) || ['localhost','127.0.0.1','[::1]'].includes(new URL(c.baseUrl).hostname));
 
 export const policySchema = z.object({
   mode: z.enum(['failover', 'aggregation']),
@@ -72,10 +72,13 @@ export function candidates(
   const ordered =
     policy.mode === 'aggregation'
       ? enabled
-          .filter((c) => c.supportedModels?.includes(model))
+          .filter((c) => c.supportedModels?.includes(model) || Object.hasOwn(c.modelMapping ?? {}, model))
           .sort((a, b) => a.priority - b.priority)
           .map((c) => c.id)
-      : [policy.primaryChannelId, ...policy.failoverQueue];
+      : policy.primaryChannelId || policy.failoverQueue.length
+        ? [policy.primaryChannelId, ...policy.failoverQueue]
+        : enabled.filter(c => c.managed && (c.supportedModels?.includes(model) || Object.hasOwn(c.modelMapping ?? {}, model)))
+            .sort((a,b) => a.priority-b.priority).map(c => c.id);
   return [...new Set([preferred, ...ordered])].flatMap((id) => enabled.find((c) => c.id === id) ?? []);
 }
 

@@ -6,19 +6,23 @@ import { readFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
 import { workspaceGrants } from './workspace-grants.js';
-import { Vault } from './vault.js';
+import { savePickedEngine } from './picked-engine.js';
+import { managedRef, Vault } from './vault.js';
 
 const request = z.strictObject({
   type: z.literal('resolve-credential'),
   id: z.uuid(),
   ref: z.string().min(1).max(256),
 });
+const erase = z.strictObject({
+  type: z.literal('erase-managed-credential'),
+  id: z.uuid(),
+  ref: z.string().regex(managedRef),
+});
 const ready = z.strictObject({ type: z.literal('ready'), port: z.number().int().min(1).max(65535) });
 const configRefs = z.object({
   trustedRoots: z.array(z.string()).default([]),
-  channels: z
-    .array(z.object({ credentialRef: z.string().min(1).max(256), enabled: z.boolean() }))
-    .default([]),
+  channels: z.array(z.object({ credentialRef: z.string().min(1).max(256), enabled: z.boolean() })).default([]),
   mediaChannels: z
     .array(z.object({ credentialRef: z.string().min(1).max(256).optional(), enabled: z.boolean() }))
     .default([]),
@@ -31,7 +35,10 @@ export async function startHost(dataDir: string, configFile?: string) {
   const refs = [...config.channels, ...config.mediaChannels].flatMap((c) =>
     c.enabled && c.credentialRef ? [c.credentialRef] : [],
   );
-  const vault = new Vault(path.join(dataDir, 'credentials.sqlite'), new Set(refs));
+  const reservedRefs = [...config.channels, ...config.mediaChannels].flatMap((c) =>
+    c.credentialRef ? [c.credentialRef] : [],
+  );
+  const vault = new Vault(path.join(dataDir, 'credentials.sqlite'), new Set(refs), new Set(reservedRefs));
   const token = randomBytes(32).toString('base64url');
   const allowed = new Set([
     'systemroot',
@@ -60,9 +67,11 @@ export async function startHost(dataDir: string, configFile?: string) {
     env: {
       ...env,
       ELECTRON_RUN_AS_NODE: '1',
-      ...(app.isPackaged && process.resourcesPath===path.join(path.dirname(process.execPath),'resources')?{HLHAYA_PORTA_PACKAGED_GIT:'1'}:{}),
+      ...(app.isPackaged && process.resourcesPath === path.join(path.dirname(process.execPath), 'resources')
+        ? { HLHAYA_PORTA_PACKAGED_GIT: '1' }
+        : {}),
       HLHAYA_PORTA_HOST_BRIDGE: '1',
-      HLHAYA_PORTA_HANDSHAKE:path.join(dataDir,'runtime.json'),
+      HLHAYA_PORTA_HANDSHAKE: path.join(dataDir, 'runtime.json'),
       HLHAYA_PORTA_PORT: '0',
       HLHAYA_PORTA_DB: path.join(dataDir, 'core.sqlite'),
       HLHAYA_PORTA_BOOT_TOKEN: token,
@@ -76,10 +85,28 @@ export async function startHost(dataDir: string, configFile?: string) {
   child.stdout?.resume();
   child.stderr?.resume();
   const exited = new Promise<void>((resolve) => {
-    child.once('close', () => {
-      vault.close();
+    child.once('close', async () => {
+      await vault.close();
       resolve();
     });
+  });
+  // Core may finish a persisted deletion during startup, before it announces its port.
+  child.on('message', async (raw) => {
+    const removing = erase.safeParse(raw);
+    if (removing.success) {
+      const { id, ref } = removing.data;
+      const ok = await vault.eraseManaged(ref).then(
+        () => true,
+        () => false,
+      );
+      if (child.connected) child.send({ type: 'erase-managed-credential-result', id, ok }, () => {});
+      return;
+    }
+    const parsed = request.safeParse(raw);
+    if (!parsed.success) return;
+    const { id, ref } = parsed.data;
+    const value = await vault.resolve(ref).catch(() => null);
+    if (child.connected) child.send({ type: 'credential-result', id, value }, () => {});
   });
   let port: number;
   try {
@@ -107,23 +134,16 @@ export async function startHost(dataDir: string, configFile?: string) {
     await exited;
     throw e;
   }
-  child.on('message', async (raw) => {
-    const parsed = request.safeParse(raw);
-    if (!parsed.success) return;
-    const { id, ref } = parsed.data;
-    let value: string | null = null;
-    try {
-      value = await vault.resolve(ref);
-    } catch {
-      /* 只向子进程报告凭据不可用。 */
-    }
-    if (child.connected) child.send({ type: 'credential-result', id, value }, () => {});
-  });
   const origin = 'http://127.0.0.1:' + port;
   async function api(p: string, body?: unknown) {
-    const inspection = /^\/api\/schedules\/[\da-f-]+\/actions$/i.test(p)
-      && typeof body === 'object' && body !== null && 'action' in body && body.action === 'run';
-    const slowRead = inspection || /^\/api\/sessions\/[^/]+\/extensions\/aoci$/.test(p) || p.startsWith('/api/diagnostics?');
+    const inspection =
+      /^\/api\/schedules\/[\da-f-]+\/actions$/i.test(p) &&
+      typeof body === 'object' &&
+      body !== null &&
+      'action' in body &&
+      body.action === 'run';
+    const slowRead =
+      inspection || /^\/api\/sessions\/[^/]+\/extensions\/aoci$/.test(p) || p.startsWith('/api/diagnostics?');
     const timeout = p.startsWith('/api/switchboard/') ? 120000 : slowRead ? 75000 : 10000;
     const response = await fetch(origin + p, {
       method: body === undefined ? 'GET' : 'POST',
@@ -159,6 +179,7 @@ export async function startHost(dataDir: string, configFile?: string) {
       return [...grants.roots];
     },
     registerWorkspace: grants.register,
+    setPickedEngine: (model: string, executable: string) => savePickedEngine(child, model, executable),
     stream: (runId: string, signal: AbortSignal) =>
       fetch(origin + '/api/runs/' + runId + '/events', {
         headers: { Authorization: 'Bearer ' + token, Accept: 'text/event-stream' },
@@ -213,11 +234,35 @@ export async function startHost(dataDir: string, configFile?: string) {
         reader.releaseLock();
       }
     },
-    async saveSwitchCredential(channelId:string,value:string){
-      if(!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(channelId))throw Error('INVALID_CHANNEL_ID');
-      const ref='switchboard/'+channelId, current=z.object({channels:z.array(z.object({id:z.string(),credentialRef:z.string().optional()}))}).parse(await api('/api/switchboard/state'));
-      if(!current.channels.some(c=>c.id===channelId&&c.credentialRef===ref))throw Error('UNAUTHORIZED_CREDENTIAL');
-      await vault.saveManaged(ref,value);
+    async saveSwitchCredential(channelId: string, value: string, generation?: string, expectedBase?: string) {
+      if (!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(channelId)) throw Error('INVALID_CHANNEL_ID');
+      const ref = 'switchboard/' + channelId;
+      async function current() {
+        const state = z
+          .object({
+            channels: z.array(
+              z.object({
+                id: z.string(),
+                credentialRef: z.string().optional(),
+                credentialRevision: z.uuid().optional(),
+                baseUrl: z.string().optional(),
+              }),
+            ),
+          })
+          .parse(await api('/api/switchboard/state'));
+        const row = state.channels.find((c) => c.id === channelId && c.credentialRef === ref);
+        const canonical = (url: string) => new URL(url).href.replace(/\/+$/, '');
+        if (
+          !row?.credentialRevision ||
+          (expectedBase && (!row.baseUrl || canonical(row.baseUrl) !== canonical(expectedBase)))
+        )
+          throw Error('UNAUTHORIZED_CREDENTIAL');
+        return row.credentialRevision;
+      }
+      const receipt = generation ?? (await current());
+      await vault.saveManaged(ref, value, async () => {
+        if ((await current()) !== receipt) throw Error('CREDENTIAL_BINDING_CHANGED');
+      });
     },
     save: (ref: string, value: string) => vault.save(ref, value),
     close,

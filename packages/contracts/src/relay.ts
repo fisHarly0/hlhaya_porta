@@ -41,6 +41,7 @@ export const FORBIDDEN_EXTRA_HEADER_NAMES = [
 
 export interface RelayChannelConfig {
   managed?: boolean;
+  optionalLocalKey?: boolean;
   noKey?: boolean;
   localMagpie?: boolean;
   id: string;

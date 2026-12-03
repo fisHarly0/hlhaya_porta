@@ -31,6 +31,8 @@ export { teamSpecInput, teamActionInput } from './team-policy.js';
 import { Store, ApiFault } from './store.js';
 import { Runs } from './runs.js';
 import { Engines } from './engine-service.js';
+import { EngineSettings } from './engine-settings.js';
+import type { EngineProgram } from './engine-program.js';
 import { engineConfig,type EngineConfig } from './engine-rpc.js';
 import { ExtensionService, extensionInputs } from './extension-service.js';
 export { extensionInputs } from './extension-service.js';
@@ -184,7 +186,8 @@ export async function startDaemon(options: DaemonOptions) {
   });
   const extensions = new ExtensionService(store.extensionSettings, busFor, extensionConfigs, aociProgram);
   const insights = insightRoutes(memory, store.usage, options.gateway);
-  const engines=new Engines(engineConfig.optional().parse(options.codexEngine),store,busFor,options.engineFixture);
+  const engineSettings = new EngineSettings(engineConfig.optional().parse(options.codexEngine), store, () => buses.keys());
+  const engines = new Engines(engineSettings, store, busFor, options.engineFixture);
   const runs = new Runs(store, options.gateway, busFor, (id) => memory.prefix(id),engines);
   const studio = new StudioService(
     store.studio,
@@ -233,6 +236,13 @@ export async function startDaemon(options: DaemonOptions) {
       const ok = (status: number, data: unknown) => json(res, status, { ok: true, data });
       if (method === 'GET' && p === '/health') return ok(200, { status: 'ok', version });
       if (method === 'GET' && p === '/api/activity') return ok(200, { state: store.trayActivity() });
+      if (p === '/api/engine/settings' && method === 'GET') return ok(200, engineSettings.view());
+      if (p === '/api/engine/settings' && method === 'POST')
+        return ok(200, engineSettings.saveModel(await parse(req, z.unknown())));
+      if (p === '/api/engine/rescan' && method === 'POST') {
+        await parse(req, z.strictObject({}));
+        return ok(200, engineSettings.rescan());
+      }
       if(p==='/api/diagnostics' && method==='GET'){
         const task=diagnostics.snapshot(url);activeFileRequests.add(task);
         try{return ok(200,await task);}finally{activeFileRequests.delete(task);}
@@ -317,15 +327,16 @@ export async function startDaemon(options: DaemonOptions) {
             const input = await parse(req, turnInput);
             const replay = store.replay(id, input);
             if (replay) return ok(200, replay);
+            let program: EngineProgram | undefined;
             if(input.engine==='codex-app-server') {
               if(input.selections?.length || input.preferredChannelId) throw new ApiFault(400,'ENGINE_OPTION_CONFLICT');
-              await engines.preflight(id,input);
+              program = await engines.preflight(id,input);
             } else if(input.billingFingerprint) throw new ApiFault(400,'ENGINE_OPTION_CONFLICT');
             const evidence = input.selections
               ? await files.selected(busFor(id), input.selections)
               : undefined;
             const result = store.accept(id, input, false, evidence);
-            if (!result.deduplicated) runs.start(result.run, input);
+            if (!result.deduplicated) runs.start(result.run, input, program);
             return ok(result.deduplicated ? 200 : 201, result);
           }
         }
@@ -413,7 +424,8 @@ export async function startDaemon(options: DaemonOptions) {
         }
       })());
     }
-    return { port, url: 'http://127.0.0.1:' + port, close, registerWorkspace };
+    return { port, url: 'http://127.0.0.1:' + port, close, registerWorkspace,
+      enginePick: (model: string, executable: string) => engineSettings.pick(model, executable) };
   } catch (e) {
     diagnostics.close();
     server.closeAllConnections();

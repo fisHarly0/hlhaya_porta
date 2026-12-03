@@ -10,6 +10,9 @@ export function pickFolder(page, window, folder) {
 export function saveDiagnosticFile(page, window, file) {
   return pick(page, window, file, file ? 'save' : 'cancel-save', '导出脱敏诊断');
 }
+export function pickEngine(page, window, file) {
+  return pick(page, window, file, file ? 'open-exe' : 'cancel-exe', '选择可执行文件');
+}
 async function pick(page, window, target, action, button) {
   const powershell = path.join(process.env.SystemRoot, 'System32/WindowsPowerShell/v1.0/powershell.exe');
   const handle = window.getNativeWindowHandle();

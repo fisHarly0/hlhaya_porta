@@ -110,7 +110,7 @@ export function Switchboard({ conn, refs }: { conn: DaemonConnectionConfig; refs
         {tab === 'channels' && (
           <>
             <CredentialPanel conn={conn} refs={availableRefs} />
-            {ops && <ChannelInventory {...ops} desktop={conn.mode === 'desktop'} />}
+            {ops && <ChannelInventory {...ops} desktop={conn.mode === 'desktop'} error={error} />}
           </>
         )}
         {tab === 'groups' && (

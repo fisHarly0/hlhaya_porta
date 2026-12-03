@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { EngineRpc, type EngineConfig, type WireEvent } from './engine-rpc.js';
+import type { EngineProgram } from './engine-program.js';
 import type { RelayUsageMetrics } from '@hlhaya-porta/contracts';
 const clientVersion: string = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 const safeId = z.string().min(1).max(256);
@@ -17,7 +18,7 @@ const record = z.record(z.string(), z.unknown());
 const fail = (s: string) => {
   throw Error(s);
 };
-export async function identify(rpc: EngineRpc, config: EngineConfig, cwd: string) {
+export async function identify(rpc: EngineRpc, config: EngineConfig & Partial<EngineProgram>, cwd: string) {
   const init = z.object({ userAgent: z.string() }).parse(
     await rpc.request('initialize', {
       clientInfo: { name: 'hlhaya_porta', version: clientVersion },
@@ -65,6 +66,7 @@ export async function identify(rpc: EngineRpc, config: EngineConfig, cwd: string
           provider,
           origin,
           c.openai_base_url,
+          ...(config.fileIdentity && !config.preserveBillingIdentity ? [config.fileIdentity] : []),
         ]),
       )
       .digest('hex'),

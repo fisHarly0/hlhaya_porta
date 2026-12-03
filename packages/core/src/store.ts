@@ -5,6 +5,7 @@ import { Diagnostics } from './diagnostics.js';
 import { Schedules } from './schedules.js';
 import { NativeLedger } from './native-ledger.js';
 import { ExtensionSettings } from './extension-settings.js';
+import { settingsInput, type EnginePreference } from './engine-settings.js';
 import { MemoryLedger } from './memory-ledger.js';
 import { UsageLedger } from './usage-ledger.js';
 import type { UsageRole } from '@hlhaya-porta/contracts';
@@ -61,6 +62,16 @@ export class Store {
     return new Schedules(this.db,...args);
   }
   trayActivity() { return trayActivity(this.db); }
+  enginePreference(): EnginePreference | null | undefined {
+    const row = this.db.prepare("SELECT value FROM host_settings WHERE key='engine'").get();
+    if (!row) return undefined;
+    try { return settingsInput.parse(JSON.parse(String(row.value))); }
+    catch { return null; }
+  }
+  saveEnginePreference(value: EnginePreference) {
+    this.db.prepare("INSERT INTO host_settings(key,value) VALUES('engine',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")
+      .run(JSON.stringify(value));
+  }
   private db: DatabaseSync;
   private owner: DatabaseSync;
   constructor(file: string, timeout = 500) {
@@ -84,6 +95,7 @@ export class Store {
         this.db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;');
         this.write(() => {
           this.db.exec(schema);
+          this.db.exec('CREATE TABLE IF NOT EXISTS host_settings(key TEXT PRIMARY KEY,value TEXT NOT NULL)');
           if (schemaVersion === 0) this.db.exec('PRAGMA user_version=1');
           this.db.exec(workflowSchema);
           this.db.exec('CREATE TABLE IF NOT EXISTS schedule_proposals(id TEXT PRIMARY KEY,session TEXT NOT NULL,rule TEXT NOT NULL,body TEXT NOT NULL)');

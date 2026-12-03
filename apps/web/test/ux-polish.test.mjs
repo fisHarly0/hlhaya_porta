@@ -62,6 +62,8 @@ function makeElement(tag, doc) {
       this.listeners[type] = (this.listeners[type] ?? []).filter((x) => x !== fn);
     },
     focus() {},
+    showModal() { this.open = true; },
+    close() { this.open = false; },
     scrollIntoView() {},
     get options() {
       return this.childNodes.filter((c) => c.tagName === "OPTION");
@@ -151,6 +153,97 @@ function propsOf(el) {
   const k = Object.keys(el).find((x) => x.startsWith("__reactProps$"));
   return k ? el[k] : null;
 }
+
+test("引擎设置保留取消前的程序，明确保存新模型，宿主配置不可覆盖", async (t) => {
+  const { doc } = setupDom();
+  const vite = await createServer({
+    server: { middlewareMode: true, hmr: { server: httpServer() }, watch: null },
+    optimizeDeps: { noDiscovery: true, include: [] },
+  });
+  t.after(() => vite.close());
+  const { EngineSettings } = await vite.ssrLoadModule("/src/zones/chat/components/EngineSettings.tsx");
+  const original = { source: "discovered", model: "old", executable: "fixture.exe", available: true };
+  const calls = [];
+  window.porta = {
+    engineSettings: async () => original,
+    engineSave: async (model, pick) => {
+      calls.push([model, pick]);
+      return pick ? null : { ...original, source: "manual", model };
+    },
+    engineRescan: async () => ({ ...original, source: "config", model: "locked" }),
+  };
+  const root = createRoot(doc.body.appendChild(makeElement("div", doc)));
+  t.after(() => act(() => root.unmount()));
+  let refreshed = 0;
+  await act(async () => root.render(React.createElement(EngineSettings, {
+    onClose() {}, onChanged: () => { refreshed++; },
+  })));
+  const find = (fn) => collect(doc.body, fn)[0];
+  const btn = (name) => propsOf(find(n => n.tagName === "BUTTON" && n.textContent === name));
+  const model = () => propsOf(find(n => n.attributes?.["aria-label"] === "默认模型"));
+  const source = () => find(n => n.attributes?.["data-engine-source"])?.attributes["data-engine-source"];
+  assert.equal(source(), "discovered");
+  await act(async () => model().onChange({ target: { value: "new" } }));
+  await act(async () => btn("选择可执行文件").onClick());
+  assert.equal(source(), "discovered");
+  assert.equal(model().value, "new");
+  assert.equal(refreshed, 0);
+  assert.match(doc.body.textContent, /已取消选择/);
+  await act(async () => btn("保存模型").onClick());
+  assert.deepEqual(calls, [["new", true], ["new", false]]);
+  assert.equal(source(), "manual");
+  assert.equal(refreshed, 1);
+  await act(async () => btn("重新扫描").onClick());
+  assert.equal(source(), "config");
+  assert.equal(model().value, "locked");
+  for (const control of [model(), btn("保存模型"), btn("选择可执行文件")]) assert.equal(control.disabled, true);
+});
+
+test("渠道操作先列组再解绑，宿主渠道只可自检，打开已采样详情不发请求", async (t) => {
+  const { doc } = setupDom();
+  const vite = await createServer({
+    server: { middlewareMode: true, hmr: { server: httpServer() }, watch: null },
+    optimizeDeps: { noDiscovery: true, include: [] },
+  });
+  t.after(() => vite.close());
+  const { CustomChannelDetails } = await vite.ssrLoadModule("/src/zones/relay-hub/switchboard/CustomChannelDetails.tsx");
+  const root = createRoot(doc.body.appendChild(makeElement("div", doc)));
+  t.after(() => act(() => root.unmount()));
+  const probe = { checkedAt: new Date().toISOString(), connectivity: "ok", ttftMs: 0, tools: "unsupported", reasoning: "unknown", diagnostic: "fixture" };
+  const channel = { id: "fixture", name: "本地", managed: true, baseUrl: "http://127.0.0.1", enabled: true, models: ["fixture"], probe };
+  const deletes = [];
+  const groups = ["group/first", "group/second"];
+  let sampled = 0, closed = 0;
+  const props = { busy: false,
+    api: {
+      deleteCustom: async (id, detach) => { deletes.push([id, detach]); return { deleted: !!detach, groups }; },
+      probeCustom: async () => { sampled++; return probe; },
+    },
+    perform: async (work, ack) => { ack?.(await work()); },
+    onClose: () => { closed++; }, onEdit() {},
+  };
+  const render = async (c) => act(async () => root.render(React.createElement(CustomChannelDetails, { ...props, key: c.id, channel: c })));
+  const btn = (text) => propsOf(collect(doc.body, n => n.tagName === "BUTTON" && n.textContent === text)[0]);
+  const click = async (text) => act(async () => btn(text).onClick());
+  await render(channel);
+  assert.equal(sampled, 0);
+  assert.equal(collect(doc.body, n => n.attributes?.["data-probe-dimension"] === "ttft")[0].textContent, "0 ms");
+  await click("删除渠道");
+  assert.deepEqual(deletes, []);
+  await click("确认删除");
+  assert.deepEqual(collect(doc.body, n => n.attributes?.["data-delete-group"]).map(n => n.textContent), groups);
+  await click("取消删除");
+  assert.deepEqual(deletes, [["fixture", undefined]]);
+  assert.equal(closed, 0);
+  await click("删除渠道"); await click("确认删除"); await click("解绑并删除");
+  assert.deepEqual(deletes.at(-1), ["fixture", groups]);
+  assert.equal(closed, 1);
+  await render({ ...channel, id: "host", managed: false });
+  for (const label of ["启用渠道", "停用渠道", "删除渠道", "编辑渠道"]) assert.equal(btn(label), null);
+  assert.equal(sampled, 0);
+  await click("运行四项自检");
+  assert.equal(sampled, 1);
+});
 
 test("8 套品牌徽标实时切换、Alt+数字跨区跳转与 TaskEditor 模板状态隔离", async (t) => {
   const { doc, winListeners, store } = setupDom();
