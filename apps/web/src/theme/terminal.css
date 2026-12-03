@@ -1,7 +1,37 @@
 /*
  * hlhaya_porta 终端工作台壳层与浏览器原生表面样式
- * 严格继承 hlhaya API 站点终端直角细框基因，杜绝内联布局样式与卡片套娃。
+ * 严格对齐 D:\AAA PROJECT\hlhaya-user-ui\src\theme\terminal.css：
+ * - 外壳顶栏、左轨与主画布默认采用纯黑 var(--term-bg)，次级导航采用暗绿 var(--term-dim)
+ * - 激活导航使用 2px 左描边 + 薄绿洗底，拒绝全框刺眼亮绿块
+ * - 扫描线叠层对齐原版 rgba(0, 0, 0, 0.22)
  */
+
+:root {
+  color-scheme: dark;
+  --term-bg: #000000;
+  --term-panel: #020b07;
+  --term-raised: #051710;
+  --term-line: #004d2f;
+  --term-line-soft: #00331f;
+  --term-fg: #00ff9c;
+  --term-text: #00e08a;
+  --term-prose: #9fe3c2;
+  --term-dim: #00a869;
+  --term-faint: #00915a;
+  --term-bright: #e6fff2;
+  --term-ok: #4dffb5;
+  --term-warn: #ffcc1a;
+  --term-danger: #ff5252;
+  --term-info: #5c9dff;
+  --term-glow: rgba(0, 255, 156, 0.28);
+  --term-wash: rgba(0, 255, 156, 0.045);
+  --term-wash-strong: rgba(0, 255, 156, 0.085);
+  --term-btn-primary-bg: rgba(8, 26, 18, 0.58);
+  --term-btn-primary-hover: rgba(17, 56, 40, 0.68);
+  --term-scrollbar: rgba(0, 168, 105, 0.42);
+  --term-cmdk-shadow: 0 0 0 1px var(--term-line-soft), 0 0 24px rgba(0, 255, 156, 0.1);
+  --term-scrim: rgba(0, 0, 0, 0.82);
+}
 
 *,
 *::before,
@@ -34,9 +64,9 @@ kbd,
 code {
   font-size: var(--fs-xs);
   padding: 1px 5px;
-  background: var(--term-raised);
+  background: var(--term-wash-strong);
   border: 1px solid var(--term-line-soft);
-  color: var(--term-bright);
+  color: var(--term-fg);
 }
 
 html[data-scanlines="on"] body::before {
@@ -47,8 +77,8 @@ html[data-scanlines="on"] body::before {
     to bottom,
     transparent 0,
     transparent 2px,
-    rgba(0, 0, 0, 0.16) 3px,
-    rgba(0, 0, 0, 0.16) 4px
+    rgba(0, 0, 0, 0.22) 3px,
+    rgba(0, 0, 0, 0.22) 4px
   );
   pointer-events: none;
   z-index: var(--z-scanlines);
@@ -66,24 +96,7 @@ html[data-scanlines="on"] body::before {
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: var(--term-line) transparent;
-}
-
-::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: var(--term-line);
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: var(--term-dim);
+  scrollbar-color: var(--term-scrollbar, var(--term-line)) transparent;
 }
 
 input[type="checkbox"] {
@@ -118,6 +131,7 @@ input[type="checkbox"]:checked::before {
   grid-template-rows: minmax(var(--topbar-min-h), auto) 1fr minmax(var(--statusbar-min-h), auto);
   height: 100vh;
   overflow: hidden;
+  background: var(--term-bg);
 }
 
 .porta-topbar {
@@ -127,8 +141,8 @@ input[type="checkbox"]:checked::before {
   gap: var(--sp-2) var(--sp-4);
   padding: 6px var(--sp-4);
   flex-wrap: wrap;
-  border-bottom: 1px solid var(--term-line);
-  background: var(--term-panel);
+  border-bottom: 1px solid var(--term-line-soft);
+  background: var(--term-bg);
 }
 
 .porta-brand {
@@ -165,8 +179,8 @@ input[type="checkbox"]:checked::before {
   flex-wrap: wrap;
   gap: var(--sp-2);
   padding: var(--sp-2) var(--sp-4);
-  border-bottom: 1px solid var(--term-line);
-  background: var(--term-raised);
+  border-bottom: 1px solid var(--term-line-soft);
+  background: var(--term-panel);
 }
 
 .porta-conn-controls {
@@ -182,12 +196,17 @@ input[type="checkbox"]:checked::before {
   min-height: 0;
 }
 
+.porta-body.has-file-panel {
+  grid-template-columns: var(--rail-w) minmax(0, 1fr) minmax(420px, 44vw);
+}
+
+/* 对齐原版 .sidebar：纯黑底 + 右侧暗绿细框 + 未选中项使用 --term-dim */
 .porta-rail {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  border-right: 1px solid var(--term-line);
-  background: var(--term-panel);
+  border-right: 1px solid var(--term-line-soft);
+  background: var(--term-bg);
   padding: var(--sp-2);
   overflow-y: auto;
 }
@@ -204,10 +223,11 @@ input[type="checkbox"]:checked::before {
   justify-content: space-between;
   gap: var(--sp-2);
   width: 100%;
-  padding: 8px 10px;
-  border: 1px solid transparent;
+  padding: 8px 10px 8px 12px;
+  border: none;
+  border-left: 2px solid transparent;
   background: transparent;
-  color: var(--term-text);
+  color: var(--term-dim);
   font-family: inherit;
   font-size: var(--fs-sm);
   text-align: left;
@@ -230,9 +250,10 @@ input[type="checkbox"]:checked::before {
 }
 
 .rail-item.is-active {
-  border-color: var(--term-fg);
+  border-left-color: var(--term-fg);
   background: var(--term-wash-strong);
-  color: var(--term-bright);
+  color: var(--term-fg);
+  text-shadow: 0 0 6px var(--term-glow);
   font-weight: 600;
 }
 
@@ -241,7 +262,7 @@ input[type="checkbox"]:checked::before {
   border-top: 1px solid var(--term-line-soft);
   font-family: var(--font-mono);
   font-size: var(--fs-2xs);
-  color: var(--term-dim);
+  color: var(--term-faint);
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -263,16 +284,17 @@ input[type="checkbox"]:checked::before {
   gap: var(--sp-3);
   padding: 4px var(--sp-4);
   flex-wrap: wrap;
-  border-top: 1px solid var(--term-line);
-  background: var(--term-panel);
+  border-top: 1px solid var(--term-line-soft);
+  background: var(--term-bg);
   font-family: var(--font-mono);
   font-size: var(--fs-2xs);
-  color: var(--term-dim);
+  color: var(--term-faint);
   font-variant-numeric: tabular-nums;
 }
 
 @media (max-width: 900px) {
-  .porta-body {
+  .porta-body,
+  .porta-body.has-file-panel {
     grid-template-columns: 1fr;
     grid-template-rows: auto 1fr;
   }
@@ -280,7 +302,7 @@ input[type="checkbox"]:checked::before {
   .porta-rail {
     flex-direction: row;
     border-right: none;
-    border-bottom: 1px solid var(--term-line);
+    border-bottom: 1px solid var(--term-line-soft);
     overflow-x: auto;
     padding: 6px var(--sp-2);
   }
@@ -293,6 +315,12 @@ input[type="checkbox"]:checked::before {
   .rail-item {
     width: auto;
     white-space: nowrap;
+    border-left: none;
+    border-bottom: 2px solid transparent;
+  }
+
+  .rail-item.is-active {
+    border-bottom-color: var(--term-fg);
   }
 
   .porta-rail-meta {

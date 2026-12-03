@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import { Button, Icon, SectionHeader } from "../ui";
+import { CommandPalette } from "./CommandPalette";
 import {
   CUSTOM_PRESETS,
   HLHAYA_NIGHT_PALETTE,
@@ -35,42 +37,73 @@ export function ThemeModeSwitch({
   onSelectMode: (m: TerminalThemeMode) => void;
   onOpenCustomizer: () => void;
 }) {
+  const [paletteOpen, setPaletteOpen] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   return (
-    <div className="theme-switch-bar" role="group" aria-label="终端主题切换">
-      <Button
-        size="sm"
-        variant={mode === "night" ? "primary" : "default"}
-        onClick={() => onSelectMode("night")}
-      >
-        夜间
-      </Button>
-      <Button
-        size="sm"
-        variant={mode === "day" ? "primary" : "default"}
-        onClick={() => onSelectMode("day")}
-      >
-        白天
-      </Button>
-      <Button
-        size="sm"
-        variant={mode === "custom" ? "primary" : "default"}
-        onClick={() => {
-          onSelectMode("custom");
-          onOpenCustomizer();
-        }}
-      >
-        自定义
-      </Button>
-      <Button
-        size="sm"
-        variant="quiet"
-        title="打开终端调色与质感面板"
-        onClick={onOpenCustomizer}
-      >
-        <Icon name="sliders" size={13} />
-        调色台
-      </Button>
-    </div>
+    <>
+      <div className="theme-switch-bar" role="group" aria-label="终端命令与主题切换">
+        <Button
+          size="sm"
+          title="打开全局终端命令面板 (Ctrl+K)"
+          onClick={() => setPaletteOpen(true)}
+        >
+          <Icon name="search" size={12} />
+          <span className="mono">Ctrl+K</span>
+        </Button>
+        <Button
+          size="sm"
+          variant={mode === "night" ? "primary" : "default"}
+          onClick={() => onSelectMode("night")}
+        >
+          夜间
+        </Button>
+        <Button
+          size="sm"
+          variant={mode === "day" ? "primary" : "default"}
+          onClick={() => onSelectMode("day")}
+        >
+          白天
+        </Button>
+        <Button
+          size="sm"
+          variant={mode === "custom" ? "primary" : "default"}
+          onClick={() => {
+            onSelectMode("custom");
+            onOpenCustomizer();
+          }}
+        >
+          自定义
+        </Button>
+        <Button
+          size="sm"
+          variant="quiet"
+          title="打开终端调色与质感面板"
+          onClick={onOpenCustomizer}
+        >
+          <Icon name="sliders" size={13} />
+          调色台
+        </Button>
+      </div>
+
+      <CommandPalette
+        open={paletteOpen}
+        mode={mode}
+        onClose={() => setPaletteOpen(false)}
+        onSelectMode={onSelectMode}
+        onOpenCustomizer={onOpenCustomizer}
+      />
+    </>
   );
 }
 
@@ -111,7 +144,7 @@ export function ThemeDrawer({ open, theme, onChange, onClose }: ThemeDrawerProps
         onClick={(e) => e.stopPropagation()}
       >
         <div className="theme-sheet-head">
-          <h2 className="theme-sheet-title">终端主题与调色台</h2>
+          <h2 className="theme-sheet-title">// 终端主题与调色台</h2>
           <Button size="sm" onClick={onClose}>
             <Icon name="close" size={13} />
             关闭

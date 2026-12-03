@@ -1,6 +1,7 @@
 /**
  * hlhaya 终端三模主题引擎（Night 夜间磷光 / Day 白天纸底墨绿 / Custom 自定义调色台）
- * 夜间与白天基准色值严格对齐 D:\AAA PROJECT\hlhaya-user-ui\src\theme\terminal-tokens.json 与 terminal-day-tokens.json。
+ * 严格对齐 D:\AAA PROJECT\hlhaya-user-ui\src\theme\{terminal-tokens.json,palette-variables.json,terminal.css}：
+ * 夜间拒绝大面积刺眼荧光洗底，主按钮采用 emerald-950/0.55 近黑深墨绿底配 1px 磷光描边。
  */
 
 export type TerminalThemeMode = "night" | "day" | "custom";
@@ -38,8 +39,8 @@ export interface ThemeState {
 
 export const HLHAYA_NIGHT_PALETTE: TerminalPalette = {
   bg: "#000000",
-  panel: "#03100a",
-  raised: "#062016",
+  panel: "#020b07",
+  raised: "#051710",
   line: "#004d2f",
   lineSoft: "#00331f",
   fg: "#00ff9c",
@@ -88,8 +89,8 @@ export const CUSTOM_PRESETS: CustomPreset[] = [
     glow: true,
     palette: {
       bg: "#080500",
-      panel: "#120b02",
-      raised: "#1f1405",
+      panel: "#100a02",
+      raised: "#1a1104",
       line: "#593a0a",
       lineSoft: "#382406",
       fg: "#ffb000",
@@ -111,8 +112,8 @@ export const CUSTOM_PRESETS: CustomPreset[] = [
     glow: true,
     palette: {
       bg: "#02080f",
-      panel: "#061320",
-      raised: "#0b1f33",
+      panel: "#05101b",
+      raised: "#0a1b2d",
       line: "#16436b",
       lineSoft: "#0d2b45",
       fg: "#38bdf8",
@@ -192,7 +193,7 @@ export function saveThemeState(state: ThemeState): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
-    // 浏览器隐私模式禁用存储时静默降级为内存态
+    // 浏览器受限存储环境静默回退
   }
 }
 
@@ -231,6 +232,30 @@ export function applyThemeToDocument(state: ThemeState): void {
   root.dataset.scanlines = useScanlines ? "on" : "off";
   root.style.colorScheme = scheme;
 
+  // 原版 hlhaya-user-ui 关键克制色值：
+  // Night 模式下按钮采用 emerald-950/0.55 (8,26,18) 与 emerald-900/0.65 (17,56,40)，不做高饱和荧光块
+  const btnPrimaryBg =
+    state.mode === "night"
+      ? "rgba(8, 26, 18, 0.58)"
+      : state.mode === "day"
+        ? "rgba(0, 112, 63, 0.09)"
+        : hexToRgba(palette.fg, scheme === "light" ? 0.1 : 0.08);
+  const btnPrimaryHover =
+    state.mode === "night"
+      ? "rgba(17, 56, 40, 0.68)"
+      : state.mode === "day"
+        ? "rgba(0, 112, 63, 0.16)"
+        : hexToRgba(palette.fg, scheme === "light" ? 0.16 : 0.14);
+  const wash =
+    state.mode === "night"
+      ? "rgba(0, 255, 156, 0.045)"
+      : hexToRgba(palette.fg, scheme === "light" ? 0.08 : 0.05);
+  const washStrong =
+    state.mode === "night"
+      ? "rgba(0, 255, 156, 0.085)"
+      : hexToRgba(palette.fg, scheme === "light" ? 0.14 : 0.09);
+  const proseColor = state.mode === "night" ? "#9fe3c2" : palette.text;
+
   const entries: Array<[string, string]> = [
     ["--term-bg", palette.bg],
     ["--term-panel", palette.panel],
@@ -239,6 +264,7 @@ export function applyThemeToDocument(state: ThemeState): void {
     ["--term-line-soft", palette.lineSoft],
     ["--term-fg", palette.fg],
     ["--term-text", palette.text],
+    ["--term-prose", proseColor],
     ["--term-dim", palette.dim],
     ["--term-faint", palette.faint],
     ["--term-bright", palette.bright],
@@ -246,10 +272,19 @@ export function applyThemeToDocument(state: ThemeState): void {
     ["--term-warn", palette.warn],
     ["--term-danger", palette.danger],
     ["--term-info", palette.info],
-    ["--term-glow", useGlow ? hexToRgba(palette.fg, 0.32) : "transparent"],
-    ["--term-wash", hexToRgba(palette.fg, scheme === "light" ? 0.1 : 0.09)],
-    ["--term-wash-strong", hexToRgba(palette.fg, scheme === "light" ? 0.18 : 0.18)],
-    ["--term-scrim", scheme === "light" ? "rgba(20, 30, 24, 0.32)" : "rgba(0, 0, 0, 0.72)"],
+    ["--term-glow", useGlow ? hexToRgba(palette.fg, 0.28) : "transparent"],
+    ["--term-wash", wash],
+    ["--term-wash-strong", washStrong],
+    ["--term-btn-primary-bg", btnPrimaryBg],
+    ["--term-btn-primary-hover", btnPrimaryHover],
+    ["--term-scrollbar", state.mode === "night" ? "rgba(0, 168, 105, 0.42)" : palette.line],
+    [
+      "--term-cmdk-shadow",
+      scheme === "light"
+        ? "0 0 0 1px var(--term-line)"
+        : "0 0 0 1px var(--term-line-soft), 0 0 24px rgba(0, 255, 156, 0.1)",
+    ],
+    ["--term-scrim", scheme === "light" ? "rgba(20, 30, 24, 0.35)" : "rgba(0, 0, 0, 0.82)"],
   ];
 
   for (const [key, val] of entries) {
