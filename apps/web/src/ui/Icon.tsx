@@ -26,7 +26,11 @@ export type IconName =
   | "sliders"
   | "layers"
   | "history"
-  | "file";
+  | "file"
+  | "lock"
+  | "play"
+  | "bolt"
+  | "trash";
 
 interface IconProps extends SVGProps<SVGSVGElement> {
   name: IconName;
@@ -224,6 +228,31 @@ export function Icon({ name, size = 15, ...rest }: IconProps) {
       return (
         <svg {...common}>
           <path d="M4 2.5h5.5L12.5 5.5v8H4v-11ZM9.5 2.5v3h3" />
+        </svg>
+      );
+    case "lock":
+      return (
+        <svg {...common}>
+          <rect x="3.5" y="7" width="9" height="6.5" />
+          <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
+        </svg>
+      );
+    case "play":
+      return (
+        <svg {...common}>
+          <path d="M4.5 3.5l8 4.5-8 4.5v-9Z" />
+        </svg>
+      );
+    case "bolt":
+      return (
+        <svg {...common}>
+          <path d="M8.8 2L4 8.5h3.8L7.2 14L12 7.5H8.2L8.8 2Z" />
+        </svg>
+      );
+    case "trash":
+      return (
+        <svg {...common}>
+          <path d="M3 4.5h10M6 4.5V3h4v1.5M4.5 4.5l.6 9h5.8l.6-9" />
         </svg>
       );
   }

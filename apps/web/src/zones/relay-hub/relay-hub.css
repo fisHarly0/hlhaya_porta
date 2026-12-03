@@ -122,6 +122,42 @@
   color: var(--term-bright);
 }
 
+.rh-vault-box {
+  padding: 8px 10px;
+  border: 1px solid var(--term-line-soft);
+  background: var(--term-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rh-vault-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: var(--fs-xs);
+}
+
+.rh-vault-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--term-bright);
+}
+
+.rh-vault-form {
+  display: flex;
+  gap: 6px;
+}
+
+.rh-vault-input {
+  flex: 1;
+  min-width: 0;
+}
+
 .rh-telemetry {
   padding: var(--sp-3) var(--sp-4);
 }

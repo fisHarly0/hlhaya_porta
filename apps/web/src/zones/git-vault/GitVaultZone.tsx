@@ -1,3 +1,4 @@
+import type { DaemonConnectionConfig } from "../../shared/daemon-client";
 import { Button, Icon, InlineNotice, Tag } from "../../ui";
 import { SaveInspector } from "./components/SaveInspector";
 import { SaveMapCanvas } from "./components/SaveMapCanvas";
@@ -5,12 +6,15 @@ import { useGitVault } from "./hooks/useGitVault";
 import "./git-vault.css";
 
 interface GitVaultZoneProps {
+  conn: DaemonConnectionConfig;
+  activeSessionId?: string;
   focusSha?: string;
 }
 
-export function GitVaultZone({ focusSha }: GitVaultZoneProps) {
-  const vault = useGitVault(focusSha);
+export function GitVaultZone({ conn, activeSessionId, focusSha }: GitVaultZoneProps) {
+  const vault = useGitVault(conn, activeSessionId, focusSha);
   const { snapshot } = vault;
+  const isRemote = conn.mode !== "mock";
 
   return (
     <div className="zone-git-vault">
@@ -55,9 +59,32 @@ export function GitVaultZone({ focusSha }: GitVaultZoneProps) {
               ? "工作区干净"
               : `未提交修改 ${snapshot.guard.unstagedCount}`}
           </Tag>
-          <Button size="sm" onClick={vault.toggleDirtyGuardDemo}>
-            {snapshot.guard.isClean ? "模拟未提交改动锁" : "清除模拟未提交锁"}
-          </Button>
+          {isRemote ? (
+            <>
+              <Button
+                size="sm"
+                disabled={vault.loadingHistory}
+                onClick={() => vault.refreshRemoteHistory(undefined)}
+              >
+                <Icon name="refresh" size={12} />
+                刷新实时历史
+              </Button>
+              {snapshot.hasMore && (
+                <Button
+                  size="sm"
+                  variant="primary"
+                  disabled={vault.loadingHistory}
+                  onClick={vault.loadMoreHistory}
+                >
+                  加载更多存档
+                </Button>
+              )}
+            </>
+          ) : (
+            <Button size="sm" onClick={vault.toggleDirtyGuardDemo}>
+              {snapshot.guard.isClean ? "模拟未提交改动锁" : "清除模拟未提交锁"}
+            </Button>
+          )}
         </div>
       </header>
 
@@ -128,10 +155,7 @@ export function GitVaultZone({ focusSha }: GitVaultZoneProps) {
           >
             {vault.nearbyRadius !== null ? `仅看前后 ${vault.nearbyRadius} 步` : "只看节点附近"}
           </Button>
-          <Button
-            size="sm"
-            onClick={() => vault.setHorizontal((h) => !h)}
-          >
+          <Button size="sm" onClick={() => vault.setHorizontal((h) => !h)}>
             {vault.horizontal ? "切换竖向地图" : "切换横向地图"}
           </Button>
           <Button
@@ -181,26 +205,28 @@ export function GitVaultZone({ focusSha }: GitVaultZoneProps) {
           onLocateHead={() => vault.selectNode(snapshot.headSha, false)}
         />
 
-        <SaveInspector
-          snapshot={snapshot}
-          selectedNode={vault.selectedNode}
-          detail={vault.currentDetail}
-          files={vault.displayedFiles}
-          activeDiffPath={vault.activeDiffPath}
-          onToggleDiffPath={(p) =>
-            vault.setActiveDiffPath(vault.activeDiffPath === p ? null : p)
-          }
-          comparing={vault.comparing}
-          comparePair={vault.comparePair}
-          onStartCompareWithHead={() => {
-            vault.setComparing(true);
-            vault.setComparePair([snapshot.headSha, vault.selectedNode.sha]);
-          }}
-          pendingAction={vault.pendingAction}
-          onRequestAction={vault.setPendingAction}
-          onConfirmAction={vault.confirmPendingAction}
-          ledger={vault.ledger}
-        />
+        {vault.selectedNode && (
+          <SaveInspector
+            snapshot={snapshot}
+            selectedNode={vault.selectedNode}
+            detail={vault.currentDetail}
+            files={vault.displayedFiles}
+            activeDiffPath={vault.activeDiffPath}
+            onToggleDiffPath={(p) =>
+              vault.setActiveDiffPath(vault.activeDiffPath === p ? null : p)
+            }
+            comparing={vault.comparing}
+            comparePair={vault.comparePair}
+            onStartCompareWithHead={() => {
+              vault.setComparing(true);
+              vault.setComparePair([snapshot.headSha, vault.selectedNode.sha]);
+            }}
+            pendingAction={vault.pendingAction}
+            onRequestAction={vault.setPendingAction}
+            onConfirmAction={vault.confirmPendingAction}
+            ledger={vault.ledger}
+          />
+        )}
       </div>
     </div>
   );

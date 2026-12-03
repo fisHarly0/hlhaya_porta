@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import type { ZoneId } from "@hlhaya-porta/contracts";
 import {
-  liveDaemonApi,
+  hasDesktopBridge,
   loadConnectionConfig,
+  portaClient,
   saveConnectionConfig,
   type DaemonConnectionConfig,
 } from "./shared/daemon-client";
@@ -27,7 +28,9 @@ export function App() {
   const [conn, setConn] = useState<DaemonConnectionConfig>(() => loadConnectionConfig());
   const [connBarOpen, setConnBarOpen] = useState(false);
   const [daemonStatus, setDaemonStatus] = useState<string>("模拟联调态");
+  const [desktopRefs, setDesktopRefs] = useState<string[]>([]);
 
+  const [activeSessionId, setActiveSessionId] = useState<string>("sess-root");
   const [chatTargetSessionId, setChatTargetSessionId] = useState<string | undefined>(undefined);
   const [gitFocusSha, setGitFocusSha] = useState<string | undefined>(undefined);
   const [videoFirstFrame, setVideoFirstFrame] = useState<{ assetId: string; prompt?: string }>();
@@ -41,12 +44,22 @@ export function App() {
     saveConnectionConfig(conn);
     if (conn.mode === "mock") {
       setDaemonStatus("模拟联调态");
+      setDesktopRefs([]);
       return;
     }
-    liveDaemonApi
-      .probeHealth(conn)
-      .then((h) => setDaemonStatus(`已连接 Daemon v${h.version}`))
-      .catch(() => setDaemonStatus("Daemon 未就绪"));
+    portaClient
+      .probeStatus(conn)
+      .then((res) => {
+        setDesktopRefs(res.refs);
+        setDaemonStatus(
+          conn.mode === "desktop"
+            ? `桌面窄桥 v${res.health.version}`
+            : `已连接 Daemon v${res.health.version}`,
+        );
+      })
+      .catch(() =>
+        setDaemonStatus(conn.mode === "desktop" ? "桌面窄桥未就绪" : "Daemon 未就绪"),
+      );
   }, [conn]);
 
   useEffect(() => {
@@ -78,6 +91,7 @@ export function App() {
   }, []);
 
   const currentZoneMeta = findZoneManifest(activeZone);
+  const bridgeAvailable = hasDesktopBridge();
 
   return (
     <div className="porta-shell">
@@ -91,7 +105,7 @@ export function App() {
         <div className="porta-topbar-actions">
           <Button
             size="sm"
-            variant={conn.mode === "live" ? "primary" : "default"}
+            variant={conn.mode !== "mock" ? "primary" : "default"}
             onClick={() => setConnBarOpen((v) => !v)}
           >
             数据源：{daemonStatus}
@@ -128,7 +142,7 @@ export function App() {
 
           <div className="porta-rail-meta">
             <div>主题: {theme.mode}</div>
-            <div>主渠道: hlhaya-main</div>
+            <div>通道: {conn.mode}</div>
             <div>总线: CrossZoneAction</div>
           </div>
         </nav>
@@ -146,26 +160,43 @@ export function App() {
                 </Button>
                 <Button
                   size="sm"
+                  variant={conn.mode === "desktop" ? "primary" : "default"}
+                  disabled={!bridgeAvailable}
+                  title={
+                    bridgeAvailable
+                      ? "通过 Electron preload window.porta 窄桥通信"
+                      : "仅在 Electron 桌面宿主内可用"
+                  }
+                  onClick={() => setConn((p) => ({ ...p, mode: "desktop" }))}
+                >
+                  桌面宿主窄桥
+                </Button>
+                <Button
+                  size="sm"
                   variant={conn.mode === "live" ? "primary" : "default"}
                   onClick={() => setConn((p) => ({ ...p, mode: "live" }))}
                 >
                   直连 Core Daemon
                 </Button>
-                <input
-                  aria-label="Core Daemon 地址"
-                  className="ui-input ui-input--mono"
-                  value={conn.baseUrl}
-                  onChange={(e) => setConn((p) => ({ ...p, baseUrl: e.target.value }))}
-                  placeholder="http://127.0.0.1:18790"
-                />
-                <input
-                  aria-label="X-Porta-Token 启动令牌"
-                  type="password"
-                  className="ui-input ui-input--mono"
-                  value={conn.bootToken}
-                  onChange={(e) => setConn((p) => ({ ...p, bootToken: e.target.value }))}
-                  placeholder="X-Porta-Token（不入 URL）"
-                />
+                {conn.mode === "live" && (
+                  <>
+                    <input
+                      aria-label="Core Daemon 地址"
+                      className="ui-input ui-input--mono"
+                      value={conn.baseUrl}
+                      onChange={(e) => setConn((p) => ({ ...p, baseUrl: e.target.value }))}
+                      placeholder="http://127.0.0.1:18790"
+                    />
+                    <input
+                      aria-label="X-Porta-Token 启动令牌"
+                      type="password"
+                      className="ui-input ui-input--mono"
+                      value={conn.bootToken}
+                      onChange={(e) => setConn((p) => ({ ...p, bootToken: e.target.value }))}
+                      placeholder="X-Porta-Token（不入 URL）"
+                    />
+                  </>
+                )}
               </div>
               <Button size="sm" variant="quiet" onClick={() => setConnBarOpen(false)}>
                 收起
@@ -174,10 +205,22 @@ export function App() {
           )}
 
           {activeZone === "chat" && (
-            <ChatZone conn={conn} initialSessionId={chatTargetSessionId} />
+            <ChatZone
+              conn={conn}
+              initialSessionId={chatTargetSessionId}
+              onActiveSessionChange={setActiveSessionId}
+            />
           )}
-          {activeZone === "git-vault" && <GitVaultZone focusSha={gitFocusSha} />}
-          {activeZone === "relay-hub" && <RelayHubZone />}
+          {activeZone === "git-vault" && (
+            <GitVaultZone
+              conn={conn}
+              activeSessionId={activeSessionId}
+              focusSha={gitFocusSha}
+            />
+          )}
+          {activeZone === "relay-hub" && (
+            <RelayHubZone conn={conn} desktopRefs={desktopRefs} />
+          )}
           {activeZone === "image-studio" && <ImageStudioPreviewZone />}
           {activeZone === "video-studio" && (
             <VideoStudioPreviewZone
@@ -190,7 +233,7 @@ export function App() {
       </div>
 
       <footer className="porta-statusbar">
-        <span>127.0.0.1 · X-Porta-Token 请求头鉴权 · SQLite WAL 单写队列</span>
+        <span>127.0.0.1 · window.porta 窄桥 / X-Porta-Token · SQLite WAL 单写队列</span>
         <span>当前区域: {currentZoneMeta.shortLabel} · Ctrl+Enter 发送回合</span>
       </footer>
 

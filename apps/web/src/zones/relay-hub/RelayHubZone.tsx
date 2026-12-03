@@ -1,12 +1,13 @@
 import { useState } from "react";
 import type { RoutingMode } from "@hlhaya-porta/contracts";
+import { portaClient, type DaemonConnectionConfig } from "../../shared/daemon-client";
 import {
   INITIAL_RELAY_CHANNELS,
   INITIAL_RELAY_POLICY,
   INITIAL_TELEMETRY,
   type RelayChannelView,
 } from "../../shared/mock-data";
-import { Button, SectionHeader, Tag, type TagTone } from "../../ui";
+import { Button, Icon, InlineNotice, SectionHeader, Tag, type TagTone } from "../../ui";
 import "./relay-hub.css";
 
 function healthTone(health: RelayChannelView["health"]): TagTone {
@@ -16,12 +17,26 @@ function healthTone(health: RelayChannelView["health"]): TagTone {
   return "neutral";
 }
 
-export function RelayHubZone() {
+interface RelayHubZoneProps {
+  conn: DaemonConnectionConfig;
+  desktopRefs?: string[];
+}
+
+export function RelayHubZone({ conn, desktopRefs = [] }: RelayHubZoneProps) {
   const [mode, setMode] = useState<RoutingMode>(INITIAL_RELAY_POLICY.mode);
   const [channels, setChannels] = useState<RelayChannelView[]>(INITIAL_RELAY_CHANNELS);
   const [selectedId, setSelectedId] = useState<string>(INITIAL_RELAY_CHANNELS[0].id);
+  const [secretInput, setSecretInput] = useState("");
+  const [savingSecret, setSavingSecret] = useState(false);
+  const [savedAtByRef, setSavedAtByRef] = useState<Record<string, string>>({});
+  const [vaultNotice, setVaultNotice] = useState<{
+    tone: "neutral" | "warn" | "danger";
+    text: string;
+  } | null>(null);
 
   const selected = channels.find((c) => c.id === selectedId) ?? channels[0];
+  const refRegisteredInHost = desktopRefs.includes(selected.credentialRef);
+  const lastSavedAt = savedAtByRef[selected.credentialRef];
 
   const cycleBreakerState = (id: string) => {
     const order = ["healthy", "half_open", "open"] as const;
@@ -38,6 +53,32 @@ export function RelayHubZone() {
     setChannels((prev) =>
       prev.map((ch) => (ch.id === id ? { ...ch, enabled: !ch.enabled } : ch)),
     );
+  };
+
+  const handleSaveCredential = async () => {
+    const trimmed = secretInput.trim();
+    if (!trimmed || savingSecret) return;
+    setSavingSecret(true);
+    setSecretInput("");
+    try {
+      await portaClient.saveCredential(conn, selected.credentialRef, trimmed);
+      const stamp = new Date().toTimeString().slice(0, 8);
+      setSavedAtByRef((prev) => ({ ...prev, [selected.credentialRef]: stamp }));
+      setVaultNotice({
+        tone: "neutral",
+        text:
+          conn.mode === "desktop"
+            ? `已通过 Electron 窄桥加密写入 Windows DPAPI (${selected.credentialRef})，渲染层已立即清空输入且不可回读明文。`
+            : `已在模拟联调态演练写入引用 ${selected.credentialRef}（未存储任何明文，真实落盘走桌面宿主 DPAPI）。`,
+      });
+    } catch (err) {
+      setVaultNotice({
+        tone: "warn",
+        text: err instanceof Error ? err.message : String(err),
+      });
+    } finally {
+      setSavingSecret(false);
+    }
   };
 
   return (
@@ -64,6 +105,12 @@ export function RelayHubZone() {
         </span>
       </header>
 
+      {vaultNotice && (
+        <InlineNotice tone={vaultNotice.tone} onDismiss={() => setVaultNotice(null)}>
+          {vaultNotice.text}
+        </InlineNotice>
+      )}
+
       <div className="rh-split">
         <div className="rh-channel-list" role="listbox" aria-label="中转渠道列表">
           {channels.map((ch) => (
@@ -77,7 +124,10 @@ export function RelayHubZone() {
               ]
                 .filter(Boolean)
                 .join(" ")}
-              onClick={() => setSelectedId(ch.id)}
+              onClick={() => {
+                setSelectedId(ch.id);
+                setSecretInput("");
+              }}
             >
               <div className="rh-row-head">
                 <span className="rh-row-name">{ch.name}</span>
@@ -125,6 +175,49 @@ export function RelayHubZone() {
               仅当 <code>channelId === "{selected.id}"</code> 且协议一致时回传密文，换站克隆剥离。
             </dd>
           </dl>
+
+          <div className="rh-vault-box" role="region" aria-label="Windows DPAPI 凭据只写录入">
+            <div className="rh-vault-head">
+              <span className="rh-vault-title">
+                <Icon name="lock" size={13} />
+                <span>Windows DPAPI 凭据写入（仅写不读）</span>
+              </span>
+              {lastSavedAt ? (
+                <Tag tone="ok">本次已写入 {lastSavedAt}</Tag>
+              ) : refRegisteredInHost ? (
+                <Tag tone="info">宿主白名单已登记</Tag>
+              ) : (
+                <Tag tone="neutral">渲染层零明文留存</Tag>
+              )}
+            </div>
+            <div className="rh-vault-form">
+              <input
+                aria-label={`${selected.name} API 密钥`}
+                type="password"
+                autoComplete="new-password"
+                spellCheck={false}
+                className="ui-input ui-input--mono rh-vault-input"
+                placeholder={`输入 ${selected.credentialRef} 对应密钥…`}
+                value={secretInput}
+                onChange={(e) => setSecretInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void handleSaveCredential();
+                  }
+                }}
+              />
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={!secretInput.trim() || savingSecret}
+                onClick={handleSaveCredential}
+              >
+                <Icon name="lock" size={12} />
+                加密写入
+              </Button>
+            </div>
+          </div>
 
           <div className="rh-mode-group">
             <Button variant="primary" size="sm" onClick={() => cycleBreakerState(selected.id)}>

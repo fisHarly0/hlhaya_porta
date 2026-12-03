@@ -1,13 +1,13 @@
 import type {
+  ApprovalRequest,
   ChannelHealthState,
   ConversationTreeNode,
-  GitCommitDetail,
-  GitGraphSnapshot,
   RelayAttemptTelemetry,
   RelayChannelConfig,
   RelayRoutingPolicy,
   SessionDetail,
 } from "@hlhaya-porta/contracts";
+import type { QueueEntryView } from "./daemon-client";
 
 export interface RelayChannelView extends RelayChannelConfig {
   health: ChannelHealthState;
@@ -138,6 +138,56 @@ export const INITIAL_TELEMETRY: RelayAttemptTelemetry[] = [
   },
 ];
 
+const INITIAL_ROOT_HELD_QUEUE: QueueEntryView[] = [
+  {
+    id: "q-held-01",
+    clientTurnId: "4c92a8e1-7b12-43d1-9c12-10498aa11b02",
+    text: "继续核查 capability-bus 文件前像 SHA-256 不一致时的拒绝回滚提示",
+    createdAt: "2026-12-03T08:24:12+08:00",
+    sendNow: false,
+    held: true,
+    state: "queued",
+  },
+];
+
+const INITIAL_FORK_APPROVALS: ApprovalRequest[] = [
+  {
+    id: "appr-diff-01",
+    sessionId: "sess-fork-ui",
+    runId: "run-fork-01",
+    kind: "file-diff",
+    title: "应用文件提案",
+    summary: "apps/web/src/theme/design-tokens.css",
+    payload: {
+      file: "apps/web/src/theme/design-tokens.css",
+      diff: [
+        "@@ -24,4 +24,5 @@ :root[data-theme='day']",
+        "-  --term-line: #c8c1ae;",
+        "+  --term-line: #b9b19c;",
+        "+  --term-focus-ring: #00703f;",
+        "   --term-bright: #102018;",
+      ].join("\n"),
+    },
+    status: "pending",
+    createdAt: "2026-12-03T08:33:10+08:00",
+  },
+  {
+    id: "appr-exec-02",
+    sessionId: "sess-fork-ui",
+    runId: "run-fork-01",
+    kind: "shell-exec",
+    title: "运行检查",
+    summary: "TypeScript 严格类型校验",
+    payload: {
+      program: "D:\\node.js\\node.exe",
+      args: ["node_modules/typescript/bin/tsc", "-p", "tsconfig.json", "--noEmit"],
+      cwd: "F:\\hlhaya_porta-worktrees\\feat-phase1-web-ui\\apps\\web",
+    },
+    status: "pending",
+    createdAt: "2026-12-03T08:33:14+08:00",
+  },
+];
+
 export const INITIAL_SESSIONS: Record<string, SessionDetail> = {
   "sess-root": {
     id: "sess-root",
@@ -165,7 +215,7 @@ export const INITIAL_SESSIONS: Record<string, SessionDetail> = {
       },
     ],
     compactions: [],
-    queuedInputs: [],
+    queuedInputs: INITIAL_ROOT_HELD_QUEUE,
     pendingApprovals: [],
     mediaJobs: [],
     messages: [
@@ -225,7 +275,7 @@ export const INITIAL_SESSIONS: Record<string, SessionDetail> = {
         parts: [
           {
             type: "text",
-            text: "正在进一步推演半开探测名额并发取消时的归还时序……（模拟上游流中途断开留下的半截消息样本）",
+            text: "正在进一步推演半开探测名额并发取消时的归还时序……（模拟上游流中途断开留下的半截消息样本，未消费排队项已自动转为 held 挂起）",
           },
         ],
       },
@@ -237,15 +287,29 @@ export const INITIAL_SESSIONS: Record<string, SessionDetail> = {
     origin: "native",
     workspacePath: "F:\\hlhaya_porta-worktrees\\feat-phase1-web-ui",
     model: "claude-opus-4-6",
-    runStatus: "idle",
+    runStatus: "waiting_approval",
+    activeRunId: "run-fork-01",
     parentSessionId: "sess-root",
     forkedFromMessageId: "msg-2",
     createdAt: "2026-12-03T08:30:00+08:00",
-    updatedAt: "2026-12-03T08:33:00+08:00",
-    runs: [],
+    updatedAt: "2026-12-03T08:33:14+08:00",
+    runs: [
+      {
+        runId: "run-fork-01",
+        sessionId: "sess-fork-ui",
+        clientTurnId: "turn-fork-1",
+        requestHash: "sha256:92c4",
+        model: "claude-opus-4-6",
+        userMessageId: "msg-f1",
+        assistantMessageId: "msg-2",
+        status: "waiting_approval",
+        lastEventSequence: 4,
+        startedAt: "2026-12-03T08:33:05+08:00",
+      },
+    ],
     compactions: [],
     queuedInputs: [],
-    pendingApprovals: [],
+    pendingApprovals: INITIAL_FORK_APPROVALS,
     mediaJobs: [],
     messages: [
       {
@@ -262,7 +326,7 @@ export const INITIAL_SESSIONS: Record<string, SessionDetail> = {
         role: "assistant",
         commitState: "committed",
         createdAt: "2026-12-03T08:20:05+08:00",
-        parts: [{ type: "text", text: "从父会话 ordinal <= 2 的已提交节点确定性分叉生成，后续与父会话互不污染。" }],
+        parts: [{ type: "text", text: "从父会话 ordinal <= 2 的已提交节点确定性分叉生成，已生成日间边框对比度补丁提案，等待人工审批后落盘。" }],
       },
     ],
   },
@@ -311,129 +375,3 @@ export function buildTreeFromSessions(map: Record<string, SessionDetail>): Conve
     updatedAt: s.updatedAt,
   }));
 }
-
-export const INITIAL_GIT_SNAPSHOT: GitGraphSnapshot = {
-  repoRoot: "D:\\AAA PROJECT\\hlhaya_porta",
-  revision: "rev-d8eb42d",
-  currentBranch: "main",
-  headSha: "d8eb42d",
-  hasMore: false,
-  guard: {
-    observedHeadSha: "d8eb42d",
-    isClean: true,
-    stagedCount: 0,
-    unstagedCount: 0,
-    untrackedCount: 0,
-    blocksBranchCheckoutOrReset: false,
-  },
-  branches: [
-    { name: "main", kind: "main", headSha: "d8eb42d", isCurrent: true, worktreePath: "D:\\AAA PROJECT\\hlhaya_porta" },
-    { name: "feat/phase1-relay-core", kind: "experiment", headSha: "c81c1c1", isCurrent: false, worktreePath: "F:\\hlhaya_porta-worktrees\\feat-phase1-relay-core" },
-    { name: "feat/phase1-web-ui", kind: "experiment", headSha: "f91a04e", isCurrent: false, worktreePath: "F:\\hlhaya_porta-worktrees\\feat-phase1-web-ui" },
-  ],
-  nodes: [
-    {
-      sha: "f91a04e",
-      shortSha: "f91a04e",
-      parents: ["d8eb42d"],
-      subject: "feat，web，dajian zhongduan sanmo zhuti yu sanda fenqu gongzuotai",
-      authorName: "Harly",
-      authoredAt: "2026-12-03 08:38",
-      refs: ["feat/phase1-web-ui"],
-      isHead: false,
-    },
-    {
-      sha: "d8eb42d",
-      shortSha: "d8eb42d",
-      parents: ["c81c1c1"],
-      subject: "docs，roles，tiaozheng astra wei jishu yu gongcheng zhufuzeren",
-      authorName: "Harly",
-      authoredAt: "2026-12-03 08:29",
-      refs: ["HEAD -> main"],
-      isHead: true,
-    },
-    {
-      sha: "c81c1c1",
-      shortSha: "c81c1c1",
-      parents: ["0fd9f77"],
-      subject: "feat，contracts，xiuding 001 xieyi rongduan mideng yu goujian chukou",
-      authorName: "Harly",
-      authoredAt: "2026-12-03 08:25",
-      refs: ["feat/phase1-relay-core"],
-      isHead: false,
-    },
-    {
-      sha: "0fd9f77",
-      shortSha: "0fd9f77",
-      parents: ["142df4b"],
-      subject: "feat，contracts，buqi huilu anquan liushi rongduan lanjiazai yu xueyuan qiyue",
-      authorName: "Harly",
-      authoredAt: "2026-12-03 08:09",
-      refs: [],
-      isHead: false,
-    },
-    {
-      sha: "142df4b",
-      shortSha: "142df4b",
-      parents: ["9ab9804"],
-      subject: "feat，arch，dinggao liuda fenqu yu kaiyuan fuyong guifan",
-      authorName: "Harly",
-      authoredAt: "2026-12-03 07:54",
-      refs: [],
-      isHead: false,
-    },
-    {
-      sha: "9ab9804",
-      shortSha: "9ab9804",
-      parents: ["525381f"],
-      subject: "docs，init，buqi kaigong anquan jiancha yu renwuka",
-      authorName: "Harly",
-      authoredAt: "2026-12-03 07:45",
-      refs: [],
-      isHead: false,
-    },
-    {
-      sha: "525381f",
-      shortSha: "525381f",
-      parents: ["0b0b35e"],
-      subject: "chore，repo，duibiao jiedan biaozhun yu aoci chushihua",
-      authorName: "Harly",
-      authoredAt: "2026-12-03 07:42",
-      refs: ["tag: v0.1.0"],
-      isHead: false,
-    },
-    {
-      sha: "0b0b35e",
-      shortSha: "0b0b35e",
-      parents: [],
-      subject: "chore: 初始化 hlhaya_porta 仓库骨架、双角色协作规范与核心契约",
-      authorName: "Harly",
-      authoredAt: "2026-12-03 07:39",
-      refs: [],
-      isHead: false,
-    },
-  ],
-};
-
-export const INITIAL_GIT_DETAILS: Record<string, GitCommitDetail> = {
-  d8eb42d: {
-    node: INITIAL_GIT_SNAPSHOT.nodes[1],
-    body: "正式升级为双主责对等协作：Astra 主导共享契约、架构与后端主线，界面侧独立负责 apps/web 六大分区。",
-    files: [
-      { path: "AGENTS.md", status: "modified", additions: 11, deletions: 10 },
-      { path: "docs/roles/engineering.md", status: "modified", additions: 28, deletions: 26 },
-      { path: "docs/roles/design.md", status: "modified", additions: 19, deletions: 20 },
-      { path: "docs/specs/001-phase1-relay-and-core-daemon.md", status: "modified", additions: 9, deletions: 9 },
-    ],
-  },
-  c81c1c1: {
-    node: INITIAL_GIT_SNAPSHOT.nodes[2],
-    body: "合入 5 项 P0 协议修订：POST /turns 同步占座 + fetch SSE 订阅、单活动 RunRecord 幂等、output_started 界线与 ProviderOpaqueMeta.channelId 隔离。",
-    files: [
-      { path: "packages/contracts/src/relay.ts", status: "modified", additions: 142, deletions: 48 },
-      { path: "packages/contracts/src/session.ts", status: "modified", additions: 128, deletions: 36 },
-      { path: "packages/contracts/src/security.ts", status: "modified", additions: 26, deletions: 8 },
-      { path: "packages/contracts/package.json", status: "modified", additions: 8, deletions: 3 },
-    ],
-  },
-};

@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { GitGraphSnapshot } from "@hlhaya-porta/contracts";
+import { portaClient, type DaemonConnectionConfig } from "../../../shared/daemon-client";
 import {
   collectAncestors,
   layoutSaveHistory,
@@ -14,18 +15,23 @@ import {
   type GitOperationRecord,
   type RichCommitDetail,
 } from "../fixtures";
+import {
+  applyMockVaultAction,
+  mapRemoteDetail,
+  type PendingVaultAction,
+} from "./vaultMutations";
 
-export type PendingVaultAction =
-  | { kind: "create-worktree"; targetSha: string; defaultName: string }
-  | { kind: "create-branch"; targetSha: string; defaultName: string }
-  | { kind: "restore-save"; targetSha: string }
-  | { kind: "switch-branch"; branchName: string; targetSha: string };
+export type { PendingVaultAction };
 
 let cachedSnapshot: GitGraphSnapshot = INITIAL_VAULT_SNAPSHOT;
 let cachedDetails: Record<string, RichCommitDetail> = INITIAL_COMMIT_DETAILS;
 let cachedLedger: GitOperationRecord[] = INITIAL_OPERATION_LEDGER;
 
-export function useGitVault(focusSha?: string) {
+export function useGitVault(
+  conn: DaemonConnectionConfig,
+  activeSessionId?: string,
+  focusSha?: string,
+) {
   const [snapshot, setSnapshotState] = useState<GitGraphSnapshot>(() => cachedSnapshot);
   const [details, setDetailsState] = useState<Record<string, RichCommitDetail>>(() => cachedDetails);
   const [ledger, setLedgerState] = useState<GitOperationRecord[]>(() => cachedLedger);
@@ -42,6 +48,7 @@ export function useGitVault(focusSha?: string) {
   const [scale, setScale] = useState(1);
   const [activeDiffPath, setActiveDiffPath] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<PendingVaultAction | null>(null);
+  const [loadingHistory, setLoadingHistory] = useState(false);
   const [notice, setNotice] = useState<string>("");
 
   const updateSnapshot = (updater: (prev: GitGraphSnapshot) => GitGraphSnapshot) => {
@@ -52,13 +59,81 @@ export function useGitVault(focusSha?: string) {
     });
   };
 
-  const appendLedger = (entry: GitOperationRecord) => {
-    setLedgerState((prev) => {
-      const next = [entry, ...prev];
-      cachedLedger = next;
-      return next;
-    });
-  };
+  useEffect(() => {
+    if (!focusSha) return;
+    const matched = snapshot.nodes.find(
+      (n) => n.sha === focusSha || n.shortSha === focusSha || n.sha.startsWith(focusSha),
+    );
+    if (matched) setSelectedSha(matched.sha);
+  }, [focusSha, snapshot.nodes]);
+
+  const refreshRemoteHistory = useCallback(
+    async (cursor?: string) => {
+      if (conn.mode === "mock" || !activeSessionId) return;
+      setLoadingHistory(true);
+      try {
+        const page = await portaClient.fetchGitHistory(conn, activeSessionId, {
+          limit: 50,
+          cursor,
+        });
+        if (!cursor) {
+          setSnapshotState(page);
+          cachedSnapshot = page;
+          if (page.nodes.length > 0) setSelectedSha(page.headSha || page.nodes[0].sha);
+        } else {
+          updateSnapshot((prev) => {
+            const seen = new Set(prev.nodes.map((n) => n.sha));
+            const appended = page.nodes.filter((n) => !seen.has(n.sha));
+            return { ...page, nodes: [...prev.nodes, ...appended] };
+          });
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (cursor && msg.includes("STALE_CURSOR")) {
+          setNotice("仓库 HEAD 已演进导致分页游标过期，已自动重拉最新历史首页。");
+          await refreshRemoteHistory(undefined);
+          return;
+        }
+        setNotice(`只读 Git 历史同步提示：${msg}`);
+      } finally {
+        setLoadingHistory(false);
+      }
+    },
+    [conn, activeSessionId],
+  );
+
+  useEffect(() => {
+    if (conn.mode === "mock") return;
+    void refreshRemoteHistory(undefined);
+  }, [conn.mode, conn.baseUrl, activeSessionId, refreshRemoteHistory]);
+
+  useEffect(() => {
+    if (conn.mode === "mock" || !activeSessionId) return;
+    const targets = [selectedSha, ...comparePair].filter(
+      (sha) => sha && sha.length >= 40 && !details[sha],
+    );
+    if (targets.length === 0) return;
+    let cancelled = false;
+    void (async () => {
+      for (const sha of targets) {
+        try {
+          const remote = await portaClient.fetchGitCommit(conn, activeSessionId, sha);
+          if (cancelled) return;
+          const mapped = mapRemoteDetail(remote);
+          setDetailsState((prev) => {
+            const next = { ...prev, [sha]: mapped };
+            cachedDetails = next;
+            return next;
+          });
+        } catch {
+          // 忽略未命中提交详情
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [conn, activeSessionId, selectedSha, comparePair, details]);
 
   const matchingShas = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -150,6 +225,10 @@ export function useGitVault(focusSha?: string) {
   };
 
   const toggleDirtyGuardDemo = () => {
+    if (conn.mode !== "mock") {
+      void refreshRemoteHistory(undefined);
+      return;
+    }
     updateSnapshot((prev) => {
       const nextClean = !prev.guard.isClean;
       return {
@@ -166,154 +245,42 @@ export function useGitVault(focusSha?: string) {
 
   const confirmPendingAction = (inputName?: string) => {
     if (!pendingAction) return;
-    const nowTime = new Date().toTimeString().slice(0, 8);
-    const opId = `op-${Date.now().toString(36).slice(-4)}`;
-
-    if (pendingAction.kind === "create-worktree") {
-      const cleanName = (inputName || pendingAction.defaultName).trim();
-      const wtPath = `F:\\hlhaya_porta-worktrees\\${cleanName}`;
-      updateSnapshot((prev) => ({
-        ...prev,
-        branches: [
-          ...prev.branches,
-          {
-            name: `trial/${cleanName}`,
-            kind: "experiment",
-            headSha: pendingAction.targetSha,
-            isCurrent: false,
-            worktreePath: wtPath,
-          },
-        ],
-      }));
-      appendLedger({
-        id: opId,
-        action: "create-worktree",
-        summary: `从 ${pendingAction.targetSha.slice(0, 7)} 创建独立试验工作树 ${wtPath}`,
-        beforeBranch: snapshot.currentBranch,
-        beforeHead: snapshot.headSha,
-        afterBranch: snapshot.currentBranch,
-        afterHead: snapshot.headSha,
-        worktreePath: wtPath,
-        createdAt: nowTime,
-      });
-      setNotice(`已就绪独立试验目录 ${wtPath}，主仓当前工作文件未受影响。`);
-    } else if (pendingAction.kind === "create-branch") {
-      const branchName = (inputName || pendingAction.defaultName).trim();
-      updateSnapshot((prev) => ({
-        ...prev,
-        branches: [
-          ...prev.branches,
-          { name: branchName, kind: "experiment", headSha: pendingAction.targetSha, isCurrent: false },
-        ],
-        nodes: prev.nodes.map((n) =>
-          n.sha === pendingAction.targetSha ? { ...n, refs: [...n.refs, branchName] } : n,
-        ),
-      }));
-      appendLedger({
-        id: opId,
-        action: "create-branch",
-        summary: `在存档 ${pendingAction.targetSha.slice(0, 7)} 新建分支 ${branchName}`,
-        beforeBranch: snapshot.currentBranch,
-        beforeHead: snapshot.headSha,
-        afterBranch: snapshot.currentBranch,
-        afterHead: snapshot.headSha,
-        createdAt: nowTime,
-      });
-      setNotice(`已在 ${pendingAction.targetSha.slice(0, 7)} 创建分支 ${branchName}（未切换当前工作文件）。`);
-    } else if (pendingAction.kind === "switch-branch") {
-      if (snapshot.guard.blocksBranchCheckoutOrReset) return;
-      updateSnapshot((prev) => ({
-        ...prev,
-        currentBranch: pendingAction.branchName,
-        headSha: pendingAction.targetSha,
-        guard: { ...prev.guard, observedHeadSha: pendingAction.targetSha },
-        branches: prev.branches.map((b) => ({ ...b, isCurrent: b.name === pendingAction.branchName })),
-        nodes: prev.nodes.map((n) => ({ ...n, isHead: n.sha === pendingAction.targetSha })),
-      }));
-      setSelectedSha(pendingAction.targetSha);
-      appendLedger({
-        id: opId,
-        action: "switch-branch",
-        summary: `切换工作分支至 ${pendingAction.branchName}`,
-        beforeBranch: snapshot.currentBranch,
-        beforeHead: snapshot.headSha,
-        afterBranch: pendingAction.branchName,
-        afterHead: pendingAction.targetSha,
-        createdAt: nowTime,
-      });
-      setNotice(`已切换当前分支至 ${pendingAction.branchName} (${pendingAction.targetSha.slice(0, 7)})。`);
-    } else if (pendingAction.kind === "restore-save") {
-      if (snapshot.guard.blocksBranchCheckoutOrReset) return;
-      const newSha = `r${Math.random().toString(16).slice(2, 8)}`;
-      const target = snapshot.nodes.find((n) => n.sha === pendingAction.targetSha);
-      const restoreNode = {
-        sha: newSha,
-        shortSha: newSha,
-        parents: [snapshot.headSha],
-        subject: `restore，repo，huifu dao cundang ${pendingAction.targetSha.slice(0, 7)}`,
-        authorName: "Harly",
-        authoredAt: `2026-12-03 ${nowTime.slice(0, 5)}`,
-        refs: [`HEAD -> ${snapshot.currentBranch}`],
-        isHead: true,
-      };
-      updateSnapshot((prev) => ({
-        ...prev,
-        headSha: newSha,
-        guard: { ...prev.guard, observedHeadSha: newSha },
-        branches: prev.branches.map((b) =>
-          b.name === prev.currentBranch ? { ...b, headSha: newSha } : b,
-        ),
-        nodes: [
-          restoreNode,
-          ...prev.nodes.map((n) => ({
-            ...n,
-            isHead: false,
-            refs: n.refs.filter((r) => !r.startsWith("HEAD ->")),
-          })),
-        ],
-      }));
-      const nextDetail: RichCommitDetail = {
-        sha: newSha,
-        body: `保留全部中间历史，以新提交方式将内容恢复至存档 ${pendingAction.targetSha}（${target?.subject ?? ""}）。恢复前位置已记入操作账本（${snapshot.headSha}）。`,
-        files: [
-          {
-            path: "RESTORE_SUMMARY",
-            status: "modified",
-            additions: 1,
-            deletions: 1,
-            hunks: [
-              `@@ -1 +1 @@`,
-              `-HEAD_SNAPSHOT=${snapshot.headSha}`,
-              `+RESTORED_FROM=${pendingAction.targetSha}`,
-            ],
-          },
-        ],
-      };
-      setDetailsState((prev) => {
-        const next = { ...prev, [newSha]: nextDetail };
-        cachedDetails = next;
-        return next;
-      });
-      setSelectedSha(newSha);
-      appendLedger({
-        id: opId,
-        action: "restore-save",
-        summary: `保留历史恢复到存档 ${pendingAction.targetSha.slice(0, 7)}，生成新提交 ${newSha}`,
-        beforeBranch: snapshot.currentBranch,
-        beforeHead: snapshot.headSha,
-        afterBranch: snapshot.currentBranch,
-        afterHead: newSha,
-        createdAt: nowTime,
-      });
-      setNotice(`已生成新提交 ${newSha} 恢复至目标存档，原历史链完整保留。`);
+    if (conn.mode !== "mock") {
+      setPendingAction(null);
+      setNotice(
+        "Phase 1 Core Git 通道当前执行严格只读边界（提交历史与详情已实时连通；分支/工作树/恢复写动作留待受控写网关开放）。",
+      );
+      return;
+    }
+    const outcome = applyMockVaultAction(snapshot, pendingAction, inputName);
+    if (outcome) {
+      setSnapshotState(outcome.nextSnapshot);
+      cachedSnapshot = outcome.nextSnapshot;
+      if (outcome.addedDetail) {
+        setDetailsState((prev) => {
+          const next = { ...prev, [outcome.addedDetail!.sha]: outcome.addedDetail! };
+          cachedDetails = next;
+          return next;
+        });
+      }
+      if (outcome.ledgerEntry) {
+        setLedgerState((prev) => {
+          const next = [outcome.ledgerEntry!, ...prev];
+          cachedLedger = next;
+          return next;
+        });
+      }
+      if (outcome.nextSelectedSha) setSelectedSha(outcome.nextSelectedSha);
+      setNotice(outcome.notice);
     }
     setPendingAction(null);
   };
 
   const selectedNode = snapshot.nodes.find((n) => n.sha === selectedSha) ?? snapshot.nodes[0];
-  const currentDetail = details[selectedNode.sha];
+  const currentDetail = selectedNode ? details[selectedNode.sha] : undefined;
 
   const displayedFiles: FileDiffPatch[] = useMemo(() => {
+    if (!selectedNode) return [];
     if (comparing && comparePair.length === 2) {
       const a = details[comparePair[0]]?.files ?? [];
       const b = details[comparePair[1]]?.files ?? [];
@@ -335,19 +302,21 @@ export function useGitVault(focusSha?: string) {
             },
           ];
     }
-    return currentDetail?.files ?? [
-      {
-        path: "docs/handoff.md",
-        status: "modified",
-        additions: 4,
-        deletions: 2,
-        hunks: [
-          `@@ -1,3 +1,5 @@ (${selectedNode.shortSha})`,
-          `-上一阶段快照记录`,
-          `+本存档点 (${selectedNode.subject}) 更新后的任务状态与校验指纹`,
-        ],
-      },
-    ];
+    return (
+      currentDetail?.files ?? [
+        {
+          path: "docs/handoff.md",
+          status: "modified",
+          additions: 4,
+          deletions: 2,
+          hunks: [
+            `@@ -1,3 +1,5 @@ (${selectedNode.shortSha})`,
+            `-上一阶段快照记录`,
+            `+本存档点 (${selectedNode.subject}) 更新后的任务状态与校验指纹`,
+          ],
+        },
+      ]
+    );
   }, [comparing, comparePair, details, currentDetail, selectedNode]);
 
   return {
@@ -384,6 +353,10 @@ export function useGitVault(focusSha?: string) {
     lineageShas,
     selectNode,
     toggleDirtyGuardDemo,
+    loadingHistory,
+    refreshRemoteHistory,
+    loadMoreHistory: () =>
+      snapshot.nextCursor ? refreshRemoteHistory(snapshot.nextCursor) : Promise.resolve(),
     pendingAction,
     setPendingAction,
     confirmPendingAction,

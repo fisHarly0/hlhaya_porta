@@ -1,7 +1,9 @@
 import type { DaemonConnectionConfig } from "../../shared/daemon-client";
 import { dispatchZoneAction } from "../../shared/zone-bus";
 import { Button, Icon, InlineNotice, Tag } from "../../ui";
+import { ApprovalList } from "./components/ApprovalList";
 import { MessageStream } from "./components/MessageStream";
+import { QueueBar } from "./components/QueueBar";
 import { SessionGraphPane } from "./components/SessionGraphPane";
 import { useChatWorkspace } from "./hooks/useChatWorkspace";
 import "./chat.css";
@@ -9,11 +11,16 @@ import "./chat.css";
 interface ChatZoneProps {
   conn: DaemonConnectionConfig;
   initialSessionId?: string;
+  onActiveSessionChange?: (sessionId: string) => void;
 }
 
-export function ChatZone({ conn, initialSessionId }: ChatZoneProps) {
-  const ws = useChatWorkspace(conn, initialSessionId);
-  const { current, isRunning } = ws;
+export function ChatZone({
+  conn,
+  initialSessionId,
+  onActiveSessionChange,
+}: ChatZoneProps) {
+  const ws = useChatWorkspace(conn, initialSessionId, onActiveSessionChange);
+  const { current, isRunning, isBusy } = ws;
 
   return (
     <div className="zone-chat">
@@ -46,7 +53,7 @@ export function ChatZone({ conn, initialSessionId }: ChatZoneProps) {
               <Icon name="git" size={13} />
               查看 Git 存档地图
             </Button>
-            <Tag tone={isRunning ? "warn" : "ok"}>{current.runStatus}</Tag>
+            <Tag tone={isBusy ? "warn" : "ok"}>{current.runStatus}</Tag>
           </div>
         </header>
 
@@ -62,10 +69,20 @@ export function ChatZone({ conn, initialSessionId }: ChatZoneProps) {
           onForkFromMessage={ws.forkFromMessage}
         />
 
+        <ApprovalList
+          approvals={current.pendingApprovals}
+          decidingId={ws.decidingApprovalId}
+          onDecide={ws.decideApproval}
+        />
+
+        <QueueBar items={ws.queueItems} onAction={ws.handleQueueAction} />
+
         <footer className="chat-composer">
           <div className="chat-composer-meta">
             <label htmlFor="porta-chat-input">
-              输入指令（关闭页面不停止后台生成，点击停止才取消）
+              {isBusy
+                ? "当前会话执行中：输入新消息可加入队列或标记下步立即插话 (Send Now)"
+                : "输入指令（关闭页面不停止后台生成，点击停止才取消）"}
             </label>
             <div className="chat-header-actions">
               <span>模型</span>
@@ -88,31 +105,58 @@ export function ChatZone({ conn, initialSessionId }: ChatZoneProps) {
               id="porta-chat-input"
               className="ui-textarea chat-composer-input"
               rows={2}
-              placeholder="输入任务指令（Ctrl+Enter 发送）…"
+              placeholder={
+                isBusy
+                  ? "输入补充说明（Ctrl+Enter 加入顺序队列，或点右侧立即插话）…"
+                  : "输入任务指令（Ctrl+Enter 发送）…"
+              }
               value={ws.input}
               onChange={(e) => ws.setInput(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
                   e.preventDefault();
-                  ws.sendTurn();
+                  if (isBusy) {
+                    void ws.enqueueInput(false);
+                  } else {
+                    void ws.sendTurn();
+                  }
                 }
               }}
             />
-            {isRunning ? (
-              <Button variant="danger" onClick={ws.stopExplicit}>
-                <Icon name="stop" size={13} />
-                停止生成
-              </Button>
-            ) : (
-              <Button
-                variant="primary"
-                disabled={!ws.input.trim()}
-                onClick={ws.sendTurn}
-              >
-                <Icon name="send" size={13} />
-                发送回合
-              </Button>
-            )}
+            <div className="chat-composer-btns">
+              {isBusy ? (
+                <>
+                  <Button
+                    disabled={!ws.input.trim()}
+                    onClick={() => ws.enqueueInput(false)}
+                  >
+                    <Icon name="layers" size={13} />
+                    加入队列
+                  </Button>
+                  <Button
+                    variant="primary"
+                    disabled={!ws.input.trim()}
+                    onClick={() => ws.enqueueInput(true)}
+                  >
+                    <Icon name="bolt" size={13} />
+                    立即插话
+                  </Button>
+                  <Button variant="danger" onClick={ws.stopExplicit}>
+                    <Icon name="stop" size={13} />
+                    停止生成
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  variant="primary"
+                  disabled={!ws.input.trim()}
+                  onClick={ws.sendTurn}
+                >
+                  <Icon name="send" size={13} />
+                  发送回合
+                </Button>
+              )}
+            </div>
           </div>
         </footer>
       </section>
