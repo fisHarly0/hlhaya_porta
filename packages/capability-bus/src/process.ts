@@ -19,6 +19,7 @@ export async function runProcess(
   signal: AbortSignal,
   limit = 65536,
   git = false,
+  options: { input?: Buffer; indexFile?: string; onSpawn?: (pid: number) => void } = {},
 ) {
   requireOk(path.isAbsolute(program), 'UNTRUSTED_EXECUTABLE');
   signal.throwIfAborted();
@@ -32,6 +33,8 @@ export async function runProcess(
       GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null',
       LC_ALL: 'C',
     });
+  if (git && options.indexFile) env.GIT_INDEX_FILE = options.indexFile;
+
   return new Promise<{ bytes: Buffer; code: number }>((resolve, reject) => {
     const child = spawn(program, args, {
       cwd,
@@ -39,8 +42,13 @@ export async function runProcess(
       shell: false,
       windowsHide: true,
       detached: process.platform !== 'win32',
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio: [options.input ? 'pipe' : 'ignore', 'pipe', 'pipe'],
     });
+    if (child.pid) options.onSpawn?.(child.pid);
+    if (options.input) {
+      child.stdin?.on('error', () => {});
+      child.stdin?.end(options.input);
+    }
     const output: Buffer[] = [];
     let size = 0,
       reason = '';
@@ -48,6 +56,11 @@ export async function runProcess(
       if (reason) return;
       reason = code;
       if (!child.pid) return;
+      if (child.exitCode !== null || child.signalCode !== null) {
+        child.stdout?.destroy();
+        child.stderr?.destroy();
+        return;
+      }
       if (process.platform === 'win32') {
         const k = spawn(
           path.join(process.env.SystemRoot ?? 'C:/Windows', 'System32/taskkill.exe'),
@@ -72,8 +85,8 @@ export async function runProcess(
       if (size > limit) stop('OUTPUT_LIMIT');
       else output.push(b);
     };
-    child.stdout.on('data', collect);
-    child.stderr.on('data', (b) => {
+    child.stdout!.on('data', collect);
+    child.stderr!.on('data', (b) => {
       if (!git) collect(b);
     });
     child.on('error', () => {

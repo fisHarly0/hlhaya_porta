@@ -14,6 +14,10 @@ import type {
   DaemonRuntimeHandshake,
 } from '@hlhaya-porta/contracts';
 import { RelayGateway } from '@hlhaya-porta/relay-gateway';
+import { LocalMediaAdapter } from '@hlhaya-porta/media-channels';
+import type { MediaChannelConfig } from '@hlhaya-porta/contracts';
+import { NativeService } from './native-service.js';
+export { nativeSpecInput, nativeActionInput } from './native-policy.js';
 import { Store, ApiFault } from './store.js';
 import { Runs } from './runs.js';
 import { guard, handshake } from './security.js';
@@ -71,6 +75,7 @@ export interface DaemonOptions extends Partial<Omit<DaemonSecurityConfig, 'host'
   busyTimeoutMs?: number;
   trustedRoots?: string[];
   checkProfiles?: CheckProfile[];
+  mediaChannels?: MediaChannelConfig[];
 }
 export async function startDaemon(options: DaemonOptions) {
   const token =
@@ -102,6 +107,7 @@ export async function startDaemon(options: DaemonOptions) {
     return bus.workspace.root;
   }
   for (const root of options.trustedRoots ?? []) await registerWorkspace(root);
+  const nativeMedia = new LocalMediaAdapter(options.mediaChannels ?? []);
   const store = new Store(options.databaseFile, options.busyTimeoutMs);
   files = new WorkspaceFiles(store);
   for (const bus of buses.values()) files.register(bus);
@@ -127,6 +133,13 @@ export async function startDaemon(options: DaemonOptions) {
     return bus;
   };
   const runs = new Runs(store, options.gateway, busFor);
+  let native: NativeService;
+  try {
+    native = new NativeService(store.native, options.gateway, nativeMedia, busFor);
+  } catch (e) {
+    store.close();
+    throw e;
+  }
   let port = 0,
     closing = false;
   let cleanHandshake: (() => Promise<void>) | undefined;
@@ -153,6 +166,15 @@ export async function startDaemon(options: DaemonOptions) {
       if (res.writableEnded) return;
       const ok = (status: number, data: unknown) => json(res, status, { ok: true, data });
       if (method === 'GET' && p === '/health') return ok(200, { status: 'ok', version });
+      if (p.startsWith('/api/collaboration/')) {
+        const task = native.route(req, url, parse);
+        activeFileRequests.add(task);
+        try {
+          return ok(200, await task);
+        } finally {
+          activeFileRequests.delete(task);
+        }
+      }
       if (p === '/api/sessions') {
         if (method === 'GET') return ok(200, store.sessions());
         if (method === 'POST') {
@@ -255,7 +277,7 @@ export async function startDaemon(options: DaemonOptions) {
         closing = true;
         const stopped = new Promise<void>((resolve) => server.close(() => resolve()));
         try {
-          await runs.close();
+          await Promise.all([native.close(), runs.close()]);
         } finally {
           server.closeAllConnections();
           await stopped;

@@ -1,5 +1,10 @@
 const { contextBridge, ipcRenderer } = require('electron');
 const bindings = {
+  collaborationCatalog: 'collaborationCatalog',
+  collaborationCreate: 'collaborationCreate',
+  collaborationList: 'collaborationList',
+  collaborationTask: 'collaborationTask',
+  collaborationAction: 'collaborationAction',
   pickWorkspace: 'pickWorkspace',
   listWorkspaces: 'listWorkspaces',
   listDirectory: 'listDirectory',

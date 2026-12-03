@@ -12,6 +12,27 @@ async function main() {
   const folder = path.join(env.LOCALAPPDATA ?? homedir(), 'hlhaya_porta');
   const configSchema = z.strictObject({
     channels: z.array(channelSchema),
+    mediaChannels: z
+      .array(
+        z.strictObject({
+          id: z.string(),
+          name: z.string(),
+          kind: z.enum(['image', 'video']),
+          driver: z.literal('local-mock'),
+          enabled: z.boolean(),
+          endpointUrl: z.string(),
+          supportedModels: z.array(z.string()).optional(),
+          modelMapping: z.record(z.string(), z.string()).optional(),
+          capabilities: z
+            .strictObject({
+              supportsUpstreamIdempotencyKey: z.boolean(),
+              supportsQueryByIdempotencyKey: z.boolean(),
+              supportsRemoteCancel: z.boolean(),
+            })
+            .optional(),
+        }),
+      )
+      .optional(),
     trustedRoots: z.array(z.string().refine(path.isAbsolute)).optional(),
     checkProfiles: z.array(profileSchema).optional(),
     policy: policySchema,
@@ -22,6 +43,7 @@ async function main() {
     ? configSchema.parse(JSON.parse(await readFile(env.HLHAYA_PORTA_CONFIG, 'utf8')))
     : {
         channels: [],
+        mediaChannels: undefined,
         policy: {
           mode: 'failover' as const,
           failoverQueue: [],
@@ -54,6 +76,7 @@ async function main() {
     defaultModel: config.defaultModel,
     trustedRoots: config.trustedRoots,
     checkProfiles: config.checkProfiles,
+    mediaChannels: config.mediaChannels,
     allowedOrigins: config.allowedOrigins,
     runtimeHandshakeFile:
       env.HLHAYA_PORTA_HANDSHAKE ??

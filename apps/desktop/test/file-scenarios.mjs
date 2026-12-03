@@ -184,7 +184,19 @@ export async function exerciseFiles(page, win, dir, faults) {
   await draft(invalid);
   await click('批准执行');
   await text('RESULT_NEW_PROPOSAL');
-  await expectBytes(approved);
+  try {
+    await expectBytes(approved);
+  } catch (error) {
+    const approval = await js('window.porta.getApproval(' + JSON.stringify(fresh.id) + ')');
+    const details = await js('window.porta.sessionDetail(' + JSON.stringify(fresh.sessionId) + ')');
+    const tools = details.messages
+      .flatMap((m) => m.parts)
+      .filter((p) => p.type === 'tool_result')
+      .slice(-2);
+    throw new Error('提案磁盘结果不符 ' + JSON.stringify({ status: approval.status, tools }), {
+      cause: error,
+    });
+  }
   await js('window.porta.decideApproval(' + JSON.stringify(fresh.id) + ',true)');
   history = await ledger();
   const agent = history.find((c) => c.actor === 'agent-proposal');

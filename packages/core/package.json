@@ -20,6 +20,7 @@
   "dependencies": {
     "@hlhaya-porta/contracts": "workspace:*",
     "@hlhaya-porta/capability-bus": "workspace:*",
+    "@hlhaya-porta/media-channels": "workspace:*",
     "@hlhaya-porta/relay-gateway": "workspace:*",
     "zod": "4.6.7"
   }

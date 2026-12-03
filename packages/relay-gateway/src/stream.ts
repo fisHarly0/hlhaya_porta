@@ -72,6 +72,7 @@ class InlineThink {
 }
 export class WireStream {
   done = false;
+  reportedModel?: string;
   reason: ModelFinishReason = 'unknown';
   usage: RelayUsageMetrics = { usageKnown: false };
   private readonly calls = new Map<string, Call>();
@@ -156,6 +157,16 @@ export class WireStream {
       }
       if (w.error || ['error', 'response.failed'].includes(str(w.type)))
         throw new RelayFault('UPSTREAM_ERROR');
+      const reported =
+        this.channel.protocol === 'openai-chat'
+          ? w.model
+          : this.channel.protocol === 'gemini-native'
+            ? w.modelVersion
+            : this.channel.protocol === 'anthropic-messages'
+              ? record(w.message).model
+              : record(w.response).model;
+      if (typeof reported === 'string' && /^[A-Za-z0-9][A-Za-z0-9_.:/@+-]{0,254}$/.test(reported))
+        this.reportedModel = reported;
       switch (this.channel.protocol) {
         case 'openai-chat':
           this.chat(w);

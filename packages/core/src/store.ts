@@ -1,4 +1,5 @@
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import { NativeLedger } from './native-ledger.js';
 import { createHash, randomUUID } from 'node:crypto';
 import type {
   ChatMessage,
@@ -33,6 +34,7 @@ function compact<T>(row: object): T {
 export type Terminal = 'completed' | 'cancelled' | 'failed' | 'interrupted';
 
 export class Store {
+  readonly native: NativeLedger;
   readonly files: FileLedger;
   readonly workflow: WorkflowStore;
   private db: DatabaseSync;
@@ -48,6 +50,7 @@ export class Store {
       this.workflow = new WorkflowStore(this.db, this);
       this.files = new FileLedger(this.db);
       try {
+        this.native = new NativeLedger(this.db);
         this.db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;');
         this.write(() => {
           this.db.exec(schema);

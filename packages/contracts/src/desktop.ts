@@ -1,3 +1,4 @@
+import type { NativeCatalog, NativeTask, NativeTaskAction, NativeTaskSpec } from "./collaboration.js";
 import type { WorkspaceFileBridge, WorkspaceSelection } from "./workspace-files.js";
 import type {
   ApprovalRequest,
@@ -31,6 +32,11 @@ export interface SubscriptionStatus {
 }
 
 export interface PortaDesktopBridge extends WorkspaceFileBridge {
+  collaborationCatalog(sessionId: string): Promise<NativeCatalog>;
+  collaborationCreate(spec: NativeTaskSpec): Promise<NativeTask>;
+  collaborationList(sessionId: string): Promise<NativeTask[]>;
+  collaborationTask(id: string): Promise<NativeTask>;
+  collaborationAction(id: string, action: NativeTaskAction): Promise<NativeTask>;
   pickWorkspace(): Promise<{ path: string } | null>;
   status(): Promise<DesktopHostStatus>;
   saveCredential(ref: string, value: string): Promise<void>;

@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { CollaborationCard } from "./collaboration/CollaborationCard";
 import { useFilePanel } from "../../shared/file-panel";
 import type { DaemonConnectionConfig } from "../../shared/daemon-client";
 import { WorkspaceChoice } from "./components/WorkspaceChoice";
@@ -25,6 +27,7 @@ export function ChatZone({
   onActiveSessionChange,
 }: ChatZoneProps) {
   const ws = useChatWorkspace(conn, initialSessionId, onActiveSessionChange);
+  const [collaborationSession, setCollaborationSession] = useState("");
   const { current, isRunning, isBusy } = ws;
   const panel = useFilePanel();
   const quotes = panel.quotes[current?.id ?? ""] ?? [];
@@ -50,6 +53,9 @@ export function ChatZone({
             </div>
           </div>
           <div className="chat-header-actions">
+            {conn.mode !== "mock" && <Button size="sm" disabled={!current.workspacePath}
+              aria-expanded={collaborationSession === current.id}
+              onClick={() => setCollaborationSession(collaborationSession === current.id ? "" : current.id)}>协作任务</Button>}
             <Button
               size="sm"
               disabled={!current.workspacePath}
@@ -66,6 +72,9 @@ export function ChatZone({
             <Tag tone={isBusy ? "warn" : "ok"}>{current.runStatus}</Tag>
           </div>
         </header>
+        {collaborationSession === current.id && current.workspacePath &&
+          <CollaborationCard key={current.id} conn={conn} sessionId={current.id} root={current.workspacePath}
+            onClose={() => setCollaborationSession("")}/>}
 
         {ws.statusNotice && (
           <InlineNotice onDismiss={() => ws.setStatusNotice("")}>

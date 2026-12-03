@@ -2,8 +2,10 @@ import * as fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { directoryPage } from './workspace-directory.js';
-import { withFileLock } from './write-lock.js';
+import { setTimeout as delay } from 'node:timers/promises';
+import { withFileAccess, withFileLock } from './write-lock.js';
 import {
+  checkedPreimage,
   CapabilityFault,
   requireOk,
   digest,
@@ -16,24 +18,8 @@ import {
 export { CapabilityFault, requireOk } from './file-data.js';
 import type { FileSnapshotRecord, ToolExecutionOutput } from '@hlhaya-porta/contracts';
 
-const protectedName =
-  /^(?:\.git(?:modules|config|credentials)?|\.hg|\.svn|\.aoci|node_modules|\.env(?:[._-].*)?|\.ssh|\.aws|\.npmrc|\.netrc|\.pypirc|(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[1-9¹²³])(?:\..*)?)$|\.(?:pem|key|pfx|p12|kdbx)$/i;
-export function isWorkspacePathAllowed(file: string): boolean {
-  const parts = file.replaceAll('\\', '/').split('/');
-  return (
-    file.length <= 1024 &&
-    parts.every(
-      (s) =>
-        s &&
-        s !== '.' &&
-        s !== '..' &&
-        !/[<>:"|?*~\x00-\x1f]/.test(s) &&
-        !/[. ]$/.test(s) &&
-        !protectedName.test(s) &&
-        !s.toLowerCase().startsWith('.porta-tmp-'),
-    )
-  );
-}
+import { isWorkspacePathAllowed, locateWorkspaceObject, readWorkspaceObject } from './workspace-object.js';
+export { isWorkspacePathAllowed } from './workspace-object.js';
 
 export interface FileProposal {
   kind: 'file-diff';
@@ -77,56 +63,15 @@ export class Workspace {
     );
   }
   async locate(file: string, opts: { missing?: boolean; directory?: boolean } = {}) {
-    await this.verify();
-    const parts = file.replaceAll('\\', '/').split('/');
-    requireOk(isWorkspacePathAllowed(file), 'PATH_DENIED');
-    let target = this.root;
-    for (const [i, p] of parts.entries()) {
-      target = path.join(target, p);
-      const last = i === parts.length - 1;
-      const info = await fs.lstat(target).catch((e) => {
-        if (e.code === 'ENOENT' && last && opts.missing) return null;
-        throw e;
-      });
-      if (!info) return target;
-      requireOk(!info.isSymbolicLink() && (await fs.realpath(target)) === target, 'REDIRECTED_PATH');
-      requireOk(
-        !last || opts.directory ? info.isDirectory() : info.isFile() && info.nlink === 1,
-        'UNSUPPORTED_FILE',
-      );
-    }
-    return target;
+    return locateWorkspaceObject(this, file, opts);
   }
-  async readBytes(file: string, missing = false): Promise<Buffer | null> {
-    const target = await this.locate(file, { missing });
-    const h = await fs.open(target, 'r').catch((e) => {
-      if (missing && e.code === 'ENOENT') return null;
-      throw e;
-    });
-    if (!h) return null;
-    try {
-      const st = await h.stat({ bigint: true }),
-        live = await fs.lstat(await this.locate(file), { bigint: true });
-      requireOk(st.isFile() && st.nlink === 1n && st.ino === live.ino && st.dev === live.dev, 'FILE_CHANGED');
-      requireOk(st.size <= BigInt(limit), 'FILE_TOO_LARGE');
-      const bytes = Buffer.alloc(limit + 1);
-      let n = 0;
-      while (n <= limit) {
-        const part = await h.read(bytes, n, bytes.length - n);
-        if (!part.bytesRead) break;
-        n += part.bytesRead;
-      }
-      requireOk(n <= limit, 'FILE_TOO_LARGE');
-      const end = await h.stat({ bigint: true });
-      const named = await fs.lstat(await this.locate(file), { bigint: true });
-      requireOk(
-        st.ctimeNs === end.ctimeNs && st.size === BigInt(n) && named.ino === st.ino && named.dev === st.dev,
-        'FILE_CHANGED',
-      );
-      return bytes.subarray(0, n);
-    } finally {
-      await h.close();
-    }
+  async readBytes(file: string, missing = false, byteLimit = limit): Promise<Buffer | null> {
+    return withFileAccess(path.resolve(this.root, file), 'read', () =>
+      this.readUnlocked(file, missing, byteLimit),
+    );
+  }
+  private async readUnlocked(file: string, missing: boolean, byteLimit: number) {
+    return readWorkspaceObject(this, file, missing, byteLimit);
   }
   listDirectory(dir: string, cursor?: string, pageSize?: number) {
     return directoryPage(this, dir, cursor, pageSize);
@@ -233,8 +178,7 @@ export class Workspace {
     expected: string | null,
     messageId: string,
   ): Promise<FileProposal> {
-    const old = await this.readBytes(file, true);
-    requireOk((old ? digest(old) : null) === expected, 'PREIMAGE_CONFLICT');
+    const old = await checkedPreimage(this.readBytes(file, true), expected);
     if (old && decode(old).bom && text.startsWith('\uFEFF')) text = text.slice(1);
     const replacement = encodeEdit(text, old);
     requireOk(!old?.equals(replacement), 'NO_CHANGE');
@@ -280,8 +224,7 @@ export class Workspace {
     hooks?: MutationHooks,
     signal?: AbortSignal,
   ) {
-    const old = await this.readBytes(file, true);
-    requireOk((old ? digest(old) : null) === expected, 'PREIMAGE_CONFLICT');
+    const old = await checkedPreimage(this.readBytes(file, true), expected);
     return this.replaceBytes(file, expected, encodeEdit(text, old), hooks, signal);
   }
   async restoreBlob(
@@ -319,8 +262,7 @@ export class Workspace {
     const target = await this.locate(file, { missing: true });
     const change = { relativePath: file, beforeSha256: expected, afterSha256: next ? digest(next) : null };
     return withFileLock(target, async () => {
-      const old = await this.readBytes(file, true);
-      requireOk((old ? digest(old) : null) === expected, 'PREIMAGE_CONFLICT');
+      const old = await checkedPreimage(this.readBytes(file, true), expected);
       requireOk(expected !== change.afterSha256, 'NO_CHANGE');
       if (old && expected) {
         decode(old);
@@ -343,21 +285,55 @@ export class Workspace {
             await stage.close();
           }
         }
-        requireOk((await this.currentHash(file)) === expected, 'PREIMAGE_CONFLICT');
-        signal?.throwIfAborted();
-        hooks?.beforeWrite?.(change);
-        if (!next) await fs.unlink(target);
-        else if (old) {
-          await fs.rename(tmp, target);
-          staged = false;
-        } else {
-          await fs.link(tmp, target).catch((error) => {
-            if (error.code === 'EEXIST') throw new CapabilityFault('PREIMAGE_CONFLICT');
-            throw error;
-          });
-          await fs.unlink(tmp);
-          staged = false;
-        }
+        await withFileAccess(target, 'publish', async () => {
+          const check = async () => {
+            await checkedPreimage(this.readUnlocked(file, true, limit), expected);
+            signal?.throwIfAborted();
+          };
+          let prepared = false;
+          const pauses = [4, 12, 32, 64];
+          for (let n = 0; ; n++) {
+            await check();
+            const grant = hooks?.authorizeWrite?.();
+            if (grant) {
+              await grant;
+              await check();
+            }
+            if (!prepared && hooks?.beforeWrite) {
+              hooks.beforeWrite(change);
+              prepared = true;
+              // Persisting the intent takes time. Recheck before publishing over an external edit.
+              await check();
+            }
+            try {
+              if (!next) await fs.unlink(target);
+              else if (old) {
+                await fs.rename(tmp, target);
+                staged = false;
+              } else {
+                await fs.link(tmp, target).catch((e) => {
+                  if (e.code === 'EEXIST') throw new CapabilityFault('PREIMAGE_CONFLICT');
+                  throw e;
+                });
+                await fs.unlink(tmp);
+                staged = false;
+              }
+              break;
+            } catch (error) {
+              const code = (error as NodeJS.ErrnoException).code;
+              if (
+                process.platform !== 'win32' ||
+                !old ||
+                n === pauses.length ||
+                !['EPERM', 'EBUSY', 'EACCES'].includes(code ?? '')
+              )
+                throw error;
+              // An external reader can have its own handle. Retry only this failed atomic publication,
+              // with the same intent, root, preimage and live authorization. Permanent locks surface.
+              await delay(pauses[n], undefined, { signal });
+            }
+          }
+        });
         hooks?.afterWrite?.(change);
         return change;
       } finally {

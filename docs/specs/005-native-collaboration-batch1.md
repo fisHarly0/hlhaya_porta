@@ -8,6 +8,20 @@
 
 媒体任务可选指定 A 出一张图，B 获取经批准的首帧出五秒视频。每行显示执行者、步号、固定目标或受限候选顺序、授权材料、上限、回执和未知状态。提交回执不明时只查原单，显式核销按预留上界。额度以可核查的次数、图像数量与像素和视频秒数表示。
 
+## 接口与证据
+
+对话区「协作任务」从已绑定会话取得目录。宿主配置的 enabled 文本渠道须列出 supportedModels 或 modelMapping。媒体使用 local-mock 驱动与数字回环地址。固定登记检查来自宿主的 checkProfiles。任务首次批准认可当前表单策略，新版分别确认执行位及复核位回执。
+
+| HTTP | 窄桥 | 结果 |
+| --- | --- | --- |
+| GET /api/collaboration/catalog?sessionId=… | collaborationCatalog | 能力匹配的渠道、模型及已登记检查 |
+| POST /api/collaboration/tasks | collaborationCreate | 带幂等 requestId 的任务卡 |
+| GET /api/collaboration/tasks?sessionId=… | collaborationList | 会话下的任务 |
+| GET /api/collaboration/tasks/:id | collaborationTask | 当前工作区核验后的任务及历史审计 |
+| POST /api/collaboration/tasks/:id/actions | collaborationAction | 带 specRev 的执行、复核接收、查单、修订、撤权或显式核销 |
+
+代码任务可分别授权 Diff 和检查摘要，复核位至少获准其中一项。首次执行只发送任务说明及逐项批准的输入。返工按钮列出目标、退回原因和上次修改的路径及原始哈希，点击后才可在下一轮附上这些文件的对应版本正文和登记检查退出码。磁盘字节变化时停止。Git 历史保留每次已交付改动，单次只能写一个指定目录内的文件。
+
 ## 执行约束
 
 - Core 持久化派单键和尝试号，先写 launching，再发给受管执行器。重启核对所有权、工作树、实例与收据；不明记 dispatch_uncertain，冻结重发和额度。关闭到托盘继续，彻底退出回收自有进程。

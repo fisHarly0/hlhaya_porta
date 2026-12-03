@@ -9,12 +9,23 @@ export function requireOk(test: unknown, code: string): asserts test {
 }
 export const limit = 128 * 1024;
 export const digest = (data: string | Buffer) => createHash('sha256').update(data).digest('hex');
+/** A changing read cannot establish the expected preimage of a write, even if the name still exists. */
+export async function checkedPreimage(read: Promise<Buffer | null>, expected: string | null) {
+  const bytes = await read.catch((error: unknown) => {
+    if (error instanceof CapabilityFault && error.code === 'FILE_CHANGED')
+      throw new CapabilityFault('PREIMAGE_CONFLICT');
+    throw error;
+  });
+  requireOk((bytes === null ? null : digest(bytes)) === expected, 'PREIMAGE_CONFLICT');
+  return bytes;
+}
 export interface FileMutation {
   relativePath: string;
   beforeSha256: string | null;
   afterSha256: string | null;
 }
 export interface MutationHooks {
+  authorizeWrite?(): void | Promise<void>;
   beforeWrite?(change: FileMutation): void;
   afterWrite?(change: FileMutation): void;
 }

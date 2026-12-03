@@ -78,9 +78,21 @@ importers:
       '@hlhaya-porta/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@hlhaya-porta/media-channels':
+        specifier: workspace:*
+        version: link:../media-channels
       '@hlhaya-porta/relay-gateway':
         specifier: workspace:*
         version: link:../relay-gateway
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
+  packages/media-channels:
+    dependencies:
+      '@hlhaya-porta/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       zod:
         specifier: 4.6.7
         version: 4.6.7

@@ -146,6 +146,9 @@ export interface RelayInvokeRequest {
   enableReasoning?: boolean;
   enablePromptCache?: boolean;
   preferredChannelId?: string;
+  /** 只尝试指定渠道。传入已解析模型时必须与冻结值对齐。 */
+  strictPin?: boolean;
+  pinnedUpstreamModel?: string;
 }
 
 export type ModelFinishReason =
@@ -178,6 +181,10 @@ export interface RelayAttemptTelemetry {
   protocol: RelayProtocol;
   requestedModel: string;
   upstreamModel: string;
+  /** 上游实际回报的模型可缺省。 */
+  reportedModel?: string;
+  /** 是否进入该次 HTTP 派发窗口。 */
+  dispatched?: boolean;
   outputStarted: boolean;
   status: "in_flight" | "succeeded" | "failed" | "cancelled";
   httpStatus?: number;

@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import * as fs from 'node:fs/promises';
+import fsPromises, * as fs from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
+import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { CapabilityBus } from '@hlhaya-porta/capability-bus';
 
 const signal = new AbortController().signal;
@@ -254,3 +256,118 @@ test('working diff respects checkout line endings and flags custom filters', asy
   await put('.gitattributes', 'file.txt filter=custom\n');
   assert.equal((await bus.git.workingDiff('file.txt')).unstaged.kind, 'restricted');
 });
+
+test('登记写入意图期间外部进程改写，发布前保留磁盘新版', async (t) => {
+  const { ws, root, put } = await setup(t);
+  const file = 'after-intent.txt';
+  const target = path.join(root, file);
+  await put(file, 'before');
+  let prepares = 0;
+  await assert.rejects(
+    ws.saveText(file, hash('before'), 'porta', {
+      beforeWrite() {
+        prepares++;
+        execFileSync(
+          process.execPath,
+          ['-e', "require('node:fs').writeFileSync(process.argv[1], 'external')", target],
+          {
+            windowsHide: true,
+          },
+        );
+      },
+    }),
+    { code: 'PREIMAGE_CONFLICT' },
+  );
+  assert.equal(prepares, 1);
+  assert.equal(await fs.readFile(target, 'utf8'), 'external');
+});
+
+// Request explicit Windows sharing flags. The file can be read or written by others while this reader is
+// open, but Windows must reject a rename that would remove the open destination name.
+async function holdReplacement(t, target) {
+  const script = [
+    "$ErrorActionPreference='Stop'",
+    '$f=[IO.File]::Open($env:PORTA_FIXTURE_SHARE,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::ReadWrite)',
+    "try {[Console]::WriteLine('held');[Console]::Out.Flush();$null=[Console]::ReadLine()} finally {$f.Dispose()}",
+  ].join(';');
+  const reader = spawn(
+    path.join(process.env.SystemRoot, 'System32/WindowsPowerShell/v1.0/powershell.exe'),
+    ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script],
+    {
+      windowsHide: true,
+      env: { ...process.env, PORTA_FIXTURE_SHARE: target },
+      stdio: ['pipe', 'pipe', 'pipe'],
+    },
+  );
+  const closed = once(reader, 'close');
+  const release = async () => {
+    if (!reader.stdin.writableEnded) reader.stdin.end('\n');
+    await closed;
+  };
+  t.after(release);
+  const acquired = await Promise.race([
+    once(reader.stdout, 'data').then(([data]) => data.toString().trim()),
+    closed.then(([code]) => 'exit ' + code),
+  ]);
+  assert.equal(acquired, 'held');
+  return release;
+}
+for (const externalWrite of ['after-publication', 'before-retry']) {
+  test(
+    'Windows 原子替换首次真实共享冲突，外部写入顺序 ' + externalWrite,
+    { skip: process.platform !== 'win32' },
+    async (t) => {
+      const { ws, root, put } = await setup(t);
+      const file = 'share.txt',
+        target = path.join(root, file);
+      await put(file, 'before');
+      const original = await ws.currentHash(file);
+      const release = await holdReplacement(t, target);
+      const realRename = fsPromises.rename;
+      let attempts = 0,
+        sharingFailures = 0,
+        prepares = 0;
+      // Intercept only this test file's rename. Observe the actual syscall error before letting the
+      // independent writer finish. The next comparison cannot run until this promise rejects.
+      const spy = t.mock.method(fsPromises, 'rename', async (source, destination) => {
+        if (destination !== target) return realRename(source, destination);
+        attempts++;
+        try {
+          return await realRename(source, destination);
+        } catch (error) {
+          assert.ok(['EPERM', 'EBUSY', 'EACCES'].includes(error.code), String(error));
+          sharingFailures++;
+          await release();
+          if (externalWrite === 'before-retry') await put(file, 'external');
+          throw error;
+        }
+      });
+      syncBuiltinESMExports();
+      try {
+        const save = ws.saveText(file, original, 'after', {
+          beforeWrite() {
+            prepares++;
+          },
+        });
+        if (externalWrite === 'before-retry') {
+          await assert.rejects(save, { code: 'PREIMAGE_CONFLICT' });
+          assert.equal(attempts, 1);
+          assert.equal(await fs.readFile(target, 'utf8'), 'external');
+        } else {
+          const changed = await save;
+          assert.equal(changed.afterSha256, hash('after'));
+          assert.equal(await fs.readFile(target, 'utf8'), 'after');
+          assert.equal(attempts, 2);
+          await put(file, 'later');
+          assert.equal(await fs.readFile(target, 'utf8'), 'later');
+        }
+        assert.equal(sharingFailures, 1);
+        assert.equal(prepares, 1);
+      } finally {
+        spy.mock.restore();
+        syncBuiltinESMExports();
+        await release();
+      }
+    },
+  );
+}

@@ -78,6 +78,9 @@ export class CapabilityBus {
     requireOk(new Set(parsed.map((p) => p.id)).size === parsed.length, 'DUPLICATE_PROFILE');
     return new CapabilityBus(await Workspace.open(root, blobs), parsed);
   }
+  checkProfiles() {
+    return this.profiles.map(({ id, label }) => ({ id, label }));
+  }
   get git() {
     return new GitReader(this.workspace);
   }
@@ -200,3 +203,12 @@ export class CapabilityBus {
     return { ...output('检查退出码 ' + code, bytes.toString('utf8')), isError: code !== 0 };
   }
 }
+export {
+  deliverySnapshot,
+  reviewMaterial,
+  type DeliverySnapshot,
+  type AuthorizedReviewFile,
+} from './delivery-snapshot.js';
+export { ManagedExecutors, runCheck, type ExecutorOwner } from './managed-executors.js';
+export { writeScopedFile } from './scoped-write.js';
+export { assertDeliveryPath, commitDelivery } from './delivery-commit.js';

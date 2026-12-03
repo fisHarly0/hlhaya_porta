@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, open, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fixture, folder, remove, post, end, waitRun } from './util.mjs';
@@ -150,4 +150,82 @@ test('浏览器 HTTP 选区绑定会话根及版本，重发已受理回合不�
   assert.equal((await turn(input)).data.deduplicated, true);
   assert.equal((await turn({ ...input, clientTurnId: randomUUID() })).ok, false);
   assert.equal(f.up.requests.length, 1);
+});
+
+test('同文件并发读台账、读原文和下一笔写入共用一次崩溃恢复', async (t) => {
+  const f = await setup(t),
+    relativePath = 'shared.ts',
+    file = path.join(f.root, relativePath);
+  await writeFile(file, 'before');
+  const first = (
+    await f.call('saveText', {
+      relativePath,
+      expectedSha256: sha('before'),
+      text: 'manual',
+      operationId: randomUUID(),
+    })
+  ).data;
+  const db = new DatabaseSync(f.databaseFile);
+  try {
+    db.prepare("UPDATE file_changes SET phase='prepared' WHERE id=?").run(first.id);
+  } finally {
+    db.close();
+  }
+  const readOps = Array.from({ length: 16 }, (_, index) =>
+    f.call(index % 2 ? 'fileChanges' : 'readText', { relativePath }),
+  );
+  const newWrite = f.call('saveText', {
+    relativePath,
+    expectedSha256: sha('manual'),
+    text: 'approved',
+    operationId: randomUUID(),
+  });
+  for (const res of await Promise.all([...readOps, newWrite]))
+    assert.equal(res.ok, true, JSON.stringify(res.error));
+  assert.equal(await readFile(file, 'utf8'), 'approved');
+  const ledger = (await f.call('fileChanges', { relativePath })).data;
+  assert.deepEqual(
+    ledger.map((c) => c.afterSha256),
+    [sha('approved'), sha('manual')],
+  );
+});
+
+test('读取时磁盘对象变化保留 FILE_CHANGED，写入时相同变化返回 409 并保留外部字节', async (t) => {
+  const f = await setup(t),
+    relativePath = 'contended.ts',
+    file = path.join(f.root, relativePath);
+  const before = 'before',
+    external = 'larger-content-from-another-writer';
+  await writeFile(file, before);
+  const handle = await open(file, 'r'),
+    identity = await handle.stat({ bigint: true });
+  const prototype = Object.getPrototypeOf(handle),
+    original = prototype.read;
+  await handle.close();
+  let armed = true;
+  t.mock.method(prototype, 'read', async function (...args) {
+    const st = await this.stat({ bigint: true });
+    if (armed && st.ino === identity.ino && st.dev === identity.dev) {
+      armed = false;
+      // Workspace has captured the identity and size but has not finished reading these bytes.
+      await writeFile(file, external);
+    }
+    return original.apply(this, args);
+  });
+  const read = await f.call('readText', { relativePath });
+  assert.equal(armed, false);
+  assert.equal(read.error.code, 'FILE_CHANGED');
+  await writeFile(file, before);
+  armed = true;
+  const write = await f.call('saveText', {
+    relativePath,
+    expectedSha256: sha(before),
+    text: 'new',
+    operationId: randomUUID(),
+  });
+  assert.equal(armed, false);
+  assert.equal(write.status, 409);
+  assert.equal(write.error.code, 'PREIMAGE_CONFLICT');
+  assert.equal(await readFile(file, 'utf8'), external);
+  assert.deepEqual((await f.call('fileChanges', { relativePath })).data, []);
 });

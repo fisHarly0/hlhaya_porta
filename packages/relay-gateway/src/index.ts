@@ -17,6 +17,8 @@ export type CredentialResolver = (ref: string) => Promise<string | null>;
 export interface InvokeOptions {
   signal?: AbortSignal;
   onEvent: (event: RelayStreamEvent) => void | Promise<void>;
+  /** 在所有异步准备与出站审计后检查该次调用的最终授权；拒绝不会尝试其他渠道。 */
+  beforeSend?: (entry: RelayAttemptTelemetry) => void | Promise<void>;
   onDispatch?: (entry: RelayAttemptTelemetry) => void | Promise<void>;
   onAttempt?: (entry: RelayAttemptTelemetry) => void | Promise<void>;
 }
@@ -55,8 +57,62 @@ export class RelayGateway {
   health(id: string) {
     return this.breakers.get(id)?.state();
   }
+  catalog() {
+    return this.channels
+      .filter((c) => c.enabled)
+      .flatMap((c) =>
+        [...new Set([...(c.supportedModels ?? []), ...Object.keys(c.modelMapping ?? {})])].map((model) => ({
+          channelId: c.id,
+          model,
+          capability: 'text' as const,
+        })),
+      );
+  }
+  resolvePin(channelId: string, requestedModel: string) {
+    const c = this.channels.find((c) => c.enabled && c.id === channelId);
+    if (!c) throw new RelayFault('PINNED_CHANNEL_UNAVAILABLE');
+    const mapped = Object.hasOwn(c.modelMapping ?? {}, requestedModel);
+    if (!requestedModel || !(mapped || c.supportedModels?.includes(requestedModel)))
+      throw new RelayFault('PINNED_MODEL_UNAVAILABLE');
+    const actual = mapped ? c.modelMapping![requestedModel] : requestedModel;
+    if (!actual?.trim()) throw new RelayFault('PINNED_MODEL_UNAVAILABLE');
+    return actual;
+  }
   async invoke(r: RelayInvokeRequest, options: InvokeOptions): Promise<void> {
-    const ordered = candidates(this.channels, this.policy, r.model, r.preferredChannelId);
+    r = structuredClone(r);
+    if (r.pinnedUpstreamModel !== undefined && !r.strictPin) {
+      await options.onEvent({
+        type: 'error',
+        code: 'INVALID_PIN',
+        message: 'INVALID_PIN',
+        retryable: false,
+        afterOutputStarted: false,
+      });
+      return;
+    }
+    let pinned: string | undefined;
+    if (r.strictPin) {
+      try {
+        if (!options.beforeSend) throw new RelayFault('DISPATCH_GATE_REQUIRED');
+        pinned = this.resolvePin(r.preferredChannelId ?? '', r.model);
+        if (r.pinnedUpstreamModel !== undefined && pinned !== r.pinnedUpstreamModel)
+          throw new RelayFault('PIN_CHANGED');
+      } catch (e) {
+        const code = e instanceof RelayFault ? e.code : 'INVALID_PIN';
+        await options.onEvent({
+          type: 'error',
+          channelId: r.preferredChannelId,
+          code,
+          message: code,
+          retryable: false,
+          afterOutputStarted: false,
+        });
+        return;
+      }
+    }
+    const ordered = r.strictPin
+      ? this.channels.filter((c) => c.id === r.preferredChannelId && c.enabled)
+      : candidates(this.channels, this.policy, r.model, r.preferredChannelId);
     const started = Date.now();
     const deadline = started + (ordered[0]?.timeouts ?? defaults).totalTimeoutMs;
     let previous: string | undefined,
@@ -84,7 +140,8 @@ export class RelayGateway {
       const release = this.breakers.get(c.id)!.admit();
       if (!release) continue;
       attempt++;
-      const upstreamModel = c.modelMapping?.[r.model] ?? r.model;
+      const upstreamModel =
+        pinned ?? (Object.hasOwn(c.modelMapping ?? {}, r.model) ? c.modelMapping![r.model] : r.model);
       try {
         if (previous)
           await options.onEvent({
@@ -108,6 +165,7 @@ export class RelayGateway {
       let timer: NodeJS.Timeout | undefined,
         ttftMs: number | undefined,
         httpStatus: number | undefined,
+        gateDenied = false,
         dispatched = false;
       const arm = (ms: number, reason: string) => {
         clearTimeout(timer);
@@ -131,7 +189,9 @@ export class RelayGateway {
         errorCode?: string,
       ): RelayAttemptTelemetry => {
         const uncertain =
-          dispatched && status !== 'succeeded' && (httpStatus === undefined || httpStatus < 400);
+          dispatched &&
+          status !== 'succeeded' &&
+          (httpStatus === undefined || httpStatus < 400 || Boolean(r.strictPin && httpStatus >= 500));
         return {
           requestId: r.requestId,
           runId: r.runId,
@@ -141,6 +201,8 @@ export class RelayGateway {
           protocol: c.protocol,
           requestedModel: r.model,
           upstreamModel,
+          reportedModel: stream.reportedModel,
+          dispatched,
           outputStarted: ttftMs !== undefined,
           status,
           httpStatus,
@@ -157,7 +219,19 @@ export class RelayGateway {
         const key = await credential(this.resolve, c.credentialRef, signal);
         if (!key) throw new RelayFault('CREDENTIAL_UNAVAILABLE');
         const req = makeRequest(c, r, upstreamModel, key);
-        await options.onDispatch?.(telemetry('in_flight'));
+        try {
+          await options.onDispatch?.(telemetry('in_flight'));
+          signal.throwIfAborted();
+          await options.beforeSend?.(telemetry('in_flight'));
+        } catch (e) {
+          gateDenied = true;
+          const reason = (e as { code?: unknown })?.code;
+          throw new RelayFault(
+            typeof reason === 'string' && /^[A-Z][A-Z0-9_]{0,63}$/.test(reason)
+              ? reason
+              : 'DISPATCH_GATE_DENIED',
+          );
+        }
         signal.throwIfAborted();
         dispatched = true;
         const response = await fetch(req.url, {
@@ -238,8 +312,8 @@ export class RelayGateway {
           });
         return error(false, true);
       }
-      if (!retryable) return error(false);
+      if (r.strictPin || gateDenied || !retryable) return error(false);
     }
-    await error(code !== 'NO_MATCHING_CHANNEL');
+    await error(!r.strictPin && code !== 'NO_MATCHING_CHANNEL');
   }
 }

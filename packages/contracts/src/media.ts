@@ -1,6 +1,7 @@
 export type MediaKind = "image" | "video" | "audio";
 
 export type MediaChannelDriver =
+  | "local-mock"
   | "openai-images"
   | "async-rest-poll"
   | "comfyui-workflow"
@@ -51,6 +52,8 @@ export interface MediaChannelConfig {
   endpointUrl: string;
   credentialRef?: string;
   enabled: boolean;
+  modelMapping?: Record<string, string>;
+  supportedModels?: string[];
   pollIntervalMs?: number;
   capabilities?: MediaDriverCapabilities;
   defaultParams?: Record<string, unknown>;
@@ -61,6 +64,8 @@ export interface MediaSubmitRequest {
   channelId: string;
   kind: MediaKind;
   prompt: string;
+  strictPin?: boolean;
+  pinnedUpstreamModel?: string;
   negativePrompt?: string;
   aspectRatio?: string;
   model?: string;

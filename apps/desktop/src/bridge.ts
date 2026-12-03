@@ -1,6 +1,6 @@
 import { BrowserWindow, dialog, ipcMain, type WebContents, type IpcMainInvokeEvent } from 'electron';
 import { z } from 'zod';
-import { workspaceInputs, workspaceKey, selectionsInput } from '@hlhaya-porta/core';
+import { workspaceInputs, workspaceKey, selectionsInput, nativeSpecInput, nativeActionInput } from '@hlhaya-porta/core';
 import type { startHost } from './host.js';
 import { Subscriptions } from './subscriptions.js';
 
@@ -35,6 +35,12 @@ export function installBridge(
     label = z.string().trim().min(1).max(300),
     text = z.string().min(1).max(256000);
   const session = (key: string) => '/api/sessions/' + key;
+  const nativeTasks = '/api/collaboration/tasks';
+  bind('collaborationCatalog', z.tuple([id]), (s) => host.api('/api/collaboration/catalog?sessionId=' + s));
+  bind('collaborationList', z.tuple([id]), (s) => host.api(nativeTasks + '?sessionId=' + s));
+  bind('collaborationCreate', z.tuple([nativeSpecInput]), (spec) => host.api(nativeTasks, spec));
+  bind('collaborationTask', z.tuple([id]), (key) => host.api(nativeTasks + '/' + key));
+  bind('collaborationAction', z.tuple([id, nativeActionInput]), (key, body) => host.api(nativeTasks + '/' + key + '/actions', body));
   const run = (key: string) => '/api/runs/' + key;
   bind('status', z.tuple([]), async () => ({
     health: await host.api('/health'),

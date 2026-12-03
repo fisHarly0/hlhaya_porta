@@ -27,6 +27,9 @@ export function workspaceId(bus: CapabilityBus) {
 
 export class FileLedger {
   private active = new Map<string, Job>();
+  // Reading a prepared receipt may repair a staged file. All readers and the next writer join the same repair.
+  private recoveries = new Map<string, Promise<void>>();
+  private publishing = new Set<string>();
   constructor(private db: DatabaseSync) {}
 
   async recover(bus: CapabilityBus, relativePath: string) {
@@ -35,24 +38,41 @@ export class FileLedger {
       .prepare("SELECT * FROM file_changes WHERE workspace=? AND file=? AND phase='prepared' ORDER BY rowid")
       .all(workspace, relativePath);
     for (const row of rows) {
-      if (this.active.has(workspace + '/' + row.operation)) continue;
+      const key = workspace + '/' + row.operation;
+      if (this.publishing.has(key)) continue;
+      const pending = this.recoveries.get(key);
+      if (pending) {
+        await pending;
+        continue;
+      }
       const record: WorkspaceFileChange = JSON.parse(String(row.record));
-      const current = await bus.workspace.recoverHash(relativePath, record.beforeSha256, record.afterSha256);
-      // 绝不重放磁盘操作。只有可证明的后像才对外出具成功收据。
-      const phase =
-        current === record.afterSha256
-          ? 'applied'
-          : current === record.beforeSha256
-            ? 'unapplied'
-            : 'uncertain';
-      this.db
-        .prepare("UPDATE file_changes SET phase=? WHERE id=? AND phase='prepared'")
-        .run(phase, record.id);
-      if (phase === 'applied' && record.approvalId)
-        this.db
-          .prepare("UPDATE approvals SET status='applied' WHERE id=? AND status IN ('approved','failed')")
-          .run(record.approvalId);
+      const repair = this.recoverReceipt(bus, record);
+      this.recoveries.set(key, repair);
+      try {
+        await repair;
+      } finally {
+        this.recoveries.delete(key);
+      }
     }
+  }
+  private async recoverReceipt(bus: CapabilityBus, record: WorkspaceFileChange) {
+    const current = await bus.workspace.recoverHash(
+      record.relativePath,
+      record.beforeSha256,
+      record.afterSha256,
+    );
+    // 绝不重放磁盘操作。只有可证明的后像才对外出具成功收据。
+    const phase =
+      current === record.afterSha256
+        ? 'applied'
+        : current === record.beforeSha256
+          ? 'unapplied'
+          : 'uncertain';
+    this.db.prepare("UPDATE file_changes SET phase=? WHERE id=? AND phase='prepared'").run(phase, record.id);
+    if (phase === 'applied' && record.approvalId)
+      this.db
+        .prepare("UPDATE approvals SET status='applied' WHERE id=? AND status IN ('approved','failed')")
+        .run(record.approvalId);
   }
   list(workspace: string, file: string): WorkspaceFileChange[] {
     return this.db
@@ -113,6 +133,7 @@ export class FileLedger {
     try {
       return await work;
     } finally {
+      this.publishing.delete(key);
       this.active.delete(key);
     }
   }
@@ -149,6 +170,7 @@ export class FileLedger {
         this.db
           .prepare("INSERT INTO file_changes VALUES(?,?,?,?,?,'prepared',?)")
           .run(receipt.id, workspace, file, operation, fingerprint, JSON.stringify(receipt));
+        this.publishing.add(workspace + '/' + operation);
       },
       afterWrite: () => {
         if (!receipt) throw new Error('Missing file operation intent');

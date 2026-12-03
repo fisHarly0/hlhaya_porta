@@ -25,3 +25,29 @@ export async function withFileLock<T>(target: string, work: () => Promise<T>): P
     await new Promise<void>((resolve, reject) => server.close((e) => (e ? reject(e) : resolve())));
   }
 }
+
+// On Windows even a normal Node read handle can prevent atomic replacement of its destination.
+// Queue publication behind reads which already hold the file, and hold later reads behind publication.
+type Gate = { writer: Promise<void>; reads: Set<Promise<void>>; users: number };
+const gates = new Map<string, Gate>();
+export async function withFileAccess<T>(target: string, kind: 'read' | 'publish', work: () => Promise<T>) {
+  if (process.platform !== 'win32') return work();
+  const key = path.resolve(target).toLowerCase();
+  const gate = gates.get(key) ?? { writer: Promise.resolve(), reads: new Set<Promise<void>>(), users: 0 };
+  gates.set(key, gate);
+  gate.users++;
+  const ready = kind === 'read' ? gate.writer : Promise.all([gate.writer, ...gate.reads]);
+  const task = ready.then(work),
+    completed = task.then(
+      () => {},
+      () => {},
+    );
+  if (kind === 'read') gate.reads.add(completed);
+  else gate.writer = completed;
+  try {
+    return await task;
+  } finally {
+    gate.reads.delete(completed);
+    if (--gate.users === 0) gates.delete(key);
+  }
+}
