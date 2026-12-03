@@ -94,6 +94,14 @@ test('双树接线、只读复核、接收与脏树失效；重启后按独立�
   );
   assert.ok(stale.blockers.some((b) => b.role === 'ui'));
   assert.equal(f.calls.length, 4);
+  const report = (await f.api('/api/insights/usage')).data;
+  assert.equal(report.totalAttempts, 4);
+  for (const role of ['executor', 'reviewer']) {
+    const subset = (await f.api('/api/insights/usage?role=' + role)).data;
+    assert.equal(subset.totalAttempts, 2);
+    assert.equal(subset.unknownUsage, 2);
+    assert.ok(subset.attempts.every((a) => a.role === role && a.channelId === 'relay'));
+  }
 });
 test('两树争同一逻辑调用根额度，只允许一笔上游请求', async (t) => {
   const f = await setup(t, (res, req) =>

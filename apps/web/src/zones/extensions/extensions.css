@@ -1,0 +1,44 @@
+.live-extensions,
+.live-relay {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ext-scroll,
+.live-relay {
+  overflow: auto;
+}
+.ext-block {
+  padding: var(--sp-3) var(--sp-4);
+  overflow-wrap: anywhere;
+}
+.ext-block h3,
+.ext-block h4 {
+  margin-block: var(--sp-2);
+}
+.ext-meta {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--sp-1) var(--sp-3);
+}
+.ext-meta dd {
+  margin: 0;
+}
+.ext-item {
+  padding: var(--sp-3) 0;
+  border-bottom: 1px solid var(--term-line-soft);
+}
+.ext-fields {
+  display: grid;
+  gap: var(--sp-2);
+  max-width: 52rem;
+}
+.ext-item pre,
+.ext-fields pre {
+  white-space: pre-wrap;
+}
+.live-relay .zone-relay-hub {
+  height: auto;
+  flex-shrink: 0;
+}

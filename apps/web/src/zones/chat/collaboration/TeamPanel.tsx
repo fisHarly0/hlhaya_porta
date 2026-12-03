@@ -148,6 +148,7 @@ export function TeamPanel({ conn, sessionId, initialId, single, close }: Props) 
         />
       ) : team ? (
         <TeamDetail
+          conn={conn}
           team={team}
           busy={busy || readNeeded}
           act={(a) => void mutate(() => api.teamAct(id, a))}

@@ -33,7 +33,15 @@ export interface SubscriptionStatus {
   onClose?(error?: string): void;
 }
 
-export interface PortaDesktopBridge extends WorkspaceFileBridge {
+import type {InsightsBridge} from './insights.js';
+import type {ExtensionState,ExtensionTool,WorkspaceAociStatus} from './extensions.js';
+export interface PortaDesktopBridge extends WorkspaceFileBridge, InsightsBridge {
+ extensionsState(sessionId:string):Promise<ExtensionState>;
+ setExtensionSafeMode(sessionId:string,enabled:boolean):Promise<ExtensionState>;
+ setMcpServer(sessionId:string,id:string,enabled:boolean):Promise<ExtensionState>;
+ setWorkspaceSkill(sessionId:string,name:string,enabled:boolean):Promise<ExtensionState>;
+ searchExtensionTools(sessionId:string,query:string):Promise<{tools:ExtensionTool[]}>;
+ workspaceAoci(sessionId:string):Promise<WorkspaceAociStatus>;
   studioCatalog():Promise<StudioChannel[]>;
   studioPreview(request:StudioRequest):Promise<StudioPreview>;
   studioSubmit(request:StudioRequest,confirmation?:string):Promise<StudioJob>;

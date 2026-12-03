@@ -44,6 +44,8 @@ export interface RelayChannelConfig {
   name: string;
   protocol: RelayProtocol;
   baseUrl: string;
+  /** 与此渠道同源的只读余额 API，由宿主登记。 */
+  balanceEndpoint?: string;
   /** 凭据保险库引用 ID，严禁在此存明文 Key */
   credentialRef: string;
   enabled: boolean;
@@ -168,6 +170,7 @@ export interface RelayUsageMetrics {
   outputTokens?: number;
   reasoningTokens?: number;
   cachedInputTokens?: number;
+  cacheCreationInputTokens?: number;
   /** 首字超时或连接中断时标记上游计费状态未知，提醒本机未收到输出不等于上游未扣费 */
   billingUncertain?: boolean;
 }
@@ -180,6 +183,7 @@ export interface RelayAttemptTelemetry {
   channelId: string;
   protocol: RelayProtocol;
   requestedModel: string;
+  countingBasis?: string;
   upstreamModel: string;
   /** 上游实际回报的模型可缺省。 */
   reportedModel?: string;

@@ -1,4 +1,5 @@
 import { createParser } from 'eventsource-parser';
+import { createHash } from 'node:crypto';
 import type {
   RelayChannelConfig,
   RelayRoutingPolicy,
@@ -8,6 +9,7 @@ import type {
   SemanticStartSignal,
 } from '@hlhaya-porta/contracts';
 import { Breaker } from './breaker.js';
+import { balanceUrl, readBalance } from './balance.js';
 import { channelSchema, policySchema, candidates, RelayFault } from './config.js';
 import { WireStream } from './stream.js';
 import { makeRequest } from './request.js';
@@ -53,6 +55,28 @@ export class RelayGateway {
       if (this.breakers.has(c.id)) throw new RelayFault('DUPLICATE_CHANNEL');
       this.breakers.set(c.id, new Breaker(this.policy.circuitBreaker));
     }
+  }
+  setMode(mode: RelayRoutingPolicy['mode']) {
+    this.policy.mode = mode;
+  }
+  routing() {
+    return {
+      mode: this.policy.mode,
+      channels: this.channels.map((c) => ({
+        id: c.id,
+        name: c.name,
+        enabled: c.enabled,
+        protocol: c.protocol,
+        health: this.health(c.id) ?? 'healthy',
+        canReadBalance: !!balanceUrl(c),
+      })),
+    };
+  }
+  balance(id: string) {
+    return readBalance(
+      this.channels.find((c) => c.id === id),
+      this.resolve,
+    );
   }
   health(id: string) {
     return this.breakers.get(id)?.state();
@@ -200,6 +224,10 @@ export class RelayGateway {
           channelId: c.id,
           protocol: c.protocol,
           requestedModel: r.model,
+          countingBasis:
+            c.protocol +
+            '/usage-v1/' +
+            createHash('sha256').update(c.baseUrl.replace(/\/+$/, '')).digest('hex').slice(0, 12),
           upstreamModel,
           reportedModel: stream.reportedModel,
           dispatched,

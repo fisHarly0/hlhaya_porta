@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { homedir } from 'node:os';
 import { z } from 'zod';
@@ -6,7 +7,7 @@ import { channelSchema, policySchema, RelayGateway } from '@hlhaya-porta/relay-g
 import { profileSchema } from '@hlhaya-porta/capability-bus';
 import { studioChannelSchema } from '@hlhaya-porta/media-channels';
 import { parentCredentials } from './host-credentials.js';
-import { startDaemon } from './index.js';
+import { startDaemon, extensionInputs } from './index.js';
 
 async function main() {
   const env = process.env;
@@ -39,6 +40,11 @@ async function main() {
       .optional(),
     trustedRoots: z.array(z.string().refine(path.isAbsolute)).optional(),
     checkProfiles: z.array(profileSchema).optional(),
+    mcpServers: extensionInputs.servers.optional(),
+    aociExecutable: extensionInputs.aociExecutable.optional(),
+    workspacePolicies: z
+      .array(z.strictObject({ root: z.string().refine(path.isAbsolute), clientProjectIsolated: z.boolean() }))
+      .optional(),
     policy: policySchema,
     defaultModel: z.string().optional(),
     allowedOrigins: z.array(z.string()).optional(),
@@ -58,6 +64,9 @@ async function main() {
         defaultModel: undefined,
         trustedRoots: undefined,
         checkProfiles: undefined,
+        mcpServers: undefined,
+        aociExecutable: undefined,
+        workspacePolicies: undefined,
         allowedOrigins: undefined,
       };
   const mediaRefs = (config.mediaChannels ?? []).flatMap((c) =>
@@ -76,6 +85,9 @@ async function main() {
     .min(0)
     .max(65535)
     .parse(env.HLHAYA_PORTA_PORT ?? 0);
+  const localAoci = 'E:/dev/tools/aoci-code/0.2.0-rc2/aoci.exe';
+  const aociExecutable =
+    config.aociExecutable ?? (process.platform === 'win32' && existsSync(localAoci) ? localAoci : undefined);
   const daemon = await startDaemon({
     databaseFile: env.HLHAYA_PORTA_DB ?? path.join(folder, 'core.sqlite'),
     port,
@@ -83,6 +95,12 @@ async function main() {
     defaultModel: config.defaultModel,
     trustedRoots: config.trustedRoots,
     checkProfiles: config.checkProfiles,
+    mcpServers: config.mcpServers,
+    aociExecutable,
+    workspacePolicies: config.workspacePolicies,
+    userMemoryDirectory: env.HLHAYA_PORTA_CONFIG
+      ? path.dirname(path.resolve(env.HLHAYA_PORTA_CONFIG))
+      : path.dirname(path.resolve(env.HLHAYA_PORTA_DB ?? path.join(folder, 'core.sqlite'))),
     mediaChannels: config.mediaChannels,
     mediaDirectory: env.HLHAYA_PORTA_MEDIA_DIR,
     mediaCredential: async (ref) => (await resolveCredential(ref)) ?? undefined,

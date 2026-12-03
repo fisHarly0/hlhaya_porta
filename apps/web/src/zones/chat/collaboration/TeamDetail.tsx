@@ -4,7 +4,10 @@ import { Button } from '../../../ui';
 import { blockerText, roleLabel, roleList, taskState } from './team-labels';
 import { TeamRequests } from './TeamRequests';
 import { RoleExecution, SettlementForm } from './TeamRunControls';
+import type {DaemonConnectionConfig} from '../../../shared/daemon-client';
+import {DeliveryIndex} from '../../../shared/DeliveryIndex';
 interface Props {
+  conn:DaemonConnectionConfig;
   team: TeamCard;
   busy: boolean;
   act(a: TeamAction): void;
@@ -12,7 +15,7 @@ interface Props {
   open(run: TeamRun): void;
   refresh(): void;
 }
-export function TeamDetail({ team, busy, act, revise, open, refresh }: Props) {
+export function TeamDetail({ conn,team, busy, act, revise, open, refresh }: Props) {
   const [confirmRevoke, setConfirmRevoke] = useState(false);
   const rev = team.specRev;
   const terminal = team.status === 'revoked' || team.status === 'accepted';
@@ -118,6 +121,7 @@ export function TeamDetail({ team, busy, act, revise, open, refresh }: Props) {
                   )}
                 </div>
               )}
+              {runs.some(r=>r.deliveryCommit)&&<DeliveryIndex conn={conn} sessionId={slot.sessionId} label={roleLabel[role]+'交付工作树'}/>}
               {runs.map((r) => (
                 <article
                   key={r.id}

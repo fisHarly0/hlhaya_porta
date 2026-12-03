@@ -1,6 +1,8 @@
 export type * from "./desktop.js";
 export type * from "./collaboration.js";
 export type * from "./team.js";
+export type * from "./extensions.js";
+export type * from "./insights.js";
 export type * from "./studio.js";
 export type * from "./workspace-files.js";
 export * from "./security.js";

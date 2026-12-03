@@ -28,6 +28,7 @@ export class ToolLoop {
     private store: Store,
     private gateway: RelayGateway,
     private busFor: (id: string) => CapabilityBus | undefined,
+    private memoryPrefix?: (id: string) => Promise<string | undefined>,
   ) {}
   decision(id: string, approve: boolean) {
     const result = this.store.workflow.decide(id, approve);
@@ -142,6 +143,7 @@ export class ToolLoop {
           runId: r.runId,
           model: r.model,
           messages: this.store.messages(r.sessionId, true),
+          staticSystemPrefix: await this.memoryPrefix?.(r.sessionId),
           preferredChannelId: input.preferredChannelId,
           enableReasoning: input.enableReasoning,
           tools: available?.tools(loaded),

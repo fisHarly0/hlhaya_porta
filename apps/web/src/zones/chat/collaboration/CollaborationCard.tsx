@@ -158,6 +158,7 @@ export function CollaborationCard({
       {!editor && current && (
         <TaskDetail
           key={current.id}
+          conn={conn}
           task={current}
           busy={busy}
           revise={() => setEditor('revise')}

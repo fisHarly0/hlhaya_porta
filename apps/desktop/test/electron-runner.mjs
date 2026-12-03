@@ -82,7 +82,10 @@ async function run() {
     for (const metric of app.getAppMetrics()) processes.add(metric.pid);
   });
   if (process.env.PORTA_INTEGRATION === '1') app.once('window-all-closed', () => {}); // 先核对销毁时订阅清理，再触发托盘菜单的退出动作。
-  if (process.env.PORTA_INTEGRATION?.startsWith('studio-')) {
+  if (process.env.PORTA_INTEGRATION === 'ext-insights') {
+    const { exerciseInsights } = await import('./insights-scenarios.mjs');
+    await exerciseInsights(page, dir, processes);
+  } else if (process.env.PORTA_INTEGRATION?.startsWith('studio-')) {
     const { exerciseStudios } = await import('./studio-scenarios.mjs');
     await exerciseStudios(page, dir, process.env.PORTA_INTEGRATION);
   } else if (/^(?:native|team)-/.test(process.env.PORTA_INTEGRATION ?? '')) {
@@ -101,7 +104,7 @@ async function run() {
     assert.equal(await page.js('typeof window.require'), 'undefined');
     assert.deepEqual(
       (await page.js('Object.keys(window.porta)')).sort(),
-      'status pickWorkspace saveCredential createSession turn run cancel sessions sessionTree sessionDetail forkSession listQueue enqueue queueAction getApproval decideApproval gitHistory gitCommit subscribeRunEvents listWorkspaces listDirectory readText saveText workingDiff fileChanges undoFile restoreFile previewRestore collaborationCatalog collaborationCreate collaborationList collaborationTask collaborationAction collaborationOverview teamCreate teamDetail teamAction teamDelivery studioCatalog studioPreview studioSubmit studioJobs studioJob studioAssets studioAsset studioJobAction studioImport studioBytes'
+      'status pickWorkspace saveCredential createSession turn run cancel sessions sessionTree sessionDetail forkSession listQueue enqueue queueAction getApproval decideApproval gitHistory gitCommit subscribeRunEvents listWorkspaces listDirectory readText saveText workingDiff fileChanges undoFile restoreFile previewRestore collaborationCatalog collaborationCreate collaborationList collaborationTask collaborationAction collaborationOverview teamCreate teamDetail teamAction teamDelivery studioCatalog studioPreview studioSubmit studioJobs studioJob studioAssets studioAsset studioJobAction studioImport studioBytes workspaceMemory changeMemory routingStatus switchRouting relayUsage channelBalance extensionsState setExtensionSafeMode setMcpServer setWorkspaceSkill searchExtensionTools workspaceAoci'
         .split(' ')
         .sort(),
     );

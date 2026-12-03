@@ -1,5 +1,15 @@
 # 验证记录（Verification Log）
 
+## 008 · 扩展、记忆、遥测与 AOCI
+
+Windows Electron 正式六区页面、Node 24.22.1、pnpm 11.21.0。已授权内部仓录入两条个人偏好与一条仓库记忆。客户仓强制 includeGlobalUser=true 时结果仍为零条私有记忆；真实客户模型请求中三段私有正文均出现 0 次，客户自己的会话记忆正常出现。按聊天正文和标题检索，客户只取回本仓会话。没有已压缩摘要时取已提交的用户/助手正文摘录，不纳入工具输出和推理片段。
+
+独立 Node 回环上游共收到 9 次 planner 调用。8 条已知记录共 256 输入、56 输出、64 缓存，8 个可比样本命中率 25%，其余 1 笔用量未知。在各自通道/模型组中另验 executor 和 reviewer 各 2 条。Anthropic 计数器输入 10、缓存读 90、缓存创建 100 时为 45%，缺少创建字段的同组样本不计比值。同源只读余额 GET、外站跳转拒绝与未登记端点拒绝均有回归。
+
+首轮模型只看见延迟摘要，检索后出现完整 MCP Schema。进程环境不含 Porta 凭据或令牌，写工具经批准只执行一次。Safe Mode 阻断旧实例和第三方技能。Windows 技能名大小写、异步读取与枚举时停用、审批后重新启用原名均已覆盖。真实 rc2 索引两棵工作树各 292 项，分别漂移 0 和 1，巡检前后索引原始文件及哈希完全一致。额外把临时仓 README.md 移出工作树，真实 rc2 返回 missing/stale/unbaselined/orphan = 0/0/0/1，正式页面总漂移计 1。定向证据为 `008-aoci-orphan-verification.json`。正式窗口含模型上游与两个先后启动的 MCP 回收共 8 个 PID。定向证据为 `F:\dev\cache\hlhaya_porta\008-desktop-insights-final.log`。
+
+根 build、typecheck、test 退出 0。44 个测试文件，包计数 1、18、12、34、60、10、13，总计 148/148，跳过和失败 0。L2 通过 9 项，告警和失败 0。源码最大 474 行。日志在 `F:\dev\cache\hlhaya_porta\008-final-{build,typecheck,test,L2}.log`。新增的 MCP HTTP 传输复用锁内 eventsource-parser 3.0.6。官方 npm registry 核验了冻结锁的 134 项供应链策略，完整结果见 `008-final-install.log`。业务模型、媒体和扩展联调全部在本机完成。
+
 ## 007 · 正式图像、视频工作台与原单恢复
 
 根 build/typecheck/test 全部退出 0。36 个测试文件，七包分别通过 1、17、12、30、51、9、12 例，合计 132/132，失败和跳过均为 0。根日志位于 `F:\dev\cache\hlhaya_porta\007-final-{build,typecheck,test,L2}.log`。

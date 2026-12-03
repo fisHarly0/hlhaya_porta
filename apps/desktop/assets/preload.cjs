@@ -1,5 +1,17 @@
 const { contextBridge, ipcRenderer } = require('electron');
 const bindings = {
+  workspaceMemory: 'workspaceMemory',
+  changeMemory: 'changeMemory',
+  routingStatus: 'routingStatus',
+  switchRouting: 'switchRouting',
+  relayUsage: 'relayUsage',
+  channelBalance: 'channelBalance',
+  extensionsState: 'extensionsState',
+  setExtensionSafeMode: 'setExtensionSafeMode',
+  setMcpServer: 'setMcpServer',
+  setWorkspaceSkill: 'setWorkspaceSkill',
+  searchExtensionTools: 'searchExtensionTools',
+  workspaceAoci: 'workspaceAoci',
   studioCatalog: 'studioCatalog',
   studioPreview: 'studioPreview',
   studioSubmit: 'studioSubmit',

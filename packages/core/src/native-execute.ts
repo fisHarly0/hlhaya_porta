@@ -10,6 +10,7 @@ export class NativeExecution {
     readonly ledger: NativeLedger,
     readonly gateway: RelayGateway,
     readonly media: LocalMediaAdapter,
+    private record?: (t: RelayAttemptTelemetry, role: 'executor' | 'reviewer') => void,
   ) {}
   async run(id: string, a: Attempt, bus: CapabilityBus, signal: AbortSignal) {
     const ledger = this.ledger,
@@ -222,7 +223,11 @@ export class NativeExecution {
           if (e.type === 'error') err = e.code;
           if (e.type === 'tool_call') err = 'UNAUTHORIZED_TOOL';
         },
+        onDispatch: (t) => {
+          this.record?.(t, s.capability === 'review' ? 'reviewer' : 'executor');
+        },
         onAttempt: (t) => {
+          this.record?.(t, s.capability === 'review' ? 'reviewer' : 'executor');
           telemetry = t;
         },
       },

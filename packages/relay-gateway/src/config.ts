@@ -20,6 +20,7 @@ export const channelSchema = z
       );
     }),
     credentialRef: z.string().min(1),
+    balanceEndpoint: z.string().min(1).max(2048).optional(),
     enabled: z.boolean(),
     priority: z.number().int(),
     modelMapping: z.record(z.string(), z.string()),

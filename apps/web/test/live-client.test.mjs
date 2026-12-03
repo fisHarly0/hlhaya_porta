@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, mkdir, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
+import { createServer as httpServer } from 'node:http';
 import { createServer } from 'vite';
 import { fixture, frame, end, until } from '../../../packages/core/test/util.mjs';
 
@@ -14,7 +15,7 @@ test('浏览器 HTTP 客户端读取新建会话详情，审批重发只执行�
   const vite = await createServer({
     configFile: false,
     cacheDir: path.join(root, 'vite'),
-    server: { middlewareMode: true, hmr: false, watch: null },
+    server: { middlewareMode: true, hmr: { server: httpServer() }, watch: null },
     optimizeDeps: { noDiscovery: true, include: [] },
   });
   t.after(() => vite.close());

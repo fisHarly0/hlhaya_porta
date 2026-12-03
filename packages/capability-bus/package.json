@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@hlhaya-porta/contracts": "workspace:*",
+    "eventsource-parser": "3.0.6",
     "zod": "4.6.7"
   }
 }

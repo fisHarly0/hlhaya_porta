@@ -130,6 +130,7 @@ export class WireStream {
     const n = {
       inputTokens: num(v.prompt_tokens ?? v.input_tokens ?? v.promptTokenCount),
       outputTokens: num(v.completion_tokens ?? v.output_tokens ?? v.candidatesTokenCount),
+      cacheCreationInputTokens: num(v.cache_creation_input_tokens),
       cachedInputTokens: num(
         record(v.input_tokens_details ?? v.prompt_tokens_details).cached_tokens ??
           v.cache_read_input_tokens ??

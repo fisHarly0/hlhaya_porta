@@ -4,6 +4,8 @@
 
 007 的云端图像、异步视频和本地工作流驱动使用 Node 内置 fetch、FormData、crypto 与本仓 CAS，按公开协议独立实现。参数化工作流来自宿主配置。PNG/AVI 验收字节由本项目测试生成，未打包第三方样例模型或素材。协议来源见 [007 规格](specs/007-phase2-media-studios-and-lineage.md)。
 
+008 复用 Node 随附的 SQLite FTS5、已有 SSE 解析依赖与工作区边界。受控 stdio / HTTP 客户端按 MCP 公开传输协议实现。AOCI 使用宿主登记的本地可执行文件读取项目状态。协议与验收边界见 [008 规格](specs/008-phase2-extensions-memory-and-telemetry.md)。
+
 ## 1. 本机自有资产（直接移植）
 
 | 资产名称 | 本机路径 | 许可证 | 复用模块与具体去向 | 处理方式 |

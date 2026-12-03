@@ -7,9 +7,13 @@ import type { MutationHooks } from './file-data.js';
 export type { MutationHooks, FileMutation } from './file-data.js';
 import { runProcess, type CheckProfile, type CommandProposal } from './process.js';
 import { GitReader } from './git.js';
+import { ExtensionRuntime, type McpProposal } from './extension-runtime.js';
+export { ExtensionRuntime } from './extension-runtime.js';
+export { mcpServerSchema, type McpServerConfig, type HostMcpConfig } from './mcp-config.js';
+export { workspaceAoci } from './workspace-aoci.js';
 export { Workspace, GitReader, CapabilityFault };
 export type { FileProposal, CheckProfile, CommandProposal };
-export type Proposal = FileProposal | CommandProposal;
+export type Proposal = FileProposal | CommandProposal | McpProposal;
 export type ToolOutcome = { output: ToolExecutionOutput; loaded?: string[] } | { proposal: Proposal };
 const file = z.string().min(1).max(1024),
   slug = z.string().regex(/^[a-zA-Z0-9_.-]{1,80}$/);
@@ -69,6 +73,10 @@ export const profileSchema = z.strictObject({
   args: z.array(z.string().max(4096)).max(64),
 });
 export class CapabilityBus {
+  private extensions?: ExtensionRuntime;
+  attachExtensions(runtime: ExtensionRuntime) {
+    this.extensions = runtime;
+  }
   private constructor(
     readonly workspace: Workspace,
     private profiles: CheckProfile[],
@@ -85,8 +93,9 @@ export class CapabilityBus {
     return new GitReader(this.workspace);
   }
   tools(loaded: ReadonlySet<string>): ModelToolDefinition[] {
-    return (Object.keys(schemas) as Name[])
+    const builtin = (Object.keys(schemas) as Name[])
       .filter((n) => !deferred.has(n) || loaded.has(n))
+      .filter((n) => n !== 'read_skill' || !this.extensions?.safe())
       .map((n) => {
         const d = description(n);
         return {
@@ -94,12 +103,16 @@ export class CapabilityBus {
           description:
             n === 'propose_check'
               ? d.description + ' ' + JSON.stringify(this.profiles.map((p) => ({ id: p.id, label: p.label })))
-              : d.description,
+              : n === 'search_capabilities' && this.extensions?.summary()
+                ? d.description + ' deferred MCP: ' + this.extensions.summary()
+                : d.description,
           inputSchema: d.inputSchema,
         };
       });
+    return [...builtin, ...(this.extensions?.definitions(loaded) ?? [])];
   }
-  private async skills() {
+  async skills() {
+    if (this.extensions?.safe()) return [];
     let dir: string;
     try {
       dir = await this.workspace.locate('.agents/skills', { directory: true });
@@ -108,12 +121,23 @@ export class CapabilityBus {
       throw e;
     }
     const result: { name: string; summary: string }[] = [];
+    if (this.extensions?.safe()) return [];
     const listing = await fs.opendir(dir);
     for await (const entry of listing) {
+      if (this.extensions?.safe()) return [];
       if (result.length >= 128) break;
       if (!entry.isDirectory() || !slug.safeParse(entry.name).success) continue;
+      if (this.extensions && !this.extensions.skillEnabled(entry.name)) {
+        result.push({ name: entry.name, summary: entry.name });
+        continue;
+      }
       try {
         const s = await this.workspace.read('.agents/skills/' + entry.name + '/SKILL.md', 1, 16);
+        if (this.extensions?.safe()) return [];
+        if (this.extensions && !this.extensions.skillEnabled(entry.name)) {
+          result.push({ name: entry.name, summary: entry.name });
+          continue;
+        }
         const raw = s.content.replace(/^\d+\t/gm, '');
         result.push({
           name: entry.name,
@@ -127,7 +151,10 @@ export class CapabilityBus {
         if ((e as NodeJS.ErrnoException).code !== 'ENOENT' && !(e instanceof CapabilityFault)) throw e;
       }
     }
-    return result;
+    if (this.extensions?.safe()) return [];
+    return result.map((s) =>
+      this.extensions && !this.extensions.skillEnabled(s.name) ? { name: s.name, summary: s.name } : s,
+    );
   }
   async execute(
     name: string,
@@ -137,12 +164,18 @@ export class CapabilityBus {
     signal: AbortSignal,
   ): Promise<ToolOutcome> {
     signal.throwIfAborted();
+    if (name.startsWith('mcp_') && this.extensions)
+      return this.extensions.execute(name, input, loaded, signal);
     requireOk(Object.hasOwn(schemas, name), 'UNKNOWN_TOOL');
     requireOk(!deferred.has(name as Name) || loaded.has(name), 'TOOL_NOT_LOADED');
     switch (name as Name) {
       case 'read_file': {
         const p = schemas.read_file.parse(input);
-        return { output: await this.workspace.read(p.file, p.start, p.count) };
+        const skill = /^\.agents[\\/]skills[\\/]([^\\/]+)/i.exec(p.file);
+        if (skill && this.extensions) requireOk(this.extensions.skillEnabled(skill[1]!), 'SKILL_DISABLED');
+        const output = await this.workspace.read(p.file, p.start, p.count);
+        if (skill && this.extensions) requireOk(this.extensions.skillEnabled(skill[1]!), 'SKILL_DISABLED');
+        return { output };
       }
       case 'propose_file': {
         const p = schemas.propose_file.parse(input);
@@ -157,25 +190,37 @@ export class CapabilityBus {
         };
       }
       case 'search_capabilities': {
-        const q = schemas.search_capabilities.parse(input).query.toLowerCase(),
-          skills = await this.skills();
-        const matching = skills.filter((s) => (s.name + ' ' + s.summary).toLowerCase().includes(q));
+        const q = schemas.search_capabilities.parse(input).query.toLowerCase();
+        const skills = await this.skills();
+        const discovered = (await this.extensions?.search(q)) ?? [];
+        // Reading a file and discovering a remote catalog both yield to Safe Mode / permission changes.
+        const current = new Set(this.extensions?.servers().flatMap((s) => s.tools));
+        const external = discovered.filter((tool) => current.has(tool));
+        const matching = skills.filter(
+          (s) =>
+            (!this.extensions || this.extensions.skillEnabled(s.name)) &&
+            (s.name + ' ' + s.summary).toLowerCase().includes(q),
+        );
         const names = [...deferred].filter(
           (n) =>
             (n + ' ' + descriptions[n]).toLowerCase().includes(q) ||
             (n === 'read_skill' && matching.length > 0),
         );
+        const available = names.filter((n) => n !== 'read_skill' || !this.extensions?.safe());
         return {
           output: output('按需工具与技能', {
-            tools: names.map((n) => ({ name: n, summary: descriptions[n] })),
+            tools: [...available.map((n) => ({ name: n, summary: descriptions[n] })), ...external],
             skills: matching,
           }),
-          loaded: names,
+          loaded: [...available, ...external.map((t) => t.name)],
         };
       }
       case 'read_skill': {
         const p = schemas.read_skill.parse(input);
-        return { output: await this.workspace.read('.agents/skills/' + p.name + '/SKILL.md', p.start, 100) };
+        if (this.extensions) requireOk(this.extensions.skillEnabled(p.name), 'SKILL_DISABLED');
+        const output = await this.workspace.read('.agents/skills/' + p.name + '/SKILL.md', p.start, 100);
+        if (this.extensions) requireOk(this.extensions.skillEnabled(p.name), 'SKILL_DISABLED');
+        return { output };
       }
       case 'git_history': {
         const p = schemas.git_history.parse(input);
@@ -190,6 +235,10 @@ export class CapabilityBus {
   async apply(p: Proposal, signal: AbortSignal, hooks?: MutationHooks): Promise<ToolExecutionOutput> {
     signal.throwIfAborted();
     await this.workspace.verify();
+    if (p.kind === 'mcp-action') {
+      requireOk(this.extensions, 'MCP_APPROVAL_EXPIRED');
+      return this.extensions.apply(p, signal);
+    }
     if (p.kind === 'file-diff') {
       await this.workspace.apply(p, signal, hooks);
       return output('已应用文件提案', p.file);

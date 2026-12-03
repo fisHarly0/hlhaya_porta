@@ -44,9 +44,13 @@ export class NativeService {
     private gateway: RelayGateway,
     private media: LocalMediaAdapter,
     private busFor: (sessionId: string) => CapabilityBus | undefined,
+    record?: (
+      t: import('@hlhaya-porta/contracts').RelayAttemptTelemetry,
+      role: 'executor' | 'reviewer',
+    ) => void,
   ) {
     this.teams = new TeamService(db, this, busFor);
-    this.execute = new NativeExecution(db, gateway, media);
+    this.execute = new NativeExecution(db, gateway, media, record);
     for (const id of db.ids()) {
       const row = db.get(id);
       if (!row.attempts.some((a) => a.held || a.status === 'processing') && row.status !== 'running')

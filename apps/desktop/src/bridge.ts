@@ -2,6 +2,8 @@ import { BrowserWindow, dialog, ipcMain, type WebContents, type IpcMainInvokeEve
 import { z } from 'zod';
 import {
   workspaceInputs,
+  memoryCommandInput,
+  usageQueryInput,
   workspaceKey,
   selectionsInput,
   nativeSpecInput,
@@ -49,6 +51,50 @@ export function installBridge(
   const nativeTasks = '/api/collaboration/tasks';
   const teams = '/api/collaboration/teams';
   const media = '/api/media/';
+  const insights = '/api/insights/';
+  const ext = (s: string) => '/api/sessions/' + s + '/extensions';
+  const registration = z
+    .string()
+    .min(1)
+    .max(160)
+    .refine((v) => v !== '.' && v !== '..' && !/[\\/\x00-\x1f]/.test(v));
+  const search = z.string().max(256);
+  bind(
+    'workspaceMemory',
+    z.tuple([id, z.string().max(512).optional(), z.boolean().optional()]),
+    (sessionId, query?: string, includeGlobalUser?: boolean) => {
+      const params = new URLSearchParams({ sessionId });
+      if (query) params.set('query', query);
+      if (includeGlobalUser !== undefined) params.set('includeGlobalUser', String(includeGlobalUser));
+      return host.api(insights + 'memory?' + params);
+    },
+  );
+  bind('changeMemory', z.tuple([id, memoryCommandInput]), (sessionId, command) =>
+    host.api(insights + 'memory', { sessionId, command }),
+  );
+  bind('routingStatus', z.tuple([]), () => host.api(insights + 'routing'));
+  bind('switchRouting', z.tuple([z.enum(['aggregation', 'failover'])]), (mode) =>
+    host.api(insights + 'routing', { mode }),
+  );
+  bind('relayUsage', z.tuple([usageQueryInput.optional()]), (options = {}) => {
+    const q = new URLSearchParams();
+    for (const [key, value] of Object.entries(options ?? {}))
+      if (value !== undefined) q.set(key, String(value));
+    return host.api(insights + 'usage?' + q);
+  });
+  bind('channelBalance', z.tuple([label]), (channelId) => host.api(insights + 'balance', { channelId }));
+  bind('extensionsState', z.tuple([id]), (s) => host.api(ext(s)));
+  bind('workspaceAoci', z.tuple([id]), (s) => host.api(ext(s) + '/aoci'));
+  bind('setExtensionSafeMode', z.tuple([id, z.boolean()]), (s, enabled) =>
+    host.api(ext(s) + '/safe-mode', { enabled }),
+  );
+  bind('setMcpServer', z.tuple([id, registration, z.boolean()]), (s, k, enabled) =>
+    host.api(ext(s) + '/servers/' + encodeURIComponent(k), { enabled }),
+  );
+  bind('setWorkspaceSkill', z.tuple([id, registration, z.boolean()]), (s, k, enabled) =>
+    host.api(ext(s) + '/skills/' + encodeURIComponent(k), { enabled }),
+  );
+  bind('searchExtensionTools', z.tuple([id, search]), (s, query) => host.api(ext(s) + '/search', { query }));
   const mediaQuery = z.strictObject({ sessionId: id, kind: z.enum(['image', 'video']).optional() });
   bind('studioCatalog', z.tuple([]), () => host.api(media + 'catalog'));
   bind('studioPreview', z.tuple([studioInput]), (payload) => host.api(media + 'preview', payload));
@@ -61,7 +107,7 @@ export function installBridge(
         .regex(/^[a-f0-9]{64}$/)
         .optional(),
     ]),
-    (request, confirmation?:string) => host.api(media + 'jobs', { request, confirmation }),
+    (request, confirmation?: string) => host.api(media + 'jobs', { request, confirmation }),
   );
   bind('studioImport', z.tuple([studioImportInput]), (payload) => host.api(media + 'import', payload));
   for (const [rpc, name] of [
@@ -103,7 +149,7 @@ export function installBridge(
         .regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/)
         .optional(),
     ]),
-    (key, run, sha?:string) => host.api(teams + '/' + key + '/delivery/' + run + (sha ? '?sha=' + sha : '')),
+    (key, run, sha?: string) => host.api(teams + '/' + key + '/delivery/' + run + (sha ? '?sha=' + sha : '')),
   );
   bind('collaborationCatalog', z.tuple([id]), (s) => host.api('/api/collaboration/catalog?sessionId=' + s));
   bind('collaborationList', z.tuple([id]), (s) => host.api(nativeTasks + '?sessionId=' + s));

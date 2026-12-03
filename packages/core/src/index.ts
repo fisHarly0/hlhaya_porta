@@ -30,6 +30,12 @@ export { nativeSpecInput, nativeActionInput } from './native-policy.js';
 export { teamSpecInput, teamActionInput } from './team-policy.js';
 import { Store, ApiFault } from './store.js';
 import { Runs } from './runs.js';
+import { ExtensionService, extensionInputs } from './extension-service.js';
+export { extensionInputs } from './extension-service.js';
+import type { HostMcpConfig } from '@hlhaya-porta/capability-bus';
+import { MemoryService, type TrustedMemoryPolicy } from './memory-service.js';
+import { insightRoutes } from './insight-routes.js';
+export { memoryCommandInput, usageQueryInput } from './insight-routes.js';
 import { guard, handshake } from './security.js';
 import { readFileSync, realpathSync } from 'node:fs';
 export { Store } from './store.js';
@@ -85,6 +91,10 @@ export interface DaemonOptions extends Partial<Omit<DaemonSecurityConfig, 'host'
   busyTimeoutMs?: number;
   trustedRoots?: string[];
   checkProfiles?: CheckProfile[];
+  mcpServers?: HostMcpConfig[];
+  aociExecutable?: string;
+  workspacePolicies?: TrustedMemoryPolicy[];
+  userMemoryDirectory?: string;
   mediaChannels?: StudioChannelConfig[];
   mediaDirectory?: string;
   mediaCredential?: (ref: string) => Promise<string | undefined>;
@@ -93,6 +103,8 @@ export async function startDaemon(options: DaemonOptions) {
   const token =
     options.bootToken ?? process.env.HLHAYA_PORTA_BOOT_TOKEN ?? randomBytes(32).toString('base64url');
   if (!token) throw new Error('Empty boot token');
+  const extensionConfigs = extensionInputs.servers.parse(options.mcpServers ?? []);
+  const aociProgram = extensionInputs.aociExecutable.optional().parse(options.aociExecutable);
   await mkdir(dirname(options.databaseFile), { recursive: true });
   const buses = new Map<string, CapabilityBus>();
   const foldedNames = new Set<string>();
@@ -149,9 +161,21 @@ export async function startDaemon(options: DaemonOptions) {
     const key = workspaceId(bus);
     if (session.workspaceId && session.workspaceId !== key) return;
     if (!session.workspaceId) store.bindWorkspace(id, key);
+    extensions.attach(bus);
     return bus;
   };
-  const runs = new Runs(store, options.gateway, busFor);
+  const memory = await MemoryService.open(
+    store.memories,
+    busFor,
+    options.workspacePolicies ?? [],
+    options.userMemoryDirectory ?? dirname(options.databaseFile),
+  ).catch((e) => {
+    store.close();
+    throw e;
+  });
+  const extensions = new ExtensionService(store.extensionSettings, busFor, extensionConfigs, aociProgram);
+  const insights = insightRoutes(memory, store.usage, options.gateway);
+  const runs = new Runs(store, options.gateway, busFor, (id) => memory.prefix(id));
   const studio = new StudioService(
     store.studio,
     cas,
@@ -161,9 +185,11 @@ export async function startDaemon(options: DaemonOptions) {
   );
   let native: NativeService;
   try {
-    native = new NativeService(store.native, options.gateway, nativeMedia, busFor);
+    native = new NativeService(store.native, options.gateway, nativeMedia, busFor, (t, role) =>
+      store.log(t, role),
+    );
   } catch (e) {
-    await studio.close();
+    await Promise.all([studio.close(), extensions.close()]);
     store.close();
     throw e;
   }
@@ -200,6 +226,24 @@ export async function startDaemon(options: DaemonOptions) {
           const data = await task;
           if (!res.writableEnded) ok(200, data);
           return;
+        } finally {
+          activeFileRequests.delete(task);
+        }
+      }
+      if (p.startsWith('/api/insights/')) {
+        const task = insights(req, url, parse);
+        activeFileRequests.add(task);
+        try {
+          return ok(200, await task);
+        } finally {
+          activeFileRequests.delete(task);
+        }
+      }
+      if (/^\/api\/sessions\/[^/]+\/extensions(?:\/|$)/.test(p)) {
+        const task = extensions.route(req, url, parse);
+        activeFileRequests.add(task);
+        try {
+          return ok(200, await task);
         } finally {
           activeFileRequests.delete(task);
         }
@@ -317,7 +361,7 @@ export async function startDaemon(options: DaemonOptions) {
         closing = true;
         const stopped = new Promise<void>((resolve) => server.close(() => resolve()));
         try {
-          await Promise.all([native.close(), runs.close(), studio.close()]);
+          await Promise.all([native.close(), runs.close(), studio.close(), extensions.close()]);
         } finally {
           server.closeAllConnections();
           await stopped;
@@ -335,7 +379,7 @@ export async function startDaemon(options: DaemonOptions) {
   } catch (e) {
     server.closeAllConnections();
     server.close();
-    await studio.close();
+    await Promise.all([studio.close(), extensions.close(), native.close(), runs.close()]);
     store.close();
     throw e;
   }

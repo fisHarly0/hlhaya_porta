@@ -1,4 +1,4 @@
-import { CredentialPanel } from "./CredentialPanel";
+import { LiveRelay } from "./LiveRelay";
 import { useState } from "react";
 import type { RoutingMode } from "@hlhaya-porta/contracts";
 import { portaClient, type DaemonConnectionConfig } from "../../shared/daemon-client";
@@ -24,7 +24,7 @@ interface RelayHubZoneProps {
 }
 
 export function RelayHubZone({ conn, desktopRefs = [] }: RelayHubZoneProps) {
-  if(conn.mode!=="mock") return <CredentialPanel conn={conn} refs={desktopRefs} />;
+  if(conn.mode!=="mock") return <LiveRelay key={conn.mode+conn.baseUrl} conn={conn} refs={desktopRefs} />;
   return <RelayPreview conn={conn} desktopRefs={desktopRefs} />;
 }
 function RelayPreview({conn,desktopRefs=[]}:RelayHubZoneProps){

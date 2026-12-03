@@ -15,14 +15,17 @@ const states = {
   revoked: '已撤权',
   accepted: '已认可',
 };
+import type {DaemonConnectionConfig} from '../../../shared/daemon-client';
+import {DeliveryIndex} from '../../../shared/DeliveryIndex';
 interface Props {
+  conn:DaemonConnectionConfig;
   task: NativeTask;
   busy: boolean;
   act(a: NativeTaskAction): void;
   revise(): void;
   refresh(): void;
 }
-export function TaskDetail({ task, busy, act, revise, refresh }: Props) {
+export function TaskDetail({ conn,task, busy, act, revise, refresh }: Props) {
   const [reason, setReason] = useState('');
   const priorCode = task.attempts.findLast((a) => a.changedFiles?.length && a.boundSpecRev === task.specRev);
   const pendingReceipt = task.attempts.find(
@@ -105,6 +108,7 @@ export function TaskDetail({ task, busy, act, revise, refresh }: Props) {
             ))}
         </section>
       ))}
+      {task.deliveries.length>0&&<DeliveryIndex conn={conn} sessionId={task.spec.sessionId} label="交付工作树"/>}
       {task.deliveries.map((d, i) => (
         <section className="native-step" key={i}>
           <strong>

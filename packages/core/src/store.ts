@@ -1,5 +1,9 @@
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { NativeLedger } from './native-ledger.js';
+import { ExtensionSettings } from './extension-settings.js';
+import { MemoryLedger } from './memory-ledger.js';
+import { UsageLedger } from './usage-ledger.js';
+import type { UsageRole } from '@hlhaya-porta/contracts';
 import { createHash, randomUUID } from 'node:crypto';
 import type {
   ChatMessage,
@@ -38,6 +42,9 @@ export class Store {
   readonly studio: StudioStore;
   readonly native: NativeLedger;
   readonly files: FileLedger;
+  readonly extensionSettings: ExtensionSettings;
+  readonly memories: MemoryLedger;
+  readonly usage: UsageLedger;
   readonly workflow: WorkflowStore;
   private db: DatabaseSync;
   private owner: DatabaseSync;
@@ -52,6 +59,9 @@ export class Store {
       this.workflow = new WorkflowStore(this.db, this);
       this.files = new FileLedger(this.db);
       try {
+        this.memories = new MemoryLedger(this.db);
+        this.usage = new UsageLedger(this.db);
+        this.extensionSettings = new ExtensionSettings(this.db);
         this.native = new NativeLedger(this.db);
         this.studio = new StudioStore(this.db);
         this.db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;');
@@ -358,13 +368,19 @@ export class Store {
         .run(ttftMs, requestId, attempt),
     );
   }
-  log(entry: RelayAttemptTelemetry) {
+  log(entry: RelayAttemptTelemetry, role: UsageRole = 'planner') {
     this.write(() =>
       this.db
         .prepare(
           'INSERT INTO usage_logs VALUES(?,?,?,?,?) ON CONFLICT(request_id,attempt) DO UPDATE SET payload=excluded.payload',
         )
-        .run(entry.requestId, entry.attempt, entry.runId ?? null, entry.channelId, JSON.stringify(entry)),
+        .run(
+          entry.requestId,
+          entry.attempt,
+          role === 'planner' ? (entry.runId ?? null) : null,
+          entry.channelId,
+          JSON.stringify({ ...entry, role }),
+        ),
     );
   }
 }

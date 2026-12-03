@@ -44,7 +44,7 @@ export function ApprovalList({ approvals, root, decidingId, onDecide }: Approval
       <div className="chat-approvals-head">
         <span className="chat-approvals-title">
           <Icon name="alert" size={14} />
-          <span>受控动作审批（前像 SHA-256 校验保护）</span>
+          <span>受控动作审批</span>
         </span>
         <Tag tone={pendingCount > 0 ? "warn" : "ok"}>
           {pendingCount > 0 ? `${pendingCount} 项待决` : "本轮审批已处理"}
@@ -144,6 +144,14 @@ export function ApprovalList({ approvals, root, decidingId, onDecide }: Approval
                 </pre>
               )}
 
+              {item.kind === "mcp-action" && (
+                <section aria-label="MCP 调用授权" data-mcp-approval={item.id}>
+                  <p>目标服务 <code>{String(item.payload.serverId)}</code> · 工具 <code>{String(item.payload.toolName)}</code></p>
+                  <p>授权工作区 <code>{String(item.payload.workspaceId)}</code></p>
+                  <p>批准后将把以下参数发送给该服务。</p>
+                  <pre className="chat-exec-preview mono">{JSON.stringify(item.payload.arguments, null, 2)}</pre>
+                </section>
+              )}
               {execPayload && (
                 <div className="chat-exec-preview mono">
                   <div>

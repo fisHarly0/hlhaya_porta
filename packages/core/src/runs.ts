@@ -39,8 +39,9 @@ export class Runs {
     private store: Store,
     gateway: RelayGateway,
     busFor: (id: string) => CapabilityBus | undefined,
+    memoryPrefix?: (id: string) => Promise<string | undefined>,
   ) {
-    this.loop = new ToolLoop(store, gateway, busFor);
+    this.loop = new ToolLoop(store, gateway, busFor, memoryPrefix);
   }
   private send(res: ServerResponse, e: LiveEvent) {
     if (res.destroyed) return;

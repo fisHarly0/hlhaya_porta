@@ -176,11 +176,18 @@ export class WorkflowStore {
         sessionId: r.sessionId,
         runId: r.runId,
         kind: p.kind,
-        title: file ? '应用文件提案' : '运行检查',
-        summary: file ? p.file : p.profile.label,
+        title: file ? '应用文件提案' : p.kind === 'mcp-action' ? '调用外部 MCP 工具' : '运行检查',
+        summary: file ? p.file : p.kind === 'mcp-action' ? p.toolName : p.profile.label,
         payload: file
           ? { file: p.file, diff: p.diff, proposedText: p.replacement, messageId: r.assistantMessageId }
-          : { program: p.profile.program, args: p.profile.args, cwd: p.root },
+          : p.kind === 'mcp-action'
+            ? {
+                serverId: p.serverId,
+                toolName: p.toolName,
+                arguments: p.arguments,
+                workspaceId: p.workspaceId,
+              }
+            : { program: p.profile.program, args: p.profile.args, cwd: p.root },
         fileSnapshots: file ? [p.snapshot] : undefined,
         status: 'pending',
         createdAt: at(),

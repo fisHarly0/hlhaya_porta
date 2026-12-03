@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createServer as httpServer } from "node:http";
 import { createServer } from "vite";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -160,7 +161,7 @@ function reactProps(el) {
 test("夜间暗度对齐令牌、日夜模式切换与 Ctrl+K 终端命令面板键盘流转", async (t) => {
   const { doc, winListeners } = installMinimalDom();
   const vite = await createServer({
-    server: { middlewareMode: true, hmr: false, watch: null },
+    server: { middlewareMode: true, hmr: { server: httpServer() }, watch: null },
     optimizeDeps: { noDiscovery: true, include: [] },
   });
   t.after(() => vite.close());

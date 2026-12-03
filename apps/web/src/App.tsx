@@ -13,6 +13,7 @@ import { applyThemeToDocument, loadThemeState, saveThemeState, type ThemeState }
 import { Button, Icon, Tag } from "./ui";
 import { FilePanelContext } from "./shared/file-panel";
 import {LiveStudio} from "./zones/studios/LiveStudio";
+import {LiveExtensions} from "./zones/extensions/LiveExtensions";
 import { WorkspaceDock } from "./workspace-dock";
 import { useWorkspaceDock } from "./workspace-dock/useWorkspaceDock";
 import { ChatZone } from "./zones/chat";
@@ -245,7 +246,12 @@ export function App() {
               <VideoStudioPreviewZone firstFrameAssetId={videoFirstFrame?.assetId} presetPrompt={videoFirstFrame?.prompt} />
             )
           )}
-          {activeZone === "extensions" && <ExtensionsPreviewZone />}
+          {activeZone === "extensions" && (
+            conn.mode === "mock" ? <ExtensionsPreviewZone /> : (
+              <LiveExtensions key={conn.mode + conn.baseUrl} conn={conn}
+                activeSessionId={activeSessionId} selectSession={setActiveSessionId} />
+            )
+          )}
         </main>
         {conn.mode !== "mock" && <WorkspaceDock/>}
       </div>
