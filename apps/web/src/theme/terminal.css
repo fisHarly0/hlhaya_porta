@@ -1,0 +1,343 @@
+/*
+ * hlhaya_porta 终端工作台核心样式
+ * 与 hlhaya API 站点 terminal-ui-standard.md 同源：
+ * 直角（0px 圆角）、1px 细框、等宽与清晰中文排版、主按钮描边提亮不用刺眼实心色块。
+ */
+
+:root {
+  --dur-fast-01: 70ms;
+  --dur-fast-02: 110ms;
+  --dur-moderate-01: 150ms;
+  --ease-productive: cubic-bezier(0.2, 0, 0.38, 0.9);
+  --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, "Microsoft YaHei UI", monospace;
+  --font-sans: "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast-01: 1ms;
+    --dur-fast-02: 1ms;
+    --dur-moderate-01: 1ms;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  border-radius: 0;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: var(--term-bg);
+  color: var(--term-text);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* CRT 细扫描线：仅在开启扫描线时生效，白天模式自动关闭 */
+html[data-scanlines="on"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 2px,
+    rgba(0, 0, 0, 0.18) 3px,
+    rgba(0, 0, 0, 0.18) 4px
+  );
+  pointer-events: none;
+  z-index: 90;
+}
+
+::selection {
+  background: var(--term-fg);
+  color: var(--term-bg);
+}
+
+:focus-visible {
+  outline: 1px solid var(--term-fg);
+  outline-offset: 2px;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--term-line) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--term-line);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--term-dim);
+}
+
+/* ============ 通用终端原语 ============ */
+.term-panel {
+  border: 1px solid var(--term-line);
+  background: var(--term-panel);
+  padding: 12px 14px;
+}
+
+.term-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--term-dim);
+}
+
+.term-heading::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--term-line-soft);
+}
+
+.term-tag {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  padding: 1px 4px;
+  color: var(--term-dim);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.term-tag::before {
+  content: "[ ";
+}
+
+.term-tag::after {
+  content: " ]";
+}
+
+.term-tag.ok {
+  color: var(--term-ok);
+}
+
+.term-tag.warn {
+  color: var(--term-warn);
+}
+
+.term-tag.danger {
+  color: var(--term-danger);
+}
+
+.term-tag.info {
+  color: var(--term-info);
+}
+
+.term-glow-text {
+  color: var(--term-fg);
+  text-shadow: 0 0 6px var(--term-glow);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--term-line);
+  background: transparent;
+  color: var(--term-text);
+  font-family: inherit;
+  font-size: 12px;
+  padding: 6px 11px;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast-02) var(--ease-productive),
+    border-color var(--dur-fast-02) var(--ease-productive),
+    color var(--dur-fast-02) var(--ease-productive);
+}
+
+.btn:hover:not(:disabled) {
+  border-color: var(--term-fg);
+  color: var(--term-fg);
+  background: var(--term-wash);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+/* 主按钮遵循 hlhaya 标准：亮描边 + 近白/深墨字 + 淡洗底，不用刺眼实心块 */
+.btn-primary {
+  border-color: var(--term-fg);
+  background: var(--term-wash-strong);
+  color: var(--term-bright);
+  font-weight: 600;
+}
+
+.btn-danger {
+  border-color: var(--term-danger);
+  color: var(--term-danger);
+}
+
+.btn-danger:hover:not(:disabled) {
+  border-color: var(--term-danger);
+  color: var(--term-bright);
+  background: rgba(255, 82, 82, 0.16);
+}
+
+.btn-compact {
+  padding: 3px 8px;
+  font-size: 11px;
+}
+
+.input,
+.select,
+.textarea {
+  border: 1px solid var(--term-line);
+  background: var(--term-bg);
+  color: var(--term-bright);
+  font-family: inherit;
+  font-size: 12.5px;
+  padding: 6px 9px;
+}
+
+.input:focus,
+.select:focus,
+.textarea:focus {
+  border-color: var(--term-fg);
+  outline: none;
+}
+
+/* ============ 工作台总壳布局 ============ */
+.porta-shell {
+  display: grid;
+  grid-template-rows: minmax(42px, auto) 1fr minmax(26px, auto);
+  height: 100vh;
+  overflow: hidden;
+}
+
+.porta-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 6px 14px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--term-line);
+  background: var(--term-panel);
+}
+
+.porta-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  color: var(--term-bright);
+}
+
+.porta-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.porta-body {
+  display: grid;
+  grid-template-columns: 196px 1fr;
+  min-height: 0;
+}
+
+.porta-rail {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-right: 1px solid var(--term-line);
+  background: var(--term-panel);
+  padding: 10px 8px;
+  overflow-y: auto;
+}
+
+.rail-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  text-align: left;
+  padding: 8px 9px;
+  margin-bottom: 4px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--term-text);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.rail-item:hover {
+  background: var(--term-wash);
+  color: var(--term-fg);
+}
+
+.rail-item.is-active {
+  border-color: var(--term-fg);
+  background: var(--term-wash-strong);
+  color: var(--term-bright);
+}
+
+.porta-main {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--term-bg);
+}
+
+.porta-statusbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  border-top: 1px solid var(--term-line);
+  background: var(--term-panel);
+  font-size: 11px;
+  color: var(--term-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 900px) {
+  .porta-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+
+  .porta-rail {
+    flex-direction: row;
+    border-right: none;
+    border-bottom: 1px solid var(--term-line);
+    overflow-x: auto;
+    gap: 4px;
+  }
+
+  .rail-item {
+    width: auto;
+    margin-bottom: 0;
+    white-space: nowrap;
+  }
+}

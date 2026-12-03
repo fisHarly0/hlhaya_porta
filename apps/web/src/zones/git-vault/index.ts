@@ -1,0 +1,1 @@
+export { GitVaultZone } from "./GitVaultZone";
