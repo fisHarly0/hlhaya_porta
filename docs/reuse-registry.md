@@ -6,15 +6,15 @@
 
 | 资产名称 | 本机路径 | 许可证 | 复用模块与具体去向 | 处理方式 |
 | :--- | :--- | :--- | :--- | :--- |
-| **gitviz** | `F:\gitviz`（主仓 `D:\AAA PROJECT\gitviz`） | MIT（本人） | `src/version-tree/`（`VersionTree.jsx`、`TreeMap.jsx`、`layout.js`、`projection.js`、`viewport.js`、`HistoryControls.jsx`、`OperationHistory.jsx`、`useHistoryPaging.js`）+ `RepoAdapter` 模型 → 移植到 `apps/web/src/zones/git-vault/` | **直接移植可视化内核**；后端由 `packages/capability-bus` 封装本地 `git` CLI 提供 HTTP `RepoAdapter`，保留“预览/恢复分离、未提交保护、worktree 试验线”铁律 |
-| **local-agent-workbench** | `D:\AAA PROJECT\local-agent-workbench` | MIT（本人） | Windows DPAPI 凭据库（`vault.mjs`）、工作区路径越界校验与哈希防冲突 Diff 提案（`workspace/files.mjs`、`diff.mjs`）、用户确认执行检查命令（`checks.mjs`）、Electron Windows 便携打包脚本（`scripts/windows.ps1`） | **直接移植**到 `apps/desktop/` 与 `packages/capability-bus/` |
+| **gitviz** | `F:\gitviz`（主仓 `D:\AAA PROJECT\gitviz`） | MIT（本人） | 先移植 `src/version-tree/` 下的 `layout.js`、`projection.js`、`viewport.js` 布局投影核心；因原 `VersionTree` 读取 `commits[].oid` 且分页依赖 `nextCursor` + `revision`，首期在 `apps/web/src/zones/git-vault/` 写一层轻量字段适配先接单页只读图，待后端游标稳定后再开放分页与写操作 | **分层移植**，省去前端二次重写；保留未提交保护与 worktree 试验线铁律 |
+| **local-agent-workbench** | `D:\AAA PROJECT\local-agent-workbench` | MIT（本人） | 复用 `workspace/files.mjs` 的 Windows 逐段 `lstat/realpath` 路径核验与写入前哈希复核、受控子进程检查思路；注意其 `vault.mjs` 强绑定 Electron `safeStorage`，独立 Node Daemon 通过 `CredentialResolver` 抽象解耦，桌面宿主单再接受限凭据通道；打包脚本按本仓多包产物重写 | **按边界复用**，不生搬单包脚本与 Electron 主进程耦合 |
 
 ## 2. 本机开源参考仓（借鉴与局部移植）
 
 | 项目名称 | 本机快照路径 | 许可证 | 借鉴 / 移植内容 | 注意事项 |
 | :--- | :--- | :--- | :--- | :--- |
-| **cccodroid** | `D:\AAA PROJECT\别人的项目\cccodroid` | Apache-2.0 | 对话历史可视化与操作（`gateway/gw/sessionops.mjs`、`transcript.mjs`、`queue.mjs`、前端 `04-session-flow.js`）：Rewind 回溯、Fork 分叉树、Queued 插话队列（Send Now / Stop only stops）、折叠工具步骤、回收站 30 天与 Zip 导出；定时任务安全约束（`sched.mjs`）；用量月报（`usage.mjs`） | 保留 Apache-2.0 归属声明；只抽其数据模型与交互机制，**不照搬**它过大的单文件前端组织方式（严格按 `docs/standards.md` 拆小模块） |
-| **cc-switch** | `D:\AAA PROJECT\别人的项目\cc-switch` | MIT | 1) 代理与路由层（`src-tauri/src/proxy/`）：`browser_guard.rs`（本机防跨站守卫）、`circuit_breaker.rs`（渠道熔断）、`failover_switch.rs`（主备切换）、`opaque_state_rectifier.rs`（跨协议思考签名清洗）、`inline_think.rs`（`<think>` 流式剥离）、`gemini_schema.rs`（工具 Schema 清洗）、`cache_injector.rs`（前缀缓存断点）；<br>2) 外部会话解析器（`src-tauri/src/session_manager/providers/`）：支持导入 Codex、Claude Code、Gemini CLI、OpenCode、Antigravity 等本地历史会话进入对话历史可视化区 | 保留 MIT 归属声明；按职责模块化移植为 TypeScript，单文件严守 ≤ 500 行 |
+| **cccodroid** | `D:\AAA PROJECT\别人的项目\cccodroid` | Apache-2.0 | 复用 `gateway/gw/queue.mjs` 的同会话串行与客户端幂等号思路（注意其 Send Now 与 `rewindFiles` 依赖 Claude CLI 进程注入，普通 HTTP 模型调用改为在下一轮模型调用边界消费插话，文件回退走本仓 `FileSnapshotRecord`）；Fork 直接按本仓消息 `ordinal` 实现，无需搬其 JSONL 修复逻辑 | 保留 Apache-2.0 归属声明；严格按 `docs/standards.md` 拆小模块 |
+| **cc-switch** | `D:\AAA PROJECT\别人的项目\cc-switch` | MIT | 1) 代理与路由层（`src-tauri/src/proxy/`）：候选选站看 `provider_router.rs`（`failover_switch.rs` 主管切站后去重与通知），移植半开名额释放（`circuit_breaker.rs`）、`<think>` 拆包（`inline_think.rs`）、同协议不同来源密文隔离（`opaque_state_rectifier.rs`）与 Gemini `parameters` / `parametersJsonSchema` 适配（`gemini_schema.rs`）；注意其 `browser_guard.rs` 默认拒一切带 Origin 请求，本仓改为精确匹配 `allowedOrigins` + `OPTIONS` 预检以兼容本地 Web；<br>2) 外部会话解析器（`src-tauri/src/session_manager/providers/`） | 保留 MIT 归属声明；底层 AI SDK 显式设 `maxRetries: 0`，避免与网关 `maxAttempts` 叠加 |
 | **hermes-agent** | `D:\AAA PROJECT\别人的项目\hermes-agent` | MIT | 显式记忆分层（`USER.md` 用户偏好 + `MEMORY.md` 项目/环境工作笔记）与可纠错记忆工具（`tools/memory_tool.py`） | 保留 MIT 归属声明；仅借鉴数据组织与更正语义，不引入 Python 网关运行时 |
 
 ## 3. 成熟开源依赖选型（直接 npm 安装，不自研底层）

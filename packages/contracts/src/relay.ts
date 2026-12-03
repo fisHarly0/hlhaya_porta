@@ -9,24 +9,35 @@ export type RoutingMode = "failover" | "aggregation";
 export type SchemaSanitizeMode = "none" | "openai-compat" | "strict-gemini";
 
 export interface StreamingTimeoutPolicy {
-  /** 首包/首字超时（毫秒）：SSE 常先秒回 HTTP 200 再卡死，超时未见首字可无感切备用站 */
+  /** 首有效语义分片超时（毫秒）：仅收到 HTTP 200 头或 SSE 心跳注释不解除该计时器 */
   ttftTimeoutMs: number;
-  /** 流中途相邻分片最大静默间隔（毫秒）：超时视为中途断流，禁止盲目拼接残包 */
+  /** 已进入输出态后，相邻有效分片最大静默间隔（毫秒） */
   idleChunkTimeoutMs: number;
-  /** 整次请求硬超时上限（毫秒） */
+  /** 覆盖整次调用全部尝试的总超时上限（毫秒） */
   totalTimeoutMs: number;
 }
 
 export interface CircuitBreakerPolicy {
-  /** 连续失败多少次后熔断该渠道 */
+  /** 连续渠道故障多少次后置为 open（用户主动取消不计故障） */
   failureThreshold: number;
-  /** 熔断冷却时长（毫秒），冷却期内直接跳过该渠道，避免每轮白等超时 */
+  /** 熔断冷却时长（毫秒），冷却期内直接跳过该渠道 */
   cooldownMs: number;
-  /** 半开探测阶段允许放行的试探请求数 */
+  /** 半开探测阶段允许并发放行的最大试探请求数；试探被取消或结束必须归还名额 */
   halfOpenMaxCalls: number;
 }
 
-export type ChannelHealthState = "healthy" | "degraded" | "open";
+export type ChannelHealthState = "healthy" | "degraded" | "open" | "half_open";
+
+/**
+ * 禁止写入 extraHeaders 的凭据类请求头名（小写匹配），防止明文密钥绕过 credentialRef 混入配置或遥测日志
+ */
+export const FORBIDDEN_EXTRA_HEADER_NAMES = [
+  "authorization",
+  "proxy-authorization",
+  "x-api-key",
+  "x-goog-api-key",
+  "api-key",
+] as const;
 
 export interface RelayChannelConfig {
   id: string;
@@ -36,16 +47,18 @@ export interface RelayChannelConfig {
   /** 凭据保险库引用 ID，严禁在此存明文 Key */
   credentialRef: string;
   enabled: boolean;
+  /** 数字越小优先级越高；仅作用于未显式排入队列时的候选排序 */
   priority: number;
   /** 模型别名映射：logicalModel -> upstreamModel */
   modelMapping?: Record<string, string>;
-  /** 聚合模式下声明该渠道支持的模型列表 */
+  /** 聚合模式下声明该渠道支持的逻辑模型列表；缺省或空数组表示不参与聚合自动匹配 */
   supportedModels?: string[];
+  /** 非敏感附加头（严禁包含 FORBIDDEN_EXTRA_HEADER_NAMES） */
   extraHeaders?: Record<string, string>;
   timeouts?: StreamingTimeoutPolicy;
-  /** 部分国内中转站把思考混在正文 <think>...</think> 内，开启后由网关流式剥离为 reasoning_delta */
+  /** 开启后由适配器流式剥离正文中的 <think>...</think> 为 reasoning_delta */
   parseInlineThinkTag?: boolean;
-  /** 出口工具 JSON Schema 清洗策略（如 Gemini 原生接口拒收 $schema 等关键字） */
+  /** 出口工具 JSON Schema 清洗与字段形态适配（如 Gemini parameters vs parametersJsonSchema） */
   sanitizeToolSchema?: SchemaSanitizeMode;
 }
 
@@ -54,38 +67,60 @@ export interface RelayRoutingPolicy {
   primaryChannelId?: string;
   failoverQueue: string[];
   retryOnStatusCodes: number[];
+  /** 整次请求最大上游尝试总次数（含首次尝试；底层 SDK 自带自动重试必须显式置 0） */
   maxAttempts: number;
   circuitBreaker: CircuitBreakerPolicy;
 }
 
 /**
- * 协议私有思考签名/状态：同协议多轮回传保留，跨协议切换/Failover 时必须由网关剥离，防止上游报 400
- * 参考 cc-switch opaque_state_rectifier
+ * 协议与渠道绑定的私有状态（参考 cc-switch opaque_state_rectifier）：
+ * 同协议但不同中转站（如两个 Responses 渠道）也互不认可对方签发的密文或资源 ID，
+ * 因此仅当 targetChannel.id === channelId && targetChannel.protocol === protocol 时允许重放；
+ * 其余情况在出口构造请求副本时剥离，绝不原地篡改已落库历史消息。
  */
 export interface ProviderOpaqueMeta {
+  channelId: string;
   protocol: RelayProtocol;
+  upstreamScope?: string;
   signature?: string;
   encryptedContent?: string;
   itemId?: string;
   raw?: Record<string, unknown>;
 }
 
-export interface ChatMessagePart {
-  type: "text" | "reasoning" | "tool_call" | "tool_result" | "media_ref";
-  text?: string;
-  toolCallId?: string;
-  toolName?: string;
-  toolArgsJson?: string;
-  toolResult?: unknown;
-  isError?: boolean;
-  mediaAssetId?: string;
-  providerMeta?: ProviderOpaqueMeta;
-}
+export type ChatMessagePart =
+  | { type: "text"; text: string }
+  | { type: "reasoning"; text: string; providerMeta?: ProviderOpaqueMeta }
+  | {
+      type: "tool_call";
+      toolCallId: string;
+      toolName: string;
+      /** 必须是已闭合且通过 JSON 解析校验的对象序列化串；半截残包严禁落为 tool_call */
+      toolArgsJson: string;
+      providerMeta?: ProviderOpaqueMeta;
+    }
+  | {
+      type: "tool_result";
+      toolCallId: string;
+      toolName: string;
+      toolResult: unknown;
+      isError?: boolean;
+    }
+  | { type: "media_ref"; mediaAssetId: string; caption?: string };
+
+export type MessageCommitState = "committed" | "interrupted_partial";
 
 export interface ChatMessage {
   id: string;
+  /** 会话内严格递增序号（从 1 开始），用于确定性排序与 Fork 截断，不依赖毫秒时间戳 */
+  ordinal: number;
   role: "system" | "user" | "assistant" | "tool";
   parts: ChatMessagePart[];
+  /**
+   * committed：完整已提交消息，参与后续模型上下文组装与 Fork；
+   * interrupted_partial：中途断流/取消留下的半截回复，仅用于 UI 展示“已中断”，发往上游模型时必须过滤排除。
+   */
+  commitState: MessageCommitState;
   createdAt: string;
 }
 
@@ -97,10 +132,12 @@ export interface ModelToolDefinition {
 
 export interface RelayInvokeRequest {
   requestId: string;
+  sessionId?: string;
+  runId?: string;
   model: string;
-  /** 字节级稳定的系统前缀（核心规则与常驻工具说明），用于最大化命中上游 Prompt Prefix Cache */
+  /** 字节级稳定的系统前缀，最大化命中上游前缀缓存 */
   staticSystemPrefix?: string;
-  /** 易变的动态上下文（时间戳、检索片段、临时状态），固定后置，避免击穿前缀缓存 */
+  /** 动态易变上下文（后置追加） */
   dynamicContextSuffix?: string;
   messages: ChatMessage[];
   tools?: ModelToolDefinition[];
@@ -111,32 +148,95 @@ export interface RelayInvokeRequest {
   preferredChannelId?: string;
 }
 
+export type ModelFinishReason =
+  | "stop"
+  | "tool_calls"
+  | "max_tokens"
+  | "content_filter"
+  | "error"
+  | "unknown";
+
+export type SemanticStartSignal = "text" | "reasoning" | "tool_call_delta";
+
+export interface RelayUsageMetrics {
+  /** false 表示上游未返回用量字段，区别于真实消耗 0 token */
+  usageKnown: boolean;
+  inputTokens?: number;
+  outputTokens?: number;
+  reasoningTokens?: number;
+  cachedInputTokens?: number;
+  /** 首字超时或连接中断时标记上游计费状态未知，提醒本机未收到输出不等于上游未扣费 */
+  billingUncertain?: boolean;
+}
+
+export interface RelayAttemptTelemetry {
+  requestId: string;
+  sessionId?: string;
+  runId?: string;
+  attempt: number;
+  channelId: string;
+  protocol: RelayProtocol;
+  requestedModel: string;
+  upstreamModel: string;
+  outputStarted: boolean;
+  status: "succeeded" | "failed" | "cancelled";
+  httpStatus?: number;
+  errorCode?: string;
+  latencyMs: number;
+  ttftMs?: number;
+  usage: RelayUsageMetrics;
+  createdAt: string;
+}
+
 export type RelayStreamEvent =
-  | { type: "channel_selected"; channelId: string; model: string; attempt: number }
+  | { type: "channel_selected"; channelId: string; upstreamModel: string; attempt: number }
+  | {
+      /**
+       * 适配器收到首个有效语义分片（正文、思考、或首个原始工具参数分片）时立即发出；
+       * 一旦发出该事件，本次请求严禁再执行静默切站（SSE 心跳注释不触发该事件）。
+       */
+      type: "output_started";
+      channelId: string;
+      attempt: number;
+      firstSignal: SemanticStartSignal;
+      ttftMs: number;
+    }
   | {
       type: "channel_failover";
       fromChannelId: string;
       toChannelId: string;
       reason: string;
-      /** 仅 preFirstToken=true 时允许无感切换；已吐出内容后断流不得静默续拼 */
-      preFirstToken: boolean;
+      attempt: number;
+      preOutput: true;
     }
   | {
       type: "stream_reset";
+      channelId: string;
       reason: string;
       discardedPartialToolCall: boolean;
     }
   | { type: "reasoning_delta"; delta: string; providerMeta?: ProviderOpaqueMeta }
   | { type: "text_delta"; delta: string }
-  | { type: "tool_call"; toolCallId: string; toolName: string; argsJson: string; providerMeta?: ProviderOpaqueMeta }
+  | {
+      type: "tool_call";
+      toolCallId: string;
+      toolName: string;
+      argsJson: string;
+      providerMeta?: ProviderOpaqueMeta;
+    }
   | {
       type: "completed";
-      usage?: {
-        inputTokens?: number;
-        outputTokens?: number;
-        cachedInputTokens?: number;
-      };
+      channelId: string;
+      finishReason: ModelFinishReason;
+      usage: RelayUsageMetrics;
       latencyMs: number;
       ttftMs?: number;
     }
-  | { type: "error"; code: string; message: string; retryable: boolean; midStream?: boolean };
+  | {
+      type: "error";
+      channelId?: string;
+      code: string;
+      message: string;
+      retryable: boolean;
+      afterOutputStarted: boolean;
+    };

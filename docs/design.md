@@ -65,9 +65,9 @@ flowchart TB
 
 1. **本机安全门禁（`packages/contracts/src/security.ts`）**：Core Daemon 仅监听 `127.0.0.1`，每次启动生成随机 `bootToken`，并强制校验 `Origin` 与 `Host` 白名单（参考 `cc-switch` `browser_guard.rs` 与 `cccodroid` `access.mjs`），阻断浏览器跨站访问与 DNS Rebinding。
 2. **中转网关与流式防污染（`packages/relay-gateway`）**：
-   - 四协议原生支持（`openai-chat`、`openai-responses`、`anthropic-messages`、`gemini-native`），配齐 `ttftTimeoutMs` / `idleChunkTimeoutMs` 与渠道熔断器（`CircuitBreakerPolicy`）。
-   - 严格区分**首字前失败**（`preFirstToken=true`，无感 Failover）与**流中途断流**（发出 `stream_reset` 并丢弃未闭合的工具参数分片，绝不拼接残缺 JSON）。
-   - 跨协议切换自动剥离私有思考签名（`ProviderOpaqueMeta`），支持 `<think>` 内联标签剥离与出口工具 Schema 清洗，并通过 `staticSystemPrefix` / `dynamicContextSuffix` 分离保护上游 Prompt Prefix Cache。
+   - 四协议原生支持（`openai-chat`、`openai-responses`、`anthropic-messages`、`gemini-native`），配齐 `ttftTimeoutMs` / `idleChunkTimeoutMs` 与渠道熔断器（`CircuitBreakerPolicy`，含 `half_open` 试探名额归还）。
+   - 由适配器在收到首个有效语义负载（正文、思考、或首个原始工具参数分片）时发出 `output_started`（裸 `HTTP 200` 与 SSE 心跳注释不触发）：仅 `output_started` 之前允许无感 Failover；之后断流发出 `stream_reset`，丢弃未闭合工具 JSON，半截助手回复标 `interrupted_partial` 仅供 UI 显示“已中断”、后续模型上下文自动过滤排除。
+   - `ProviderOpaqueMeta` 绑定签发 `channelId + protocol`（仅同渠道同协议重放，同协议换渠道与跨协议均在出口克隆时剥离，不篡改原历史记录）；支持 `<think>` 流式拆包、Gemini 工具 Schema 适配，以及 `staticSystemPrefix` / `dynamicContextSuffix` 分离。
 3. **工具懒加载、ACI 接口与防失忆压缩（`packages/capability-bus` & `packages/core`）**：
    - 常驻 `eager` 核心工具控制在 ≤ 10 个；MCP 与低频扩展工具默认走 `deferred` 一行摘要目录，按需检索展开完整 Schema（参考 *Tool Attention* 与 Anthropic `defer_loading`）。
    - 工具返回统一采用 `ToolExecutionOutput`（带行号截断范围、`path:line` 锚点与错误后的 `nextActionHint`，借鉴 *SWE-agent* ACI 设计）。

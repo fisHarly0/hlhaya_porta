@@ -1,6 +1,6 @@
 import type { ApprovalRequest } from "./capability.js";
 import type { MediaJobRecord } from "./media.js";
-import type { ChatMessage } from "./relay.js";
+import type { ChatMessage, ModelFinishReason } from "./relay.js";
 
 export type RunStatus =
   | "idle"
@@ -11,9 +11,6 @@ export type RunStatus =
   | "failed"
   | "cancelled";
 
-/**
- * 会话来源标识：除原生会话外，支持导入本机外部 CLI 历史用于统一可视化复盘（参考 cc-switch session_manager）
- */
 export type SessionOrigin =
   | "native"
   | "codex"
@@ -24,16 +21,13 @@ export type SessionOrigin =
 
 export interface QueuedInputItem {
   id: string;
+  clientTurnId: string;
   text: string;
   createdAt: string;
-  /** true 表示立即插入正在运行的回合，false 表示等当前回合结束后执行 */
+  /** true 表示在下一次模型调用边界优先插入，false 表示等当前 Run 结束后顺序执行 */
   sendNow: boolean;
 }
 
-/**
- * 安全上下文压缩策略（防御压缩后安全红线静默丢失 Governance Decay）：
- * pinnedInvariantRefs 指向的规则块（AGENTS.md 红线、生效中的记忆约束、工作区边界）严禁参与摘要删减。
- */
 export interface CompactionPolicy {
   triggerInputTokens: number;
   keepRecentTurns: number;
@@ -49,6 +43,50 @@ export interface CompactionRecord {
   createdAt: string;
 }
 
+/**
+ * 持久化回合运行实体（RunRecord）：
+ * - 同一 sessionId 任一时刻至多一个处于 running / waiting_approval 的活动 Run；
+ * - (sessionId, clientTurnId) 唯一绑定幂等：同键同摘要返回原 Run，同键异摘要返回 409 IDEMPOTENCY_CONFLICT；
+ * - Daemon 启动恢复时，所有遗留的 running / waiting_approval Run 统一转为 interrupted。
+ */
+export interface RunRecord {
+  runId: string;
+  sessionId: string;
+  clientTurnId: string;
+  requestHash: string;
+  model: string;
+  userMessageId: string;
+  assistantMessageId: string;
+  status: Exclude<RunStatus, "idle">;
+  finishReason?: ModelFinishReason;
+  lastEventSequence: number;
+  errorCode?: string;
+  errorMessage?: string;
+  startedAt: string;
+  finishedAt?: string;
+}
+
+export interface CreateTurnRequest {
+  /** 客户端生成的幂等键（UUID），网络抖动重发时必须复用同一键 */
+  clientTurnId: string;
+  text: string;
+  model?: string;
+  preferredChannelId?: string;
+  enableReasoning?: boolean;
+}
+
+export interface TurnAcceptedResponse {
+  run: RunRecord;
+  /** true 表示命中幂等重发，直接返回既有 Run 而未重复触发上游调用 */
+  deduplicated: boolean;
+}
+
+export interface ForkSessionRequest {
+  /** 必须属于父会话且 commitState === "committed"；分叉后的子会话包含该目标消息及之前所有已提交消息 */
+  fromMessageId: string;
+  title?: string;
+}
+
 export interface SessionSummary {
   id: string;
   title: string;
@@ -56,10 +94,10 @@ export interface SessionSummary {
   workspacePath?: string;
   model: string;
   runStatus: RunStatus;
-  /** 会话分叉谱系（借鉴 cccodroid Fork / Rewind 历史可视化） */
+  /** 当前活动中的 Run ID（空闲或已终态时为空） */
+  activeRunId?: string;
   parentSessionId?: string;
   forkedFromMessageId?: string;
-  /** 非空表示位于回收站，支持 30 天内恢复 */
   deletedAt?: string;
   updatedAt: string;
 }
@@ -67,6 +105,7 @@ export interface SessionSummary {
 export interface SessionDetail extends SessionSummary {
   createdAt: string;
   messages: ChatMessage[];
+  runs: RunRecord[];
   compactions: CompactionRecord[];
   queuedInputs: QueuedInputItem[];
   pendingApprovals: ApprovalRequest[];
@@ -81,36 +120,113 @@ export interface ConversationTreeNode {
   forkedFromMessageId?: string;
   messageCount: number;
   runStatus: RunStatus;
+  activeRunId?: string;
   updatedAt: string;
 }
 
 export interface RewindRequest {
   sessionId: string;
   targetMessageId: string;
-  /**
-   * files-only 仅按 FileSnapshotRecord 前像撤回文件（执行前须检查 GitWorkspaceGuard 未冲突）；
-   * fork-from-here 从该点分叉出新会话，保留原会话不动。
-   */
   mode: "files-only" | "fork-from-here";
 }
 
+/**
+ * Run 级 SSE 事件流（GET /api/runs/:runId/events）：
+ * - sequence 在单个 runId 范围内从 1 单调递增；
+ * - 001 首单断线重连后客户端先调 GET /api/runs/:runId 与会话详情获取权威快照，运行中可继续订阅实时后续帧。
+ */
 export type DaemonEvent =
-  | { sequence: number; at: string; type: "run_started"; sessionId: string; runId: string }
-  | { sequence: number; at: string; type: "stream_reset"; sessionId: string; runId: string; reason: string }
-  | { sequence: number; at: string; type: "reasoning_delta"; sessionId: string; runId: string; delta: string }
-  | { sequence: number; at: string; type: "text_delta"; sessionId: string; runId: string; delta: string }
+  | {
+      sequence: number;
+      at: string;
+      type: "run_started";
+      sessionId: string;
+      runId: string;
+      userMessageId: string;
+      assistantMessageId: string;
+    }
+  | {
+      sequence: number;
+      at: string;
+      type: "channel_switched";
+      sessionId: string;
+      runId: string;
+      fromChannelId?: string;
+      toChannelId: string;
+      attempt: number;
+      reason?: string;
+    }
+  | {
+      sequence: number;
+      at: string;
+      type: "stream_reset";
+      sessionId: string;
+      runId: string;
+      messageId: string;
+      reason: string;
+    }
+  | {
+      sequence: number;
+      at: string;
+      type: "reasoning_delta";
+      sessionId: string;
+      runId: string;
+      messageId: string;
+      delta: string;
+    }
+  | {
+      sequence: number;
+      at: string;
+      type: "text_delta";
+      sessionId: string;
+      runId: string;
+      messageId: string;
+      delta: string;
+    }
   | {
       sequence: number;
       at: string;
       type: "tool_activity";
       sessionId: string;
       runId: string;
+      messageId: string;
+      toolCallId: string;
       toolName: string;
       status: "started" | "completed" | "failed";
       summary: string;
       anchors?: string[];
     }
-  | { sequence: number; at: string; type: "approval_requested"; sessionId: string; runId: string; approval: ApprovalRequest }
-  | { sequence: number; at: string; type: "compaction_completed"; sessionId: string; compaction: CompactionRecord }
-  | { sequence: number; at: string; type: "media_job_updated"; sessionId?: string; job: MediaJobRecord }
-  | { sequence: number; at: string; type: "run_finished"; sessionId: string; runId: string; status: RunStatus; error?: string };
+  | {
+      sequence: number;
+      at: string;
+      type: "approval_requested";
+      sessionId: string;
+      runId: string;
+      approval: ApprovalRequest;
+    }
+  | {
+      sequence: number;
+      at: string;
+      type: "compaction_completed";
+      sessionId: string;
+      compaction: CompactionRecord;
+    }
+  | {
+      sequence: number;
+      at: string;
+      type: "media_job_updated";
+      sessionId?: string;
+      job: MediaJobRecord;
+    }
+  | {
+      sequence: number;
+      at: string;
+      type: "run_finished";
+      sessionId: string;
+      runId: string;
+      messageId: string;
+      status: Exclude<RunStatus, "idle" | "running" | "waiting_approval">;
+      finishReason?: ModelFinishReason;
+      errorCode?: string;
+      error?: string;
+    };

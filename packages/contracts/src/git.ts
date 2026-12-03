@@ -1,8 +1,3 @@
-/**
- * Git 存档可视化契约（对齐 F:\gitviz 的宿主无关数据模型）
- * 核心不变量：节点必须对应真实提交，预览绝不修改工作区，存在未提交改动时禁止切换/恢复。
- */
-
 export type GitLineKind = "main" | "experiment" | "other";
 
 export interface GitSaveNode {
@@ -25,22 +20,26 @@ export interface GitBranchLine {
 }
 
 export interface GitWorkspaceGuard {
+  observedHeadSha: string;
   isClean: boolean;
   stagedCount: number;
   unstagedCount: number;
   untrackedCount: number;
-  /** 为 true 时前端必须禁止切换或恢复操作并提示用户先处理工作区 */
-  blocksCheckoutOrRestore: boolean;
+  /** 切换分支或回滚历史提交时若存在未提交改动则阻断；单回合自身 FileSnapshotRecord 校验通过的 Rewind 由服务端单独复核后像哈希 */
+  blocksBranchCheckoutOrReset: boolean;
 }
 
 export interface GitGraphSnapshot {
   repoRoot: string;
+  /** 仓库当前引用状态指纹，对齐 gitviz 分页一致性校验 */
+  revision: string;
   currentBranch: string;
   headSha: string;
   guard: GitWorkspaceGuard;
   branches: GitBranchLine[];
   nodes: GitSaveNode[];
   hasMore: boolean;
+  nextCursor?: string;
 }
 
 export interface GitChangedFile {

@@ -6,13 +6,21 @@ export type MediaChannelDriver =
   | "comfyui-workflow"
   | "custom-plugin";
 
+/**
+ * MediaJobStatus 补充 submit_uncertain：
+ * 当驱动不支持上游幂等键且崩溃发生在“请求已发出、remoteTaskId 尚未落盘”窗口时，
+ * 重启恢复必须停在 submit_uncertain 待人工/查单核对，严禁自动重提导致双扣费。
+ */
 export type MediaJobStatus =
   | "queued"
   | "submitting"
+  | "submit_uncertain"
   | "running"
   | "completed"
   | "failed"
   | "cancelled";
+
+export type MediaCancelState = "none" | "local_polling_stopped" | "remote_confirmed";
 
 export type MediaReferenceRole =
   | "first_frame"
@@ -29,6 +37,12 @@ export interface MediaReferenceInput {
   weight?: number;
 }
 
+export interface MediaDriverCapabilities {
+  supportsUpstreamIdempotencyKey: boolean;
+  supportsQueryByIdempotencyKey: boolean;
+  supportsRemoteCancel: boolean;
+}
+
 export interface MediaChannelConfig {
   id: string;
   name: string;
@@ -38,11 +52,11 @@ export interface MediaChannelConfig {
   credentialRef?: string;
   enabled: boolean;
   pollIntervalMs?: number;
+  capabilities?: MediaDriverCapabilities;
   defaultParams?: Record<string, unknown>;
 }
 
 export interface MediaSubmitRequest {
-  /** 幂等键：重试时必须复用来防止重复扣费 */
   idempotencyKey: string;
   channelId: string;
   kind: MediaKind;
@@ -57,14 +71,13 @@ export interface MediaSubmitRequest {
   sessionId?: string;
 }
 
-/**
- * 资产生成配方快照：保证任意生图/视频产物隔几天后仍可一键复现完整参数与上下游参考图血缘
- */
 export interface MediaRecipeSnapshot {
   channelId: string;
   driver: MediaChannelDriver;
   model?: string;
   workflowTemplateId?: string;
+  /** 固化提交时刻解析后的工作流 JSON 摘要或正文，防止后续修改模板后无法复现旧资产 */
+  workflowSnapshotJson?: string;
   prompt: string;
   negativePrompt?: string;
   aspectRatio?: string;
@@ -76,7 +89,6 @@ export interface MediaAssetRef {
   id: string;
   kind: MediaKind;
   localPath: string;
-  /** 文件内容哈希，用于去重与完整性校验 */
   sha256: string;
   mimeType: string;
   width?: number;
@@ -84,6 +96,7 @@ export interface MediaAssetRef {
   durationSec?: number;
   sourceJobId?: string;
   parentRefs?: MediaReferenceInput[];
+  /** 生成产物必填配方；用户从本地手工导入的外部参考图可为空 */
   recipe?: MediaRecipeSnapshot;
   createdAt: string;
 }
@@ -91,9 +104,11 @@ export interface MediaAssetRef {
 export interface MediaJobRecord {
   jobId: string;
   idempotencyKey: string;
+  requestHash: string;
   channelId: string;
   kind: MediaKind;
   status: MediaJobStatus;
+  cancelState: MediaCancelState;
   progressPercent?: number;
   stageMessage?: string;
   remoteTaskId?: string;

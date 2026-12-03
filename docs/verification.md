@@ -25,6 +25,6 @@
   - `aoci init --locale zh-CN --scope-profile production` 与 `aoci scan`：生成 `.aoci/`、`aoci.txt`、`aoci.meta.txt`、`aoci.code.txt`、`.gitattributes` 并建立 29 文件基线。
   - `repo-release-check.ps1 -Path "D:\AAA PROJECT\hlhaya_porta" -Level L2 -FailOnFail`：通过（`PASS=9, WARN=0, FAIL=0`）。
 - **未验证 / 待完成**：
-  - AOCI 语义索引条目（当前 `authoring_required`，missing 26）：待首次完整 AOCI Guide / Maintain 批次填充，或在 Phase 1 核心代码落稳后一并写入。
-  - `pnpm typecheck`、`pnpm test`、`pnpm build`：当前仅完成契约与骨架，尚未安装依赖与写入工程实现，将在 `001` 任务单验收时补齐真实命令输出。
+  - AOCI 语义索引条目（初始基线 29 文件；随后续契约升级，当前 `aoci status` 为 `authoring_required`：`missing 34 / stale 12 / unbaselined 8`）：按台账纪律不中途 `--force` 重扫洗白，待 Phase 1 首批核心代码落稳后统一写入对齐。
+  - `pnpm typecheck`、`pnpm test`、`pnpm build` 与裸 `node.exe` 产物启动：当前已完成契约源码语法检查（`D:\node.js\node.exe --check` 全部通过），完整编译与单测将在 `001` 任务单（Batch A 网关 / Batch B Core）验收时补齐真实命令输出。
   - 真实中转站联调与桌面端实机启动：待 Phase 1 工程实现与 `apps/web` / `apps/desktop` 落地后实测。
