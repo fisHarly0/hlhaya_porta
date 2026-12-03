@@ -8,7 +8,7 @@ export function trayActivity(db: DatabaseSync) {
       OR EXISTS(SELECT 1 FROM native_tasks, json_each(body,'$.attempts') a
         WHERE json_extract(a.value,'$.held')=1 AND json_extract(a.value,'$.status')
           IN ('dispatch_uncertain','submit_uncertain')) AS uncertain,
-      EXISTS(SELECT 1 FROM approvals WHERE status='pending') AS approval,
+      (EXISTS(SELECT 1 FROM approvals WHERE status='pending') OR EXISTS(SELECT 1 FROM schedule_proposals WHERE json_extract(body,'$.status')='pending')) AS approval,
       EXISTS(SELECT 1 FROM runs WHERE status IN ('running','waiting_approval'))
       OR EXISTS(SELECT 1 FROM native_tasks WHERE json_extract(body,'$.status')='running')
       OR EXISTS(SELECT 1 FROM studio_jobs WHERE json_extract(body,'$.status')

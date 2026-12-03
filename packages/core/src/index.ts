@@ -204,6 +204,7 @@ export async function startDaemon(options: DaemonOptions) {
     throw e;
   }
   let switchboard:Awaited<ReturnType<Store['openSwitchboard']>>|undefined;
+  const schedules=store.schedules(busFor,options.gateway,aociProgram);
   let port = 0,
     closing = false;
   let cleanHandshake: (() => Promise<void>) | undefined;
@@ -231,6 +232,10 @@ export async function startDaemon(options: DaemonOptions) {
       const ok = (status: number, data: unknown) => json(res, status, { ok: true, data });
       if (method === 'GET' && p === '/health') return ok(200, { status: 'ok', version });
       if (method === 'GET' && p === '/api/activity') return ok(200, { state: store.trayActivity() });
+      if(p==='/api/schedules'||p.startsWith('/api/schedules/')){
+        const task=schedules.route(req,url,parse);activeFileRequests.add(task);
+        try{return ok(200,await task);}finally{activeFileRequests.delete(task);}
+      }
       if (p.startsWith('/api/switchboard/') && switchboard) {
         if (method==='GET' && p==='/api/switchboard/state')return ok(200,switchboard.state());
         if (method==='POST'){
@@ -388,7 +393,7 @@ export async function startDaemon(options: DaemonOptions) {
         closing = true;
         const stopped = new Promise<void>((resolve) => server.close(() => resolve()));
         try {
-          await Promise.all([switchboard?.close(),native.close(), runs.close(), studio.close(), extensions.close()]);
+          await Promise.all([schedules.close(),switchboard?.close(),native.close(), runs.close(), studio.close(), extensions.close()]);
         } finally {
           server.closeAllConnections();
           await stopped;
@@ -406,7 +411,7 @@ export async function startDaemon(options: DaemonOptions) {
   } catch (e) {
     server.closeAllConnections();
     server.close();
-    await Promise.all([switchboard?.close(),studio.close(), extensions.close(), native.close(), runs.close()]);
+    await Promise.all([schedules.close(),switchboard?.close(),studio.close(), extensions.close(), native.close(), runs.close()]);
     store.close();
     throw e;
   }

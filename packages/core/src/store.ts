@@ -1,6 +1,7 @@
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { openSwitchboard,type SwitchOptions } from './switchboard.js';
 import type {RelayGateway} from '@hlhaya-porta/relay-gateway';
+import { Schedules } from './schedules.js';
 import { NativeLedger } from './native-ledger.js';
 import { ExtensionSettings } from './extension-settings.js';
 import { MemoryLedger } from './memory-ledger.js';
@@ -52,6 +53,9 @@ export class Store {
   openSwitchboard(dir:string, gateway:RelayGateway, options:SwitchOptions){
     return openSwitchboard(this.db,dir,gateway,options,t=>this.log(t));
   }
+  schedules(...args:ConstructorParameters<typeof Schedules> extends [unknown,...infer A]?A:never) {
+    return new Schedules(this.db,...args);
+  }
   trayActivity() { return trayActivity(this.db); }
   private db: DatabaseSync;
   private owner: DatabaseSync;
@@ -75,6 +79,7 @@ export class Store {
         this.write(() => {
           this.db.exec(schema);
           this.db.exec(workflowSchema);
+          this.db.exec('CREATE TABLE IF NOT EXISTS schedule_proposals(id TEXT PRIMARY KEY,session TEXT NOT NULL,rule TEXT NOT NULL,body TEXT NOT NULL)');
           this.db.exec(fileLedgerSchema);
           // 文件后像已提交但进程在审批回执前退出时，通过同一笔变更认回已落盘的提案。
           this.db.exec(`UPDATE approvals SET status='applied' WHERE status='failed' AND id IN

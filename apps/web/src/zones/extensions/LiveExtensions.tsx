@@ -6,9 +6,10 @@ import { useFilePanel } from '../../shared/file-panel';
 import { Button } from '../../ui';
 import { CapabilityCenter } from './CapabilityCenter';
 import { MemoryCenter } from './MemoryCenter';
+import { ScheduleCenter } from './ScheduleCenter';
 import { AociStatus } from '../../shared/WorkspaceAociStatus';
 import './extensions.css';
-type Tab = 'tools' | 'memory' | 'health';
+type Tab = 'tools' | 'memory' | 'health' | 'schedules';
 export function LiveExtensions({
   conn,
   activeSessionId,
@@ -69,6 +70,7 @@ export function LiveExtensions({
               ['tools', '能力与 Skills'],
               ['memory', '记忆与检索'],
               ['health', '工作区健康'],
+              ['schedules','定时巡检'],
             ] as const
           ).map(([id, label]) => (
             <Button
@@ -97,6 +99,8 @@ export function LiveExtensions({
             <CapabilityCenter api={api} sid={session.id} />
           ) : tab === 'memory' ? (
             <MemoryCenter api={api} sid={session.id} />
+          ) : tab === 'schedules' ? (
+            <ScheduleCenter conn={conn} sid={session.id}/>
           ) : (
             <AociStatus api={api} sessionId={session.id} />
           )}

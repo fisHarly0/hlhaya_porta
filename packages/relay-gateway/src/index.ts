@@ -78,6 +78,23 @@ export class RelayGateway {
     for (const m of group.members) this.resolvePin(m.channelId, m.model);
     return this.groups.save(group);
   }
+  async connectivity(signal:AbortSignal) {
+    const channels=this.channels.filter(c=>c.enabled);
+    let next=0,reachable=0,unreachable=0;
+    const budget=AbortSignal.any([signal,AbortSignal.timeout(15000)]);
+    async function worker(){
+      while(next<channels.length && !budget.aborted){
+        const channel=channels[next++]!;
+        try{
+          const res=await presetFetch(channel.baseUrl,{method:'HEAD',signal:AbortSignal.any([budget,AbortSignal.timeout(2500)])});
+          await res.body?.cancel();reachable++;
+        }catch{unreachable++;}
+      }
+    }
+    await Promise.all(Array.from({length:Math.min(4,channels.length)},worker));
+    signal.throwIfAborted();
+    return {reachable,unreachable,unchecked:channels.length-reachable-unreachable};
+  }
   setMode(mode: RelayRoutingPolicy['mode']) {
     this.policy.mode = mode;
   }

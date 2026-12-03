@@ -78,6 +78,11 @@ export class GitReader {
     await this.root(signal);
     return this.files.restoreFile(file, sha, expected, hooks, signal);
   }
+  async changedFileCount(signal: AbortSignal) {
+    await this.root(signal);
+    const changes = await this.run(['--no-optional-locks', 'status', '--porcelain=v1', '-z', '--no-renames'], signal);
+    return changes.split('\0').filter(Boolean).length;
+  }
   async currentBranch(signal: AbortSignal = new AbortController().signal) {
     await this.root(signal);
     return (await this.run(['branch', '--show-current'], signal)).trim();

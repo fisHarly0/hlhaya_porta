@@ -1,5 +1,11 @@
 # 验证记录（Verification Log）
 
+## 011 · CLI、巡检与托盘
+
+8 个工作区包根 build、typecheck、test 均退出 0，68 个测试文件，198/198 通过，跳过 0。源码最长 480 行；L2 为 PASS 9、WARN 0、FAIL 0。正式页实际建立 4 条持久化规则，2 张提案分别确认和忽略，托盘状态随之清除。Git 连败 3 次后暂停，工作区原字节一致，上游仅收到 1 次无凭据 HEAD，生成回合数 0。该窗口跟踪的 5 个进程全部退出。
+
+独立 CLI 子进程通过本 SID 握手，拒绝权限继承的握手副本，完成会话查询、配额、一次回环问答、四步配置预览/应用/Profile/还原。重启后原规则在真实计时器触发时重新执行。丢失响应重试复用原请求 ID，旧恢复请求不覆盖后来的暂停。日志位于 `F:\dev\cache\hlhaya_porta\phase3-011-final-{build,typecheck,test,L2}.log`；最终 Web 版本另跑根 typecheck（含 build），记录在 `011-frozen-root-typecheck-with-build.log`。
+
 ## 010 · 官方引擎与按次审批
 
 Windows 正式工作树根 build、typecheck、test 均退出 0。60 个测试文件，189/189 通过，跳过 0。源码最长 480 行。L2 为 PASS 9、WARN 0、FAIL 0。日志为 `F:\dev\cache\hlhaya_porta\phase3-010-final-{build,typecheck,test,L2}.log`。

@@ -81,7 +81,11 @@ async function run() {
   win.webContents.on('did-finish-load', () => {
     for (const metric of app.getAppMetrics()) processes.add(metric.pid);
   });
-  if (process.env.PORTA_INTEGRATION === 'phase3-engine') {
+  if (process.env.PORTA_INTEGRATION === 'phase3-schedules') {
+    const { exerciseSchedules } = await import('./phase3-schedule-scenarios.mjs');
+    await exerciseSchedules(page, dir, () => trayMenu?.items[0]?.label);
+    console.log('SCHEDULE_WINDOW_PASS');
+  } else if (process.env.PORTA_INTEGRATION === 'phase3-engine') {
     const { exerciseEngine } = await import('./phase3-engine-scenarios.mjs');
     const reopen = () => {
       const open = trayMenu.items.find((item) => item.label === '打开');
@@ -125,7 +129,7 @@ async function run() {
     assert.equal(await page.js('typeof window.require'), 'undefined');
     assert.deepEqual(
       (await page.js('Object.keys(window.porta)')).sort(),
-      'status pickWorkspace saveCredential createSession turn run cancel sessions sessionTree sessionDetail forkSession listQueue enqueue queueAction getApproval decideApproval gitHistory gitCommit subscribeRunEvents listWorkspaces listDirectory readText saveText workingDiff fileChanges undoFile restoreFile previewRestore collaborationCatalog collaborationCreate collaborationList collaborationTask collaborationAction collaborationOverview teamCreate teamDetail teamAction teamDelivery studioCatalog studioPreview studioSubmit studioJobs studioJob studioAssets studioAsset studioJobAction studioImport studioBytes workspaceMemory changeMemory routingStatus switchRouting relayUsage channelBalance extensionsState setExtensionSafeMode setMcpServer setWorkspaceSkill searchExtensionTools workspaceAoci switchboardState switchboardCopyTemplate switchboardPreviewImport switchboardDiscardImport switchboardConfirmImport switchboardAdd switchboardDiscover switchboardSyncModels switchboardProbeMagpie switchboardSaveGroup switchboardUnrest switchboardRotate switchboardPreviewCli switchboardApplyCli switchboardSaveProfile switchboardPreviewProfile engineStatus'
+      'status pickWorkspace saveCredential createSession turn run cancel sessions sessionTree sessionDetail forkSession listQueue enqueue queueAction getApproval decideApproval gitHistory gitCommit subscribeRunEvents listWorkspaces listDirectory readText saveText workingDiff fileChanges undoFile restoreFile previewRestore collaborationCatalog collaborationCreate collaborationList collaborationTask collaborationAction collaborationOverview teamCreate teamDetail teamAction teamDelivery studioCatalog studioPreview studioSubmit studioJobs studioJob studioAssets studioAsset studioJobAction studioImport studioBytes workspaceMemory changeMemory routingStatus switchRouting relayUsage channelBalance extensionsState setExtensionSafeMode setMcpServer setWorkspaceSkill searchExtensionTools workspaceAoci switchboardState switchboardCopyTemplate switchboardPreviewImport switchboardDiscardImport switchboardConfirmImport switchboardAdd switchboardDiscover switchboardSyncModels switchboardProbeMagpie switchboardSaveGroup switchboardUnrest switchboardRotate switchboardPreviewCli switchboardApplyCli switchboardSaveProfile switchboardPreviewProfile engineStatus schedules createSchedule scheduleAction scheduleProposal'
         .split(' ')
         .sort(),
     );

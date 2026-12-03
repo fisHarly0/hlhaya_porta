@@ -60,6 +60,7 @@ export async function startHost(dataDir: string, configFile?: string) {
       ...env,
       ELECTRON_RUN_AS_NODE: '1',
       HLHAYA_PORTA_HOST_BRIDGE: '1',
+      HLHAYA_PORTA_HANDSHAKE:path.join(dataDir,'runtime.json'),
       HLHAYA_PORTA_PORT: '0',
       HLHAYA_PORTA_DB: path.join(dataDir, 'core.sqlite'),
       HLHAYA_PORTA_BOOT_TOKEN: token,
@@ -118,13 +119,16 @@ export async function startHost(dataDir: string, configFile?: string) {
   });
   const origin = 'http://127.0.0.1:' + port;
   async function api(p: string, body?: unknown) {
+    const inspection = /^\/api\/schedules\/[\da-f-]+\/actions$/i.test(p)
+      && typeof body === 'object' && body !== null && 'action' in body && body.action === 'run';
+    const slowRead = inspection || /^\/api\/sessions\/[^/]+\/extensions\/aoci$/.test(p) || p.startsWith('/api/diagnostics?');
+    const timeout = p.startsWith('/api/switchboard/') ? 120000 : slowRead ? 75000 : 10000;
     const response = await fetch(origin + p, {
       method: body === undefined ? 'GET' : 'POST',
       headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
       redirect: 'error',
-      signal: AbortSignal.timeout(p.startsWith('/api/switchboard/')?120000:
-        /^\/api\/sessions\/[^/]+\/extensions\/aoci$/.test(p) || p.startsWith('/api/diagnostics?')?75000:10000),
+      signal: AbortSignal.timeout(timeout),
     });
     const envelope = z
       .discriminatedUnion('ok', [

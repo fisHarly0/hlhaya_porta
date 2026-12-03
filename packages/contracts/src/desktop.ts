@@ -18,6 +18,31 @@ import type {
   TurnAcceptedResponse,
 } from "./index.js";
 
+export interface ScheduleInput {
+  sessionId:string;
+  kind:'git'|'aoci'|'health'|'quota'|'daily'|'proposal';
+  title:string;
+  intervalMinutes:number;
+  requestId?:string;
+}
+export interface ScheduleRule extends Omit<ScheduleInput,'requestId'> {
+  id:string;
+  paused:boolean;
+  failures:number;
+  nextAt:string;
+  lastAt?:string;
+  lastResult?:string;
+}
+export interface ScheduleProposal {
+  id:string;
+  sessionId:string;
+  ruleId:string;
+  title:string;
+  summary?:string;
+  status:'pending'|'acknowledged'|'dismissed';
+  createdAt:string;
+}
+
 export type QueueEntryView = QueuedInputItem;
 
 export type QueueOperation = "resume" | "send-now" | "remove";
@@ -66,6 +91,10 @@ export interface PortaDesktopBridge extends WorkspaceFileBridge, InsightsBridge,
   collaborationAction(id: string, action: NativeTaskAction): Promise<NativeTask>;
   pickWorkspace(): Promise<{ path: string } | null>;
   status(): Promise<DesktopHostStatus>;
+  schedules(sessionId:string):Promise<{rules:ScheduleRule[];proposals:ScheduleProposal[]}>;
+  createSchedule(input:ScheduleInput):Promise<ScheduleRule>;
+  scheduleAction(sessionId:string,id:string,action:'pause'|'resume'|'run',requestId?:string):Promise<ScheduleRule>;
+  scheduleProposal(sessionId:string,id:string,decision:'acknowledge'|'dismiss'):Promise<ScheduleProposal>;
   engineStatus(sessionId: string): Promise<{engines: Array<{
     engine: NonNullable<RunRecord['engine']>;
     available: boolean;

@@ -169,6 +169,30 @@ export function installBridge(
   });
   bind('switchboardPreviewProfile', z.tuple([label]), (name) => board('preview-profile', { name }));
   bind('engineStatus', z.tuple([id]), (s) => host.api(session(s) + '/engines'));
+  const schedules = '/api/schedules';
+  bind('schedules', z.tuple([id]), (s) => host.api(schedules + '?sessionId=' + s));
+  bind(
+    'createSchedule',
+    z.tuple([
+      z.strictObject({
+        sessionId: id,
+        requestId: id.optional(),
+        kind: z.enum(['git', 'aoci', 'health', 'quota', 'daily', 'proposal']),
+        intervalMinutes: z.int().min(15).max(525600),
+        title: z.string().trim().min(1).max(240),
+      }),
+    ]),
+    (p) => host.api(schedules, p),
+  );
+  bind(
+    'scheduleAction',
+    z.tuple([id, id, z.enum(['pause', 'resume', 'run']), id.optional()]),
+    (s, k, action, requestId?: string) =>
+      host.api(schedules + '/' + k + '/actions', { sessionId: s, action, requestId }),
+  );
+  bind('scheduleProposal', z.tuple([id, id, z.enum(['acknowledge', 'dismiss'])]), (s, k, decision) =>
+    host.api(schedules + '/proposals/' + k, { sessionId: s, decision }),
+  );
   const nativeTasks = '/api/collaboration/tasks';
   const teams = '/api/collaboration/teams';
   const media = '/api/media/';

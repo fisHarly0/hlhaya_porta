@@ -1,0 +1,16 @@
+{
+  "name": "@hlhaya-porta/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "porta": "./dist/main.js"
+  },
+  "main": "./dist/main.js",
+  "dependencies": {"@hlhaya-porta/contracts":"workspace:*"},
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test test/*.test.mjs"
+  }
+}
