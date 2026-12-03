@@ -1,5 +1,9 @@
 # 验证记录（Verification Log）
 
+## 002 A · 工作区能力总线
+
+在 F 盘临时工作区运行 `pnpm --filter @hlhaya-porta/capability-bus build`、`typecheck`、`test`。1 个测试文件 4/4 通过，实际覆盖哈希冲突、写前快照、CRLF、联接拒绝、批准的 Node 版本检查、配置篡改拒绝、技能延迟发现，以及真实 Git 空仓/两次提交/分页/失效游标与详情。无新增第三方依赖。参考自有 MIT workbench 的逐段定位、预览与复核方式，命令行固定到宿主登记的 profile。
+
 ## 001 Batch B · 2026-12-03
 
 - 工作树基点 `main@d8eb42d`，网关独立提交 `44d65f1`。三包 root `pnpm typecheck`、`pnpm test`（均先显式 build）退出 0。contracts 1/1、relay-gateway 2 文件 14/14、core 3 文件 7/7。所有业务源码单文件均小于 350 行。

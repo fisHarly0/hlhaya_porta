@@ -1,5 +1,9 @@
 # 持续迭代接续文档（Handoff）
 
+## 002 进展
+
+[002 任务单](specs/002-phase1-tools-queue-desktop.md) 已记录用户拍板的 held 行为。A 批能力总线可独立导入 `CapabilityBus.open(trustedRoot, snapshotDir, checkProfiles)`，返回工作区绑定的工具与 Git 只读适配器。普通会话字段 workspacePath 本身不授予权限。前像按内容哈希保存在 Daemon 数据目录下，由宿主路径配置控制。
+
 ## 当前工程交接 · 001 两批完成
 
 工作分支 `feat/phase1-relay-core`。批次测试见 [验证记录](verification.md)。构建与运行参考：在此工作树用 `pnpm install --frozen-lockfile --ignore-scripts --store-dir F:\dev\cache\hlhaya_porta\store`，再运行 `pnpm build`。裸 Node 启动编译后 core/dist/cli.js；CLI 通过 `HLHAYA_PORTA_DB`、`HLHAYA_PORTA_PORT`、`HLHAYA_PORTA_HANDSHAKE`、可选 `HLHAYA_PORTA_CONFIG` 配置。配置含 channels、policy，可选 defaultModel 和 allowedOrigins；只有明确命名的 `HLHAYA_PORTA_CREDENTIAL_*` 变量可作为本地独立运行的凭据引用。

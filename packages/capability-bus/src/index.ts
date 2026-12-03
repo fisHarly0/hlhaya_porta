@@ -1,0 +1,199 @@
+import path from 'node:path';
+import * as fs from 'node:fs/promises';
+import { z } from 'zod';
+import type { CapabilityDescriptor, ToolExecutionOutput, ModelToolDefinition } from '@hlhaya-porta/contracts';
+import { Workspace, requireOk, CapabilityFault, type FileProposal } from './workspace.js';
+import { runProgram, type CheckProfile, type CommandProposal } from './process.js';
+import { GitReader } from './git.js';
+export { Workspace, GitReader, CapabilityFault };
+export type { FileProposal, CheckProfile, CommandProposal };
+export type Proposal = FileProposal | CommandProposal;
+export type ToolOutcome = { output: ToolExecutionOutput; loaded?: string[] } | { proposal: Proposal };
+const file = z.string().min(1).max(1024),
+  slug = z.string().regex(/^[a-zA-Z0-9_.-]{1,80}$/);
+const schemas = {
+  read_file: z.strictObject({
+    file,
+    start: z.number().int().positive().optional(),
+    count: z.number().int().min(1).max(200).optional(),
+  }),
+  propose_file: z.strictObject({
+    file,
+    replacement: z.string().max(131072),
+    expectedHash: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .nullable(),
+  }),
+  propose_check: z.strictObject({ profileId: slug }),
+  search_capabilities: z.strictObject({ query: z.string().min(1).max(100) }),
+  read_skill: z.strictObject({ name: slug, start: z.number().int().positive().optional() }),
+  git_history: z.strictObject({
+    limit: z.number().int().min(1).max(100).optional(),
+    cursor: z.string().max(128).optional(),
+  }),
+  git_detail: z.strictObject({ sha: z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i) }),
+};
+type Name = keyof typeof schemas;
+const descriptions: Record<Name, string> = {
+  read_file: '读取工作区 UTF-8 文件的带行号片段及 sha256。',
+  propose_file: '提交可审批的文本替换，修改现有文件须带读取时的 expectedHash，新建传 null。',
+  propose_check: '按已登记的 profileId 提交检查命令，用户批准后执行。',
+  search_capabilities: '搜索延迟工具或技能的名称和摘要；匹配的工具下一步可用。',
+  read_skill: '按名称读取当前工作区的 SKILL.md，内容作为参考资料。',
+  git_history: '分页读取本地 Git 版本图与工作区状态。',
+  git_detail: '读取真实提交的变更详情。',
+};
+const deferred = new Set<Name>(['read_skill', 'git_history', 'git_detail']);
+const description = (name: Name): CapabilityDescriptor => ({
+  id: name,
+  name,
+  oneLineSummary: descriptions[name],
+  description: descriptions[name],
+  source: 'builtin',
+  riskLevel: name === 'propose_file' ? 'write-proposal' : name === 'propose_check' ? 'exec-approval' : 'read',
+  enabled: true,
+  loadingMode: deferred.has(name) ? 'deferred' : 'eager',
+  inputSchema: z.toJSONSchema(schemas[name]),
+});
+function output(summary: string, data: unknown): ToolExecutionOutput {
+  const text = typeof data === 'string' ? data : JSON.stringify(data);
+  return { summary, content: text.slice(0, 24000), truncation: { truncated: text.length > 24000 } };
+}
+export const profileSchema = z.strictObject({
+  id: slug,
+  label: z.string().min(1),
+  program: z.string().refine(path.isAbsolute),
+  args: z.array(z.string().max(4096)).max(64),
+});
+export class CapabilityBus {
+  private constructor(
+    readonly workspace: Workspace,
+    private profiles: CheckProfile[],
+  ) {}
+  static async open(root: string, blobs: string, profiles: CheckProfile[] = []) {
+    const parsed = z.array(profileSchema).parse(profiles);
+    requireOk(new Set(parsed.map((p) => p.id)).size === parsed.length, 'DUPLICATE_PROFILE');
+    return new CapabilityBus(await Workspace.open(root, blobs), parsed);
+  }
+  get git() {
+    return new GitReader(this.workspace);
+  }
+  tools(loaded: ReadonlySet<string>): ModelToolDefinition[] {
+    return (Object.keys(schemas) as Name[])
+      .filter((n) => !deferred.has(n) || loaded.has(n))
+      .map((n) => {
+        const d = description(n);
+        return {
+          name: n,
+          description:
+            n === 'propose_check'
+              ? d.description + ' ' + JSON.stringify(this.profiles.map((p) => ({ id: p.id, label: p.label })))
+              : d.description,
+          inputSchema: d.inputSchema,
+        };
+      });
+  }
+  private async skills() {
+    let dir: string;
+    try {
+      dir = await this.workspace.locate('.agents/skills', { directory: true });
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return [];
+      throw e;
+    }
+    const result: { name: string; summary: string }[] = [];
+    const listing = await fs.opendir(dir);
+    for await (const entry of listing) {
+      if (result.length >= 128) break;
+      if (!entry.isDirectory() || !slug.safeParse(entry.name).success) continue;
+      try {
+        const s = await this.workspace.read('.agents/skills/' + entry.name + '/SKILL.md', 1, 16);
+        const raw = s.content.replace(/^\d+\t/gm, '');
+        result.push({
+          name: entry.name,
+          summary: (
+            /^description:\s*(.+)$/m.exec(raw)?.[1] ??
+            /^#\s+(.+)$/m.exec(raw)?.[1] ??
+            entry.name
+          ).slice(0, 200),
+        });
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== 'ENOENT' && !(e instanceof CapabilityFault)) throw e;
+      }
+    }
+    return result;
+  }
+  async execute(
+    name: string,
+    input: unknown,
+    messageId: string,
+    loaded: ReadonlySet<string>,
+    signal: AbortSignal,
+  ): Promise<ToolOutcome> {
+    signal.throwIfAborted();
+    requireOk(Object.hasOwn(schemas, name), 'UNKNOWN_TOOL');
+    requireOk(!deferred.has(name as Name) || loaded.has(name), 'TOOL_NOT_LOADED');
+    switch (name as Name) {
+      case 'read_file': {
+        const p = schemas.read_file.parse(input);
+        return { output: await this.workspace.read(p.file, p.start, p.count) };
+      }
+      case 'propose_file': {
+        const p = schemas.propose_file.parse(input);
+        return { proposal: await this.workspace.propose(p.file, p.replacement, p.expectedHash, messageId) };
+      }
+      case 'propose_check': {
+        const p = schemas.propose_check.parse(input),
+          profile = this.profiles.find((c) => c.id === p.profileId);
+        requireOk(profile, 'UNKNOWN_PROFILE');
+        return {
+          proposal: { kind: 'shell-exec', root: this.workspace.root, profile: structuredClone(profile) },
+        };
+      }
+      case 'search_capabilities': {
+        const q = schemas.search_capabilities.parse(input).query.toLowerCase(),
+          skills = await this.skills();
+        const matching = skills.filter((s) => (s.name + ' ' + s.summary).toLowerCase().includes(q));
+        const names = [...deferred].filter(
+          (n) =>
+            (n + ' ' + descriptions[n]).toLowerCase().includes(q) ||
+            (n === 'read_skill' && matching.length > 0),
+        );
+        return {
+          output: output('按需工具与技能', {
+            tools: names.map((n) => ({ name: n, summary: descriptions[n] })),
+            skills: matching,
+          }),
+          loaded: names,
+        };
+      }
+      case 'read_skill': {
+        const p = schemas.read_skill.parse(input);
+        return { output: await this.workspace.read('.agents/skills/' + p.name + '/SKILL.md', p.start, 100) };
+      }
+      case 'git_history': {
+        const p = schemas.git_history.parse(input);
+        return { output: output('Git 历史', await this.git.history(p.limit, p.cursor, signal)) };
+      }
+      case 'git_detail': {
+        const p = schemas.git_detail.parse(input);
+        return { output: output('Git 提交', await this.git.detail(p.sha, signal)) };
+      }
+    }
+  }
+  async apply(p: Proposal, signal: AbortSignal): Promise<ToolExecutionOutput> {
+    signal.throwIfAborted();
+    await this.workspace.verify();
+    if (p.kind === 'file-diff') {
+      await this.workspace.apply(p, signal);
+      return output('已应用文件提案', p.file);
+    }
+    const profile = this.profiles.find((c) => c.id === p.profile.id);
+    requireOk(
+      p.root === this.workspace.root && profile && JSON.stringify(profile) === JSON.stringify(p.profile),
+      'PROFILE_CHANGED',
+    );
+    return output('检查完成', await runProgram(profile.program, profile.args, this.workspace.root, signal));
+  }
+}
