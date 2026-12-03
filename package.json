@@ -8,9 +8,9 @@
     "node": ">=24.0.0"
   },
   "scripts": {
-    "typecheck": "pnpm run build && pnpm --filter @hlhaya-porta/contracts --fail-if-no-match run typecheck && pnpm --filter @hlhaya-porta/relay-gateway --fail-if-no-match run typecheck && pnpm --filter @hlhaya-porta/capability-bus --fail-if-no-match run typecheck && pnpm --filter @hlhaya-porta/core --fail-if-no-match run typecheck && pnpm --filter @hlhaya-porta/desktop --fail-if-no-match run typecheck",
+    "typecheck": "pnpm run build && pnpm --filter @hlhaya-porta/contracts --fail-if-no-match run typecheck && pnpm --filter @hlhaya-porta/relay-gateway --fail-if-no-match run typecheck && pnpm --filter @hlhaya-porta/capability-bus --fail-if-no-match run typecheck && pnpm --filter @hlhaya-porta/core --fail-if-no-match run typecheck && pnpm --filter @hlhaya-porta/desktop --fail-if-no-match run typecheck && pnpm --filter @hlhaya-porta/web --fail-if-no-match run typecheck",
     "test": "pnpm run build && pnpm --filter @hlhaya-porta/contracts --fail-if-no-match run test && pnpm --filter @hlhaya-porta/relay-gateway --fail-if-no-match run test && pnpm --filter @hlhaya-porta/capability-bus --fail-if-no-match run test && pnpm --filter @hlhaya-porta/core --fail-if-no-match run test && pnpm --filter @hlhaya-porta/desktop --fail-if-no-match run test",
-    "build": "pnpm --filter @hlhaya-porta/contracts --fail-if-no-match run build && pnpm --filter @hlhaya-porta/relay-gateway --fail-if-no-match run build && pnpm --filter @hlhaya-porta/capability-bus --fail-if-no-match run build && pnpm --filter @hlhaya-porta/core --fail-if-no-match run build && pnpm --filter @hlhaya-porta/desktop --fail-if-no-match run build"
+    "build": "pnpm --filter @hlhaya-porta/contracts --fail-if-no-match run build && pnpm --filter @hlhaya-porta/relay-gateway --fail-if-no-match run build && pnpm --filter @hlhaya-porta/capability-bus --fail-if-no-match run build && pnpm --filter @hlhaya-porta/core --fail-if-no-match run build && pnpm --filter @hlhaya-porta/web --fail-if-no-match run build && pnpm --filter @hlhaya-porta/desktop --fail-if-no-match run build"
   },
   "devDependencies": {
     "@types/node": "24.10.1",
