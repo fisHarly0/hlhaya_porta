@@ -131,11 +131,17 @@ interface Props {
 export function StudioForm({ draft: d, channels, kind, assets, disabled, set, preview, importFile }: Props) {
   const [file, setFile] = useState('');
   const [importing, setImporting] = useState(false);
+  const [advOpen, setAdvOpen] = useState(false);
   const ch = channels.find((c) => c.channelId === d.channelId);
   const change = (attrs: Partial<RecipeDraft>) => set({ ...d, ...attrs });
+  const hasAdvValue = Boolean(
+    d.doc || d.start || d.end || d.negative || d.seed || d.params || d.mask || d.last,
+  );
+  const showAdv = advOpen || hasAdvValue;
+
   const field = (name: keyof RecipeDraft, label: string, type = 'text') => (
     <label className="studio-field">
-      {label}
+      <span>{label}</span>
       <input
         type={type}
         aria-label={label}
@@ -147,7 +153,7 @@ export function StudioForm({ draft: d, channels, kind, assets, disabled, set, pr
   );
   const mediaSelect = (name: 'first' | 'last' | 'reference' | 'mask', label: string) => (
     <label className="studio-field">
-      {label}
+      <span>{label}</span>
       <select
         aria-label={label}
         className="ui-select"
@@ -167,52 +173,60 @@ export function StudioForm({ draft: d, channels, kind, assets, disabled, set, pr
   );
   return (
     <div className="studio-form-pane">
-      <h3>{kind === 'image' ? '生图配方' : '视频配方'}</h3>
+      <div className="studio-form-head">
+        <h3>{kind === 'image' ? '图像创作配方' : '视频创作配方'}</h3>
+        <Button size="sm" variant="quiet" onClick={() => setAdvOpen((v) => !v)}>
+          {showAdv ? '收起高级项' : '高级参数'}
+        </Button>
+      </div>
       <fieldset className="studio-fields" disabled={disabled}>
-        <label className="studio-field">
-          媒体渠道
-          <select
-            className="ui-select"
-            aria-label="媒体渠道"
-            value={d.channelId}
-            onChange={(e) => {
-              const c = channels.find((x) => x.channelId === e.target.value);
-              change({
-                channelId: e.target.value,
-                model: c?.models[0] ?? '',
-                template: c?.workflowTemplateIds[0] ?? '',
-                negative: '',
-                seed: '',
-                params: '',
-                reference: '',
-                mask: '',
-                originalRefs: undefined,
-              });
-            }}
-          >
-            {channels.map((c) => (
-              <option value={c.channelId} key={c.channelId}>
-                {c.name} · {c.driver}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="studio-field">
-          生成模型
-          <select
-            className="ui-select"
-            aria-label="生成模型"
-            value={d.model}
-            onChange={(e) => change({ model: e.target.value })}
-          >
-            {ch?.models.map((m) => (
-              <option key={m}>{m}</option>
-            ))}
-          </select>
-        </label>
+        <div className="studio-grid-2">
+          <label className="studio-field">
+            <span>媒体渠道</span>
+            <select
+              className="ui-select"
+              aria-label="媒体渠道"
+              value={d.channelId}
+              onChange={(e) => {
+                const c = channels.find((x) => x.channelId === e.target.value);
+                change({
+                  channelId: e.target.value,
+                  model: c?.models[0] ?? '',
+                  template: c?.workflowTemplateIds[0] ?? '',
+                  negative: '',
+                  seed: '',
+                  params: '',
+                  reference: '',
+                  mask: '',
+                  originalRefs: undefined,
+                });
+              }}
+            >
+              {channels.map((c) => (
+                <option value={c.channelId} key={c.channelId}>
+                  {c.name} · {c.driver}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="studio-field">
+            <span>生成模型</span>
+            <select
+              className="ui-select"
+              aria-label="生成模型"
+              value={d.model}
+              onChange={(e) => change({ model: e.target.value })}
+            >
+              {ch?.models.map((m) => (
+                <option key={m}>{m}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+
         {!!ch?.workflowTemplateIds.length && (
           <label className="studio-field">
-            工作流模板
+            <span>工作流模板</span>
             <select
               className="ui-select"
               aria-label="工作流模板"
@@ -225,62 +239,68 @@ export function StudioForm({ draft: d, channels, kind, assets, disabled, set, pr
             </select>
           </label>
         )}
-        {field('doc', '文稿相对路径')}
-        <div className="studio-grid-2">
-          {field('start', '起始行', 'number')}
-          {field('end', '结束行', 'number')}
-        </div>
+
         <label className="studio-field">
-          生成提示词
+          <span>生成提示词</span>
           <textarea
             className="ui-textarea"
+            rows={4}
+            placeholder={kind === 'image' ? '描述画面构图、光线与细节…' : '描述镜头运动、主体动作与氛围…'}
             aria-label="生成提示词"
             value={d.prompt}
             maxLength={16000}
             onChange={(e) => change({ prompt: e.target.value })}
           />
         </label>
-        {ch?.driver !== 'openai-images' && (
-          <>
-            {field('negative', '反向提示词')}
-            {field('seed', '配方 Seed', 'number')}
-          </>
-        )}
-        <label className="studio-field">
-          渠道参数 JSON
-          <textarea
-            className="ui-textarea mono"
-            aria-label="渠道参数 JSON"
-            placeholder={
-              kind === 'video'
-                ? '{"durationSec":5}'
-                : ch?.driver === 'comfyui-local'
-                  ? '{"steps":20}'
-                  : '{"size":"1024x1024"}'
-            }
-            value={d.params}
-            onChange={(e) => change({ params: e.target.value })}
-          />
-        </label>
-        {kind === 'video' ? (
-          <>
-            {mediaSelect('first', '首帧')}
-            {mediaSelect('last', '尾帧')}
-          </>
-        ) : (
-          ch?.driver !== 'comfyui-local' && (
-            <>
-              {mediaSelect('reference', '参考图')}
-              {mediaSelect('mask', '蒙版')}
-            </>
-          )
-        )}
+
+        {kind === 'video'
+          ? mediaSelect('first', '首帧')
+          : ch?.driver !== 'comfyui-local' && mediaSelect('reference', '参考图')}
+
+        <div className={`studio-adv-box ${showAdv ? 'is-open' : ''}`}>
+          {kind === 'video'
+            ? mediaSelect('last', '尾帧')
+            : ch?.driver !== 'comfyui-local' && mediaSelect('mask', '蒙版')}
+
+          {ch?.driver !== 'openai-images' && (
+            <div className="studio-grid-2">
+              {field('negative', '反向提示词')}
+              {field('seed', '配方 Seed', 'number')}
+            </div>
+          )}
+
+          <label className="studio-field">
+            <span>渠道参数 JSON</span>
+            <textarea
+              rows={2}
+              className="ui-textarea mono"
+              aria-label="渠道参数 JSON"
+              placeholder={
+                kind === 'video'
+                  ? '{"durationSec":5}'
+                  : ch?.driver === 'comfyui-local'
+                    ? '{"steps":20}'
+                    : '{"size":"1024x1024"}'
+              }
+              value={d.params}
+              onChange={(e) => change({ params: e.target.value })}
+            />
+          </label>
+
+          {field('doc', '文稿相对路径')}
+          <div className="studio-grid-2">
+            {field('start', '起始行', 'number')}
+            {field('end', '结束行', 'number')}
+          </div>
+        </div>
+
         <Button variant="primary" disabled={!ch || !d.prompt.trim()} onClick={preview}>
           预览外发内容
         </Button>
       </fieldset>
+
       <form
-        className="studio-fields"
+        className="studio-import-bar"
         onSubmit={async (e) => {
           e.preventDefault();
           if (importing) return;
@@ -294,15 +314,13 @@ export function StudioForm({ draft: d, channels, kind, assets, disabled, set, pr
           }
         }}
       >
-        <label className="studio-field">
-          导入文件相对路径
-          <input
-            className="ui-input"
-            aria-label="导入文件相对路径"
-            value={file}
-            onChange={(e) => setFile(e.target.value)}
-          />
-        </label>
+        <input
+          className="ui-input studio-import-input"
+          placeholder="工作区参考图相对路径（如 ref.png）…"
+          aria-label="导入文件相对路径"
+          value={file}
+          onChange={(e) => setFile(e.target.value)}
+        />
         <Button type="submit" size="sm" disabled={disabled || importing || !file.trim()}>
           导入参考图
         </Button>

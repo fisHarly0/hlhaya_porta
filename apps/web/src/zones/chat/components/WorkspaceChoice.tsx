@@ -10,6 +10,11 @@ interface Props {
   onRootsChange: (roots: string[]) => void;
 }
 
+function shortFolderName(raw: string): string {
+  const parts = raw.replace(/\\/g, "/").split("/").filter(Boolean);
+  return parts.length >= 2 ? `${parts.at(-2)}/${parts.at(-1)}` : raw;
+}
+
 export function WorkspaceChoice({ conn, roots, value, onSelect, onRootsChange }: Props) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -31,36 +36,39 @@ export function WorkspaceChoice({ conn, roots, value, onSelect, onRootsChange }:
   }
   return (
     <div className="chat-workspace-choice">
-      <label htmlFor="new-session-workspace">新会话工作区</label>
       {conn.mode === "desktop" ? (
-        <>
+        <div className="chat-ws-row">
           <select
             id="new-session-workspace"
             aria-label="新会话工作区"
-            className="ui-select"
+            className="ui-select chat-ws-select"
             value={value}
+            title={value || "仅纯对话（不挂载本地目录）"}
             disabled={pending}
             onChange={(e) => onSelect(e.target.value)}
           >
-            <option value="">仅聊天</option>
+            <option value="">纯对话（无目录）</option>
             {roots.map((root) => (
-              <option key={root}>{root}</option>
+              <option key={root} value={root}>
+                {shortFolderName(root)}
+              </option>
             ))}
           </select>
-          <Button size="sm" disabled={pending} onClick={pick}>
+          <Button size="sm" variant="quiet" disabled={pending} title="添加并授权本地项目文件夹" onClick={pick}>
             选择并授权文件夹
           </Button>
-        </>
+        </div>
       ) : (
         <input
           id="new-session-workspace"
           aria-label="新会话工作区"
+          placeholder="可选工作区路径…"
           className="ui-input"
           value={value}
           onChange={(e) => onSelect(e.target.value)}
         />
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert" className="chat-ws-err">{error}</p>}
     </div>
   );
 }

@@ -1,28 +1,47 @@
 import { useEffect, useState } from 'react';
-import { Button, SectionHeader } from '../../../ui';
+import { Button, SectionHeader, Tag } from '../../../ui';
 import type { ImportPreview } from '../../../shared/switchboard-client';
 import type { BoardOps } from './Switchboard';
 import { GatewayTools } from './GatewayTools';
 
+const FEATURED_VENDOR_IDS = [
+  'deepseek',
+  'zhipu',
+  'kimi',
+  'moonshot',
+  'qwen',
+  'dashscope',
+  'volcengine',
+  'openai',
+  'anthropic',
+  'gemini',
+  'openrouter',
+  'siliconflow',
+  'ollama',
+];
+
 export function ChannelInventory({ state, api, busy, perform, desktop }: BoardOps & { desktop: boolean }) {
-  const [family, setFamily] = useState('all'),
-    [presetId, setPreset] = useState(''),
-    [regionId, setRegion] = useState('');
-  const [id, setId] = useState(''),
-    [name, setName] = useState(''),
-    [secret, setSecret] = useState(''),
-    [custom, setCustom] = useState('');
-  const [link, setLink] = useState(''),
-    [preview, setPreview] = useState<ImportPreview>(),
-    [confirm, setConfirm] = useState(false);
+  const [family, setFamily] = useState('all');
+  const [presetId, setPreset] = useState('');
+  const [regionId, setRegion] = useState('');
+  const [id, setId] = useState('');
+  const [name, setName] = useState('');
+  const [secret, setSecret] = useState('');
+  const [custom, setCustom] = useState('');
+  const [showMore, setShowMore] = useState(false);
+  const [link, setLink] = useState('');
+  const [preview, setPreview] = useState<ImportPreview>();
+  const [confirm, setConfirm] = useState(false);
+  const [message, setMessage] = useState('');
+  const [discovery, setDiscovery] = useState<Record<string, string[]>>({});
+
   useEffect(
     () => () => {
       if (preview) void api.discard(preview.previewId).catch(() => {});
     },
     [api, preview],
   );
-  const [message, setMessage] = useState(''),
-    [discovery, setDiscovery] = useState<Record<string, string[]>>({});
+
   const choices = state.presets.filter((p) => family === 'all' || p.kind === family);
   const preset = choices.find((p) => p.id === presetId) ?? choices[0];
   const region =
@@ -34,9 +53,15 @@ export function ChannelInventory({ state, api, busy, perform, desktop }: BoardOp
         (s): s is string => !!s,
       )
     : [];
-  const channelId = id.trim() || preset?.id || '',
-    exists = state.channels.some((c) => c.id === channelId);
+  const channelId = id.trim() || preset?.id || '';
+  const exists = state.channels.some((c) => c.id === channelId);
   const manual = custom.split(/[\s,]+/).filter(Boolean);
+
+  const featuredPresets = [
+    ...state.presets.filter((p) => FEATURED_VENDOR_IDS.includes(p.id)),
+    ...state.presets.filter((p) => !FEATURED_VENDOR_IDS.includes(p.id)),
+  ].slice(0, 10);
+
   function resetForm() {
     setRegion('');
     setSecret('');
@@ -46,6 +71,7 @@ export function ChannelInventory({ state, api, busy, perform, desktop }: BoardOp
     setConfirm(false);
     setMessage('');
   }
+
   function add() {
     if (!preset || !region || exists || (!preset.noKey && (!secret || !desktop))) return;
     const input = {
@@ -63,10 +89,114 @@ export function ChannelInventory({ state, api, busy, perform, desktop }: BoardOp
       (r) => setMessage('已添加渠道 ' + r.channelId),
     );
   }
+
   return (
     <>
-      <section className="ext-block" aria-label="供应商预设">
-        <SectionHeader title="供应商预设" />
+      <section className="sb-card">
+        <SectionHeader
+          title={`已登记渠道 (${state.channels.length})`}
+          actions={
+            <Button
+              size="sm"
+              variant="quiet"
+              disabled={busy}
+              onClick={() =>
+                void perform(
+                  () => api.sync(),
+                  (r) => setMessage('已同步模型元数据 ' + r.count + ' 项'),
+                )
+              }
+            >
+              同步 models.dev 元数据
+            </Button>
+          }
+        />
+        {state.channels.length === 0 ? (
+          <p className="sb-note">尚未添加渠道，点击下方常用供应商磁贴即可一键接入。</p>
+        ) : (
+          <table className="sb-table">
+            <thead>
+              <tr>
+                <th>渠道</th>
+                <th>模型目录</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {state.channels.map((c) => {
+                const models = discovery[c.id] ?? c.models;
+                return (
+                  <tr key={c.id} data-provider-channel={c.id}>
+                    <td>
+                      <strong>{c.name ?? c.id}</strong>{' '}
+                      <code>{c.id}</code>
+                    </td>
+                    <td className="sb-models-cell">
+                      {models.length ? models.join('、') : <span className="sb-note">尚无模型</span>}
+                    </td>
+                    <td>
+                      <Button
+                        size="sm"
+                        variant="quiet"
+                        disabled={busy || !c.presetId}
+                        onClick={() =>
+                          void perform(
+                            () => api.discover(c.id),
+                            (r) =>
+                              setDiscovery((prev) => ({
+                                ...prev,
+                                [c.id]: r.models.map((m) => m.id),
+                              })),
+                          )
+                        }
+                      >
+                        发现模型
+                      </Button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      <section className="sb-card" aria-label="供应商预设">
+        <SectionHeader
+          title="快速接入新供应商"
+          actions={
+            <Button
+              size="sm"
+              variant="quiet"
+              onClick={() => setShowMore((v) => !v)}
+            >
+              {showMore ? '收起高级选项' : '自定义 ID / 模型'}
+            </Button>
+          }
+        />
+
+        <div className="sb-vendor-tiles" role="group" aria-label="常用供应商快捷选择">
+          {featuredPresets.map((p) => {
+            const active = preset?.id === p.id;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                disabled={busy}
+                className={`sb-vendor-tile ${active ? 'is-active' : ''}`}
+                onClick={() => {
+                  setFamily('all');
+                  setPreset(p.id);
+                  resetForm();
+                }}
+              >
+                <span className="sb-vendor-name">{p.name}</span>
+                <span className="sb-vendor-kind mono">{p.noKey ? '本机免钥' : p.id}</span>
+              </button>
+            );
+          })}
+        </div>
+
         <form
           className="sb-form"
           onSubmit={(e) => {
@@ -75,28 +205,10 @@ export function ChannelInventory({ state, api, busy, perform, desktop }: BoardOp
             setMessage('');
           }}
         >
-          <fieldset disabled={busy}>
-            <div className="sb-actions">
+          <fieldset className="sb-fieldset" disabled={busy}>
+            <div className="sb-quick-grid">
               <label>
-                类型
-                <select
-                  className="ui-select"
-                  aria-label="预设类型"
-                  value={family}
-                  onChange={(e) => {
-                    setFamily(e.target.value);
-                    setPreset('');
-                    resetForm();
-                  }}
-                >
-                  <option value="all">全部</option>
-                  <option value="vendor">官方供应商</option>
-                  <option value="relay">中转服务</option>
-                  <option value="local">本机服务</option>
-                </select>
-              </label>
-              <label>
-                供应商
+                <span>供应商（全部 {choices.length} 项）</span>
                 <select
                   className="ui-select"
                   aria-label="供应商预设"
@@ -113,8 +225,9 @@ export function ChannelInventory({ state, api, busy, perform, desktop }: BoardOp
                   ))}
                 </select>
               </label>
+
               <label>
-                {preset?.regionLabel === 'Plan' ? '套餐' : '分区'}
+                <span>{preset?.regionLabel === 'Plan' ? '套餐线路' : '服务分区'}</span>
                 <select
                   className="ui-select"
                   aria-label="供应商分区或套餐"
@@ -131,111 +244,164 @@ export function ChannelInventory({ state, api, busy, perform, desktop }: BoardOp
                   ))}
                 </select>
               </label>
+
+              {preset && !preset.noKey ? (
+                desktop ? (
+                  <label className="sb-key-field">
+                    <span>API 密钥</span>
+                    <input
+                      type="password"
+                      autoComplete="new-password"
+                      className="ui-input ui-input--mono"
+                      aria-label="新渠道密钥"
+                      placeholder={`粘贴 ${preset.name} API Key…`}
+                      value={secret}
+                      onChange={(e) => {
+                        setSecret(e.target.value);
+                        setConfirm(false);
+                      }}
+                    />
+                  </label>
+                ) : (
+                  <p className="sb-note">此预设需要在桌面端录入密钥。</p>
+                )
+              ) : (
+                <div className="sb-nokey-badge">
+                  <Tag tone="ok">本机服务免密钥直连</Tag>
+                </div>
+              )}
             </div>
-            <div className="sb-actions">
-              <label>
-                渠道 ID
-                <input
-                  className="ui-input"
-                  aria-label="新渠道 ID"
-                  maxLength={64}
-                  pattern="[a-z0-9][a-z0-9_\-]{0,63}"
-                  placeholder={preset?.id}
-                  value={id}
-                  onChange={(e) => {
-                    setId(e.target.value);
-                    setConfirm(false);
-                  }}
-                />
-              </label>
-              <label>
-                显示名称
-                <input
-                  className="ui-input"
-                  aria-label="渠道显示名称"
-                  maxLength={128}
-                  value={name}
-                  onChange={(e) => {
-                    setName(e.target.value);
-                    setConfirm(false);
-                  }}
-                />
-              </label>
-            </div>
-            <label>
-              指定模型（可留空）
-              <input
-                className="ui-input"
-                aria-label="预设模型"
-                value={custom}
-                placeholder={region?.models.join(', ')}
-                onChange={(e) => {
-                  setCustom(e.target.value);
-                  setConfirm(false);
-                }}
-              />
-            </label>
-            {preset &&
-              !preset.noKey &&
-              (desktop ? (
+
+            {(showMore || exists || Boolean(id || name || custom || family !== 'all')) && (
+              <div className="sb-advanced-box">
+                <div className="sb-actions">
+                  <label>
+                    <span>筛选分类</span>
+                    <select
+                      className="ui-select"
+                      aria-label="预设类型"
+                      value={family}
+                      onChange={(e) => {
+                        setFamily(e.target.value);
+                        setPreset('');
+                        resetForm();
+                      }}
+                    >
+                      <option value="all">全部</option>
+                      <option value="vendor">官方供应商</option>
+                      <option value="relay">中转服务</option>
+                      <option value="local">本机服务</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span>自定义渠道 ID</span>
+                    <input
+                      className="ui-input ui-input--mono"
+                      aria-label="新渠道 ID"
+                      maxLength={64}
+                      pattern="[a-z0-9][a-z0-9_\-]{0,63}"
+                      placeholder={preset?.id}
+                      value={id}
+                      onChange={(e) => {
+                        setId(e.target.value);
+                        setConfirm(false);
+                      }}
+                    />
+                  </label>
+                  <label>
+                    <span>显示别名</span>
+                    <input
+                      className="ui-input"
+                      aria-label="渠道显示名称"
+                      maxLength={128}
+                      placeholder={preset?.name}
+                      value={name}
+                      onChange={(e) => {
+                        setName(e.target.value);
+                        setConfirm(false);
+                      }}
+                    />
+                  </label>
+                </div>
                 <label>
-                  新渠道密钥
+                  <span>覆盖默认模型列表（逗号分隔，可留空）</span>
                   <input
-                    type="password"
-                    autoComplete="new-password"
-                    className="ui-input"
-                    aria-label="新渠道密钥"
-                    value={secret}
+                    className="ui-input ui-input--mono"
+                    aria-label="预设模型"
+                    value={custom}
+                    placeholder={region?.models.join(', ')}
                     onChange={(e) => {
-                      setSecret(e.target.value);
+                      setCustom(e.target.value);
                       setConfirm(false);
                     }}
                   />
                 </label>
-              ) : (
-                <p>此预设需要在桌面端录入密钥。</p>
-              ))}
-            {preset?.headerHints.length ? (
-              <p className="sb-note">可选请求头：{preset.headerHints.join('、')}</p>
-            ) : null}
-            {exists && <p role="status">此渠道 ID 已登记；新渠道需使用另一个 ID。</p>}
-            <Button
-              type="submit"
-              disabled={busy || !region || exists || (!preset?.noKey && (!secret.trim() || !desktop))}
-            >
-              预览渠道配置
-            </Button>
+              </div>
+            )}
+
+            {exists && (
+              <p role="status" className="sb-note">
+                渠道 ID <code>{channelId}</code> 已存在；如需添加同供应商第二账号，请填写另一个自定义渠道 ID。
+              </p>
+            )}
+
+            <div className="sb-actions">
+              <Button
+                type="submit"
+                variant="primary"
+                size="sm"
+                disabled={busy || !region || exists || (!preset?.noKey && (!secret.trim() || !desktop))}
+              >
+                预览渠道配置
+              </Button>
+              {preset?.headerHints.length ? (
+                <span className="sb-note">支持扩展头：{preset.headerHints.join('、')}</span>
+              ) : null}
+            </div>
           </fieldset>
         </form>
+
         {confirm && region && (
           <div className="sb-preview" aria-label="新渠道确认">
             <strong>
               {channelId} · {preset?.name} / {region.name}
             </strong>
-            <ul>
+            <ul className="sb-endpoint-list">
               {endpoints.map((url, i) => (
                 <li key={i}>
                   <code>{url}</code>
                 </li>
               ))}
             </ul>
-            <p>模型：{(manual.length ? manual : region.models).join('、') || '由渠道目录发现'}</p>
-            <Button disabled={busy} onClick={add}>
-              {preset?.noKey ? '确认添加本机渠道' : '确认添加并加密保存'}
-            </Button>
-            <Button disabled={busy} onClick={() => setConfirm(false)}>
-              取消添加
-            </Button>
+            <p className="sb-note">
+              默认模型：{(manual.length ? manual : region.models).join('、') || '添加后从上游自动发现'}
+            </p>
+            <div className="sb-actions">
+              <Button size="sm" variant="primary" disabled={busy} onClick={add}>
+                {preset?.noKey ? '确认添加本机渠道' : '确认添加并加密保存'}
+              </Button>
+              <Button size="sm" disabled={busy} onClick={() => setConfirm(false)}>
+                取消添加
+              </Button>
+            </div>
           </div>
         )}
-        {message && <p role="status">{message}</p>}
+        {message && (
+          <p role="status" className="ext-status-line">
+            {message}
+          </p>
+        )}
       </section>
-      <section className="ext-block" aria-label="导入渠道链接">
-        <SectionHeader title="导入渠道链接" />
+
+      <section className="sb-utility-card" aria-label="导入渠道链接">
+        <div className="sb-utility-head">
+          <strong>一键导入分享链接</strong>
+          <span className="sb-note mono">porta://import · magpie://import</span>
+        </div>
         {desktop ? (
           <>
             <form
-              className="sb-actions"
+              className="sb-inline-row"
               onSubmit={(e) => {
                 e.preventDefault();
                 const raw = link.trim();
@@ -245,121 +411,71 @@ export function ChannelInventory({ state, api, busy, perform, desktop }: BoardOp
                 void perform(() => api.previewImport(raw), setPreview, false);
               }}
             >
-              <label>
-                导入链接
-                <input
-                  type="password"
-                  className="ui-input"
-                  aria-label="渠道导入链接"
-                  autoComplete="off"
-                  value={link}
-                  disabled={busy}
-                  placeholder="porta://import 或 magpie://import"
-                  onChange={(e) => {
-                    setLink(e.target.value);
-                    setPreview(undefined);
-                  }}
-                />
-              </label>
-              <Button type="submit" disabled={busy || !link.trim()}>
+              <input
+                type="password"
+                className="ui-input ui-input--mono sb-grow-input"
+                aria-label="渠道导入链接"
+                autoComplete="off"
+                value={link}
+                disabled={busy}
+                placeholder="粘贴 porta://import 或 magpie://import 链接…"
+                onChange={(e) => {
+                  setLink(e.target.value);
+                  setPreview(undefined);
+                }}
+              />
+              <Button type="submit" size="sm" disabled={busy || !link.trim()}>
                 预览导入链接
               </Button>
             </form>
             {preview && (
               <div className="sb-preview" data-import-preview={preview.previewId}>
                 <h4>
-                  {preview.channel.name} · {preview.channel.id}
+                  {preview.channel.name} · <code>{preview.channel.id}</code>
                 </h4>
-                <p>目标：{preview.channel.targetOrigins.join('、')}</p>
-                <dl>
+                <p className="sb-note">目标源：{preview.channel.targetOrigins.join('、')}</p>
+                <dl className="sb-kv-mini">
                   {(['chat', 'responses', 'anthropic', 'gemini'] as const)
                     .filter((k) => preview.channel[k])
                     .map((k) => (
-                      <div key={k}>
-                        <dt>{k}</dt>
+                      <div key={k} className="sb-kv-row">
+                        <dt className="mono">{k}</dt>
                         <dd>
                           <code>{preview.channel[k]}</code>
                         </dd>
                       </div>
                     ))}
                 </dl>
-                <p>模型：{preview.channel.models.join('、') || '由渠道目录发现'}</p>
-                <Button
-                  disabled={busy}
-                  onClick={() => {
-                    void perform(
-                      () => api.confirm(preview.previewId),
-                      (r) => setMessage('已添加渠道 ' + r.channelId),
-                    );
-                    setPreview(undefined);
-                  }}
-                >
-                  确认添加并加密保存
-                </Button>
-                <Button disabled={busy} onClick={() => setPreview(undefined)}>
-                  取消导入
-                </Button>
+                <p className="sb-note">
+                  模型：{preview.channel.models.join('、') || '由渠道目录发现'}
+                </p>
+                <div className="sb-actions">
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    disabled={busy}
+                    onClick={() => {
+                      void perform(
+                        () => api.confirm(preview.previewId),
+                        (r) => setMessage('已添加渠道 ' + r.channelId),
+                      );
+                      setPreview(undefined);
+                    }}
+                  >
+                    确认添加并加密保存
+                  </Button>
+                  <Button size="sm" disabled={busy} onClick={() => setPreview(undefined)}>
+                    取消导入
+                  </Button>
+                </div>
               </div>
             )}
           </>
         ) : (
-          <p>请在桌面端预览含凭据的导入链接。</p>
+          <p className="sb-note">请在桌面端预览含凭据的导入链接。</p>
         )}
       </section>
-      <section className="ext-block">
-        <SectionHeader
-          title="已登记渠道"
-          actions={
-            <Button
-              size="sm"
-              disabled={busy}
-              onClick={() =>
-                void perform(
-                  () => api.sync(),
-                  (r) => setMessage('已同步模型元数据 ' + r.count + ' 项'),
-                )
-              }
-            >
-              同步 models.dev 元数据
-            </Button>
-          }
-        />
-        <table className="sb-table">
-          <thead>
-            <tr>
-              <th>渠道</th>
-              <th>模型目录</th>
-              <th>操作</th>
-            </tr>
-          </thead>
-          <tbody>
-            {state.channels.map((c) => (
-              <tr key={c.id} data-provider-channel={c.id}>
-                <td>
-                  {c.name ?? c.id}
-                  <br />
-                  <code>{c.id}</code>
-                </td>
-                <td>{(discovery[c.id] ?? c.models).join('、') || '尚无模型'}</td>
-                <td>
-                  <Button
-                    size="sm"
-                    disabled={busy || !c.presetId}
-                    onClick={() =>
-                      void perform(
-                        () => api.discover(c.id),
-                        (r) => setDiscovery((prev) => ({ ...prev, [c.id]: r.models.map((m) => m.id) })),
-                      )
-                    }
-                  >
-                    发现模型
-                  </Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
+
       <GatewayTools {...{ state, api, busy, perform }} />
     </>
   );

@@ -44,6 +44,17 @@ export async function exerciseTheme(page, win) {
       prose:style.getPropertyValue('--term-prose').trim(),bg:getComputedStyle(document.body).backgroundColor,
       button:getComputedStyle(primary).backgroundColor};
   })()`);
+  const day = await capture();
+  assert.equal(day.mode, 'day');
+  assert.equal(day.scheme, 'light');
+  assert.equal(day.bg, 'rgb(245, 242, 233)');
+  await page.click('夜间');
+  await page.wait(
+    'document.documentElement.dataset.termMode==="night" && getComputedStyle(document.body).backgroundColor==="rgb(0, 0, 0)"',
+  );
+  await page.wait(
+    'getComputedStyle(document.querySelector(".theme-switch-bar .ui-btn--primary")).backgroundColor==="rgba(8, 26, 18, 0.58)"',
+  );
   const night = await capture();
   assert.deepEqual(night, {
     mode: 'night',
@@ -57,14 +68,9 @@ export async function exerciseTheme(page, win) {
   await page.wait(
     'document.documentElement.dataset.termMode==="day" && getComputedStyle(document.body).backgroundColor==="rgb(245, 242, 233)"',
   );
-  const day = await capture();
-  assert.equal(day.scheme, 'light');
   await page.click('夜间');
   await page.wait(
     'document.documentElement.dataset.termMode==="night" && getComputedStyle(document.body).backgroundColor==="rgb(0, 0, 0)"',
-  );
-  await page.wait(
-    'getComputedStyle(document.querySelector(".theme-switch-bar .ui-btn--primary")).backgroundColor==="rgba(8, 26, 18, 0.58)"',
   );
   assert.deepEqual(await capture(), night);
   await navigateWithPalette(page, win, '中转', '中转路由');

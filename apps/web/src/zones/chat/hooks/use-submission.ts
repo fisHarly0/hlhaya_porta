@@ -40,13 +40,15 @@ export function useSubmission(
       notice("请求已受理，暂时无法读取详情。可重新读取会话。");
     }
   }
-  async function submit(draft?: SubmissionDraft) {
+  async function submit(draft?: SubmissionDraft, overrideSessionId?: string) {
+    const targetSession = overrideSessionId || session;
+    if (!targetSession) return;
     const text = draft?.payload.text ?? pending?.request.payload.text ?? "";
     let receipt: Receipt | undefined;
     try {
-      receipt = await pendingSubmissions.submit(cfg, session, draft);
+      receipt = await pendingSubmissions.submit(cfg, targetSession, draft);
     } catch (e) {
-      if (pendingSubmissions.get(cfg, session)) {
+      if (pendingSubmissions.get(cfg, targetSession)) {
         notice("尚未收到提交回执，可用原发送编号重试。");
       } else {
         restoreDraft(text);
@@ -55,11 +57,11 @@ export function useSubmission(
       return;
     }
     if (!receipt) return;
-    accepted(session, receipt);
+    accepted(targetSession, receipt);
     notice(
       receipt.kind === "turn" ? `已受理 Run ${receipt.run.runId}。` : `已登记队列项 ${receipt.item.id}。`,
     );
-    await refreshAccepted(session);
+    await refreshAccepted(targetSession);
   }
   return {
     pending,

@@ -177,11 +177,19 @@ test("8 套品牌徽标实时切换、Alt+数字跨区跳转与 TaskEditor 模�
     assert.ok(collect(host, (n) => n.tagName === "SVG").length === 1);
   }
 
-  // 2. 验证顶栏「挑选图标」弹窗打开并选中 #14 持久化 + Alt+3 快捷键切区
+  // 2. 验证调色台内打开「图标配色台」弹窗选中 P03 / #14 持久化 + 侧栏折叠 + Alt+3 快捷键切区
   await act(async () => {
     root.render(React.createElement(App));
   });
-  const pickerBtn = collect(host, (n) => n.tagName === "BUTTON" && n.textContent.includes("挑选图标"))[0];
+  const drawerBtn = collect(host, (n) => n.tagName === "BUTTON" && n.textContent.includes("调色台"))[0];
+  assert.ok(drawerBtn);
+  await act(async () => {
+    propsOf(drawerBtn).onClick({ preventDefault() {}, stopPropagation() {} });
+  });
+  const pickerBtn = collect(
+    host,
+    (n) => n.tagName === "BUTTON" && n.textContent.includes("打开图标配色台"),
+  )[0];
   assert.ok(pickerBtn);
   await act(async () => {
     propsOf(pickerBtn).onClick({ preventDefault() {}, stopPropagation() {} });
@@ -206,6 +214,16 @@ test("8 套品牌徽标实时切换、Alt+数字跨区跳转与 TaskEditor 模�
     propsOf(opt14).onClick({ preventDefault() {}, stopPropagation() {} });
   });
   assert.equal(store.get("porta:brand-mark-variant"), "14");
+
+  const railToggle = collect(
+    host,
+    (n) => n.tagName === "BUTTON" && n.attributes?.["aria-label"] === "收起功能导航",
+  )[0];
+  assert.ok(railToggle);
+  await act(async () => {
+    propsOf(railToggle).onClick({ preventDefault() {}, stopPropagation() {} });
+  });
+  assert.equal(store.get("porta:rail-collapsed"), "1");
 
   await act(async () => {
     for (const fn of winListeners.keydown ?? []) {

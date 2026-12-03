@@ -54,75 +54,95 @@ export function SessionGraphPane({
   onSelectSession,
   onCreateRootSession,
 }: SessionGraphPaneProps) {
-  const [viewMode, setViewMode] = useState<"graph" | "list">("graph");
+  const [viewMode, setViewMode] = useState<"list" | "graph">("list");
+  const [filterText, setFilterText] = useState("");
   const positioned = layoutSessionTree(nodes);
-  const rowHeight = 64;
+  const filtered = filterText.trim()
+    ? positioned.filter((p) => p.node.title.toLowerCase().includes(filterText.trim().toLowerCase()))
+    : positioned;
+  const rowHeight = 58;
 
   return (
     <aside className="chat-sidebar" aria-label="会话历史与分叉谱系">
       <div className="chat-sidebar-head">
+        <Button size="sm" variant="primary" onClick={() => onCreateRootSession()}>
+          <Icon name="plus" size={12} />
+          新建
+        </Button>
         <div className="chat-view-toggle" role="group" aria-label="会话视图切换">
           <Button
             size="sm"
-            variant={viewMode === "graph" ? "primary" : "default"}
-            onClick={() => setViewMode("graph")}
-          >
-            <Icon name="fork" size={12} />
-            拓扑图
-          </Button>
-          <Button
-            size="sm"
-            variant={viewMode === "list" ? "primary" : "default"}
+            variant={viewMode === "list" ? "primary" : "quiet"}
             onClick={() => setViewMode("list")}
           >
             列表
           </Button>
+          <Button
+            size="sm"
+            variant={viewMode === "graph" ? "primary" : "quiet"}
+            title="切换会话分叉谱系视图"
+            onClick={() => setViewMode("graph")}
+          >
+            <Icon name="fork" size={12} />
+            谱系
+          </Button>
         </div>
-        <Button size="sm" variant="primary" onClick={onCreateRootSession}>
-          <Icon name="plus" size={12} />
-          新建
-        </Button>
       </div>
 
-      {viewMode === "graph" ? (
+      {nodes.length > 3 && (
+        <div className="chat-sidebar-search">
+          <input
+            type="search"
+            className="ui-input chat-search-input"
+            placeholder="筛选会话…"
+            aria-label="筛选会话列表"
+            value={filterText}
+            onChange={(e) => setFilterText(e.target.value)}
+          />
+        </div>
+      )}
+
+      {positioned.length === 0 ? (
+        <div className="chat-sidebar-empty">暂无历史对话，右侧输入即可开始</div>
+      ) : viewMode === "graph" ? (
         <div className="chat-graph-canvas">
           <svg
             className="chat-graph-svg"
             width={248}
-            height={Math.max(180, positioned.length * rowHeight + 16)}
+            height={Math.max(160, positioned.length * rowHeight + 16)}
             aria-hidden="true"
           >
             {positioned.map((item) => {
               if (item.parentRow === undefined) return null;
               const parent = positioned[item.parentRow];
-              const x1 = 18 + parent.depth * 22;
-              const y1 = 26 + parent.row * rowHeight;
-              const x2 = 18 + item.depth * 22;
-              const y2 = 26 + item.row * rowHeight;
+              const x1 = 16 + parent.depth * 18;
+              const y1 = 24 + parent.row * rowHeight;
+              const x2 = 16 + item.depth * 18;
+              const y2 = 24 + item.row * rowHeight;
               return (
                 <path
                   key={`${parent.node.sessionId}-${item.node.sessionId}`}
-                  d={`M ${x1} ${y1 + 8} L ${x1} ${y2} L ${x2 - 7} ${y2}`}
+                  d={`M ${x1} ${y1 + 7} L ${x1} ${y2} L ${x2 - 6} ${y2}`}
                   fill="none"
                   stroke="var(--term-fg)"
-                  strokeWidth={1.5}
-                  opacity={0.75}
+                  strokeWidth={1.4}
+                  opacity={0.65}
                 />
               );
             })}
             {positioned.map((item) => {
-              const cx = 18 + item.depth * 22;
-              const cy = 26 + item.row * rowHeight;
+              const cx = 16 + item.depth * 18;
+              const cy = 24 + item.row * rowHeight;
               const isSelected = item.node.sessionId === activeSessionId;
               return (
                 <circle
                   key={item.node.sessionId}
                   cx={cx}
                   cy={cy}
-                  r={isSelected ? 5 : 3.5}
+                  r={isSelected ? 4.5 : 3}
                   fill={isSelected ? "var(--term-fg)" : "var(--term-bg)"}
                   stroke="var(--term-fg)"
-                  strokeWidth={1.6}
+                  strokeWidth={1.5}
                 />
               );
             })}
@@ -137,19 +157,18 @@ export function SessionGraphPane({
                   type="button"
                   className={`chat-graph-card ${active ? "is-active" : ""}`}
                   style={{
-                    top: 6 + item.row * rowHeight,
-                    left: 32 + item.depth * 22,
-                    width: `calc(100% - ${38 + item.depth * 22}px)`,
+                    top: 5 + item.row * rowHeight,
+                    left: 28 + item.depth * 18,
+                    width: `calc(100% - ${34 + item.depth * 18}px)`,
                   }}
                   onClick={() => onSelectSession(item.node.sessionId)}
                 >
                   <div className="chat-card-title">{item.node.title}</div>
                   <div className="chat-card-meta">
-                    <span className="mono">
-                      {item.node.origin === "native" ? "本地" : item.node.origin} ·{" "}
-                      {item.node.messageCount} 轮
-                    </span>
-                    <Tag tone={statusTone(item.node.runStatus)}>{item.node.runStatus}</Tag>
+                    <span className="mono">{item.node.messageCount} 轮</span>
+                    {item.node.runStatus !== "idle" && (
+                      <Tag tone={statusTone(item.node.runStatus)}>{item.node.runStatus}</Tag>
+                    )}
                   </div>
                 </button>
               );
@@ -158,20 +177,25 @@ export function SessionGraphPane({
         </div>
       ) : (
         <div className="chat-session-list">
-          {positioned.map(({ node, depth }) => {
+          {filtered.map(({ node, depth }) => {
             const active = node.sessionId === activeSessionId;
             return (
               <button
                 key={node.sessionId}
                 type="button"
-                className={`chat-list-row ${active ? "is-active" : ""}`}
-                style={{ paddingLeft: `${10 + depth * 14}px` }}
+                className={`chat-list-row chat-graph-card ${active ? "is-active" : ""}`}
+                style={{ paddingLeft: `${12 + depth * 14}px` }}
                 onClick={() => onSelectSession(node.sessionId)}
               >
-                <div className="chat-card-title">{node.title}</div>
+                <div className="chat-card-title">
+                  {depth > 0 ? "↳ " : ""}
+                  {node.title}
+                </div>
                 <div className="chat-card-meta">
-                  <span className="mono">{node.messageCount} 轮已提交</span>
-                  <Tag tone={statusTone(node.runStatus)}>{node.runStatus}</Tag>
+                  <span className="mono">{node.messageCount} 轮</span>
+                  {node.runStatus !== "idle" && (
+                    <Tag tone={statusTone(node.runStatus)}>{node.runStatus}</Tag>
+                  )}
                 </div>
               </button>
             );

@@ -133,29 +133,30 @@ export function useChatWorkspace(
     };
   }, [conn]);
 
-  const createRootSession = async () => {
+  const createRootSession = async (customTitle?: string): Promise<SessionDetail | undefined> => {
+    const defaultTitle = customTitle?.trim() || `新会话 #${Object.keys(sessions).length + 1}`;
     if (conn.mode !== "mock") {
       try {
         const version = ++selectionVersion.current;
         const created = await portaClient.createSession(conn, {
-          title: `新会话 #${Object.keys(sessions).length + 1}`,
+          title: defaultTitle,
           model: selectedModel,
           workspacePath: workspacePath || undefined,
         });
         setSessions((prev) => ({ ...prev, [created.id]: created }));
         if (selectionVersion.current === version) setActiveId(created.id);
-        setStatusNotice(`已创建会话 ${created.id.slice(0, 8)}`);
+        return created;
       } catch (err) {
         setStatusNotice(`创建会话失败：${err instanceof Error ? err.message : String(err)}`);
+        return undefined;
       }
-      return;
     }
 
     const id = `sess-${Date.now().toString(36)}`;
     const now = new Date().toISOString();
     const created: SessionDetail = {
       id,
-      title: `新会话 #${Object.keys(sessions).length + 1}`,
+      title: defaultTitle,
       origin: "native",
       workspacePath: workspacePath || undefined,
       model: selectedModel,
@@ -171,6 +172,7 @@ export function useChatWorkspace(
     };
     setSessions((prev) => ({ ...prev, [id]: created }));
     setActiveId(id);
+    return created;
   };
 
   const forkFromMessage = async (msg: ChatMessage) => {
@@ -239,19 +241,27 @@ export function useChatWorkspace(
 
   const sendTurn = async () => {
     const promptText = input.trim();
-    if (!promptText || isBusy || !engineChoice.ready || submission.pending || preparing.current.has(activeId)) return;
+    if (!promptText || isBusy || !engineChoice.ready || submission.pending) return;
+    let targetSession = current;
+    if (!targetSession) {
+      const created = await createRootSession(promptText.slice(0, 26));
+      if (!created) return;
+      targetSession = created;
+    }
+    const sid = targetSession.id;
+    if (preparing.current.has(sid)) return;
     if (quotes.length) {
-      preparing.current.add(activeId);
+      preparing.current.add(sid);
       try {
         for (const q of quotes) {
           const root = panel.workspaces.find(w => w.workspaceId === q.workspaceId);
-          if (!sameRoot(current.workspacePath, root?.rootPath)) throw new Error("选区属于另一个工作区。");
+          if (!sameRoot(targetSession.workspacePath, root?.rootPath)) throw new Error("选区属于另一个工作区。");
           const doc = await panel.api.readText(q.workspaceId, {relativePath:q.relativePath});
           if (doc.sha256 !== q.sha256 || q.endLine > doc.text.split("\n").length) throw new Error("选区版本已变化，请移除引用并从磁盘新版重新选择。");
         }
       } catch (e) { setStatusNotice(String(e)); return; }
-      finally { preparing.current.delete(activeId); }
-      if (selection.current !== activeId) return;
+      finally { preparing.current.delete(sid); }
+      if (selection.current !== sid) return;
     }
     setInput(prev => prev.trim() === promptText ? "" : prev);
     setStatusNotice("");
@@ -260,11 +270,11 @@ export function useChatWorkspace(
         ? {engine: "codex-app-server" as const, billingFingerprint:engineChoice.info?.billingFingerprint}
         : {model:selectedModel,enableReasoning:true};
       if (engineChoice.codex) engineChoice.confirm(false);
-      await submission.submit({ kind: "turn", payload: { text: promptText, ...options, ...(quotes.length ? { selections: quotes } : {}) } });
+      await submission.submit({ kind: "turn", payload: { text: promptText, ...options, ...(quotes.length ? { selections: quotes } : {}) } }, sid);
       return;
     }
 
-    await triggerMockTurn(current.id, promptText);
+    await triggerMockTurn(sid, promptText);
   };
 
   const enqueueInput = async (sendNow: boolean) => {

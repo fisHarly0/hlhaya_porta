@@ -7,30 +7,30 @@
  */
 
 :root {
-  color-scheme: dark;
-  --term-bg: #000000;
-  --term-panel: #020b07;
-  --term-raised: #051710;
-  --term-line: #004d2f;
-  --term-line-soft: #00331f;
-  --term-fg: #00ff9c;
-  --term-text: #00e08a;
-  --term-prose: #9fe3c2;
-  --term-dim: #00a869;
-  --term-faint: #00915a;
-  --term-bright: #e6fff2;
-  --term-ok: #4dffb5;
-  --term-warn: #ffcc1a;
-  --term-danger: #ff5252;
-  --term-info: #5c9dff;
-  --term-glow: rgba(0, 255, 156, 0.28);
-  --term-wash: rgba(0, 255, 156, 0.045);
-  --term-wash-strong: rgba(0, 255, 156, 0.085);
-  --term-btn-primary-bg: rgba(8, 26, 18, 0.58);
-  --term-btn-primary-hover: rgba(17, 56, 40, 0.68);
-  --term-scrollbar: rgba(0, 168, 105, 0.42);
-  --term-cmdk-shadow: 0 0 0 1px var(--term-line-soft), 0 0 24px rgba(0, 255, 156, 0.1);
-  --term-scrim: rgba(0, 0, 0, 0.82);
+  color-scheme: light;
+  --term-bg: #f5f2e9;
+  --term-panel: #ece8dc;
+  --term-raised: #e3decf;
+  --term-line: #b7c4b4;
+  --term-line-soft: #d6d9cc;
+  --term-fg: #00703f;
+  --term-text: #1c3a2b;
+  --term-prose: #1c3a2b;
+  --term-dim: #3d5e4d;
+  --term-faint: #4d6b5b;
+  --term-bright: #0b1f15;
+  --term-ok: #036b4d;
+  --term-warn: #8a5300;
+  --term-danger: #b3261e;
+  --term-info: #1f4fb8;
+  --term-glow: transparent;
+  --term-wash: rgba(0, 112, 63, 0.08);
+  --term-wash-strong: rgba(0, 112, 63, 0.14);
+  --term-btn-primary-bg: rgba(0, 112, 63, 0.09);
+  --term-btn-primary-hover: rgba(0, 112, 63, 0.16);
+  --term-scrollbar: #b7c4b4;
+  --term-cmdk-shadow: 0 0 0 1px var(--term-line);
+  --term-scrim: rgba(20, 30, 24, 0.35);
 }
 
 *,
@@ -196,11 +196,19 @@ input[type="checkbox"]:checked::before {
   min-height: 0;
 }
 
+.porta-body.is-rail-collapsed {
+  grid-template-columns: 52px 1fr;
+}
+
 .porta-body.has-file-panel {
   grid-template-columns: var(--rail-w) minmax(0, 1fr) minmax(420px, 44vw);
 }
 
-/* 对齐原版 .sidebar：纯黑底 + 右侧暗绿细框 + 未选中项使用 --term-dim */
+.porta-body.is-rail-collapsed.has-file-panel {
+  grid-template-columns: 52px minmax(0, 1fr) minmax(420px, 44vw);
+}
+
+/* 对齐原版 .sidebar：低噪侧栏 + 右侧细框 + 未选中项使用 --term-dim */
 .porta-rail {
   display: flex;
   flex-direction: column;
@@ -209,12 +217,17 @@ input[type="checkbox"]:checked::before {
   background: var(--term-bg);
   padding: var(--sp-2);
   overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.porta-body.is-rail-collapsed .porta-rail {
+  padding: var(--sp-2) 6px;
 }
 
 .porta-rail-nav {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 }
 
 .rail-item {
@@ -238,10 +251,27 @@ input[type="checkbox"]:checked::before {
     border-color var(--dur-fast) var(--ease-out);
 }
 
+.porta-body.is-rail-collapsed .rail-item {
+  justify-content: center;
+  padding: 9px 0;
+}
+
+.porta-body.is-rail-collapsed .rail-item-text,
+.porta-body.is-rail-collapsed .rail-item .ui-tag {
+  display: none;
+}
+
 .rail-item-label {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-2);
+  min-width: 0;
+}
+
+.rail-item-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .rail-item:hover {
@@ -257,15 +287,48 @@ input[type="checkbox"]:checked::before {
   font-weight: 600;
 }
 
-.porta-rail-meta {
-  padding: var(--sp-2) 6px 2px;
+.porta-rail-foot {
+  padding-top: var(--sp-2);
   border-top: 1px solid var(--term-line-soft);
-  font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
-  color: var(--term-faint);
   display: flex;
-  flex-direction: column;
-  gap: 3px;
+  justify-content: flex-start;
+}
+
+.porta-body.is-rail-collapsed .porta-rail-foot {
+  justify-content: center;
+}
+
+.porta-rail-toggle {
+  width: 100%;
+  justify-content: flex-start;
+}
+
+.porta-body.is-rail-collapsed .porta-rail-toggle {
+  padding: 5px;
+  justify-content: center;
+}
+
+.porta-status-conn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: var(--term-dim);
+  font: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.porta-status-conn:hover {
+  color: var(--term-fg);
+}
+
+.porta-status-dot {
+  width: 6px;
+  height: 6px;
+  background: var(--term-ok);
+  display: inline-block;
 }
 
 .porta-main {

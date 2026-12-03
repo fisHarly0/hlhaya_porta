@@ -23,11 +23,10 @@ export function MessageStream({ messages, isRunning, highlightMessage, root, onL
     return (
       <div className="chat-empty-wrap">
         <div className="chat-empty-box">
-          <Icon name="chat" size={24} />
+          <Icon name="chat" size={22} />
           <h3>开始新的工作区会话</h3>
           <p>
-            发送消息后将通过 <code>POST /api/sessions/:id/turns</code> 原子占座生成{" "}
-            <code>runId</code>。任何已提交消息均可随时分叉出独立试验对话，不改动原主线。
+            在下方输入需求后按 <code>Enter</code> 即可发送。对话中任意回复节点均可随时分叉出独立试验分支，不影响主线。
           </p>
         </div>
       </div>
@@ -56,18 +55,16 @@ export function MessageStream({ messages, isRunning, highlightMessage, root, onL
           >
             <header className="chat-turn-head">
               <div className="chat-turn-ident">
-                <span className="chat-turn-role mono">
-                  #{msg.ordinal} {msg.role === "user" ? "用户" : "助手"}
+                <span className="chat-turn-role">
+                  {msg.role === "user" ? "你" : "Porta"}
                 </span>
-                {isInterrupted ? (
+                {isInterrupted && (
                   <Tag tone="warn">已中断 · 后续上下文已排除</Tag>
-                ) : (
-                  <Tag tone="ok">已提交</Tag>
                 )}
               </div>
 
               {msg.commitState === "committed" && (
-                <Button size="sm" variant="quiet" onClick={() => onForkFromMessage(msg)}>
+                <Button size="sm" variant="quiet" className="chat-fork-btn" onClick={() => onForkFromMessage(msg)}>
                   <Icon name="fork" size={12} />
                   从此处分叉
                 </Button>
@@ -77,12 +74,12 @@ export function MessageStream({ messages, isRunning, highlightMessage, root, onL
             {msg.parts.map((part, idx) => {
               if (part.type === "reasoning") {
                 return (
-                  <div key={idx} className="chat-reasoning-row">
-                    <span className="chat-reasoning-text">{part.text}</span>
-                    {part.providerMeta && (
-                      <Tag tone="info">渠道签名隔离: {part.providerMeta.channelId}</Tag>
-                    )}
-                  </div>
+                  <details key={idx} className="chat-reasoning-fold">
+                    <summary>思考过程</summary>
+                    <div className="chat-reasoning-row">
+                      <span className="chat-reasoning-text">{part.text}</span>
+                    </div>
+                  </details>
                 );
               }
               if (part.type === "text") {

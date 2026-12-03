@@ -27,6 +27,7 @@ export type IconName =
   | "layers"
   | "history"
   | "file"
+  | "folder"
   | "lock"
   | "play"
   | "bolt"
@@ -228,6 +229,12 @@ export function Icon({ name, size = 15, ...rest }: IconProps) {
       return (
         <svg {...common}>
           <path d="M4 2.5h5.5L12.5 5.5v8H4v-11ZM9.5 2.5v3h3" />
+        </svg>
+      );
+    case "folder":
+      return (
+        <svg {...common}>
+          <path d="M2 3.5h4.2l1.6 1.8H14v7.7H2V3.5Z" />
         </svg>
       );
     case "lock":

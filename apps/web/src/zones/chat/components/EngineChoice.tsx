@@ -59,11 +59,11 @@ export function useEngineChoice(
 
 export function EngineChoice({ model, busy }: { model: ReturnType<typeof useEngineChoice>; busy: boolean }) {
   return (
-    <div className="chat-header-actions" aria-label="执行引擎与费用来源">
-      <label>
-        执行引擎{' '}
+    <div className="chat-engine-bar" aria-label="执行引擎与费用来源">
+      <label className="chat-composer-pill">
+        <span>引擎</span>
         <select
-          className="ui-select"
+          className="ui-select chat-inline-select"
           aria-label="执行引擎"
           value={model.engine}
           disabled={busy}
@@ -73,33 +73,41 @@ export function EngineChoice({ model, busy }: { model: ReturnType<typeof useEngi
           <option value="codex-app-server">Codex CLI</option>
         </select>
       </label>
-      {model.info ? (
-        <span data-engine-billing={model.engine}>
-          {model.info.version && 'v' + model.info.version + ' · '}
-          {model.info.model && '模型 ' + model.info.model + ' · '}
-          费用来源：{model.info.billingLabel}
-        </span>
-      ) : (
-        <span role="status">{model.error ?? '正在核对引擎与费用来源…'}</span>
-      )}
-      {model.info && !model.info.available && (
-        <span role="alert">{model.info.unavailableReason || '此工作区未启用该引擎。'}</span>
-      )}
-      {model.codex && model.info?.available && !busy && (
-        <label>
-          <input
-            type="checkbox"
-            aria-label="确认本次 Codex 费用来源"
-            checked={model.authorized}
-            onChange={(e) => model.confirm(e.target.checked)}
-          />{' '}
-          同意使用此费用来源
-        </label>
-      )}
-      {model.codex && !busy && (
-        <Button size="sm" onClick={model.refresh}>
-          刷新引擎信息
-        </Button>
+      {model.codex && (
+        <div className="chat-codex-gate">
+          {model.info ? (
+            <span className="chat-codex-meta" data-engine-billing={model.engine}>
+              {model.info.version && 'v' + model.info.version + ' · '}
+              {model.info.model && '模型 ' + model.info.model + ' · '}
+              {model.info.billingLabel}
+            </span>
+          ) : (
+            <span role="status" className="chat-codex-meta">
+              {model.error ?? '正在读取 Codex 引擎状态…'}
+            </span>
+          )}
+          {model.info && !model.info.available && (
+            <span role="alert" className="chat-codex-err">
+              {model.info.unavailableReason || '此工作区未启用该引擎。'}
+            </span>
+          )}
+          {model.info?.available && !busy && (
+            <label className="chat-codex-check">
+              <input
+                type="checkbox"
+                aria-label="确认本次 Codex 费用来源"
+                checked={model.authorized}
+                onChange={(e) => model.confirm(e.target.checked)}
+              />
+              <span>确认额度</span>
+            </label>
+          )}
+          {!busy && (
+            <Button size="sm" variant="quiet" onClick={model.refresh}>
+              刷新引擎信息
+            </Button>
+          )}
+        </div>
       )}
     </div>
   );

@@ -44,6 +44,13 @@ export function App() {
   const [brandMark, setBrandMark] = useState<BrandMarkVariant>(() => loadBrandMarkVariant());
   const [hexPalette, setHexPalette] = useState<HexGatePalette>(() => loadHexGatePalette());
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [railCollapsed, setRailCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("porta:rail-collapsed") === "1";
+    } catch {
+      return false;
+    }
+  });
   const [iconPickerOpen, setIconPickerOpen] = useState<boolean>(() => {
     if (typeof window === "undefined" || !window.location?.search) return false;
     return new URLSearchParams(window.location.search).get("icon-picker") === "1";
@@ -117,6 +124,14 @@ export function App() {
   }, [hexPalette]);
 
   useEffect(() => {
+    try {
+      localStorage.setItem("porta:rail-collapsed", railCollapsed ? "1" : "0");
+    } catch {
+      // ignore storage errors
+    }
+  }, [railCollapsed]);
+
+  useEffect(() => {
     const onOpenPicker = () => setIconPickerOpen(true);
     window.addEventListener("porta:open-icon-picker", onOpenPicker);
     return () => window.removeEventListener("porta:open-icon-picker", onOpenPicker);
@@ -156,31 +171,17 @@ export function App() {
       <header className="porta-topbar">
         <div className="porta-brand">
           <BrandMark variant={brandMark} hexPalette={effectiveHexPalette} size={18} />
-          <span className="porta-brand-name">hlhaya_porta</span>
-          <Tag tone="info">v{__PORTA_VERSION__}</Tag>
-          <span className="porta-brand-sub">{currentZoneMeta.description}</span>
+          <span className="porta-brand-name">Porta</span>
+          <span className="porta-brand-sub">{currentZoneMeta.shortLabel}</span>
         </div>
 
         <div className="porta-topbar-actions">
-          <Button
-            size="sm"
-            variant="primary"
-            title="打开 #06 彭罗斯六角回环配色与图标挑选台"
-            onClick={() => setIconPickerOpen(true)}
-          >
-            <BrandMark variant={brandMark} hexPalette={effectiveHexPalette} size={13} />
-            <span>
-              挑选图标 (#{brandMark === "06" ? `06·${effectiveHexPalette.id}` : brandMark})
-            </span>
-          </Button>
-          {conn.mode !== "mock" && <Button size="sm" onClick={() => panel.show(panel.binding?.path)}>工作区文件</Button>}
-          <Button
-            size="sm"
-            variant={conn.mode !== "mock" ? "primary" : "default"}
-            onClick={() => setConnBarOpen((v) => !v)}
-          >
-            数据源：{daemonStatus}
-          </Button>
+          {conn.mode !== "mock" && (
+            <Button size="sm" variant="quiet" onClick={() => panel.show(panel.binding?.path)}>
+              <Icon name="folder" size={12} />
+              工作区文件
+            </Button>
+          )}
           <ThemeModeSwitch
             mode={theme.mode}
             onSelectMode={(mode) => setTheme((prev) => ({ ...prev, mode }))}
@@ -189,20 +190,26 @@ export function App() {
         </div>
       </header>
 
-      <div className={"porta-body" + (panel.open && conn.mode !== "mock" ? " has-file-panel" : "")}>
+      <div
+        className={
+          "porta-body" +
+          (railCollapsed ? " is-rail-collapsed" : "") +
+          (panel.open && conn.mode !== "mock" ? " has-file-panel" : "")
+        }
+      >
         <nav className="porta-rail" aria-label="功能区导航">
           <div className="porta-rail-nav">
-            {ZONE_MANIFESTS.map((z) => (
+            {ZONE_MANIFESTS.map((z, idx) => (
               <button
                 key={z.id}
                 type="button"
                 className={`rail-item ${activeZone === z.id ? "is-active" : ""}`}
                 onClick={() => setActiveZone(z.id)}
-                title={z.description}
+                title={`${z.shortLabel} (Alt+${idx + 1}) · ${z.description}`}
               >
                 <span className="rail-item-label">
                   <Icon name={z.icon} size={14} />
-                  <span>{z.shortLabel}</span>
+                  <span className="rail-item-text">{z.shortLabel}</span>
                 </span>
                 {z.id === "video-studio" && videoFirstFrame && (
                   <Tag tone="warn">首帧</Tag>
@@ -211,10 +218,18 @@ export function App() {
             ))}
           </div>
 
-          <div className="porta-rail-meta">
-            <div>主题: {theme.mode}</div>
-            <div>通道: {conn.mode}</div>
-            <div>总线: CrossZoneAction</div>
+          <div className="porta-rail-foot">
+            <Button
+              size="sm"
+              variant="quiet"
+              className="porta-rail-toggle"
+              aria-label={railCollapsed ? "展开功能导航" : "收起功能导航"}
+              title={railCollapsed ? "展开导航栏" : "收起为紧凑图标栏"}
+              onClick={() => setRailCollapsed((v) => !v)}
+            >
+              <Icon name="layers" size={12} />
+              {!railCollapsed && <span>收起导航</span>}
+            </Button>
           </div>
         </nav>
 
@@ -317,8 +332,16 @@ export function App() {
       </div>
 
       <footer className="porta-statusbar">
-        <span>127.0.0.1 · window.porta 窄桥 / X-Porta-Token · SQLite WAL 单写队列</span>
-        <span>当前区域: {currentZoneMeta.shortLabel} · Ctrl+K 命令 · Alt+1..6 切区 · Ctrl+Enter 发送回合</span>
+        <button
+          type="button"
+          className="porta-status-conn"
+          title="点击切换连接通道配置"
+          onClick={() => setConnBarOpen((v) => !v)}
+        >
+          <span className="porta-status-dot" aria-hidden="true" />
+          <span>{daemonStatus}</span>
+        </button>
+        <span>当前区域: {currentZoneMeta.shortLabel} · Ctrl+K 命令 · Alt+1..6 切区 · Enter 发送</span>
       </footer>
 
       <ThemeDrawer
@@ -326,6 +349,7 @@ export function App() {
         theme={theme}
         brandMark={brandMark}
         onBrandMarkChange={setBrandMark}
+        onOpenIconPicker={() => setIconPickerOpen(true)}
         onChange={setTheme}
         onClose={() => setDrawerOpen(false)}
       />

@@ -21,6 +21,83 @@
   border: 0;
   min-width: 0;
 }
+
+.studio-form-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+}
+
+.studio-form-head h3 {
+  margin: 0;
+  font-size: var(--fs-md);
+  color: var(--term-bright);
+}
+
+.studio-adv-box {
+  max-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.studio-adv-box.is-open {
+  max-height: none;
+  overflow: visible;
+  opacity: 1;
+  pointer-events: auto;
+  padding: 10px;
+  border: 1px dashed var(--term-line);
+  background: var(--term-bg);
+}
+
+.studio-import-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: var(--sp-3);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--term-line-soft);
+}
+
+.studio-import-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.studio-empty-status {
+  padding: var(--sp-5);
+  color: var(--term-dim);
+}
+
+.studio-empty-guide {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: var(--sp-6);
+}
+
+.studio-empty-card {
+  max-width: 460px;
+  padding: var(--sp-5);
+  border: 1px solid var(--term-line-soft);
+  background: var(--term-panel);
+}
+
+.studio-empty-card h3 {
+  margin: 0 0 var(--sp-2);
+  color: var(--term-bright);
+}
+
+.studio-empty-card p {
+  margin: 0 0 var(--sp-4);
+  color: var(--term-dim);
+  line-height: 1.6;
+}
 .studio-record {
   padding: var(--sp-3);
   border: 1px solid var(--term-line-soft);

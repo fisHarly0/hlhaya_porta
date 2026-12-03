@@ -36,7 +36,9 @@ export function LiveStudio({ conn, activeSessionId, selectSession, kind, firstFr
   const [sessions, setSessions] = useState<SessionSummary[]>([]),
     [catalog, setCatalog] = useState<StudioChannel[]>([]);
   const [error, setError] = useState(''),
-    [loading, setLoading] = useState(true);
+    [loading, setLoading] = useState(true),
+    [booting, setBooting] = useState(false),
+    [reloadKey, setReloadKey] = useState(0);
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -57,9 +59,29 @@ export function LiveStudio({ conn, activeSessionId, selectSession, kind, firstFr
     return () => {
       active = false;
     };
-  }, [api, conn]);
+  }, [api, conn, reloadKey]);
   const sid = sessions.find((s) => s.id === activeSessionId)?.id ?? sessions[0]?.id ?? '';
   const channels = useMemo(() => catalog.filter((c) => c.kind === kind), [catalog, kind]);
+  async function quickInitWorkspace() {
+    if (booting) return;
+    setBooting(true);
+    setError('');
+    try {
+      const chosen = await portaClient.pickWorkspace(conn);
+      if (!chosen) return;
+      const created = await portaClient.createSession(conn, {
+        title: kind === 'image' ? '图像创作工作区' : '视频创作工作区',
+        model: 'gpt-6-astra',
+        workspacePath: chosen.path,
+      });
+      selectSession(created.id);
+      setReloadKey((n) => n + 1);
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBooting(false);
+    }
+  }
   return (
     <section
       aria-label={kind === 'image' ? '图像工作台' : '视频工作台'}
@@ -67,15 +89,15 @@ export function LiveStudio({ conn, activeSessionId, selectSession, kind, firstFr
       className="live-studio"
     >
       <div className="studio-row studio-toolbar">
-        <label>
-          工作台会话{' '}
+        <label className="ext-field-inline">
+          <span>工作区</span>
           <select
             className="ui-select"
             aria-label="工作台会话"
             value={sid}
             onChange={(e) => selectSession(e.target.value)}
           >
-            {!sessions.length && <option value="">无已授权会话</option>}
+            {!sessions.length && <option value="">尚未绑定工作区</option>}
             {sessions.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.title} · {s.workspacePath}
@@ -84,11 +106,26 @@ export function LiveStudio({ conn, activeSessionId, selectSession, kind, firstFr
           </select>
         </label>
       </div>
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert" className="ui-notice">{error}</p>}
       {loading ? (
-        <p role="status">正在读取可用会话与渠道…</p>
+        <p role="status" className="studio-empty-status">正在读取可用会话与渠道…</p>
       ) : !sid ? (
-        <p>请先在对话区建立已授权工作区会话。</p>
+        <div className="studio-empty-guide">
+          <div className="studio-empty-card">
+            <h3>{kind === 'image' ? '选择项目目录以开启图像创作' : '选择项目目录以开启视频创作'}</h3>
+            <p>生成资产与配方血缘会归档到所选工作区，便于与剧本、分镜或项目文稿联动。</p>
+            <div className="studio-row">
+              {conn.mode === 'desktop' && (
+                <Button variant="primary" disabled={booting} onClick={() => void quickInitWorkspace()}>
+                  选择文件夹并立即开启
+                </Button>
+              )}
+              <Button variant="quiet" onClick={() => dispatchZoneAction({ type: 'switch_zone', target: 'chat' })}>
+                前往对话区管理会话
+              </Button>
+            </div>
+          </div>
+        </div>
       ) : (
         <StudioBody
           key={sid + kind}

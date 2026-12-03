@@ -334,60 +334,62 @@ export function LiveRelay({ conn }: { conn: DaemonConnectionConfig }) {
                 </tbody>
               </table>
             </div>
-            <h4>逐次尝试</h4>
-            <div className="rh-table-wrap">
-              <table className="rh-table">
-                <thead>
-                  <tr>
-                    <th>请求</th>
-                    <th>执行引擎</th>
-                    <th>角色与目标</th>
-                    <th>调用来源 / 亲和原因</th>
-                    <th>结果</th>
-                    <th>耗时 / TTFT</th>
-                    <th>用量</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {usage.attempts.map((a) => (
-                    <tr
-                      key={a.requestId + '-' + a.attempt}
-                      data-attempt-id={a.requestId}
-                      data-usage-known={a.usage.usageKnown}
-                    >
-                      <td className="mono">
-                        {a.requestId} #{a.attempt}
-                      </td>
-                      <td>{engineLabel(a.protocol)}</td>
-                      <td>
-                        {roleLabel[a.role]} · <span className="mono">{a.channelId} / {a.upstreamModel}</span>
-                      </td>
-                      <td data-affinity-why={a.affinityWhy}>
-                        {a.clientAgent ?? 'Porta'}{a.groupId && ' · group/' + a.groupId}
-                        {a.affinityWhy && ' · ' + affinityLabels[a.affinityWhy] + ' (' + a.affinityWhy + ')'}
-                      </td>
-                      <td className="mono">
-                        {a.status} {a.httpStatus} {a.errorCode}
-                      </td>
-                      <td className="mono">
-                        {a.latencyMs} ms / {a.ttftMs === undefined ? '未知' : a.ttftMs + ' ms'}
-                      </td>
-                      <td className="mono">
-                        {a.usage.usageKnown
-                          ? '入 ' +
-                            metric(a.usage.inputTokens) +
-                            ' / 出 ' +
-                            metric(a.usage.outputTokens) +
-                            ' / 缓存 ' +
-                            metric(a.usage.cachedInputTokens)
-                          : '未知用量'}{' '}
-                        {a.usage.billingUncertain ? ' · 计费待核对' : ''}
-                      </td>
+            <details className="sb-fold">
+              <summary>展开逐次请求尝试流水 ({usage.attempts.length} 条)</summary>
+              <div className="rh-table-wrap">
+                <table className="rh-table">
+                  <thead>
+                    <tr>
+                      <th>请求</th>
+                      <th>执行引擎</th>
+                      <th>角色与目标</th>
+                      <th>调用来源 / 亲和原因</th>
+                      <th>结果</th>
+                      <th>耗时 / TTFT</th>
+                      <th>用量</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {usage.attempts.map((a) => (
+                      <tr
+                        key={a.requestId + '-' + a.attempt}
+                        data-attempt-id={a.requestId}
+                        data-usage-known={a.usage.usageKnown}
+                      >
+                        <td className="mono">
+                          {a.requestId} #{a.attempt}
+                        </td>
+                        <td>{engineLabel(a.protocol)}</td>
+                        <td>
+                          {roleLabel[a.role]} · <span className="mono">{a.channelId} / {a.upstreamModel}</span>
+                        </td>
+                        <td data-affinity-why={a.affinityWhy}>
+                          {a.clientAgent ?? 'Porta'}{a.groupId && ' · group/' + a.groupId}
+                          {a.affinityWhy && ' · ' + affinityLabels[a.affinityWhy] + ' (' + a.affinityWhy + ')'}
+                        </td>
+                        <td className="mono">
+                          {a.status} {a.httpStatus} {a.errorCode}
+                        </td>
+                        <td className="mono">
+                          {a.latencyMs} ms / {a.ttftMs === undefined ? '未知' : a.ttftMs + ' ms'}
+                        </td>
+                        <td className="mono">
+                          {a.usage.usageKnown
+                            ? '入 ' +
+                              metric(a.usage.inputTokens) +
+                              ' / 出 ' +
+                              metric(a.usage.outputTokens) +
+                              ' / 缓存 ' +
+                              metric(a.usage.cachedInputTokens)
+                            : '未知用量'}{' '}
+                          {a.usage.billingUncertain ? ' · 计费待核对' : ''}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
           </>
         )}
       </section>

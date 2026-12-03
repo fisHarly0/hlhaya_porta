@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { portaClient, type DaemonConnectionConfig } from "../../shared/daemon-client";
-import { Button, SectionHeader, Tag } from "../../ui";
+import { Button, Tag } from "../../ui";
 
 export function CredentialPanel({ conn, refs }: { conn: DaemonConnectionConfig; refs: string[] }) {
   const [selected, setSelected] = useState(""),
@@ -25,50 +25,47 @@ export function CredentialPanel({ conn, refs }: { conn: DaemonConnectionConfig; 
   }
 
   return (
-    <section className="ext-block" aria-label="中转渠道凭据">
-      <SectionHeader
-        title="中转渠道凭据（Windows DPAPI 只写保险库）"
-        actions={<Tag tone="info">渲染层零明文回读</Tag>}
-      />
+    <section className="sb-utility-card" aria-label="中转渠道凭据">
+      <div className="sb-utility-head">
+        <strong>更新已有渠道密钥</strong>
+        <Tag tone="neutral">DPAPI 加密只写</Tag>
+      </div>
       {conn.mode === "live" ? (
         <p className="ext-muted">请在桌面宿主内录入渠道凭据。</p>
       ) : ref ? (
         <form
-          className="ext-inline-bar"
+          className="sb-inline-row"
           onSubmit={(e) => {
             e.preventDefault();
             void save();
           }}
         >
-          <label className="ext-field-inline">
-            <span>渠道引用</span>
-            <select
-              className="ui-select ui-input--mono"
-              value={ref}
-              onChange={(e) => {
-                setSelected(e.target.value);
-                setValue("");
-                setNotice("");
-              }}
-            >
-              {refs.map((r) => (
-                <option key={r}>{r}</option>
-              ))}
-            </select>
-          </label>
-          <label className="ext-field-inline ext-field-grow">
-            <span>渠道密钥</span>
-            <input
-              aria-label="渠道密钥"
-              type="password"
-              autoComplete="new-password"
-              spellCheck={false}
-              placeholder={`输入 ${ref} 对应密钥…`}
-              className="ui-input ui-input--mono"
-              value={value}
-              onChange={(e) => setValue(e.target.value)}
-            />
-          </label>
+          <select
+            aria-label="渠道引用"
+            className="ui-select ui-input--mono sb-ref-select"
+            value={ref}
+            onChange={(e) => {
+              setSelected(e.target.value);
+              setValue("");
+              setNotice("");
+            }}
+          >
+            {refs.map((r) => (
+              <option key={r} value={r}>
+                {r}
+              </option>
+            ))}
+          </select>
+          <input
+            aria-label="渠道密钥"
+            type="password"
+            autoComplete="new-password"
+            spellCheck={false}
+            placeholder={`粘贴 ${ref} 新密钥以覆盖更新…`}
+            className="ui-input ui-input--mono sb-grow-input"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+          />
           <Button type="submit" size="sm" variant="primary" disabled={!value || saving}>
             加密写入
           </Button>

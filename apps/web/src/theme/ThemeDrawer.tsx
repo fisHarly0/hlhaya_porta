@@ -23,6 +23,7 @@ interface ThemeDrawerProps {
   theme: ThemeState;
   brandMark?: BrandMarkVariant;
   onBrandMarkChange?: (next: BrandMarkVariant) => void;
+  onOpenIconPicker?: () => void;
   onChange: (next: ThemeState) => void;
   onClose: () => void;
 }
@@ -65,18 +66,12 @@ export function ThemeModeSwitch({
       <div className="theme-switch-bar" role="group" aria-label="终端命令与主题切换">
         <Button
           size="sm"
-          title="打开全局终端命令面板 (Ctrl+K)"
+          variant="quiet"
+          title="打开全局命令面板 (Ctrl+K)"
           onClick={() => setPaletteOpen(true)}
         >
           <Icon name="search" size={12} />
           <span className="mono">Ctrl+K</span>
-        </Button>
-        <Button
-          size="sm"
-          variant={mode === "night" ? "primary" : "default"}
-          onClick={() => onSelectMode("night")}
-        >
-          夜间
         </Button>
         <Button
           size="sm"
@@ -87,18 +82,15 @@ export function ThemeModeSwitch({
         </Button>
         <Button
           size="sm"
-          variant={mode === "custom" ? "primary" : "default"}
-          onClick={() => {
-            onSelectMode("custom");
-            onOpenCustomizer();
-          }}
+          variant={mode === "night" ? "primary" : "default"}
+          onClick={() => onSelectMode("night")}
         >
-          自定义
+          夜间
         </Button>
         <Button
           size="sm"
-          variant="quiet"
-          title="打开终端调色与质感面板"
+          variant={mode === "custom" ? "primary" : "quiet"}
+          title="打开主题调色与品牌徽标面板"
           onClick={onOpenCustomizer}
         >
           <Icon name="sliders" size={13} />
@@ -122,6 +114,7 @@ export function ThemeDrawer({
   theme,
   brandMark = DEFAULT_BRAND_MARK,
   onBrandMarkChange,
+  onOpenIconPicker,
   onChange,
   onClose,
 }: ThemeDrawerProps) {
@@ -317,7 +310,23 @@ export function ThemeDrawer({
 
         {onBrandMarkChange && (
           <section>
-            <SectionHeader title="顶栏品牌徽标候选 (01–16)" />
+            <SectionHeader
+              title="品牌徽标与配色"
+              actions={
+                onOpenIconPicker ? (
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={() => {
+                      onClose();
+                      onOpenIconPicker();
+                    }}
+                  >
+                    打开图标配色台
+                  </Button>
+                ) : undefined
+              }
+            />
             <div className="theme-preset-list">
               {BRAND_MARK_OPTIONS.map((opt) => (
                 <Button

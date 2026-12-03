@@ -248,145 +248,157 @@ export function MemoryCenter({ api, sid }: { api: InsightsClient; sid: string })
       </form>
       {!view && !error && <p role="status">正在读取工作区策略…</p>}
       {view && (
-        <>
-          <p>
-            {isolated
-              ? '接单隔离已启用，仅查询当前客户工作区及获准的会话。'
-              : '个人工作区，可按需读取已登记的全局用户记忆。'}
-          </p>
-          {!isolated && (
-            <label>
-              <input
-                type="checkbox"
-                aria-label="包含全局个人记忆"
-                checked={filter.include !== false}
-                disabled={busy}
-                onChange={(e) => setFilter({ ...filter, include: e.target.checked })}
-              />
-              包含全局个人记忆
-            </label>
-          )}
-          <form
-            className="ext-fields"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (await apply({ action: 'create', scope: selected, category, content: body.trim() }))
-                setBody('');
-            }}
-          >
-            <div className="studio-row">
+        <div className="ext-master-detail">
+          <aside className="ext-side-card">
+            <SectionHeader title="新增受控记忆" />
+            <p className="ext-muted">
+              {isolated
+                ? '接单隔离已启用，仅写入当前客户工作区或本会话。'
+                : '支持个人全局、工作区与当前会话三层作用域。'}
+            </p>
+            <form
+              className="ext-fields"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (await apply({ action: 'create', scope: selected, category, content: body.trim() }))
+                  setBody('');
+              }}
+            >
+              <div className="studio-row">
+                <label>
+                  作用域
+                  <select
+                    className="ui-select"
+                    aria-label="记忆作用域"
+                    disabled={busy}
+                    value={selected}
+                    onChange={(e) => setScope(e.target.value as MemoryScope)}
+                  >
+                    {scopes.map((s) => (
+                      <option key={s} value={s}>
+                        {names[s]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  类别
+                  <select
+                    className="ui-select"
+                    aria-label="记忆类别"
+                    disabled={busy}
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value as MemoryCategory)}
+                  >
+                    {Object.entries(types).map(([s, label]) => (
+                      <option key={s} value={s}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
               <label>
-                作用域
+                记忆正文
+                <textarea
+                  rows={3}
+                  className="ui-textarea"
+                  aria-label="记忆正文"
+                  maxLength={8000}
+                  disabled={busy}
+                  required
+                  value={body}
+                  onChange={(e) => setBody(e.target.value)}
+                />
+              </label>
+              <Button type="submit" variant="primary" size="sm" disabled={busy || !body.trim()}>
+                保存记忆
+              </Button>
+            </form>
+
+            <details className="ext-fold">
+              <summary>记忆文件导入与导出</summary>
+              <div className="studio-row">
                 <select
                   className="ui-select"
-                  aria-label="记忆作用域"
+                  aria-label="记忆文件"
                   disabled={busy}
-                  value={selected}
-                  onChange={(e) => setScope(e.target.value as MemoryScope)}
+                  value={fileScope}
+                  onChange={(e) => {
+                    setExportScope(e.target.value as 'repo' | 'global-user');
+                    setConfirmExport(false);
+                  }}
                 >
-                  {scopes.map((s) => (
-                    <option key={s} value={s}>
-                      {names[s]}
-                    </option>
-                  ))}
+                  <option value="repo">工作区 MEMORY.md</option>
+                  {!isolated && <option value="global-user">个人 USER.md</option>}
                 </select>
-              </label>
-              <label>
-                类别
-                <select
-                  className="ui-select"
-                  aria-label="记忆类别"
-                  disabled={busy}
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value as MemoryCategory)}
-                >
-                  {Object.entries(types).map(([s, label]) => (
-                    <option key={s} value={s}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <label>
-              记忆正文
-              <textarea
-                className="ui-textarea"
-                aria-label="记忆正文"
-                maxLength={8000}
-                disabled={busy}
-                required
-                value={body}
-                onChange={(e) => setBody(e.target.value)}
-              />
-            </label>
-            <Button type="submit" disabled={busy || !body.trim()}>
-              保存记忆
-            </Button>
-          </form>
-          <details>
-            <summary>记忆文件导入与导出</summary>
-            <div className="studio-row">
-              <select
-                className="ui-select"
-                aria-label="记忆文件"
-                disabled={busy}
-                value={fileScope}
-                onChange={(e) => {
-                  setExportScope(e.target.value as 'repo' | 'global-user');
-                  setConfirmExport(false);
-                }}
-              >
-                <option value="repo">工作区 MEMORY.md</option>
-                {!isolated && <option value="global-user">个人 USER.md</option>}
-              </select>
-              <Button
-                size="sm"
-                disabled={busy || !verifiedFile || fileHash === null}
-                onClick={() => void apply({ action: 'import', scope: fileScope, expectedSha256: fileHash })}
-              >
-                导入记忆文件
-              </Button>
-              <Button size="sm" disabled={busy || !verifiedFile} onClick={() => setConfirmExport(true)}>
-                导出记忆文件
-              </Button>
-            </div>
-            {!verifiedFile && <p role="alert">无法核验目标文件，导入与导出已暂停。{fileError}</p>}
-            {verifiedFile && fileHash === null && <p>文件尚不存在。确认导出后将创建该文件。</p>}
-            {confirmExport && verifiedFile && (
-              <p>
-                将写入 {fileScope === 'repo' ? 'MEMORY.md' : 'USER.md'} · 当前 SHA{' '}
-                <code>{fileHash ?? '新文件'}</code>
                 <Button
                   size="sm"
-                  disabled={busy}
-                  onClick={() => void apply({ action: 'export', scope: fileScope, expectedSha256: fileHash })}
+                  disabled={busy || !verifiedFile || fileHash === null}
+                  onClick={() => void apply({ action: 'import', scope: fileScope, expectedSha256: fileHash })}
                 >
-                  确认写入记忆文件
+                  导入记忆文件
                 </Button>
-              </p>
-            )}
-          </details>
-          <SectionHeader title={`匹配记忆（${view.items.length}）`} />
-          {view.items.map((i) => (
-            <MemoryRow key={i.id} item={i} busy={busy} apply={apply} />
-          ))}
-          <SectionHeader title={`匹配会话（${view.sessions.length}）`} />
-          {view.sessions.map((s) => (
-            <article className="ext-item" key={s.id} data-memory-session={s.id}>
-              <div className="ext-item-row">
-                <strong>{s.title}</strong>
-                <Button
-                  size="sm"
-                  onClick={() => dispatchZoneAction({ type: 'open_session_in_chat', sessionId: s.id })}
-                >
-                  返回此会话
+                <Button size="sm" disabled={busy || !verifiedFile} onClick={() => setConfirmExport(true)}>
+                  导出记忆文件
                 </Button>
               </div>
-              <p className="ext-muted">{s.summary}</p>
-            </article>
-          ))}
-        </>
+              {!verifiedFile && <p role="alert">无法核验目标文件，导入与导出已暂停。{fileError}</p>}
+              {verifiedFile && fileHash === null && <p className="ext-muted">文件尚不存在。确认导出后将创建该文件。</p>}
+              {confirmExport && verifiedFile && (
+                <p className="ext-muted">
+                  将写入 {fileScope === 'repo' ? 'MEMORY.md' : 'USER.md'} · 当前 SHA{' '}
+                  <code>{fileHash ?? '新文件'}</code>{' '}
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    disabled={busy}
+                    onClick={() => void apply({ action: 'export', scope: fileScope, expectedSha256: fileHash })}
+                  >
+                    确认写入记忆文件
+                  </Button>
+                </p>
+              )}
+            </details>
+          </aside>
+
+          <div className="ext-main-col">
+            {!isolated && (
+              <label className="ext-check-row">
+                <input
+                  type="checkbox"
+                  aria-label="包含全局个人记忆"
+                  checked={filter.include !== false}
+                  disabled={busy}
+                  onChange={(e) => setFilter({ ...filter, include: e.target.checked })}
+                />
+                <span>检索结果包含全局个人记忆</span>
+              </label>
+            )}
+            <SectionHeader title={`匹配记忆（${view.items.length}）`} />
+            {view.items.length === 0 && <p className="ext-muted">暂无匹配的受控记忆条目。</p>}
+            {view.items.map((i) => (
+              <MemoryRow key={i.id} item={i} busy={busy} apply={apply} />
+            ))}
+            <SectionHeader title={`匹配会话（${view.sessions.length}）`} />
+            {view.sessions.length === 0 && <p className="ext-muted">暂无匹配的会话摘要。</p>}
+            {view.sessions.map((s) => (
+              <article className="ext-item" key={s.id} data-memory-session={s.id}>
+                <div className="ext-item-row">
+                  <strong>{s.title}</strong>
+                  <Button
+                    size="sm"
+                    variant="quiet"
+                    onClick={() => dispatchZoneAction({ type: 'open_session_in_chat', sessionId: s.id })}
+                  >
+                    返回此会话
+                  </Button>
+                </div>
+                <p className="ext-muted">{s.summary}</p>
+              </article>
+            ))}
+          </div>
+        </div>
       )}
     </section>
   );

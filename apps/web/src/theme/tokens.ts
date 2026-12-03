@@ -156,7 +156,7 @@ const STORAGE_KEY = "hlhaya_porta.theme.v1";
 
 export function loadThemeState(): ThemeState {
   const fallback: ThemeState = {
-    mode: "night",
+    mode: "day",
     nightScanlines: true,
     custom: {
       presetId: CUSTOM_PRESETS[0].id,
