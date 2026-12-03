@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { ScheduleProposal } from '@hlhaya-porta/contracts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { IncomingMessage } from 'node:http';
 import type { CapabilityBus } from '@hlhaya-porta/capability-bus';
@@ -50,6 +51,13 @@ export class Schedules {
       }
     }, 15000);
     this.timer.unref();
+  }
+  pendingForWorkspace(workspace: string, limit: number): ScheduleProposal[] {
+    return this.db.prepare(`SELECT p.body FROM schedule_proposals p
+      JOIN schedules s ON s.id=p.rule AND s.session=p.session
+      WHERE s.workspace=? AND json_extract(p.body,'$.status')='pending'
+      ORDER BY p.rowid DESC LIMIT ?`).all(workspace, limit)
+      .map((row) => JSON.parse(String(row.body)) as ScheduleProposal);
   }
   private bus(session: string) {
     const bus = this.busFor(session);

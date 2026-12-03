@@ -35,7 +35,7 @@ syncBuiltinESMExports();
 import { setTimeout as delay } from 'node:timers/promises';
 import { driver } from './page-driver.mjs';
 const dir = process.env.PORTA_FIXTURE_DIR;
-app.setPath('appData', dir);
+app.setPath('appData', process.env.PORTA_INTEGRATION === 'phase4-015' ? process.env.APPDATA : dir);
 const checkSaveDialogs = process.env.PORTA_INTEGRATION === 'phase3-diagnostics' ? isolateDiagnosticPicker(app, dialog, dir) : undefined;
 app.setPath('userData', path.join(dir, 'electron-user'));
 app.setPath('sessionData', app.getPath('userData'));
@@ -98,7 +98,11 @@ async function run() {
   win.webContents.on('did-finish-load', () => {
     for (const metric of app.getAppMetrics()) processes.add(metric.pid);
   });
-  if (process.env.PORTA_INTEGRATION?.startsWith('phase4-014-')) {
+  if (process.env.PORTA_INTEGRATION === 'phase4-015') {
+    const { exerciseMcpConfig } = await import('./phase4-mcp-scenarios.mjs');
+    await exerciseMcpConfig(page, dir, processes);
+    console.log('MCP_CONFIG_WINDOW_PASS');
+  } else if (process.env.PORTA_INTEGRATION?.startsWith('phase4-014-')) {
     const { exerciseFinance } = await import('./phase4-budget-scenarios.mjs');
     await exerciseFinance(page, win, dir, process.env.PORTA_INTEGRATION.endsWith('reopen'));
     console.log('BUDGET_WINDOW_PASS');
@@ -160,7 +164,7 @@ async function run() {
     assert.deepEqual(
       (await page.js('Object.keys(window.porta)')).sort(),
       'status pickWorkspace saveCredential createSession turn run cancel sessions sessionTree sessionDetail forkSession listQueue enqueue queueAction getApproval decideApproval gitHistory gitCommit subscribeRunEvents listWorkspaces listDirectory readText saveText workingDiff fileChanges undoFile restoreFile previewRestore collaborationCatalog collaborationCreate collaborationList collaborationTask collaborationAction collaborationOverview teamCreate teamDetail teamAction teamDelivery studioCatalog studioPreview studioSubmit studioJobs studioJob studioAssets studioAsset studioJobAction studioImport studioBytes workspaceMemory changeMemory routingStatus switchRouting relayUsage channelBalance extensionsState setExtensionSafeMode setMcpServer setWorkspaceSkill searchExtensionTools workspaceAoci switchboardState switchboardCopyTemplate switchboardPreviewImport switchboardDiscardImport switchboardConfirmImport switchboardAdd switchboardDiscover switchboardSyncModels switchboardProbeMagpie switchboardSaveGroup switchboardUnrest switchboardRotate switchboardPreviewCli switchboardApplyCli switchboardSaveProfile switchboardPreviewProfile engineStatus schedules createSchedule scheduleAction scheduleProposal exportDiagnostics'
-        .concat(' engineSettings engineRescan engineSave customChannelSave customChannelEnabled customChannelDelete customChannelProbe switchBudget switchBudgetChange switchBundleExport switchBundlePreview switchBundleApply')
+        .concat(' engineSettings engineRescan engineSave customChannelSave customChannelEnabled customChannelDelete customChannelProbe switchBudget switchBudgetChange switchBundleExport switchBundlePreview switchBundleApply mcpLaunch copyMcpConfig')
         .split(' ')
         .sort(),
     );

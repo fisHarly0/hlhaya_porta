@@ -21,6 +21,16 @@
   flex-wrap: wrap;
   gap: var(--sp-2);
 }
+.mcp-config-preview {
+  margin: 0;
+  padding: var(--sp-3);
+  max-height: 40vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  border: 1px solid var(--term-line-soft);
+}
 .ext-scroll,
 .live-relay {
   overflow: auto;

@@ -2,8 +2,35 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
 import { post } from './util.mjs';
-import { accepted, answer, base, hash, patch, setup } from './team-fixture.mjs';
+import { accepted, answer, base, hash, patch, setup, teamClient } from './team-fixture.mjs';
+
+test('双树夹具逐请求建连，已收写入但回执断开时不重发', async (t) => {
+  const sockets = new Set(), observed = [];
+  const server = createServer(async (req, res) => {
+    for await (const _ of req) { /* wait for the complete request body */ }
+    sockets.add(req.socket);
+    observed.push(req.method);
+    if (req.method === 'POST') return res.destroy();
+    res.end(JSON.stringify({ok:true, data:'read'}));
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(async () => {
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+  });
+  const send = teamClient('http://127.0.0.1:' + server.address().port, 'fixture-only');
+  assert.equal((await send('/read')).data, 'read');
+  assert.equal((await send('/read')).data, 'read');
+  await assert.rejects(send('/record', post({id:'once'})), /Team fixture POST \/record failed:/);
+  assert.deepEqual(observed, ['GET', 'GET', 'POST']);
+  assert.equal(sockets.size, 3);
+});
 test('双树重叠零次出站，跨角色写入和直接派发子单均被拒', async (t) => {
   const f = await setup(t, (res) => answer(res, patch('engineering/forbidden.ts')));
   const { spec } = f;
@@ -161,8 +188,10 @@ test('改版前已出网的工程位保留旧提交，两边需确认新版并�
   await f.act(id, 'ack', { specRev: 2, role: 'engineering' });
   // 给界面位一份内容不同、Git 本身干净的契约。两边检查和复核都通过也不能合单。
   await writeFile(path.join(f.ui, 'contract.md'), 'different\n');
-  f.git(f.ui, 'add', 'contract.md');
-  f.git(f.ui, 'commit', '-m', 'independent contract');
+  // The manager, held relay and test client share an event loop. Yield while recording the independent edit.
+  const git = promisify(execFile);
+  await git('git', ['-C', f.ui, 'add', 'contract.md'], { windowsHide: true });
+  await git('git', ['-C', f.ui, 'commit', '-m', 'independent contract'], { windowsHide: true });
   await f.act(id, 'start', { specRev: 2 });
   const mismatch = await f.wait(
     id,

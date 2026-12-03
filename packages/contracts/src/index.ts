@@ -1,4 +1,6 @@
 export type * from "./desktop.js";
+export * from "./mcp-config.js";
+export * from "./redact.js";
 export type * from "./budgets.js";
 export type * from "./collaboration.js";
 export type * from "./team.js";

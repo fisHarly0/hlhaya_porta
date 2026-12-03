@@ -177,6 +177,27 @@ export class Store {
   session(id: string) {
     return this.one<SessionSummary>(`SELECT ${sessionFields} FROM sessions WHERE id=?`, [id]);
   }
+  hasWorkspaceSession(workspace:string, session:string) {
+    return !!this.db.prepare(`SELECT 1 FROM sessions s JOIN session_workspaces w ON s.id=w.session_id
+      WHERE w.workspace_id=? AND s.id=? AND s.deleted_at IS NULL`).get(workspace,session);
+  }
+  workspaceSummaries(workspace: string, term: string, limit: number) {
+    // Share only the saved recap and structured activity. Raw turns can contain private pasted input.
+    const rows = this.db.prepare(`WITH scoped AS (
+      SELECT s.id,s.title,s.updated_at AS updatedAt,s.run_status AS status,
+        (SELECT count(*) FROM messages WHERE session_id=s.id AND commit_state='committed') AS committed,
+        (SELECT summary FROM compactions WHERE session_id=s.id ORDER BY created_at DESC,rowid DESC LIMIT 1) AS recap,
+        (SELECT json_extract(n.body,'$.deliveries[#-1].verdict')||' · '||coalesce(json_extract(n.body,'$.deliveries[#-1].reason'),'')
+         FROM native_tasks n WHERE n.session=s.id AND json_extract(n.body,'$.workspaceKey')=w.workspace_id
+         AND json_array_length(n.body,'$.deliveries')>0 ORDER BY n.rowid DESC LIMIT 1) AS review
+      FROM sessions s JOIN session_workspaces w ON w.session_id=s.id
+      WHERE w.workspace_id=? AND s.deleted_at IS NULL)
+      SELECT * FROM scoped WHERE instr(lower(title||' '||coalesce(recap,'')||' '||coalesce(review,'')),lower(?))>0
+      ORDER BY updatedAt DESC,id LIMIT ?`).all(workspace, term, limit);
+    return rows.map((r) => ({id:String(r.id),title:String(r.title),updatedAt:String(r.updatedAt),
+      summary:r.recap ? String(r.recap) : `已提交 ${r.committed} 条消息，最近状态 ${r.status}`,
+      review:r.review ? String(r.review) : undefined}));
+  }
   sessions() {
     return this.all<SessionSummary>(`SELECT ${sessionFields} FROM sessions ORDER BY updated_at DESC,id`);
   }

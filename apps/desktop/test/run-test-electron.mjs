@@ -5,8 +5,8 @@ import { spawn, execFileSync } from 'node:child_process';
 import { once } from 'node:events';
 import assert from 'node:assert/strict';
 import { verifyExited } from './process-check.mjs';
-export async function runTestElectron(dir, scenario, marker) {
-  const binary = execFileSync(
+export async function runTestElectron(dir, scenario, marker, stageLayout) {
+  let binary = execFileSync(
     path.join(process.env.SystemRoot, 'System32/WindowsPowerShell/v1.0/powershell.exe'),
     [
       '-NoProfile',
@@ -17,11 +17,13 @@ export async function runTestElectron(dir, scenario, marker) {
     ],
     { encoding: 'utf8', windowsHide: true },
   ).trim();
+  let entry = await realpath(fileURLToPath(new URL('../dist/main.js', import.meta.url)));
+  if (stageLayout) ({ binary, entry } = await stageLayout(binary, entry));
   const env = {
     ...process.env,
     PORTA_FIXTURE_DIR: dir,
     PORTA_INTEGRATION: scenario,
-    PORTA_SHELL_ENTRY: await realpath(fileURLToPath(new URL('../dist/main.js', import.meta.url))),
+    PORTA_SHELL_ENTRY: entry,
   };
   delete env.NODE_OPTIONS;
   delete env.ELECTRON_RUN_AS_NODE;

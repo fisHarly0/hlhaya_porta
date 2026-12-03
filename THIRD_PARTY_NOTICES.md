@@ -1,5 +1,20 @@
 # 第三方许可
 
+## 015 本机 MCP 服务
+
+CLI 的 stdio 构建产物包含下列源包。构建步骤核对实际写入的模块，并在 CLI 的 dist 中随包复制许可证原文和 SHA-256。MCP 使用官方 TypeScript SDK。[官方源码](https://github.com/modelcontextprotocol/typescript-sdk)
+
+| 包 | 版本 | 许可证 |
+| --- | --- | --- |
+| @modelcontextprotocol/sdk | 1.32.0 | MIT |
+| ajv | 8.20.0 | MIT |
+| ajv-formats | 3.0.1 | MIT |
+| fast-deep-equal | 3.1.3 | MIT |
+| fast-uri | 3.1.9 | BSD-3-Clause |
+| json-schema-traverse | 1.0.0 | MIT |
+| zod | 4.6.7 | MIT |
+| zod-to-json-schema | 3.25.2 | ISC |
+
 007 的媒体驱动按公开协议实现。项目自制回环夹具生成用于验收的 PNG 和 AVI。运行时沿用现有锁文件中的依赖。
 
 008 使用 Node 自带 SQLite/FTS5，并沿用已有的 SSE 解析库。扩展传输按公开协议编写。AOCI 为外置宿主工具，由运行环境提供。

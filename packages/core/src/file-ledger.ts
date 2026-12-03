@@ -74,6 +74,12 @@ export class FileLedger {
         .prepare("UPDATE approvals SET status='applied' WHERE id=? AND status IN ('approved','failed')")
         .run(record.approvalId);
   }
+  recent(workspace: string, limit: number, file?: string): WorkspaceFileChange[] {
+    const filter = file === undefined ? '' : ' AND file=?';
+    const rows = this.db.prepare("SELECT record FROM file_changes WHERE workspace=? AND phase='applied'" +
+      filter + ' ORDER BY rowid DESC LIMIT ?').all(workspace, ...(file === undefined ? [] : [file]), limit);
+    return rows.map((row) => JSON.parse(String(row.record)) as WorkspaceFileChange);
+  }
   list(workspace: string, file: string): WorkspaceFileChange[] {
     return this.db
       .prepare(

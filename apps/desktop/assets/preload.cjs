@@ -1,5 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 const bindings = {
+  mcpLaunch: 'mcpLaunch',
+  copyMcpConfig: 'copyMcpConfig',
   switchBudget: 'switchBudget',
   switchBudgetChange: 'switchBudgetChange',
   switchBundleExport: 'switchBundleExport',

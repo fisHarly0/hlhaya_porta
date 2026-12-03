@@ -1,5 +1,7 @@
 # 开源与自有资产复用登记表（Reuse Registry）
 
+015 的 stdio 服务和测试客户端采用官方 TypeScript SDK 1.32.0，固定 Zod 4.6.7、fast-uri 3.1.9。esbuild 0.25.0 只在构建时使用。协议 framing、握手、能力协商和工具发现交给 SDK。仅打包 stdio 入口，随包复制实际发射的八个源包许可；本地文件授权、客户记忆隔离和 CLI 配置前像仍由本仓现有实现执行。[上游 SDK](https://github.com/modelcontextprotocol/typescript-sdk)
+
 > 核心原则：**不要动不动造轮子**。优先复用本机已有成熟自有项目，其次直接引入许可证友好的成熟开源库（MIT / Apache-2.0 / BSD），最后在保留版权与许可证前提下局部移植高价值开源设计。
 
 007 的云端图像、异步视频和本地工作流驱动使用 Node 内置 fetch、FormData、crypto 与本仓 CAS，按公开协议独立实现。参数化工作流来自宿主配置。PNG/AVI 验收字节由本项目测试生成，未打包第三方样例模型或素材。协议来源见 [007 规格](specs/007-phase2-media-studios-and-lineage.md)。

@@ -31,8 +31,9 @@ for (const [k, v] of Object.entries(process.env)) if (inherit.has(k.toLowerCase(
 for (const [key, sub] of Object.entries({
   HOME: 'home',
   USERPROFILE: 'home',
-  APPDATA: 'roaming',
-  LOCALAPPDATA: 'local',
+  // Windows PowerShell 5.1 resolves known folders under USERPROFILE when a child rebuilds its environment.
+  APPDATA: 'home/AppData/Roaming',
+  LOCALAPPDATA: 'home/AppData/Local',
   CODEX_HOME: 'codex',
   XDG_CONFIG_HOME: 'xdg',
   XDG_CACHE_HOME: 'cache',
@@ -46,6 +47,8 @@ for (const [key, sub] of Object.entries({
   env[key] = path.join(home, sub);
   mkdirSync(env[key], { recursive: true });
 }
+// Direct PowerShell test helpers can also skip their asynchronous module cache entirely.
+if (process.platform === 'win32') env.PSModuleAnalysisCachePath = 'NUL';
 // An isolated test run may validate dependencies but must never re-install into a live worktree.
 env.pnpm_config_verify_deps_before_run = 'error';
 env.GIT_CONFIG_GLOBAL = path.join(home, 'home', '.gitconfig');

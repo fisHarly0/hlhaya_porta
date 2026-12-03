@@ -1,5 +1,17 @@
 # 验证记录（Verification Log）
 
+## 015 · 外部客户端挂载 Porta
+
+最终根 build、typecheck 通过。8 个包的根测试 247/247，失败、取消及跳过均为 0。桌面包 23/23，其中 16 项使用正式 Windows Electron 窗口。复核日志中 171 个不同 PID，本次测试进程存活 0。号码 7336 已由 services.exe 启动的 svchost.exe 复用。扫描 449 份源码及脚本，最长 495 行，impeccable 返回 `[]`。L2 通过 9 项，警告和失败均为 0。根日志位于 `F:\dev\cache\hlhaya_porta`，测试、进程和 L2 分别见 `v2-015-sealed-test.log`、`v2-015-sealed-pids.json`、`v2-015-sealed-L2.log`。
+
+- 从真正的扩展页分别复制五种片段，逐字核对环回测试剪贴板，用官方 SDK 在含空格的程序、CLI 与授权根路径下逐一启动。Antigravity 的无根片段列出 3 项工具，Claude Desktop、Codex、Cursor、OpenCode 有根片段各列出 10 项，五次读取均返回 daemon/sqlite ready。未知客户端与未授权根的剪贴板写入为 0，正式窗口及 stdio 子进程共 10 个 PID 退出。证据 `F:\dev\cache\hlhaya_porta\015-window-mcp.log`。
+- CLI 公共入口与真实 Core 的 SDK 集成专项 4/4。覆盖同一配置重复确认、他进程确认、原件漂移、快照重存、客户仓隔离、工作区原目录替换、单次取消及 Core 重启后旧绑定拒绝。原始标准输出初始化仅有一帧协议，EOF 退出码 0，9 个本次 PID 已退出，推理调用 0。证据 `F:\dev\cache\hlhaya_porta\015-cli-stdio\final.log`。
+- 独立复核发现旧绑定在异步 Git 调用途中被关闭后仍可能继续。Core 将请求、工作区绑定和守护进程的取消信号传给 Git 和 AOCI，写记忆前重新核验；Profile 的配置提交在持久化意图前核取消。受控文件名、预算标签和复核结论统一脱敏，搜索也核对脱敏后的可见内容。
+- 最终取消、复核边界与脱敏专项 4/4。首轮完整仓 244/244 后，复验最终代码时，006 旧用例的回环 HTTP 管理请求返回 ECONNRESET。该次未记录请求方法和路由。双树夹具改为每次使用独立连接，并在活动回合中异步等待测试方 Git，不重放管理写操作。
+- 006 双树专项 8/8，三次实际 GET/GET/POST 使用三个独立套接字，模拟丢回执的 POST 只收到一次。另一次全仓运行在 010 的裸 PID 判活断言返回意外结果，历史日志未记录该 PID 当时的进程身份。改为将夹具自报的 PID 逐一对应到 Node spawn 事件捕获的 ChildProcess，再核对每个实例已退出；定向一次确认 15 个实例退出。
+- Windows PowerShell 在非标准 AppData 布局下把 8,620 字节模块分析缓存写到 F 盘测试进程的 CWD。按受控进程身份和实际 ACL 命令复现后，根测试用户改用标准 `%USERPROFILE%\AppData\Local` 布局，直接继承环境的 PowerShell 用 `PSModuleAnalysisCachePath=NUL`。经实际私有配置文件发布与读回，净室 ACL 运行产生的 27,317 字节缓存全部留在 F 盘私有 Local，测试退出后整份用户资料已回收。旧缓存已归集，工作树未再出现缓存。证据 `F:\dev\cache\hlhaya_porta\015-team-transport\root-env-final.log`。
+- Web 专项 3/3，完整包 28/28。Python 标准库解析四种 Codex TOML 组合，含中文及空格的程序、参数、环境逐项还原。构建从打包器的实际模块清单核验八份原版许可证、版本与内容摘要。Windows SID 隔离身份临时缓存依本机清理规则归集到 `F:\Codex\待清理\2026-12-04\hlhaya_porta-015-mcp-window` 和同级 `hlhaya_porta-015-cli-stdio`。
+
 ## 014 · 六客户端、配置迁移与预算
 
 Windows x64，F 盘隔离身份和本机回环上游。根测试 234/234，取消、跳过和待办均为 0。桌面包 22/22，其中 15 项使用正式 Windows Electron 窗口。8 包构建和类型检查通过，432 份源码最长 495 行，82 份测试文件，impeccable 输出 `[]`；L2 为 9/0/0。窗口用例回收各自跟踪的子进程，另从全仓日志提取 143 个不同 PID，复核创建时间、进程名及父进程后测试进程存活 0。日志 `F:\dev\cache\hlhaya_porta\v2-014-cert-test.log`、`v2-014-cert-L2.log`、`v2-014-cert-pids.json`。

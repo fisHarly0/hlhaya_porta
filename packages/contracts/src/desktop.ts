@@ -63,7 +63,10 @@ import type {InsightsBridge} from './insights.js';
 import type {ExtensionState,ExtensionTool,WorkspaceAociStatus} from './extensions.js';
 import type { SwitchboardDesktopBridge } from './switchboard-desktop.js';
 import type { FinanceBridge } from './budgets.js';
+import type { McpClient, McpLaunch } from './mcp-config.js';
 export interface PortaDesktopBridge extends WorkspaceFileBridge, InsightsBridge, SwitchboardDesktopBridge, FinanceBridge {
+ mcpLaunch():Promise<McpLaunch>;
+ copyMcpConfig(client:McpClient,workspacePath?:string):Promise<void>;
  extensionsState(sessionId:string):Promise<ExtensionState>;
  setExtensionSafeMode(sessionId:string,enabled:boolean):Promise<ExtensionState>;
  setMcpServer(sessionId:string,id:string,enabled:boolean):Promise<ExtensionState>;

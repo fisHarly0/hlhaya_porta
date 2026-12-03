@@ -11,6 +11,7 @@
     "start": "node launch.mjs"
   },
   "dependencies": {
+    "@hlhaya-porta/contracts": "workspace:*",
     "@hlhaya-porta/core": "workspace:*",
     "eventsource-parser": "3.0.6",
     "zod": "4.6.7"

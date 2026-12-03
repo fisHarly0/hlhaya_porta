@@ -421,9 +421,11 @@ export async function openSwitchCli(db: DatabaseSync, dataDir: string, home: str
         check(profile.name === name, 'SWITCH_PRIVATE_STORE_INVALID');
         return preview(profile.changes);
       }),
-    apply: (id: string) =>
+    apply: (id: string, signal?:AbortSignal) =>
       serial(async () => {
         await ready();
+        // Publish records an intent before touching files. Cancellation after that point must finish or compensate.
+        signal?.throwIfAborted();
         const s = state();
         if (completed?.id === id && completed.rev === s.rev) return { clients: clients() };
         const entry = plans.get(id);

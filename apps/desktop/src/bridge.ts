@@ -31,6 +31,7 @@ import {
 import type { startHost } from './host.js';
 import { Subscriptions } from './subscriptions.js';
 import { installChannelBridge } from './channel-bridge.js';
+import { installMcpBridge } from './mcp-bridge.js';
 
 export function installBridge(
   contents: WebContents,
@@ -82,6 +83,7 @@ export function installBridge(
   });
 
   installChannelBridge(bind, contents, host);
+  installMcpBridge(bind, () => host.api('/api/workspaces'));
   const confirmReceipt = z.object({
     channelId: channel,
     credentialRef: label.optional(),

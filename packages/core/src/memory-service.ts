@@ -36,6 +36,9 @@ export class MemoryService {
   private async context(id: string) {
     const bus = this.busFor(id);
     if (!bus) throw new ApiFault(403, 'WORKSPACE_AUTHORIZATION_REQUIRED');
+    return this.boundContext(id, bus);
+  }
+  async boundContext(id: string, bus: CapabilityBus) {
     await bus.workspace.verify();
     const root = bus.workspace.root;
     const isolated = [...this.isolated].some((base) => {

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import { tracingChannel } from 'node:diagnostics_channel';
 import path from 'node:path';
 import { access, readFile, writeFile, unlink } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
@@ -16,6 +17,15 @@ test('官方 stdio 受控会话、计费来源、双审批、迟到引导与进�
       { id: 'node-version', label: 'Node version', program: process.execPath, args: ['--version'] },
     ],
   };
+  // Windows can give a finished engine's numeric PID to another concurrent test.
+  // Hold each spawned ChildProcess and match it to the PID recorded by the fixture itself.
+  const handles = [];
+  const trace = tracingChannel('child_process.spawn').start;
+  const onSpawn = ({process: child, options}) => {
+    if (options.args?.includes(opt.engineFixture)) handles.push(child);
+  };
+  trace.subscribe(onSpawn);
+  t.after(() => trace.unsubscribe(onSpawn));
   const f = await fixture(t, () => assert.fail('unexpected relay use'), opt);
   t.after(() => remove(root));
   const sid = (await f.api('/api/sessions', post({ workspacePath: root }))).data.id,
@@ -114,7 +124,10 @@ test('官方 stdio 受控会话、计费来源、双审批、迟到引导与进�
   const lines = await log();
   assert.equal((lines.match(/^decision accept$/gm) ?? []).length, 2);
   assert.ok(lines.includes('thread/resume'));
-  for (const pid of lines.matchAll(/^pid (\d+)$/gm)) {
-    assert.throws(() => process.kill(Number(pid[1]), 0));
-  }
+  const recorded = [...lines.matchAll(/^pid (\d+)$/gm)].map(match => Number(match[1])).sort((a,b)=>a-b);
+  assert.ok(recorded.length >= 6);
+  assert.deepEqual(handles.map(child=>child.pid).sort((a,b)=>a-b), recorded);
+  for (const child of handles)
+    assert.ok(child.exitCode !== null || child.signalCode !== null, `Engine instance ${child.pid} still running`);
+  t.diagnostic('Exited engine child handles, PID ' + recorded.join(', '));
 });

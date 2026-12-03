@@ -8,6 +8,19 @@ import { RelayGateway } from '@hlhaya-porta/relay-gateway';
 import { channel, client, end, folder, frame, policy, post, remove, upstream } from './util.mjs';
 export const base = '/api/collaboration/teams';
 export const hash = (s) => createHash('sha256').update(s).digest('hex');
+export function teamClient(url, token) {
+  const send = client(url, token);
+  return async (route, init = {}) => {
+    try {
+      // Long Git/check operations can outlive an idle management connection; each assertion gets its own socket.
+      return await send(route, { ...init, headers: { ...init.headers, connection: 'close' } });
+    } catch (e) {
+      const method = init.method ?? 'GET';
+      const pathname = route.split('?')[0];
+      throw Error(`Team fixture ${method} ${pathname} failed: ${e.cause?.code ?? e.message}`, { cause: e });
+    }
+  };
+}
 export async function setup(t, handler) {
   const dir = await folder(),
     repo = path.join(dir, 'engineering'),
@@ -46,7 +59,7 @@ export async function setup(t, handler) {
       ),
     };
   let server = await startDaemon(settings),
-    api = client(server.url, token);
+    api = teamClient(server.url, token);
   t.after(async () => {
     await server.close();
     await remote.close();
@@ -98,7 +111,7 @@ export async function setup(t, handler) {
     restart: async () => {
       await server.close();
       server = await startDaemon(settings);
-      api = client(server.url, token);
+      api = teamClient(server.url, token);
     },
   };
 }

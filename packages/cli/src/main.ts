@@ -90,22 +90,7 @@ async function discover(file: string): Promise<Handshake> {
     await handle.close();
   }
 }
-export async function run(args: string[]) {
-  if (!args.length || args[0] === '--help')
-    return 'porta status | sessions | ask --session <id> <text> | team list | aoci <session> | quota | cli-switch [<client> <model|native> [--effort <level>] [--yes]] | cli-switch --apply <previewId> | profile use <name> [--yes]';
-  let route: string, body: object | undefined;
-  const usingSwitch = ['quota', 'cli-switch', 'profile'].includes(args[0]!);
-  if (usingSwitch) route = '/api/switchboard/state';
-  else if (args[0] === 'status' && args.length === 1) route = '/api/activity';
-  else if (args[0] === 'sessions' && args.length === 1) route = '/api/sessions';
-  else if (args[0] === 'team' && args[1] === 'list' && args.length === 2)
-    route = '/api/collaboration/overview';
-  else if (args[0] === 'aoci' && uuid(args[1]) && args.length === 2)
-    route = '/api/sessions/' + args[1] + '/extensions/aoci';
-  else if (args[0] === 'ask' && args[1] === '--session' && uuid(args[2]) && args.slice(3).join(' ').trim()) {
-    route = '/api/sessions/' + args[2] + '/turns';
-    body = { clientTurnId: randomUUID(), text: args.slice(3).join(' ') };
-  } else throw Error('INVALID_COMMAND');
+async function connectManagement() {
   const file =
     process.env.HLHAYA_PORTA_HANDSHAKE ??
     path.join(
@@ -124,18 +109,72 @@ export async function run(args: string[]) {
       throw e;
     h = await discover(path.join(process.env.LOCALAPPDATA ?? homedir(), 'hlhaya_porta', 'runtime.json'));
   }
-  const request = async (p: string, data?: object) => {
+  return async (p: string, data?: object, signal?: AbortSignal) => {
     const res = await fetch('http://127.0.0.1:' + h.port + p, {
       method: data ? 'POST' : 'GET',
       headers: { 'X-Porta-Token': h.bootToken, 'Content-Type': 'application/json' },
       body: data ? JSON.stringify(data) : undefined,
       redirect: 'error',
-      signal: AbortSignal.timeout(p.endsWith('/extensions/aoci') ? 75000 : 15000),
+      signal: AbortSignal.any([
+        AbortSignal.timeout(p.endsWith('/extensions/aoci') || p === '/api/mcp/call' ? 75000 : 15000),
+        ...(signal ? [signal] : []),
+      ]),
     });
     const e = await res.json();
-    if (!res.ok || !object(e) || e.ok !== true || !('data' in e)) throw Error('DAEMON_REQUEST_FAILED');
+    if (!res.ok || !object(e) || e.ok !== true || !('data' in e)) {
+      const code = object(e) && object(e.error) && e.error.code;
+      throw Error(
+        p.startsWith('/api/mcp/') && typeof code === 'string' && /^[A-Z_]{2,60}$/.test(code)
+          ? code
+          : 'DAEMON_REQUEST_FAILED',
+      );
+    }
+    if (p === '/api/mcp/call') {
+      const binding =
+        data && 'bindingId' in data && typeof data.bindingId === 'string' ? data.bindingId : undefined;
+      const secrets = binding ? [h.bootToken, binding] : [h.bootToken];
+      return JSON.parse(
+        JSON.stringify(e.data, (key, value) => {
+          if (key === 'bindingId' || key === 'bootToken') return undefined;
+          return typeof value === 'string'
+            ? secrets.reduce((s, secret) => s.replaceAll(secret, '[redacted]'), value)
+            : value;
+        }),
+      );
+    }
     return e.data;
   };
+}
+
+export async function run(args: string[]) {
+  if (!args.length || args[0] === '--help')
+    return 'porta status | sessions | ask --session <id> <text> | team list | aoci <session> | quota | cli-switch [<client> <model|native> [--effort <level>] [--yes]] | cli-switch --apply <previewId> | profile use <name> [--yes] | mcp-serve [--workspace <absolute-path>]';
+  if (args[0] === 'mcp-serve') {
+    const workspace = args[2];
+    if (
+      args.length !== 1 &&
+      !(args.length === 3 && args[1] === '--workspace' && workspace && path.isAbsolute(workspace))
+    )
+      throw Error('INVALID_COMMAND');
+    const request = await connectManagement();
+    const { serve } = await import('./mcp-serve.js');
+    await serve(workspace, request);
+    return;
+  }
+  let route: string, body: object | undefined;
+  const usingSwitch = ['quota', 'cli-switch', 'profile'].includes(args[0]!);
+  if (usingSwitch) route = '/api/switchboard/state';
+  else if (args[0] === 'status' && args.length === 1) route = '/api/activity';
+  else if (args[0] === 'sessions' && args.length === 1) route = '/api/sessions';
+  else if (args[0] === 'team' && args[1] === 'list' && args.length === 2)
+    route = '/api/collaboration/overview';
+  else if (args[0] === 'aoci' && uuid(args[1]) && args.length === 2)
+    route = '/api/sessions/' + args[1] + '/extensions/aoci';
+  else if (args[0] === 'ask' && args[1] === '--session' && uuid(args[2]) && args.slice(3).join(' ').trim()) {
+    route = '/api/sessions/' + args[2] + '/turns';
+    body = { clientTurnId: randomUUID(), text: args.slice(3).join(' ') };
+  } else throw Error('INVALID_COMMAND');
+  const request = await connectManagement();
   if (usingSwitch) return switchCommand(args, request);
   const result = await request(route, body);
   if (!body) return result;
@@ -149,10 +188,14 @@ export async function run(args: string[]) {
     if (r.status !== 'running') {
       const session = await request('/api/sessions/' + args[2]);
       if (!object(session) || !Array.isArray(session.messages)) throw Error('INVALID_SESSION_RECEIPT');
-      const message: unknown = session.messages.find((m: unknown) => object(m) && m.id === r.assistantMessageId);
+      const message: unknown = session.messages.find(
+        (m: unknown) => object(m) && m.id === r.assistantMessageId,
+      );
       const parts: unknown[] = object(message) && Array.isArray(message.parts) ? message.parts : [];
-      const text = parts.flatMap(p => object(p) && p.type === 'text' && typeof p.text === 'string' ? [p.text] : []).join('');
-      return {runId, status: r.status, text};
+      const text = parts
+        .flatMap((p) => (object(p) && p.type === 'text' && typeof p.text === 'string' ? [p.text] : []))
+        .join('');
+      return { runId, status: r.status, text };
     }
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
@@ -160,7 +203,9 @@ export async function run(args: string[]) {
 }
 if (process.argv[1] && pathToFileURL(realpathSync(process.argv[1])).href === import.meta.url) {
   run(process.argv.slice(2))
-    .then((v) => console.log(typeof v === 'string' ? v : JSON.stringify(v, null, 2)))
+    .then((v) => {
+      if (v !== undefined) console.log(typeof v === 'string' ? v : JSON.stringify(v, null, 2));
+    })
     .catch((e) => {
       console.error('Porta CLI · ' + (/^[A-Z_]{2,60}$/.test(e.message) ? e.message : 'DAEMON_UNAVAILABLE'));
       process.exitCode = 1;

@@ -39,6 +39,8 @@ export { extensionInputs } from './extension-service.js';
 import type { HostMcpConfig } from '@hlhaya-porta/capability-bus';
 import { MemoryService, type TrustedMemoryPolicy } from './memory-service.js';
 import { insightRoutes } from './insight-routes.js';
+import { McpService } from './mcp-service.js';
+import { mcpOpen, mcpCall, mcpClose } from './mcp-inputs.js';
 export { memoryCommandInput, usageQueryInput } from './insight-routes.js';
 import { guard, handshake } from './security.js';
 import { readFileSync, realpathSync } from 'node:fs';
@@ -211,6 +213,8 @@ export async function startDaemon(options: DaemonOptions) {
   }
   let switchboard:Awaited<ReturnType<Store['openSwitchboard']>>|undefined;
   const schedules=store.schedules(busFor,options.gateway,aociProgram);
+  const mcp=new McpService({store,gateway:options.gateway,memory,schedules,authorized,
+    switchboard:()=>switchboard,program:aociProgram,token});
   const diagnostics=store.diagnostics(options.gateway,version,busFor,aociProgram);
   let port = 0,
     closing = false;
@@ -245,6 +249,19 @@ export async function startDaemon(options: DaemonOptions) {
       if (p === '/api/engine/rescan' && method === 'POST') {
         await parse(req, z.strictObject({}));
         return ok(200, engineSettings.rescan());
+      }
+      if (p.startsWith('/api/mcp/')) {
+        if (method!=='POST'||url.search) throw new ApiFault(400,'INVALID_REQUEST');
+        const disconnected = new AbortController();
+        const onClose = () => disconnected.abort();
+        res.once('close', onClose);
+        const task = p==='/api/mcp/open' ? parse(req,mcpOpen).then(v=>mcp.open(v,disconnected.signal))
+          : p==='/api/mcp/call' ? parse(req,mcpCall).then(v=>mcp.call(v,disconnected.signal))
+          : p==='/api/mcp/close' ? parse(req,mcpClose).then(v=>mcp.release(v.bindingId)) : undefined;
+        if (!task) throw new ApiFault(404,'NOT_FOUND');
+        activeFileRequests.add(task);
+        try {return ok(200,await task);}
+        finally {res.off('close',onClose);activeFileRequests.delete(task);}
       }
       if(p==='/api/diagnostics' && method==='GET'){
         const task=diagnostics.snapshot(url);activeFileRequests.add(task);
@@ -410,6 +427,7 @@ export async function startDaemon(options: DaemonOptions) {
     function close() {
       return (closeTask ??= (async () => {
         closing = true;
+        mcp.close();
         diagnostics.close();
         const stopped = new Promise<void>((resolve) => server.close(() => resolve()));
         try {

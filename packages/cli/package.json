@@ -1,16 +1,23 @@
 {
-  "name": "@hlhaya-porta/cli",
-  "version": "1.0.0",
-  "private": true,
-  "type": "module",
   "bin": {
     "porta": "./dist/main.js"
   },
+  "dependencies": {
+    "@hlhaya-porta/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/sdk": "1.32.0",
+    "esbuild": "0.25.0",
+    "zod": "4.6.7"
+  },
   "main": "./dist/main.js",
-  "dependencies": {"@hlhaya-porta/contracts":"workspace:*"},
+  "name": "@hlhaya-porta/cli",
+  "private": true,
   "scripts": {
-    "build": "node ../../scripts/build-package.mjs",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node --test test/*.test.mjs"
-  }
+    "build": "node ../../scripts/build-package.mjs && node build-mcp.mjs",
+    "test": "node --test test/*.test.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "type": "module",
+  "version": "1.0.0"
 }

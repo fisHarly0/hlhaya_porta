@@ -205,7 +205,7 @@ export async function openSwitchboard(
     gw.models(row.config.id, ids);
     registered.set(row.config.id, next);
   }
-  async function action(path: string, b: unknown) {
+  async function action(path: string, b: unknown, signal?:AbortSignal) {
     if (path === 'budget/view') { input(empty,b); return budgets.view(); }
     if (path === 'budget/change') return budgets.change(b, (scope,id) => {
       if (scope === 'global') return id === '*';
@@ -323,7 +323,7 @@ export async function openSwitchboard(
     }
     if (path === 'save-profile') return cli.saveProfile(input(profile, b).name);
     if (path === 'preview-profile') return cli.previewProfile(input(profile, b).name);
-    if (path === 'apply-cli') return cli.apply(input(z.strictObject({ previewId: z.uuid() }), b).previewId);
+    if (path === 'apply-cli') return cli.apply(input(z.strictObject({ previewId: z.uuid() }), b).previewId,signal);
     if (path === 'preview-cli') {
       const { changes } = input(z.strictObject({ changes: z.array(change).min(1).max(6) }), b);
       return cli.preview(
@@ -341,9 +341,9 @@ export async function openSwitchboard(
   return {
     state,
     async close(){ await Promise.all([manager.close(),server.close()]); },
-    async action(path: string, b: unknown) {
+    async action(path: string, b: unknown, signal?:AbortSignal) {
       try {
-        return await action(path, b);
+        return await action(path, b, signal);
       } catch (e) {
         if (e instanceof ApiFault) throw e;
         const msg = (e as Error)?.message;

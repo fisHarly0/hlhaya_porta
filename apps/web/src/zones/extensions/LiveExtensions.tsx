@@ -6,6 +6,7 @@ import { useFilePanel } from '../../shared/file-panel';
 import { dispatchZoneAction } from '../../shared/zone-bus';
 import { Button } from '../../ui';
 import { CapabilityCenter } from './CapabilityCenter';
+import { McpMount } from './McpMount';
 import { MemoryCenter } from './MemoryCenter';
 import { ScheduleCenter } from './ScheduleCenter';
 import { DiagnosticsPanel } from './DiagnosticsPanel';
@@ -100,6 +101,7 @@ export function LiveExtensions({
         </div>
 
         <div className="ext-subnav-tabs">
+          {tab === 'tools' && <McpMount conn={conn} workspaceId={session?.workspaceId} />}
           <label className="ext-field-inline">
             <span>工作区</span>
             <select
