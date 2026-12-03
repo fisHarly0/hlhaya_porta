@@ -1,5 +1,11 @@
 # 持续迭代接续文档（Handoff）
 
+## 当前工程交接 · 001 两批完成
+
+工作分支 `feat/phase1-relay-core`。批次测试见 [验证记录](verification.md)。构建与运行参考：在此工作树用 `pnpm install --frozen-lockfile --ignore-scripts --store-dir F:\dev\cache\hlhaya_porta\store`，再运行 `pnpm build`。裸 Node 启动编译后 core/dist/cli.js；CLI 通过 `HLHAYA_PORTA_DB`、`HLHAYA_PORTA_PORT`、`HLHAYA_PORTA_HANDSHAKE`、可选 `HLHAYA_PORTA_CONFIG` 配置。配置含 channels、policy，可选 defaultModel 和 allowedOrigins；只有明确命名的 `HLHAYA_PORTA_CREDENTIAL_*` 变量可作为本地独立运行的凭据引用。
+
+契约微调：增加 CreateSessionRequest；文本分片可携带来源绑定的私有签名；逐尝试遥测增加 in_flight，崩溃后转为失败且计费未知；工具解析事件增加 requested，UI 可与实际执行区分。TODO(ui)：SSE 带鉴权头订阅，响应头 X-Porta-Sequence 给出订阅时的序号。重连如发现快照落后，应缓冲新帧、重读会话详情并按 Run.lastEventSequence 去重。取消须显式 POST。恢复时沿用用户已拍板的四项行为，后续 002 实现队列、能力总线与桌面凭据桥。
+
 ## 001 工作分支进展
 
 Batch A 已完成网关和编译后运行时导出测试。渠道 baseUrl 支持站点根或已含版本的 API 根。聚合时显式首选渠道优先于自动匹配；其余自动候选必须声明支持的逻辑模型。全局时间预算取首候选配置，后续尝试共用截止时间。参考验证记录中的协议与中断用例。

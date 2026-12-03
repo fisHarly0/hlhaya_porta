@@ -16,8 +16,9 @@ export { channelSchema, policySchema } from './config.js';
 export type CredentialResolver = (ref: string) => Promise<string | null>;
 export interface InvokeOptions {
   signal?: AbortSignal;
-  onEvent: (event: RelayStreamEvent) => void;
-  onAttempt?: (entry: RelayAttemptTelemetry) => void;
+  onEvent: (event: RelayStreamEvent) => void | Promise<void>;
+  onDispatch?: (entry: RelayAttemptTelemetry) => void | Promise<void>;
+  onAttempt?: (entry: RelayAttemptTelemetry) => void | Promise<void>;
 }
 const defaults = { ttftTimeoutMs: 30_000, idleChunkTimeoutMs: 45_000, totalTimeoutMs: 180_000 };
 
@@ -83,18 +84,23 @@ export class RelayGateway {
       const release = this.breakers.get(c.id)!.admit();
       if (!release) continue;
       attempt++;
-      if (previous)
-        options.onEvent({
-          type: 'channel_failover',
-          fromChannelId: previous,
-          toChannelId: c.id,
-          reason: code,
-          attempt,
-          preOutput: true,
-        });
-      previous = c.id;
       const upstreamModel = c.modelMapping?.[r.model] ?? r.model;
-      options.onEvent({ type: 'channel_selected', channelId: c.id, attempt, upstreamModel });
+      try {
+        if (previous)
+          await options.onEvent({
+            type: 'channel_failover',
+            fromChannelId: previous,
+            toChannelId: c.id,
+            reason: code,
+            attempt,
+            preOutput: true,
+          });
+        previous = c.id;
+        await options.onEvent({ type: 'channel_selected', channelId: c.id, attempt, upstreamModel });
+      } catch (e) {
+        release('neutral');
+        throw e;
+      }
       const begin = Date.now(),
         time = c.timeouts ?? defaults;
       const control = new AbortController();
@@ -111,18 +117,22 @@ export class RelayGateway {
           Math.max(1, Math.min(remaining, ms)),
         );
       };
+      const pending: RelayStreamEvent[] = [];
       const semantic = (kind: SemanticStartSignal) => {
         if (ttftMs === undefined) {
           ttftMs = Date.now() - begin;
-          options.onEvent({ type: 'output_started', channelId: c.id, attempt, firstSignal: kind, ttftMs });
+          pending.push({ type: 'output_started', channelId: c.id, attempt, firstSignal: kind, ttftMs });
         }
         arm(time.idleChunkTimeoutMs, 'IDLE_TIMEOUT');
       };
       const stream = new WireStream(c, semantic);
-      const log = (status: RelayAttemptTelemetry['status'], errorCode?: string) => {
+      const telemetry = (
+        status: RelayAttemptTelemetry['status'],
+        errorCode?: string,
+      ): RelayAttemptTelemetry => {
         const uncertain =
           dispatched && status !== 'succeeded' && (httpStatus === undefined || httpStatus < 400);
-        options.onAttempt?.({
+        return {
           requestId: r.requestId,
           runId: r.runId,
           sessionId: r.sessionId,
@@ -138,8 +148,8 @@ export class RelayGateway {
           ttftMs,
           usage: uncertain ? { usageKnown: false, billingUncertain: true } : stream.usage,
           latencyMs: Date.now() - begin,
-          createdAt: new Date().toISOString(),
-        });
+          createdAt: new Date(begin).toISOString(),
+        };
       };
       arm(time.ttftTimeoutMs, 'TTFT_TIMEOUT');
       let failure: RelayFault | undefined;
@@ -147,6 +157,8 @@ export class RelayGateway {
         const key = await credential(this.resolve, c.credentialRef, signal);
         if (!key) throw new RelayFault('CREDENTIAL_UNAVAILABLE');
         const req = makeRequest(c, r, upstreamModel, key);
+        await options.onDispatch?.(telemetry('in_flight'));
+        signal.throwIfAborted();
         dispatched = true;
         const response = await fetch(req.url, {
           method: 'POST',
@@ -160,7 +172,7 @@ export class RelayGateway {
         if (!response.body) throw new RelayFault('PREMATURE_EOF');
         const parser = createParser({
           onEvent: (frame) => {
-            if (!stream.done) for (const event of stream.feed(frame.data)) options.onEvent(event);
+            if (!stream.done) pending.push(...stream.feed(frame.data));
           },
         });
         const reader = response.body.getReader(),
@@ -169,13 +181,15 @@ export class RelayGateway {
         try {
           while (!stream.done) {
             const { done, value } = await reader.read();
-            if (done) {
-              parser.feed(decoder.decode());
-              break;
-            }
-            received += value.byteLength;
+            received += value?.byteLength ?? 0;
             if (received > 16 * 1024 * 1024) throw new RelayFault('STREAM_TOO_LARGE');
-            parser.feed(decoder.decode(value, { stream: true }));
+            try {
+              parser.feed(done ? decoder.decode() : decoder.decode(value, { stream: true }));
+            } finally {
+              for (const event of pending.splice(0)) await options.onEvent(event);
+            }
+            signal.throwIfAborted();
+            if (done) break;
           }
         } finally {
           void reader.cancel().catch(() => {});
@@ -196,8 +210,8 @@ export class RelayGateway {
       }
       if (!failure) {
         release('ok');
-        log('succeeded');
-        options.onEvent({
+        await options.onAttempt?.(telemetry('succeeded'));
+        await options.onEvent({
           type: 'completed',
           channelId: c.id,
           finishReason: stream.reason,
@@ -213,10 +227,10 @@ export class RelayGateway {
         code === 'TTFT_TIMEOUT' ||
         (failure.httpStatus !== undefined && this.policy.retryOnStatusCodes.includes(failure.httpStatus));
       release(cancelled || !dispatched ? 'neutral' : 'fault');
-      log(cancelled ? 'cancelled' : 'failed', code);
+      await options.onAttempt?.(telemetry(cancelled ? 'cancelled' : 'failed', code));
       if (ttftMs !== undefined) {
         if (!cancelled)
-          options.onEvent({
+          await options.onEvent({
             type: 'stream_reset',
             channelId: c.id,
             reason: code,
@@ -226,6 +240,6 @@ export class RelayGateway {
       }
       if (!retryable) return error(false);
     }
-    error(code !== 'NO_MATCHING_CHANNEL');
+    await error(code !== 'NO_MATCHING_CHANNEL');
   }
 }

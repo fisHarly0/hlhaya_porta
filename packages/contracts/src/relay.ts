@@ -89,7 +89,7 @@ export interface ProviderOpaqueMeta {
 }
 
 export type ChatMessagePart =
-  | { type: "text"; text: string }
+  | { type: "text"; text: string; providerMeta?: ProviderOpaqueMeta }
   | { type: "reasoning"; text: string; providerMeta?: ProviderOpaqueMeta }
   | {
       type: "tool_call";
@@ -179,7 +179,7 @@ export interface RelayAttemptTelemetry {
   requestedModel: string;
   upstreamModel: string;
   outputStarted: boolean;
-  status: "succeeded" | "failed" | "cancelled";
+  status: "in_flight" | "succeeded" | "failed" | "cancelled";
   httpStatus?: number;
   errorCode?: string;
   latencyMs: number;
@@ -216,7 +216,7 @@ export type RelayStreamEvent =
       discardedPartialToolCall: boolean;
     }
   | { type: "reasoning_delta"; delta: string; providerMeta?: ProviderOpaqueMeta }
-  | { type: "text_delta"; delta: string }
+  | { type: "text_delta"; delta: string; providerMeta?: ProviderOpaqueMeta }
   | {
       type: "tool_call";
       toolCallId: string;

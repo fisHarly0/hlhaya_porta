@@ -1,0 +1,71 @@
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { homedir } from 'node:os';
+import { z } from 'zod';
+import { channelSchema, policySchema, RelayGateway } from '@hlhaya-porta/relay-gateway';
+import { startDaemon } from './index.js';
+
+async function main() {
+  const env = process.env;
+  const folder = path.join(env.LOCALAPPDATA ?? homedir(), 'hlhaya_porta');
+  const configSchema = z.strictObject({
+    channels: z.array(channelSchema),
+    policy: policySchema,
+    defaultModel: z.string().optional(),
+    allowedOrigins: z.array(z.string()).optional(),
+  });
+  const config = env.HLHAYA_PORTA_CONFIG
+    ? configSchema.parse(JSON.parse(await readFile(env.HLHAYA_PORTA_CONFIG, 'utf8')))
+    : {
+        channels: [],
+        policy: {
+          mode: 'failover' as const,
+          failoverQueue: [],
+          retryOnStatusCodes: [429, 503],
+          maxAttempts: 2,
+          circuitBreaker: { failureThreshold: 3, cooldownMs: 30_000, halfOpenMaxCalls: 1 },
+        },
+        defaultModel: undefined,
+        allowedOrigins: undefined,
+      };
+  const gateway = new RelayGateway(config.channels, config.policy, async (ref) =>
+    /^HLHAYA_PORTA_CREDENTIAL_[A-Z0-9_]+$/.test(ref) ? (env[ref] ?? null) : null,
+  );
+  const port = z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(65535)
+    .parse(env.HLHAYA_PORTA_PORT ?? 0);
+  const daemon = await startDaemon({
+    databaseFile: env.HLHAYA_PORTA_DB ?? path.join(folder, 'core.sqlite'),
+    port,
+    gateway,
+    defaultModel: config.defaultModel,
+    allowedOrigins: config.allowedOrigins,
+    runtimeHandshakeFile:
+      env.HLHAYA_PORTA_HANDSHAKE ??
+      (env.HLHAYA_PORTA_BOOT_TOKEN ? undefined : path.join(folder, 'runtime.json')),
+  });
+  console.log(JSON.stringify({ listening: daemon.url }));
+  const stop = () => {
+    void daemon.close().catch(() => {
+      process.exitCode = 1;
+    });
+  };
+  process.once('SIGTERM', stop);
+  process.once('SIGINT', stop);
+  // 嵌入桌面宿主时可通过父进程 IPC 优雅关闭，Windows 不必模拟 POSIX 信号。
+  if (process.send) {
+    process.on('message', (message) => {
+      if (message === 'shutdown') void daemon.close().finally(() => process.disconnect?.());
+    });
+    process.once('disconnect', stop);
+  }
+}
+main().catch(() => {
+  console.error(
+    'Core daemon startup failed; check configuration, database ownership and handshake permissions.',
+  );
+  process.exitCode = 1;
+});

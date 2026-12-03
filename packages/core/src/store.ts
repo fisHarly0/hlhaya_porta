@@ -1,0 +1,324 @@
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import { createHash, randomUUID } from 'node:crypto';
+import type {
+  ChatMessage,
+  ChatMessagePart,
+  SessionSummary,
+  SessionDetail,
+  RunRecord,
+  CreateTurnRequest,
+  TurnAcceptedResponse,
+  ForkSessionRequest,
+  CompactionRecord,
+  RelayAttemptTelemetry,
+  ModelFinishReason,
+  ConversationTreeNode,
+} from '@hlhaya-porta/contracts';
+import { runFields, sessionFields, schema } from './schema.js';
+export class ApiFault extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+  ) {
+    super(code);
+  }
+}
+const now = () => new Date().toISOString();
+const active = "status IN ('running','waiting_approval')";
+function compact<T>(row: object): T {
+  return Object.fromEntries(Object.entries(row).filter(([, v]) => v !== null)) as T;
+}
+export type Terminal = 'completed' | 'cancelled' | 'failed' | 'interrupted';
+
+export class Store {
+  private db: DatabaseSync;
+  private owner: DatabaseSync;
+  constructor(file: string, timeout = 500) {
+    // 只占用独立的所有者文件。第二个 Daemon 不能把活着的 Run 当作崩溃残留。
+    this.owner = new DatabaseSync(file + '.owner.sqlite', { timeout: 0 });
+    try {
+      this.owner.exec(
+        'PRAGMA locking_mode=EXCLUSIVE; BEGIN EXCLUSIVE; CREATE TABLE IF NOT EXISTS owner(id INTEGER); COMMIT;',
+      );
+      this.db = new DatabaseSync(file, { timeout });
+      try {
+        this.db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;');
+        this.write(() => {
+          this.db.exec(schema);
+          // 已经发出请求但进程未收到最终用量时，保留尝试身份和不确定计费状态供核对。
+          this.db
+            .exec(`UPDATE usage_logs SET payload=json_set(payload,'$.status','failed','$.errorCode','DAEMON_RESTART',
+            '$.usage',json('{"usageKnown":false,"billingUncertain":true}'))
+            WHERE json_extract(payload,'$.status')='in_flight'`);
+          this.db
+            .prepare(
+              `UPDATE runs SET status='interrupted',error_code='DAEMON_RESTART',finished_at=?,last_event_sequence=last_event_sequence+1 WHERE ${active}`,
+            )
+            .run(now());
+          this.db
+            .prepare(
+              "UPDATE sessions SET run_status='interrupted',active_run_id=NULL,updated_at=? WHERE active_run_id IS NOT NULL",
+            )
+            .run(now());
+        });
+      } catch (e) {
+        this.db.close();
+        throw e;
+      }
+    } catch (e) {
+      this.owner.close();
+      throw e;
+    }
+  }
+  close() {
+    try {
+      this.db.close();
+    } finally {
+      this.owner.close();
+    }
+  }
+  // 这个连接只在同一个 JS 线程使用。回调全部同步，事务之间按调用顺序串行。
+  private write<T>(fn: () => T): T {
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const result = fn();
+      this.db.exec('COMMIT');
+      return result;
+    } catch (e) {
+      this.db.exec('ROLLBACK');
+      throw e;
+    }
+  }
+  private one<T>(sql: string, args: SQLInputValue[], missing = 'NOT_FOUND'): T {
+    const row = this.db.prepare(sql).get(...args);
+    if (!row) throw new ApiFault(404, missing);
+    return compact<T>(row);
+  }
+  private all<T>(sql: string, ...args: SQLInputValue[]): T[] {
+    return this.db
+      .prepare(sql)
+      .all(...args)
+      .map((row) => compact<T>(row));
+  }
+  private addSession(title: string, model: string, workspacePath?: string, parent?: string, source?: string) {
+    const id = randomUUID(),
+      at = now();
+    this.db
+      .prepare(
+        'INSERT INTO sessions(id,title,model,workspace_path,parent_session_id,forked_from_message_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)',
+      )
+      .run(id, title, model, workspacePath ?? null, parent ?? null, source ?? null, at, at);
+    return id;
+  }
+  session(id: string) {
+    return this.one<SessionSummary>(`SELECT ${sessionFields} FROM sessions WHERE id=?`, [id]);
+  }
+  sessions() {
+    return this.all<SessionSummary>(`SELECT ${sessionFields} FROM sessions ORDER BY updated_at DESC,id`);
+  }
+  create(title: string, model: string, workspacePath?: string) {
+    return this.write(() => this.session(this.addSession(title, model, workspacePath)));
+  }
+  tree() {
+    return this
+      .all<ConversationTreeNode>(`SELECT id AS sessionId,title,origin,parent_session_id AS parentSessionId,forked_from_message_id AS forkedFromMessageId,
+    (SELECT count(*) FROM messages WHERE session_id=sessions.id) AS messageCount,run_status AS runStatus,active_run_id AS activeRunId,updated_at AS updatedAt FROM sessions ORDER BY created_at,id`);
+  }
+  run(id: string) {
+    return this.one<RunRecord>(`SELECT ${runFields} FROM runs WHERE id=?`, [id]);
+  }
+  private append(id: string, part: ChatMessagePart) {
+    this.db
+      .prepare('INSERT INTO message_parts(message_id,payload) VALUES(?,?)')
+      .run(id, JSON.stringify(part));
+  }
+  messages(id: string, committedOnly = false): ChatMessage[] {
+    const filter = committedOnly ? " AND m.commit_state='committed'" : '';
+    const rows = this.all<Omit<ChatMessage, 'parts'>>(
+      `SELECT m.id,m.ordinal,m.role,m.commit_state AS commitState,m.created_at AS createdAt FROM messages m WHERE m.session_id=?${filter} ORDER BY m.ordinal`,
+      id,
+    );
+    const messages = rows.map((m) => ({ ...m, parts: [] as ChatMessagePart[] }));
+    const byId = new Map(messages.map((m) => [m.id, m]));
+    const parts = this.db
+      .prepare(
+        `SELECT p.message_id,p.payload FROM message_parts p JOIN messages m ON m.id=p.message_id WHERE m.session_id=?${filter} ORDER BY m.ordinal,p.n`,
+      )
+      .iterate(id);
+    for (const row of parts) {
+      const m = byId.get(String(row.message_id))!;
+      const part = JSON.parse(String(row.payload)) as ChatMessagePart,
+        prev = m.parts.at(-1);
+      if (part.type === 'text' && prev?.type === 'text' && !prev.providerMeta && !part.providerMeta)
+        prev.text += part.text;
+      else if (part.type === 'reasoning' && prev?.type === 'reasoning' && !prev.providerMeta) {
+        prev.text += part.text;
+        if (part.providerMeta) prev.providerMeta = part.providerMeta;
+      } else m.parts.push(part);
+    }
+    return messages;
+  }
+  detail(id: string): SessionDetail {
+    const s = this.session(id);
+    return {
+      ...s,
+      ...this.one<{ createdAt: string }>('SELECT created_at AS createdAt FROM sessions WHERE id=?', [id]),
+      messages: this.messages(id),
+      runs: this.all<RunRecord>(`SELECT ${runFields} FROM runs WHERE session_id=? ORDER BY rowid`, id),
+      compactions: this.all<CompactionRecord>(
+        'SELECT id,session_id AS sessionId,boundary AS compactedUpToMessageId,summary AS summaryMarkdown,saved AS savedTokensEstimate,created_at AS createdAt FROM compactions WHERE session_id=? ORDER BY rowid',
+        id,
+      ),
+      pendingApprovals: [],
+      queuedInputs: [],
+      mediaJobs: [],
+    };
+  }
+  addCompaction(c: CompactionRecord) {
+    this.write(() => {
+      this.one("SELECT id FROM messages WHERE id=? AND session_id=? AND commit_state='committed'", [
+        c.compactedUpToMessageId,
+        c.sessionId,
+      ]);
+      this.db
+        .prepare('INSERT INTO compactions VALUES(?,?,?,?,?,?)')
+        .run(
+          c.id,
+          c.sessionId,
+          c.compactedUpToMessageId,
+          c.summaryMarkdown,
+          c.savedTokensEstimate ?? null,
+          c.createdAt,
+        );
+    });
+  }
+  fork(id: string, req: ForkSessionRequest) {
+    return this.write(() => {
+      const parent = this.session(id);
+      const target = this.one<{ ordinal: number }>(
+        "SELECT ordinal FROM messages WHERE id=? AND session_id=? AND commit_state='committed'",
+        [req.fromMessageId, id],
+        'INVALID_FORK_POINT',
+      );
+      const child = this.addSession(
+        req.title ?? parent.title,
+        parent.model,
+        parent.workspacePath,
+        id,
+        req.fromMessageId,
+      );
+      for (const m of this.all<{ id: string; ordinal: number; role: string; at: string }>(
+        "SELECT id,ordinal,role,created_at AS at FROM messages WHERE session_id=? AND ordinal<=? AND commit_state='committed' ORDER BY ordinal",
+        id,
+        target.ordinal,
+      )) {
+        const copy = randomUUID();
+        this.db
+          .prepare("INSERT INTO messages VALUES(?,?,?,?,'committed',?)")
+          .run(copy, child, m.ordinal, m.role, m.at);
+        this.db
+          .prepare(
+            'INSERT INTO message_parts(message_id,payload) SELECT ?,payload FROM message_parts WHERE message_id=? ORDER BY n',
+          )
+          .run(copy, m.id);
+      }
+      return this.detail(child);
+    });
+  }
+  accept(id: string, input: CreateTurnRequest): TurnAcceptedResponse {
+    return this.write(() => {
+      const s = this.session(id),
+        model = input.model ?? s.model;
+      const hash = createHash('sha256')
+        .update(
+          JSON.stringify([
+            input.text,
+            model,
+            input.preferredChannelId ?? null,
+            input.enableReasoning ?? false,
+          ]),
+        )
+        .digest('hex');
+      const previous = this.db
+        .prepare('SELECT id,request_hash FROM runs WHERE session_id=? AND client_turn_id=?')
+        .get(id, input.clientTurnId);
+      if (previous) {
+        if (previous.request_hash !== hash) throw new ApiFault(409, 'IDEMPOTENCY_CONFLICT');
+        return { run: this.run(String(previous.id)), deduplicated: true };
+      }
+      if (s.activeRunId) throw new ApiFault(409, 'SESSION_BUSY');
+      const run = randomUUID(),
+        user = randomUUID(),
+        assistant = randomUUID(),
+        at = now();
+      const seq = this.one<{ n: number }>(
+        'SELECT COALESCE(MAX(ordinal),0)+1 AS n FROM messages WHERE session_id=?',
+        [id],
+      ).n;
+      const insert = this.db.prepare('INSERT INTO messages VALUES(?,?,?,?,?,?)');
+      insert.run(user, id, seq, 'user', 'committed', at);
+      this.append(user, { type: 'text', text: input.text });
+      insert.run(assistant, id, seq + 1, 'assistant', 'interrupted_partial', at);
+      this.db
+        .prepare(
+          "INSERT INTO runs(id,session_id,client_turn_id,request_hash,model,user_message_id,assistant_message_id,status,started_at) VALUES(?,?,?,?,?,?,?,'running',?)",
+        )
+        .run(run, id, input.clientTurnId, hash, model, user, assistant, at);
+      this.db
+        .prepare("UPDATE sessions SET active_run_id=?,run_status='running',updated_at=? WHERE id=?")
+        .run(run, at, id);
+      return { run: this.run(run), deduplicated: false };
+    });
+  }
+  event(id: string, part?: ChatMessagePart): RunRecord | undefined {
+    return this.write(() => {
+      const updated = this.db
+        .prepare(`UPDATE runs SET last_event_sequence=last_event_sequence+1 WHERE id=? AND ${active}`)
+        .run(id);
+      if (!updated.changes) return;
+      const run = this.run(id);
+      if (part) this.append(run.assistantMessageId, part);
+      return run;
+    });
+  }
+  finish(id: string, status: Terminal, reason?: ModelFinishReason, code?: string): RunRecord | undefined {
+    return this.write(() => {
+      const at = now();
+      const changed = this.db
+        .prepare(
+          `UPDATE runs SET status=?,finish_reason=?,error_code=?,error_message=?,finished_at=?,last_event_sequence=last_event_sequence+1 WHERE id=? AND ${active}`,
+        )
+        .run(status, reason ?? null, code ?? null, code ?? null, at, id);
+      if (!changed.changes) return;
+      const run = this.run(id);
+      if (status === 'completed')
+        this.db
+          .prepare("UPDATE messages SET commit_state='committed' WHERE id=?")
+          .run(run.assistantMessageId);
+      this.db
+        .prepare(
+          'UPDATE sessions SET active_run_id=NULL,run_status=?,updated_at=? WHERE id=? AND active_run_id=?',
+        )
+        .run(status, at, run.sessionId, id);
+      return run;
+    });
+  }
+  markOutput(requestId: string, attempt: number, ttftMs: number) {
+    this.write(() =>
+      this.db
+        .prepare(
+          "UPDATE usage_logs SET payload=json_set(payload,'$.outputStarted',json('true'),'$.ttftMs',?) WHERE request_id=? AND attempt=?",
+        )
+        .run(ttftMs, requestId, attempt),
+    );
+  }
+  log(entry: RelayAttemptTelemetry) {
+    this.write(() =>
+      this.db
+        .prepare(
+          'INSERT INTO usage_logs VALUES(?,?,?,?,?) ON CONFLICT(request_id,attempt) DO UPDATE SET payload=excluded.payload',
+        )
+        .run(entry.requestId, entry.attempt, entry.runId ?? null, entry.channelId, JSON.stringify(entry)),
+    );
+  }
+}

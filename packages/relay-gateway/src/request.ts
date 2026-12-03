@@ -99,8 +99,16 @@ export function makeRequest(
         .filter((p) => p.type === 'text')
         .map((p) => p.text)
         .join('');
-      if (content || calls.length)
-        rows.push({ role: m.role, content: content || null, tool_calls: calls.length ? calls : undefined });
+      const reasoning = m.parts
+        .flatMap((p) => (p.type === 'reasoning' && meta(p, c) ? [p.text] : []))
+        .join('');
+      if (content || calls.length || reasoning)
+        rows.push({
+          role: m.role,
+          content: content || null,
+          reasoning_content: reasoning || undefined,
+          tool_calls: calls.length ? calls : undefined,
+        });
       for (const p of m.parts)
         if (p.type === 'tool_result')
           rows.push({ role: 'tool', tool_call_id: p.toolCallId, content: json(p.toolResult) });
@@ -192,7 +200,7 @@ export function makeRequest(
       const parts: Wire[] = [];
       for (const p of m.parts) {
         const privateState = meta(p, c);
-        if (p.type === 'text') parts.push({ text: p.text });
+        if (p.type === 'text') parts.push({ text: p.text, thoughtSignature: privateState?.signature });
         if (p.type === 'reasoning' && privateState?.signature)
           parts.push({ text: p.text, thought: true, thoughtSignature: privateState.signature });
         if (p.type === 'tool_call')

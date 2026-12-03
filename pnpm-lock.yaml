@@ -17,6 +17,18 @@ importers:
 
   packages/contracts: {}
 
+  packages/core:
+    dependencies:
+      '@hlhaya-porta/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@hlhaya-porta/relay-gateway':
+        specifier: workspace:*
+        version: link:../relay-gateway
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
   packages/relay-gateway:
     dependencies:
       '@hlhaya-porta/contracts':

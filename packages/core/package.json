@@ -1,0 +1,25 @@
+{
+  "name": "@hlhaya-porta/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "node ../../scripts/build-package.mjs",
+    "test": "node --test test/*.test.mjs",
+    "start": "node dist/cli.js"
+  },
+  "dependencies": {
+    "@hlhaya-porta/contracts": "workspace:*",
+    "@hlhaya-porta/relay-gateway": "workspace:*",
+    "zod": "4.6.7"
+  }
+}

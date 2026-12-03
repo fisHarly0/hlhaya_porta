@@ -1,5 +1,12 @@
 # 验证记录（Verification Log）
 
+## 001 Batch B · 2026-12-03
+
+- 工作树基点 `main@d8eb42d`，网关独立提交 `44d65f1`。三包 root `pnpm typecheck`、`pnpm test`（均先显式 build）退出 0。contracts 1/1、relay-gateway 2 文件 14/14、core 3 文件 7/7。所有业务源码单文件均小于 350 行。
+- 裸 `D:\node.js\node.exe` 从 `F:\dev\build\hlhaya_porta\feat-phase1-relay-core\packages\core\dist\cli.js` 启动，临时 cwd 在 F 盘，移除 NODE_OPTIONS / NODE_PATH。实测 health 200、鉴权创建 201、旧 token 重启后 403。Windows 实测握手文件关闭权限继承，唯一授权 SID 为当前用户；正常停机文件已清理。
+- 真实文件库 SQLite 3.53.4 开启 WAL。第二连接持有写锁时短写等待成功，超过 busy_timeout 后事务不落半成品，释放锁可继续写。第二 Daemon 无法对活跃库执行启动恢复。覆盖压缩记录、waiting_approval 和 running 的恢复。杀掉测试子进程再重启后 Run 为 interrupted，部分消息可读、活动位清空、在途尝试记为计费未知，重发没有增加上游请求。
+- HTTP 集成覆盖精确 Origin / Host、OPTIONS、查询令牌拒绝、同键同内容/异内容、忙会话、断订阅继续、显式取消、快照/Fork 父子隔离及数据库中的逐尝试用量。非法 Host 由 node:http 发送（Node fetch 会自行生成 Host）。独立浏览器体验审查及真实收费上游待后续联调。
+
 ## 001 Batch A · 2026-12-03
 
 从 `d8eb42d` 开分支。Windows x64 / Node 24.22.1 / pnpm 11.21.0。根 `pnpm run typecheck`、`pnpm test` 显式构建并检查 contracts、relay-gateway。contracts 1 文件 1 例，网关 2 文件 14 例，均通过。网关测试使用两个本地 HTTP 渠道，断言实际请求数、工具回传的 ID、每次尝试的遥测及断流顺序。真实收费渠道未联调。

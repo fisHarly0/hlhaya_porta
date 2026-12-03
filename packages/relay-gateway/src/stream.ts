@@ -101,6 +101,7 @@ export class WireStream {
         ? this.thinking.push(delta)
         : [{ type: 'text_delta', delta }];
     for (const p of parts) {
+      if (metadata && p.type === 'text_delta') p.providerMeta = metadata;
       if (p.type !== 'tool_call' && p.delta) this.semantic(p.type === 'text_delta' ? 'text' : 'reasoning');
       this.emitted.push(p);
     }
@@ -205,7 +206,7 @@ export class WireStream {
     this.metrics(w.usage);
     const ch = list(w.choices)[0] ?? {},
       d = record(ch.delta);
-    this.text(d.reasoning_content, true);
+    if (str(d.reasoning_content)) this.text(d.reasoning_content, true, this.metadata({}));
     this.text(d.content);
     for (const t of list(d.tool_calls)) {
       const f = record(t.function);

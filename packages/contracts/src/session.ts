@@ -66,6 +66,13 @@ export interface RunRecord {
   finishedAt?: string;
 }
 
+export interface CreateSessionRequest {
+  title?: string;
+  model?: string;
+  /** 仅作为会话元数据。文件访问授权由能力总线独立判断。 */
+  workspacePath?: string;
+}
+
 export interface CreateTurnRequest {
   /** 客户端生成的幂等键（UUID），网络抖动重发时必须复用同一键 */
   clientTurnId: string;
@@ -192,7 +199,7 @@ export type DaemonEvent =
       messageId: string;
       toolCallId: string;
       toolName: string;
-      status: "started" | "completed" | "failed";
+      status: "requested" | "started" | "completed" | "failed";
       summary: string;
       anchors?: string[];
     }

@@ -1,0 +1,194 @@
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { randomBytes } from 'node:crypto';
+import { mkdir } from 'node:fs/promises';
+import { dirname } from 'node:path';
+import { z } from 'zod';
+import type {
+  ApiEnvelope,
+  CreateSessionRequest,
+  CreateTurnRequest,
+  ForkSessionRequest,
+  DaemonSecurityConfig,
+  DaemonRuntimeHandshake,
+} from '@hlhaya-porta/contracts';
+import { RelayGateway } from '@hlhaya-porta/relay-gateway';
+import { Store, ApiFault } from './store.js';
+import { Runs } from './runs.js';
+import { guard, handshake } from './security.js';
+import { readFileSync } from 'node:fs';
+export { Store } from './store.js';
+const version: string = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+const label = z.string().trim().min(1).max(300);
+const sessionInput = z.strictObject({
+  title: label.optional(),
+  model: label.optional(),
+  workspacePath: z.string().min(1).max(4096).optional(),
+}) satisfies z.ZodType<CreateSessionRequest>;
+const turnInput = z.strictObject({
+  clientTurnId: z.uuid(),
+  text: z.string().min(1).max(256_000),
+  model: label.optional(),
+  preferredChannelId: label.optional(),
+  enableReasoning: z.boolean().optional(),
+}) satisfies z.ZodType<CreateTurnRequest>;
+const forkInput = z.strictObject({
+  fromMessageId: z.uuid(),
+  title: label.optional(),
+}) satisfies z.ZodType<ForkSessionRequest>;
+
+async function parse<T>(req: IncomingMessage, shape: z.ZodType<T>) {
+  let size = 0;
+  const chunks: Buffer[] = [];
+  for await (const part of req) {
+    size += part.length;
+    if (size > 1024 * 1024) throw new ApiFault(413, 'BODY_TOO_LARGE');
+    chunks.push(part);
+  }
+  let body: unknown;
+  try {
+    body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+  } catch {
+    throw new ApiFault(400, 'INVALID_JSON');
+  }
+  const parsed = shape.safeParse(body);
+  if (!parsed.success) throw new ApiFault(400, 'INVALID_REQUEST');
+  return parsed.data;
+}
+function json<T>(res: ServerResponse, status: number, value: ApiEnvelope<T>) {
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+  res.end(JSON.stringify(value));
+}
+export interface DaemonOptions extends Partial<Omit<DaemonSecurityConfig, 'host'>> {
+  databaseFile: string;
+  gateway: RelayGateway;
+  defaultModel?: string;
+  busyTimeoutMs?: number;
+}
+export async function startDaemon(options: DaemonOptions) {
+  const token =
+    options.bootToken ?? process.env.HLHAYA_PORTA_BOOT_TOKEN ?? randomBytes(32).toString('base64url');
+  if (!token) throw new Error('Empty boot token');
+  await mkdir(dirname(options.databaseFile), { recursive: true });
+  const store = new Store(options.databaseFile, options.busyTimeoutMs);
+  const runs = new Runs(store, options.gateway);
+  let port = 0,
+    closing = false;
+  let cleanHandshake: (() => Promise<void>) | undefined;
+  const server = createServer(async (req, res) => {
+    try {
+      if (closing) throw new ApiFault(503, 'SHUTTING_DOWN');
+      const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+      // 当前 API 无查询参数。拒绝把令牌混入 URL，即使调用方同时发送了合法鉴权头。
+      if (
+        [...url.searchParams.keys()].some((k) =>
+          ['token', 'boottoken', 'boot_token', 'x-porta-token', 'access_token', 'authorization'].includes(
+            k.toLowerCase(),
+          ),
+        )
+      )
+        throw new ApiFault(403, 'FORBIDDEN');
+      const p = url.pathname,
+        method = req.method;
+      const hosts = options.allowedHosts?.map((h) => h.toLowerCase()) ?? [
+        '127.0.0.1:' + port,
+        'localhost:' + port,
+      ];
+      guard(req, res, p, token, hosts, options.allowedOrigins ?? ['http://127.0.0.1:' + port, 'app://porta']);
+      if (res.writableEnded) return;
+      const ok = (status: number, data: unknown) => json(res, status, { ok: true, data });
+      if (method === 'GET' && p === '/health') return ok(200, { status: 'ok', version });
+      if (p === '/api/sessions') {
+        if (method === 'GET') return ok(200, store.sessions());
+        if (method === 'POST') {
+          const input = await parse(req, sessionInput);
+          return ok(
+            201,
+            store.create(
+              input.title ?? '新会话',
+              input.model ?? options.defaultModel ?? 'default',
+              input.workspacePath,
+            ),
+          );
+        }
+      }
+      if (method === 'GET' && p === '/api/sessions/tree') return ok(200, store.tree());
+      const [, api, resource, id, action, ...extra] = p.split('/');
+      if (api === 'api' && id && extra.length === 0) {
+        if (resource === 'sessions') {
+          if (method === 'GET' && !action) return ok(200, store.detail(id));
+          if (method === 'POST' && action === 'fork')
+            return ok(201, store.fork(id, await parse(req, forkInput)));
+          if (method === 'POST' && action === 'turns') {
+            const input = await parse(req, turnInput),
+              result = store.accept(id, input);
+            if (!result.deduplicated) runs.start(result.run, input);
+            return ok(result.deduplicated ? 200 : 201, result);
+          }
+        }
+        if (resource === 'runs') {
+          if (method === 'GET' && !action) return ok(200, store.run(id));
+          if (method === 'GET' && action === 'events') return runs.subscribe(id, res);
+          if (method === 'POST' && action === 'cancel') return ok(200, runs.cancel(id));
+        }
+      }
+      throw new ApiFault(404, 'NOT_FOUND');
+    } catch (e) {
+      if (res.headersSent) {
+        res.destroy();
+        return;
+      }
+      const busy = (e as { errcode?: number })?.errcode === 5;
+      const fault =
+        e instanceof ApiFault ? e : new ApiFault(busy ? 503 : 500, busy ? 'STORAGE_BUSY' : 'INTERNAL_ERROR');
+      json(res, fault.status, {
+        ok: false,
+        error: { code: fault.code, message: fault.code, retryable: fault.status === 503 },
+      });
+    }
+  });
+  try {
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(options.port ?? 0, '127.0.0.1', () => {
+        server.off('error', reject);
+        resolve();
+      });
+    });
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('Expected loopback TCP');
+    port = address.port;
+    const info: DaemonRuntimeHandshake = {
+      pid: process.pid,
+      host: '127.0.0.1',
+      port,
+      bootToken: token,
+      version,
+      startedAt: new Date().toISOString(),
+    };
+    if (options.runtimeHandshakeFile) cleanHandshake = await handshake(options.runtimeHandshakeFile, info);
+    let closeTask: Promise<void> | undefined;
+    function close() {
+      return (closeTask ??= (async () => {
+        closing = true;
+        const stopped = new Promise<void>((resolve) => server.close(() => resolve()));
+        try {
+          await runs.close();
+        } finally {
+          server.closeAllConnections();
+          await stopped;
+          try {
+            await cleanHandshake?.();
+          } finally {
+            store.close();
+          }
+        }
+      })());
+    }
+    return { port, url: 'http://127.0.0.1:' + port, close };
+  } catch (e) {
+    server.closeAllConnections();
+    server.close();
+    store.close();
+    throw e;
+  }
+}
