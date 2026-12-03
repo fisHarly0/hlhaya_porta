@@ -1,0 +1,111 @@
+.cmdk-backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--term-scrim);
+  z-index: var(--z-drawer);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 10vh var(--sp-4) var(--sp-4);
+}
+
+.cmdk-dialog {
+  width: 560px;
+  max-width: 100%;
+  border: 1px solid var(--term-fg);
+  background: var(--term-bg);
+  box-shadow: var(--term-cmdk-shadow, 0 0 0 1px var(--term-line));
+  display: flex;
+  flex-direction: column;
+}
+
+.cmdk-input-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--term-line);
+}
+
+.cmdk-prompt {
+  color: var(--term-fg);
+  font-weight: 700;
+}
+
+.cmdk-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--term-fg);
+  caret-color: var(--term-fg);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  outline: none;
+}
+
+.cmdk-input::placeholder {
+  color: var(--term-faint);
+}
+
+.cmdk-list {
+  max-height: 340px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.cmdk-item {
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid var(--term-line-soft);
+  border-left: 2px solid transparent;
+  background: transparent;
+  color: var(--term-text);
+  font-family: var(--font-sans);
+  text-align: left;
+  padding: 8px 12px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.cmdk-item:last-child {
+  border-bottom: none;
+}
+
+.cmdk-item.is-active {
+  border-left-color: var(--term-fg);
+  background: var(--term-wash-strong);
+  color: var(--term-bright);
+}
+
+.cmdk-item-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cmdk-item-title {
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+
+.cmdk-item-hint {
+  font-size: var(--fs-2xs);
+  color: var(--term-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 240px;
+}
+
+.cmdk-empty {
+  padding: var(--sp-4);
+  text-align: center;
+  font-size: var(--fs-xs);
+  color: var(--term-dim);
+}

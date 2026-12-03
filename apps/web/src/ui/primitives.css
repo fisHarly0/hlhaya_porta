@@ -1,6 +1,9 @@
 /*
  * 共享终端原子组件样式（Button / Tag / SectionHeader / Input / Notice / RichText）
- * 后续统一修改按钮密度、边框对比度或标签形态时，只改本文件即可全局生效。
+ * 严格对齐 D:\AAA PROJECT\hlhaya-user-ui\src\theme\terminal.css：
+ * - 普通按钮暗绿框 (#004d2f) + 透明底
+ * - 主按钮 (.ui-btn--primary) 亮绿描边 + 近白字 + emerald-950/0.58 深墨绿底（绝不铺大块刺眼荧光绿）
+ * - 区块标题采用暗绿 --term-dim + 右侧延伸发丝线
  */
 
 .ui-btn {
@@ -40,9 +43,15 @@
 
 .ui-btn--primary {
   border-color: var(--term-fg);
-  background: var(--term-wash-strong);
+  background: var(--term-btn-primary-bg);
   color: var(--term-bright);
-  font-weight: 600;
+  font-weight: 500;
+}
+
+.ui-btn--primary:hover:not(:disabled) {
+  border-color: var(--term-fg);
+  background: var(--term-btn-primary-hover);
+  color: var(--term-bright);
 }
 
 .ui-btn--danger {
@@ -52,8 +61,8 @@
 
 .ui-btn--danger:hover:not(:disabled) {
   border-color: var(--term-danger);
-  background: rgba(255, 82, 82, 0.14);
-  color: var(--term-bright);
+  background: var(--term-danger);
+  color: var(--term-bg);
 }
 
 .ui-btn--quiet {
@@ -63,7 +72,7 @@
 
 .ui-btn--quiet:hover:not(:disabled) {
   border-color: var(--term-line);
-  color: var(--term-bright);
+  color: var(--term-text);
 }
 
 .ui-btn--sm {
@@ -127,8 +136,9 @@
   flex: 1;
   margin: 0;
   font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--term-bright);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--term-dim);
 }
 
 .ui-section-title::after {
@@ -143,10 +153,17 @@
 .ui-textarea {
   border: 1px solid var(--term-line);
   background: var(--term-bg);
-  color: var(--term-bright);
+  color: var(--term-text);
+  caret-color: var(--term-fg);
   font-family: var(--font-sans);
   font-size: var(--fs-xs);
   padding: 6px 9px;
+  transition: border-color var(--dur-fast) var(--ease-out);
+}
+
+.ui-input::placeholder,
+.ui-textarea::placeholder {
+  color: var(--term-faint);
 }
 
 .ui-input--mono {
@@ -157,6 +174,7 @@
 .ui-select:focus,
 .ui-textarea:focus {
   border-color: var(--term-fg);
+  box-shadow: 0 0 0 1px var(--term-fg);
   outline: none;
 }
 
@@ -166,8 +184,8 @@
   justify-content: space-between;
   gap: var(--sp-3);
   padding: 6px var(--sp-4);
-  border-bottom: 1px solid var(--term-line);
-  background: var(--term-raised);
+  border-bottom: 1px solid var(--term-line-soft);
+  background: var(--term-panel);
   font-size: var(--fs-xs);
   color: var(--term-text);
 }
@@ -184,7 +202,7 @@
 
 .ui-rich-text {
   max-width: 72ch;
-  color: var(--term-bright);
+  color: var(--term-prose);
   font-size: var(--fs-sm);
   line-height: 1.65;
 }
@@ -227,6 +245,7 @@
   padding: var(--sp-2) var(--sp-3);
   border: 1px solid var(--term-line-soft);
   background: var(--term-bg);
+  color: var(--term-text);
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
   overflow-x: auto;
