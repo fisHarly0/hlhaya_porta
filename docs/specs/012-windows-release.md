@@ -3,8 +3,8 @@
 目标版本为 `1.0.0`。交付物为 x64 独立目录、当前用户离线安装器、完整文件清单和 SHA-256。构建机从该工作树根运行 `pnpm build`，之后运行下列命令。首轮构建缺少固定输入时可加 `-Fetch`。所有输入都要通过脚本内锁定的 SHA-256，缓存齐备后可断网重建和安装。
 
 ```powershell
-pwsh -NoProfile -File scripts/release-windows.ps1
-pwsh -NoProfile -File scripts/release-verify.ps1 -ReleaseDir 'F:\dev\build\hlhaya_porta\release\hlhaya-porta-1.0.0-win-x64'
+pwsh -NoProfile -File scripts/release-windows.ps1 -OutputRoot 'F:\dev\build\hlhaya_porta\release\brand-06'
+pwsh -NoProfile -File scripts/release-verify.ps1 -ReleaseDir 'F:\dev\build\hlhaya_porta\release\brand-06\hlhaya-porta-1.0.0-win-x64'
 ```
 
 ## 安装与运行
@@ -19,7 +19,7 @@ pwsh -NoProfile -File scripts/release-verify.ps1 -ReleaseDir 'F:\dev\build\hlhay
 | --- | --- |
 | 独立运行 | 双击安装后的正式 EXE。基准脚本限制子进程 PATH 为 Windows 自带目录，清除 Node、pnpm 和 Electron 环境覆写，仅向本次进程提供新的 F 盘 profile |
 | 程序完整性 | 顶层校验和覆盖安装器、EXE 和文件清单。对独立目录和新安装各检查一次文件 SHA-256 和字节数、额外文件、重解析点及硬链接。验证随包 Git 可初始化并读取临时仓库 |
-| 品牌 | Win32 EXE 与安装器均嵌入七档正式 ICO，窗口使用同一图标。分别保留空闲、运行、待审批、回执待核对四种托盘图像 |
+| 品牌 | Win32 EXE 与安装器均嵌入 #06 P01 的七档 ICO，窗口使用同一图标。随包核对 P07、P12 两个七档备选 ICO，以及空闲、运行、待审批、回执待核对四种托盘图像 |
 | 首屏 | 在从未创建过的资料目录上计时。由操作系统 UI Automation 实际调用「中转路由」，等 Windows 辅助功能树出现该页的「中转渠道凭据」。计时包括进程启动、建库、页面呈现与一次操作 |
 | 托盘和退出 | 对本次进程的主窗口发关闭请求并观察其隐藏。每秒采一轮 Windows 进程树工作集，共五轮，报告中位数。向已由 Shell 注册、属于该 PID 的托盘图标发送右键通知，通过真实菜单点击「退出」。宿主正常退出且本次进程树残留 0 |
 | 非破坏性 | 测试非空目录、重解析路径与重复安装拒绝。卸载后检查额外写入的用户文件及各冷启动 profile 中的数据库仍在 |

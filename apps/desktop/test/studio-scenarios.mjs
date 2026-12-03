@@ -78,6 +78,12 @@ export async function exerciseStudios(page, dir, mode) {
     await choose('工作流模板', 'host-graph');
     await fill('配方 Seed', 73);
     await source();
+    await click('收起高级项');
+    await wait('document.getElementById("studio-advanced-image")?.hidden && !document.querySelector(\'[aria-label="配方 Seed"]\').checkVisibility()');
+    await click('高级参数');
+    await wait('document.querySelector(\'[aria-label="配方 Seed"]\')?.checkVisibility()');
+    assert.equal(await js('document.querySelector(\'[aria-label="配方 Seed"]\').value'), '73');
+    assert.equal(await js('document.querySelector(\'[aria-label="文稿相对路径"]\').value'), name);
     const comfy = await status((await submit('image', prompts.comfy, docSha)).id, 'completed');
     const workflow = await detail(comfy.assets[0].id);
     assert.equal(workflow.source.sha256, docSha);

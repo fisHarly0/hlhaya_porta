@@ -36,20 +36,9 @@
   color: var(--term-bright);
 }
 
-.studio-adv-box {
-  max-height: 0;
-  overflow: hidden;
-  opacity: 0;
-  pointer-events: none;
+.studio-adv-box:not([hidden]) {
   display: grid;
   gap: var(--sp-2);
-}
-
-.studio-adv-box.is-open {
-  max-height: none;
-  overflow: visible;
-  opacity: 1;
-  pointer-events: auto;
   padding: 10px;
   border: 1px dashed var(--term-line);
   background: var(--term-bg);

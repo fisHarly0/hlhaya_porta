@@ -4,6 +4,7 @@ import { createServer as httpServer } from "node:http";
 import { createServer } from "vite";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
+import { fixture, frame, end } from "../../../packages/core/test/util.mjs";
 
 function makeElement(tag, doc) {
   return {
@@ -194,6 +195,14 @@ test("8 套品牌徽标实时切换、Alt+数字跨区跳转与 TaskEditor 模�
   await act(async () => {
     propsOf(pickerBtn).onClick({ preventDefault() {}, stopPropagation() {} });
   });
+  const picker = collect(host, (n) => n.attributes?.["aria-label"] === "品牌与托盘图标挑选工作台")[0];
+  const pickerButton = (label) => collect(picker, (n) => n.tagName === "BUTTON" && n.textContent.includes(label))[0];
+  assert.match(picker.textContent, /当前配色 P07/);
+  await act(() => propsOf(pickerButton("深底环境")).onClick());
+  assert.match(picker.textContent, /当前配色 P01/);
+  await act(() => propsOf(pickerButton("P12")).onClick());
+  await act(() => propsOf(pickerButton("浅底环境")).onClick());
+  assert.match(picker.textContent, /当前配色 P12/);
   const optP03 = collect(host, (n) => n.tagName === "BUTTON" && n.textContent.includes("P03"))[0];
   assert.ok(optP03);
   await act(async () => {
@@ -289,4 +298,73 @@ test("8 套品牌徽标实时切换、Alt+数字跨区跳转与 TaskEditor 模�
   });
   assert.ok(submitted);
   assert.deepEqual(submitted.writableDirs, []);
+});
+
+test("空会话的按钮和 Enter 共用首发锁；建会话失败后原文可以重试", async (t) => {
+  const { doc } = setupDom();
+  const f = await fixture(t, (res) => {
+    res.writeHead(200, { "content-type": "text/event-stream" });
+    res.write(frame({ content: "local receipt" }));
+    end(res);
+  });
+  const vite = await createServer({ server: { middlewareMode: true, hmr: { server: httpServer() }, watch: null },
+    optimizeDeps: { noDiscovery: true, include: [] } });
+  t.after(() => vite.close());
+  const { ChatZone } = await vite.ssrLoadModule("/src/zones/chat/ChatZone.tsx");
+  const { FilePanelContext } = await vite.ssrLoadModule("/src/shared/file-panel.ts");
+  const { portaClient } = await vite.ssrLoadModule("/src/shared/daemon-client.ts");
+  const original = portaClient.createSession;
+  let calls = 0, barrier = Promise.withResolvers();
+  portaClient.createSession = async (...args) => {
+    calls++;
+    const accepted = await barrier.promise;
+    if (!accepted) throw Error("fixture creation refused");
+    return original(...args);
+  };
+  t.after(() => { portaClient.createSession = original; });
+  const host = makeElement("div", doc);
+  doc.body.appendChild(host);
+  const root = createRoot(host);
+  const cfg = { mode: "live", baseUrl: f.daemon.url, bootToken: f.token };
+  const panel = { quotes: {}, setBinding() {}, setQuotes() {}, workspaces: [], tabs: [] };
+  try {
+    await act(async () => root.render(React.createElement(FilePanelContext.Provider, { value: panel },
+      React.createElement(ChatZone, { conn: cfg, roots: [], onRootsChange() {} }))));
+    const input = () => collect(host, (n) => n.attributes?.id === "porta-chat-input")[0];
+    const send = () => collect(host, (n) => n.tagName === "BUTTON" && n.textContent.trim() === "发送回合")[0];
+    const text = "只发送一次";
+    await act(() => propsOf(input()).onChange({ target: { value: text } }));
+    for (const accepted of [false, true]) {
+      barrier = Promise.withResolvers();
+      let sent;
+      await act(() => {
+        sent = propsOf(send()).onClick();
+        propsOf(input()).onKeyDown({ nativeEvent: {}, key: "Enter", preventDefault() {} });
+      });
+      assert.equal(calls, accepted ? 2 : 1);
+      assert.equal(propsOf(send()).disabled, true);
+      await act(async () => { barrier.resolve(accepted); await sent; });
+      if (!accepted) {
+        assert.match(host.textContent, /fixture creation refused/);
+        assert.equal(propsOf(input()).value, text);
+        assert.equal(propsOf(send()).disabled, false);
+        assert.equal(f.up.requests.length, 0);
+      }
+    }
+    await act(async () => {
+      const sessions = (await f.api("/api/sessions")).data;
+      assert.equal(sessions.length, 1);
+      let detail;
+      for (let i = 0; i < 100; i++) {
+        detail = (await f.api("/api/sessions/" + sessions[0].id)).data;
+        if (detail.runStatus === "completed") break;
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      assert.equal(detail.runStatus, "completed");
+      assert.equal(detail.runs.length, 1);
+      assert.equal(f.up.requests.length, 1);
+    });
+  } finally {
+    await act(() => root.unmount());
+  }
 });

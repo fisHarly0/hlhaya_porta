@@ -5,7 +5,17 @@ const q = JSON.stringify;
 const label = (s) => '[aria-label="' + s + '"]';
 export function studioPage(page, sid) {
   const { js, input, wait, click } = page;
-  const fill = (s, v) => input(label(s), String(v));
+  async function fill(s, value) {
+    const selector = label(s);
+    await wait('document.querySelector(' + q(selector) + ')?.checkVisibility({ checkOpacity: true })', '显示字段 ' + s);
+    await input(selector, String(value));
+  }
+  async function openAdvanced(kind) {
+    const selector = '[aria-controls="studio-advanced-' + kind + '"]';
+    if (await js('document.querySelector(' + q(selector) + ')?.getAttribute("aria-expanded") === "false"'))
+      await click('高级参数');
+    await wait('document.getElementById(' + q('studio-advanced-' + kind) + ')?.checkVisibility()');
+  }
   async function choose(s, v) {
     const css = label(s);
     await wait(
@@ -23,6 +33,7 @@ export function studioPage(page, sid) {
     await choose('媒体渠道', channel);
     await choose('生成模型', model);
     await fill('生成提示词', prompt);
+    await openAdvanced(kind);
     await fill('渠道参数 JSON', JSON.stringify(params));
   }
   function readJobs(kind) {

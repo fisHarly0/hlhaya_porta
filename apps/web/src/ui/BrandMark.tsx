@@ -191,23 +191,25 @@ export interface BrandMarkMeta {
   description: string;
 }
 
+const brandBase = import.meta.env.BASE_URL + "brand/";
+
 export const BRAND_MARK_OPTIONS: readonly BrandMarkMeta[] = [
-  { code: "01", name: "折光双柱门廊", subtitle: "Archway Monolith", series: "vector", vectorBase: "01", svgPath: "/brand/candidates/01-archway-monolith.svg", description: "双切角立柱夹持 30° 折光门阈。" },
-  { code: "02", name: "雕版旋轮印", subtitle: "Intaglio Rosette", series: "vector", vectorBase: "02", svgPath: "/brand/candidates/02-intaglio-rosette.svg", description: "精密数学内摆线花盘配游标圈与四芒星。" },
-  { code: "03", name: "四路分光棱镜", subtitle: "Quad-Protocol Prism", series: "vector", vectorBase: "03", svgPath: "/brand/candidates/03-quad-protocol-prism.svg", description: "60° 双倒角晶体棱镜一分四平行协议光束。" },
-  { code: "04", name: "瑞士负空间 P 门", subtitle: "Bauhaus P-Aperture", series: "vector", vectorBase: "04", svgPath: "/brand/candidates/04-bauhaus-p-aperture.svg", description: "现代主义字母 P，负空间化作发光门洞。" },
-  { code: "05", name: "示波器相位结", subtitle: "Tektronix Lissajous", series: "vector", vectorBase: "05", svgPath: "/brand/candidates/05-tektronix-lissajous.svg", description: "十字准星配 3:2 锁相李萨如谐波结。" },
-  { code: "06", name: "彭罗斯六角回环", subtitle: "Penrose Hex Gate", series: "vector", vectorBase: "06", svgPath: "/brand/candidates/06-penrose-hex-gate.svg", description: "三阶明暗折面交织成不可能立体六角星门。" },
-  { code: "07", name: "六叶光学光圈", subtitle: "Hex-Iris Shutter", series: "vector", vectorBase: "07", svgPath: "/brand/candidates/07-hex-iris-shutter.svg", description: "六片相切快门围合正六边形发光瞳孔。" },
-  { code: "08", name: "双轨谱系方印", subtitle: "Dual-Tree Seal", series: "vector", vectorBase: "08", svgPath: "/brand/candidates/08-dual-tree-seal.svg", description: "八角篆刻方印内嵌工程位与界面位双轨。" },
-  { code: "09", name: "翡翠光学柱镜门", subtitle: "Optical Glass Arch", series: "tactile", vectorBase: "01", sheetPath: "/brand/tactile/sheet-09-12.jpg", cropPos: "14% 11%", description: "阳极氧化黑曜石底座嵌光学柱镜。" },
-  { code: "10", name: "暗铬雕版四芒星章", subtitle: "Dark-Chrome Guilloche", series: "tactile", vectorBase: "02", sheetPath: "/brand/tactile/sheet-09-12.jpg", cropPos: "86% 11%", description: "车削暗铬金属圆章嵌四芒星磷光核。" },
-  { code: "11", name: "暗晶四路分光棱镜", subtitle: "Crystal Laser Prism", series: "tactile", vectorBase: "03", sheetPath: "/brand/tactile/sheet-09-12.jpg", cropPos: "14% 83%", description: "烟熏黑晶体棱镜折射四道激光束。" },
-  { code: "12", name: "钛黑六叶机械快门", subtitle: "Titanium Iris Blades", series: "tactile", vectorBase: "07", sheetPath: "/brand/tactile/sheet-09-12.jpg", cropPos: "86% 83%", description: "拉丝黑钛六叶光圈围合发光核。" },
-  { code: "13", name: "安藤阶梯建筑光缝", subtitle: "Stepped Brutalist Torii", series: "tactile", vectorBase: "01", sheetPath: "/brand/tactile/sheet-13-16.jpg", cropPos: "14% 11%", description: "内退黑钢门框引向中央垂直光缝。" },
-  { code: "14", name: "博朗钛金游标 P 门", subtitle: "Braun Titanium P-Lens", series: "tactile", vectorBase: "04", sheetPath: "/brand/tactile/sheet-13-16.jpg", cropPos: "86% 11%", description: "深钛字母 P 镶嵌游标刻度视窗。" },
-  { code: "15", name: "滚花表圈 CRT 示波镜", subtitle: "Knurled CRT Lissajous", series: "tactile", vectorBase: "05", sheetPath: "/brand/tactile/sheet-13-16.jpg", cropPos: "14% 83%", description: "滚花表圈配烟色玻璃李萨如波形。" },
-  { code: "16", name: "八角黑陶双轨契约印", subtitle: "Obsidian Ceramic Seal", series: "tactile", vectorBase: "08", sheetPath: "/brand/tactile/sheet-13-16.jpg", cropPos: "86% 83%", description: "八角黑陶印镶嵌双轨与切面宝石。" },
+  { code: "01", name: "折光双柱门廊", subtitle: "Archway Monolith", series: "vector", vectorBase: "01", svgPath: brandBase + "candidates/01-archway-monolith.svg", description: "双切角立柱夹持 30° 折光门阈。" },
+  { code: "02", name: "雕版旋轮印", subtitle: "Intaglio Rosette", series: "vector", vectorBase: "02", svgPath: brandBase + "candidates/02-intaglio-rosette.svg", description: "精密数学内摆线花盘配游标圈与四芒星。" },
+  { code: "03", name: "四路分光棱镜", subtitle: "Quad-Protocol Prism", series: "vector", vectorBase: "03", svgPath: brandBase + "candidates/03-quad-protocol-prism.svg", description: "60° 双倒角晶体棱镜一分四平行协议光束。" },
+  { code: "04", name: "瑞士负空间 P 门", subtitle: "Bauhaus P-Aperture", series: "vector", vectorBase: "04", svgPath: brandBase + "candidates/04-bauhaus-p-aperture.svg", description: "现代主义字母 P，负空间化作发光门洞。" },
+  { code: "05", name: "示波器相位结", subtitle: "Tektronix Lissajous", series: "vector", vectorBase: "05", svgPath: brandBase + "candidates/05-tektronix-lissajous.svg", description: "十字准星配 3:2 锁相李萨如谐波结。" },
+  { code: "06", name: "彭罗斯六角回环", subtitle: "Penrose Hex Gate", series: "vector", vectorBase: "06", svgPath: brandBase + "candidates/06-penrose-hex-gate.svg", description: "三阶明暗折面交织成不可能立体六角星门。" },
+  { code: "07", name: "六叶光学光圈", subtitle: "Hex-Iris Shutter", series: "vector", vectorBase: "07", svgPath: brandBase + "candidates/07-hex-iris-shutter.svg", description: "六片相切快门围合正六边形发光瞳孔。" },
+  { code: "08", name: "双轨谱系方印", subtitle: "Dual-Tree Seal", series: "vector", vectorBase: "08", svgPath: brandBase + "candidates/08-dual-tree-seal.svg", description: "八角篆刻方印内嵌工程位与界面位双轨。" },
+  { code: "09", name: "翡翠光学柱镜门", subtitle: "Optical Glass Arch", series: "tactile", vectorBase: "01", sheetPath: brandBase + "tactile/sheet-09-12.jpg", cropPos: "14% 11%", description: "阳极氧化黑曜石底座嵌光学柱镜。" },
+  { code: "10", name: "暗铬雕版四芒星章", subtitle: "Dark-Chrome Guilloche", series: "tactile", vectorBase: "02", sheetPath: brandBase + "tactile/sheet-09-12.jpg", cropPos: "86% 11%", description: "车削暗铬金属圆章嵌四芒星磷光核。" },
+  { code: "11", name: "暗晶四路分光棱镜", subtitle: "Crystal Laser Prism", series: "tactile", vectorBase: "03", sheetPath: brandBase + "tactile/sheet-09-12.jpg", cropPos: "14% 83%", description: "烟熏黑晶体棱镜折射四道激光束。" },
+  { code: "12", name: "钛黑六叶机械快门", subtitle: "Titanium Iris Blades", series: "tactile", vectorBase: "07", sheetPath: brandBase + "tactile/sheet-09-12.jpg", cropPos: "86% 83%", description: "拉丝黑钛六叶光圈围合发光核。" },
+  { code: "13", name: "安藤阶梯建筑光缝", subtitle: "Stepped Brutalist Torii", series: "tactile", vectorBase: "01", sheetPath: brandBase + "tactile/sheet-13-16.jpg", cropPos: "14% 11%", description: "内退黑钢门框引向中央垂直光缝。" },
+  { code: "14", name: "博朗钛金游标 P 门", subtitle: "Braun Titanium P-Lens", series: "tactile", vectorBase: "04", sheetPath: brandBase + "tactile/sheet-13-16.jpg", cropPos: "86% 11%", description: "深钛字母 P 镶嵌游标刻度视窗。" },
+  { code: "15", name: "滚花表圈 CRT 示波镜", subtitle: "Knurled CRT Lissajous", series: "tactile", vectorBase: "05", sheetPath: brandBase + "tactile/sheet-13-16.jpg", cropPos: "14% 83%", description: "滚花表圈配烟色玻璃李萨如波形。" },
+  { code: "16", name: "八角黑陶双轨契约印", subtitle: "Obsidian Ceramic Seal", series: "tactile", vectorBase: "08", sheetPath: brandBase + "tactile/sheet-13-16.jpg", cropPos: "86% 83%", description: "八角黑陶印镶嵌双轨与切面宝石。" },
 ] as const;
 
 const BRAND_STORAGE_KEY = "porta:brand-mark-variant";

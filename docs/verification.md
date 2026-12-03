@@ -1,5 +1,15 @@
 # 验证记录（Verification Log）
 
+## #06 品牌版 · 012 补交与旗舰版 Stage 0
+
+2026-12-04，Windows x64，Node 24.22.1，Electron 45.6.0。八包根 build、typecheck、test 均退出 0。71 个测试文件共 203/203，失败、取消与跳过均为 0。desktop 包 16/16（含 IPC 与打包资源检查），Web 19/19。L2 为 PASS 9、WARN 0、FAIL 0，impeccable 对全量 Web 源码返回 `[]`，源码最长 492 行。根测试结束复查日志中 140 个不同 PID，存活 0。根命令、扫描结果和 PID 证据位于 `F:\dev\cache\hlhaya_porta\v2-stage0-final-*`。
+
+首次发送回归通过真实 Core 与本地上游复现同时按 Enter 和点击发送。第一次创建失败，原文仍在且上游为零；随后重试仅建一个会话、一个回合和一次上游请求。正式窗口从配色台解码七个候选 SVG 与两张裁切图板，验证 day / night 切换；图像工作台填入 Seed 73 和文稿后收起，再展开仍保留两项。首轮发现用例重复等待已经关闭的抽屉，以及高级参数有值时无法收起。已按可见控件修复并完整复验。
+
+品牌版发行目录为 `F:\dev\build\hlhaya_porta\release\brand-06\hlhaya-porta-1.0.0-win-x64`。安装器 164,461,793 字节；便携目录 524,532,093 字节，清单覆盖 1,437 个载荷文件。三枚七层 ICO、四态 PNG 与审定源逐字节一致，Windows 资源可从仓内三份 SVG 复建。安装器 SHA-256 为 `4d256afb033cdcdd6bf9ff79ac9c95da90d474d9861069ce1dbbdaa2cc276519`，便携主程序为 `856c6cdfdc017ca6a67aa5ff52fa0967b52fe2c850c754dec4e3623a53447ae3`。历史 012 原包保留在原路径。
+
+实装三次使用新用户资料，首屏可操作分别为 4497、3244、3250 ms，托盘进程树工作集中位数分别为 482.7、481.9、480.9 MiB。单独启动便携版为 4547 ms、482.6 MiB。两种形式的诊断为 1.0.0 / schema 1，无凭据回显；两个端口交叉使用令牌得到 403、401，合法模型目录为 200，生成请求为 0。共跟踪 20 个桌面进程与 8 个 CLI 进程；卸载后用户文件与资料保留。安装器和主程序各验证七层品牌资源，均未做 Authenticode 签名。完整实装样本、载荷校验与便携样本在 `F:\dev\cache\hlhaya_porta\brand-06-acceptance`。
+
 ## 012 · Windows 1.0.0 发行实测
 
 最终根 build、typecheck、test 均退出 0，8 个包、70 个测试文件、201/201 通过，失败和跳过均为 0。正式窗口用例含原生保存框。L2 为 PASS 9、WARN 0、FAIL 0；impeccable 输出 `[]`；业务、测试和发布脚本的最大单文件为 485 行。根门禁证据在 `F:\dev\cache\hlhaya_porta\phase3-012-final-{build,typecheck,test,L2}.log`。

@@ -131,7 +131,7 @@ try {
   $result = [ordered]@{ version=$manifest.version; installer=(Split-Path -Leaf $setup); installerSha256=(Get-FileHash -LiteralPath $setup).Hash
     portableBytes=$portableBytes; manifestSha256=(Get-FileHash -LiteralPath $manifestFile).Hash; authenticode=$signatures
     payloadFiles=$manifest.files.Count; packageLinks=0; verifiedPeIconSizes=$icons; bundledGit=$gitVersion; occupiedRejected=$true; reparseRejected=$true
-    existingInstallRejected=$true; unownedFilePreserved=$true; customRegistrationUntouched=$true
+    existingInstallRejected=$true; unownedFilePreserved=$true; isolatedShellPathsUntouched=$true; productUninstallRegistrationUntouched=$true
     installerBytes=(Get-Item -LiteralPath $setup).Length; coldRuns=$runs }
   $result | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $evidence 'verification.json') -Encoding UTF8
   Write-Output (Join-Path $evidence 'verification.json')

@@ -356,7 +356,7 @@ export function App() {
       <IconPickerModal
         open={iconPickerOpen}
         selected={brandMark}
-        hexPalette={hexPalette}
+        hexPalette={effectiveHexPalette}
         mode={theme.mode}
         onSelect={setBrandMark}
         onHexPaletteChange={setHexPalette}

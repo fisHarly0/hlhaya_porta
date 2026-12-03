@@ -20,12 +20,17 @@ public static class PortaInstallKey {
 }
 '@
 }
-$programs = [Environment]::GetFolderPath([Environment+SpecialFolder]::Programs,
-    [Environment+SpecialFolderOption]::DoNotVerify)
-$local = [Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData,
-    [Environment+SpecialFolderOption]::DoNotVerify)
-$roaming = [Environment]::GetFolderPath([Environment+SpecialFolder]::ApplicationData,
-    [Environment+SpecialFolderOption]::DoNotVerify)
+# Windows Known Folders 可以忽略进程级 APPDATA 重定向。只在验收提供的隔离身份内查路径。
+$profileRoot = [IO.Path]::GetFullPath($env:USERPROFILE)
+if ([IO.Path]::GetPathRoot($profileRoot) -ne 'F:\') { throw 'Expected an isolated F: user profile' }
+$local = [IO.Path]::GetFullPath($env:LOCALAPPDATA)
+$roaming = [IO.Path]::GetFullPath($env:APPDATA)
+foreach ($dir in @($local,$roaming)) {
+  if (!$dir.StartsWith(($profileRoot+'\'),[StringComparison]::OrdinalIgnoreCase)) {
+    throw 'Application data must be below the isolated verification profile'
+  }
+}
+$programs = Join-Path $roaming 'Microsoft\Windows\Start Menu\Programs'
 $paths = [ordered]@{
   startMenuShortcut = [IO.Path]::Combine($programs,"hlhaya porta $Version.lnk")
   defaultInstall = [IO.Path]::Combine($local,'Programs',"hlhaya-porta-$Version")

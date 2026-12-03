@@ -131,13 +131,15 @@ interface Props {
 export function StudioForm({ draft: d, channels, kind, assets, disabled, set, preview, importFile }: Props) {
   const [file, setFile] = useState('');
   const [importing, setImporting] = useState(false);
-  const [advOpen, setAdvOpen] = useState(false);
+  const [advanced, setAdvanced] = useState<{ source?: string; open: boolean }>();
   const ch = channels.find((c) => c.channelId === d.channelId);
   const change = (attrs: Partial<RecipeDraft>) => set({ ...d, ...attrs });
   const hasAdvValue = Boolean(
     d.doc || d.start || d.end || d.negative || d.seed || d.params || d.mask || d.last,
   );
-  const showAdv = advOpen || hasAdvValue;
+  // A recalled recipe can reveal its saved parameters. Editing fields must not override the user's toggle.
+  const showAdv = advanced && advanced.source === d.from ? advanced.open : !!d.from && hasAdvValue;
+  const advancedId = 'studio-advanced-' + kind;
 
   const field = (name: keyof RecipeDraft, label: string, type = 'text') => (
     <label className="studio-field">
@@ -175,7 +177,8 @@ export function StudioForm({ draft: d, channels, kind, assets, disabled, set, pr
     <div className="studio-form-pane">
       <div className="studio-form-head">
         <h3>{kind === 'image' ? '图像创作配方' : '视频创作配方'}</h3>
-        <Button size="sm" variant="quiet" onClick={() => setAdvOpen((v) => !v)}>
+        <Button size="sm" variant="quiet" aria-expanded={showAdv} aria-controls={advancedId}
+          onClick={() => setAdvanced({ source: d.from, open: !showAdv })}>
           {showAdv ? '收起高级项' : '高级参数'}
         </Button>
       </div>
@@ -257,7 +260,7 @@ export function StudioForm({ draft: d, channels, kind, assets, disabled, set, pr
           ? mediaSelect('first', '首帧')
           : ch?.driver !== 'comfyui-local' && mediaSelect('reference', '参考图')}
 
-        <div className={`studio-adv-box ${showAdv ? 'is-open' : ''}`}>
+        <div id={advancedId} className="studio-adv-box" hidden={!showAdv}>
           {kind === 'video'
             ? mediaSelect('last', '尾帧')
             : ch?.driver !== 'comfyui-local' && mediaSelect('mask', '蒙版')}

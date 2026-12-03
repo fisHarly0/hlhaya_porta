@@ -36,6 +36,34 @@ export async function navigateWithPalette(page, win, filter, zone) {
   );
 }
 
+async function verifyBrandThumbnails(page) {
+  await page.click('调色台');
+  await page.click('打开图标配色台');
+  await page.text('当前配色 P07');
+  await page.click('深底环境');
+  await page.text('当前配色 P01');
+  await page.click('浅底环境');
+  await page.text('当前配色 P07');
+  await page.click('切换其他造型 (16款)');
+  await page.wait('document.querySelectorAll(".ipm-tile img").length===7');
+  const decoded = await page.js(`(async () => {
+    const base = new URL('./brand/', location.href).href;
+    const vectors = [...document.querySelectorAll('.ipm-tile img')].map(el=>el.src);
+    const sheets = [...document.querySelectorAll('.ipm-tactile-crop')].map(el=>getComputedStyle(el).backgroundImage.slice(5,-2));
+    const urls = [...new Set([...vectors, ...sheets])];
+    const sizes = await Promise.all(urls.map(async url=>{
+      const image = new Image(); image.src = url; await image.decode(); return image.naturalWidth;
+    }));
+    return {local:location.protocol==='file:' && urls.every(url=>url.startsWith(base)), sheets:sheets.length, sizes};
+  })()`);
+  assert.equal(decoded.local, true);
+  assert.equal(decoded.sheets, 8);
+  assert.equal(decoded.sizes.length, 9);
+  assert.ok(decoded.sizes.every(n => n > 0));
+  await page.click('选好收起');
+  await page.wait('!document.querySelector(".ipm-dialog, .theme-sheet") && !!document.querySelector(".porta-topbar")');
+}
+
 export async function exerciseTheme(page, win) {
   const capture = () =>
     page.js(`(()=>{
@@ -44,6 +72,7 @@ export async function exerciseTheme(page, win) {
       prose:style.getPropertyValue('--term-prose').trim(),bg:getComputedStyle(document.body).backgroundColor,
       button:getComputedStyle(primary).backgroundColor};
   })()`);
+  await verifyBrandThumbnails(page);
   const day = await capture();
   assert.equal(day.mode, 'day');
   assert.equal(day.scheme, 'light');

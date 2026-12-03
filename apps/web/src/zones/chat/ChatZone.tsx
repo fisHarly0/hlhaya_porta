@@ -70,14 +70,10 @@ export function ChatZone({
       if (!chosen) return;
       const { trustedRoots } = await portaClient.probeStatus(conn);
       onRootsChange(trustedRoots);
+      if (!trustedRoots.includes(chosen.path)) throw Error("宿主未确认该目录的授权");
       ws.setWorkspacePath(chosen.path);
-      const created = await portaClient.createSession(conn, {
-        title: `新会话 #1`,
-        model: ws.selectedModel,
-        workspacePath: chosen.path,
-      });
-      ws.setActiveId(created.id);
-      composerRef.current?.focus();
+      const created = await ws.createRootSession(undefined, chosen.path);
+      if (created) composerRef.current?.focus();
     } catch (e) {
       ws.setStatusNotice(e instanceof Error ? e.message : String(e));
     }
@@ -233,12 +229,12 @@ export function ChatZone({
               </p>
               <div className="chat-launchpad-actions">
                 {conn.mode === "desktop" && (
-                  <Button variant="primary" onClick={() => void quickPickAndStart()}>
+                  <Button variant="primary" disabled={ws.startingFirstTurn} onClick={() => void quickPickAndStart()}>
                     <Icon name="folder" size={14} />
                     选择项目文件夹并开始
                   </Button>
                 )}
-                <Button onClick={() => void ws.createRootSession()}>
+                <Button disabled={ws.startingFirstTurn} onClick={() => void ws.createRootSession(undefined, "")}>
                   <Icon name="plus" size={14} />
                   开启纯对话
                 </Button>
@@ -407,6 +403,7 @@ export function ChatZone({
                     size="sm"
                     variant="primary"
                     disabled={
+                      ws.startingFirstTurn ||
                       !ws.engineChoice.ready ||
                       !ws.input.trim() ||
                       Boolean(ws.submission.pending) ||

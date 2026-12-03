@@ -14,6 +14,7 @@ import { watchRun } from "./watch-run";
 import { useSubmission, applyReceipt } from "./use-submission";
 import { runSimulatedTurn } from "./mockChatEngine";
 import { useEngineChoice } from "../components/EngineChoice";
+import { useFirstSend } from "./use-first-send";
 
 let persistedSessionsCache: Record<string, SessionDetail> = INITIAL_SESSIONS;
 let persistedActiveSessionId = "sess-root";
@@ -133,7 +134,7 @@ export function useChatWorkspace(
     };
   }, [conn]);
 
-  const createRootSession = async (customTitle?: string): Promise<SessionDetail | undefined> => {
+  const createRootSession = async (customTitle?: string, root = workspacePath): Promise<SessionDetail | undefined> => {
     const defaultTitle = customTitle?.trim() || `新会话 #${Object.keys(sessions).length + 1}`;
     if (conn.mode !== "mock") {
       try {
@@ -141,7 +142,7 @@ export function useChatWorkspace(
         const created = await portaClient.createSession(conn, {
           title: defaultTitle,
           model: selectedModel,
-          workspacePath: workspacePath || undefined,
+          workspacePath: root || undefined,
         });
         setSessions((prev) => ({ ...prev, [created.id]: created }));
         if (selectionVersion.current === version) setActiveId(created.id);
@@ -158,7 +159,7 @@ export function useChatWorkspace(
       id,
       title: defaultTitle,
       origin: "native",
-      workspacePath: workspacePath || undefined,
+      workspacePath: root || undefined,
       model: selectedModel,
       runStatus: "idle",
       createdAt: now,
@@ -239,13 +240,14 @@ export function useChatWorkspace(
     setSessions(prev => prev[id] ? { ...prev, [id]: applyReceipt(prev[id], receipt) } : prev);
   }, refreshRemoteSession, setStatusNotice, text => setInput(prev => prev || text));
 
-  const sendTurn = async () => {
+  const firstSend = useFirstSend();
+  const sendTurn = () => firstSend.submit(!current, async () => {
     const promptText = input.trim();
     if (!promptText || isBusy || !engineChoice.ready || submission.pending) return;
     let targetSession = current;
     if (!targetSession) {
       const created = await createRootSession(promptText.slice(0, 26));
-      if (!created) return;
+      if (!created || selection.current !== created.id) return;
       targetSession = created;
     }
     const sid = targetSession.id;
@@ -275,7 +277,7 @@ export function useChatWorkspace(
     }
 
     await triggerMockTurn(sid, promptText);
-  };
+  });
 
   const enqueueInput = async (sendNow: boolean) => {
     const promptText = input.trim();
@@ -481,7 +483,7 @@ export function useChatWorkspace(
     forkFromMessage,
     importLocalSession,
     submission,
-    sendTurn,
+    sendTurn, startingFirstTurn: firstSend.starting,
     enqueueInput,
     handleQueueAction,
     decideApproval,
