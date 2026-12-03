@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
-import { dirname, resolve, join } from 'node:path';
+import { dirname, resolve, join, isAbsolute } from 'node:path';
 import { CapabilityBus, CapabilityFault, type CheckProfile } from '@hlhaya-porta/capability-bus';
 import { workflowRoute } from './workflow-api.js';
 import { z } from 'zod';
@@ -17,7 +17,7 @@ import { RelayGateway } from '@hlhaya-porta/relay-gateway';
 import { Store, ApiFault } from './store.js';
 import { Runs } from './runs.js';
 import { guard, handshake } from './security.js';
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 export { Store } from './store.js';
 const version: string = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 const label = z.string().trim().min(1).max(300);
@@ -74,20 +74,40 @@ export async function startDaemon(options: DaemonOptions) {
   if (!token) throw new Error('Empty boot token');
   await mkdir(dirname(options.databaseFile), { recursive: true });
   const buses = new Map<string, CapabilityBus>();
-  const key = (p: string) => (process.platform === 'win32' ? resolve(p).toLowerCase() : resolve(p));
-  for (const root of options.trustedRoots ?? []) {
+  const foldedNames = new Set<string>();
+  async function registerWorkspace(root: string) {
     const bus = await CapabilityBus.open(
       root,
       join(dirname(options.databaseFile), 'snapshots'),
       options.checkProfiles,
     );
-    buses.set(key(root), bus);
-    buses.set(key(bus.workspace.root), bus);
+    const canonical = resolve(bus.workspace.root);
+    const existing = buses.get(canonical);
+    if (existing) {
+      await existing.workspace.verify();
+      buses.set(resolve(root), existing);
+    } else {
+      buses.set(canonical, bus);
+      buses.set(resolve(root), bus);
+    }
+    foldedNames.add(canonical.toLowerCase());
+    foldedNames.add(resolve(root).toLowerCase());
+    return bus.workspace.root;
   }
+  for (const root of options.trustedRoots ?? []) await registerWorkspace(root);
   const store = new Store(options.databaseFile, options.busyTimeoutMs);
   const busFor = (id: string) => {
     const root = store.session(id).workspacePath;
-    return root ? buses.get(key(root)) : undefined;
+    if (!root || !isAbsolute(root)) return;
+    const path = resolve(root);
+    const exact = buses.get(path);
+    if (exact || process.platform !== 'win32' || !foldedNames.has(path.toLowerCase())) return exact;
+    // 普通 NTFS 卷的大小写别名由文件系统确认。大小写敏感目录里的同名兄弟仓仍有各自授权。
+    try {
+      return buses.get(realpathSync.native(path));
+    } catch {
+      return undefined;
+    }
   };
   const runs = new Runs(store, options.gateway, busFor);
   let port = 0,
@@ -209,7 +229,7 @@ export async function startDaemon(options: DaemonOptions) {
         }
       })());
     }
-    return { port, url: 'http://127.0.0.1:' + port, close };
+    return { port, url: 'http://127.0.0.1:' + port, close, registerWorkspace };
   } catch (e) {
     server.closeAllConnections();
     server.close();

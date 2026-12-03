@@ -13,14 +13,9 @@ import type {
   TurnAcceptedResponse,
 } from "./index.js";
 
-export interface QueueEntryView extends QueuedInputItem {
-  held: boolean;
-  state: "queued" | "consumed" | "deleted";
-  runId?: string;
-}
+export type QueueEntryView = QueuedInputItem;
 
 export type QueueOperation = "resume" | "send-now" | "remove";
-
 
 export interface DesktopHostStatus {
   health: HealthStatusPayload;
@@ -38,10 +33,7 @@ export interface PortaDesktopBridge {
   pickWorkspace(): Promise<{ path: string } | null>;
   status(): Promise<DesktopHostStatus>;
   saveCredential(ref: string, value: string): Promise<void>;
-  createSession(
-    title: string,
-    options?: { model?: string; workspacePath?: string },
-  ): Promise<SessionSummary>;
+  createSession(title: string, options?: { model?: string; workspacePath?: string }): Promise<SessionSummary>;
   turn(
     sessionId: string,
     text: string,
@@ -60,17 +52,10 @@ export interface PortaDesktopBridge {
     sessionId: string,
     payload: { clientTurnId: string; text: string; sendNow?: boolean },
   ): Promise<QueueEntryView>;
-  queueAction(
-    sessionId: string,
-    entryId: string,
-    action: QueueOperation,
-  ): Promise<QueueEntryView>;
+  queueAction(sessionId: string, entryId: string, action: QueueOperation): Promise<QueueEntryView>;
   getApproval(approvalId: string): Promise<ApprovalRequest>;
   decideApproval(approvalId: string, approve: boolean): Promise<ApprovalRequest>;
-  gitHistory(
-    sessionId: string,
-    options?: { limit?: number; cursor?: string },
-  ): Promise<GitGraphSnapshot>;
+  gitHistory(sessionId: string, options?: { limit?: number; cursor?: string }): Promise<GitGraphSnapshot>;
   gitCommit(sessionId: string, sha: string): Promise<GitCommitDetail>;
   subscribeRunEvents(
     runId: string,

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { readFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
+import { workspaceGrants } from './workspace-grants.js';
 import { Vault } from './vault.js';
 
 const request = z.strictObject({
@@ -13,16 +14,15 @@ const request = z.strictObject({
 });
 const ready = z.strictObject({ type: z.literal('ready'), port: z.number().int().min(1).max(65535) });
 const configRefs = z.object({
+  trustedRoots: z.array(z.string()).default([]),
   channels: z.array(z.object({ credentialRef: z.string().min(1).max(256), enabled: z.boolean() })),
 });
 export async function startHost(dataDir: string, configFile?: string) {
   await mkdir(dataDir, { recursive: true });
-  const refs = configFile
-    ? configRefs
-        .parse(JSON.parse(await readFile(configFile, 'utf8')))
-        .channels.filter((c) => c.enabled)
-        .map((c) => c.credentialRef)
-    : [];
+  const config = configFile
+    ? configRefs.parse(JSON.parse(await readFile(configFile, 'utf8')))
+    : { channels: [], trustedRoots: [] };
+  const refs = config.channels.filter((c) => c.enabled).map((c) => c.credentialRef);
   const vault = new Vault(path.join(dataDir, 'credentials.sqlite'), new Set(refs));
   const token = randomBytes(32).toString('base64url');
   const allowed = new Set([
@@ -55,6 +55,7 @@ export async function startHost(dataDir: string, configFile?: string) {
       ...(configFile ? { HLHAYA_PORTA_CONFIG: configFile } : {}),
     },
   });
+  const grants = workspaceGrants(child, config.trustedRoots);
   child.stdout?.resume();
   child.stderr?.resume();
   const exited = new Promise<void>((resolve) => {
@@ -133,6 +134,16 @@ export async function startHost(dataDir: string, configFile?: string) {
   }
   return {
     origin,
+    get trustedRoots() {
+      return [...grants.roots];
+    },
+    registerWorkspace: grants.register,
+    stream: (runId: string, signal: AbortSignal) =>
+      fetch(origin + '/api/runs/' + runId + '/events', {
+        headers: { Authorization: 'Bearer ' + token, Accept: 'text/event-stream' },
+        redirect: 'error',
+        signal,
+      }),
     refs: [...new Set(refs)],
     api,
     save: (ref: string, value: string) => vault.save(ref, value),

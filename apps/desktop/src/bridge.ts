@@ -1,0 +1,138 @@
+import { BrowserWindow, dialog, ipcMain, type WebContents, type IpcMainInvokeEvent } from 'electron';
+import { z } from 'zod';
+import type { startHost } from './host.js';
+import { Subscriptions } from './subscriptions.js';
+
+export function installBridge(
+  contents: WebContents,
+  page: string,
+  host: Awaited<ReturnType<typeof startHost>>,
+) {
+  const installed: string[] = [];
+  const subs = new Subscriptions(contents, host.stream);
+  function bind<T extends unknown[]>(
+    name: string,
+    args: z.ZodType<T>,
+    action: (...values: NoInfer<T>) => unknown,
+  ) {
+    const topic = 'porta:' + name;
+    ipcMain.handle(topic, (e: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (
+        e.sender !== contents ||
+        !e.senderFrame ||
+        e.senderFrame !== contents.mainFrame ||
+        e.senderFrame.url !== page
+      )
+        throw new Error('Untrusted renderer');
+      const result = args.safeParse(raw);
+      if (!result.success) throw new Error('INVALID_REQUEST');
+      return action(...result.data);
+    });
+    installed.push(topic);
+  }
+  const id = z.uuid(),
+    label = z.string().trim().min(1).max(300),
+    text = z.string().min(1).max(256000);
+  const session = (key: string) => '/api/sessions/' + key;
+  const run = (key: string) => '/api/runs/' + key;
+  bind('status', z.tuple([]), async () => ({
+    health: await host.api('/health'),
+    refs: host.refs,
+    trustedRoots: host.trustedRoots,
+  }));
+  let picking = false;
+  bind('pickWorkspace', z.tuple([]), async () => {
+    const window = BrowserWindow.fromWebContents(contents);
+    if (!window || picking) throw new Error('PICKER_BUSY');
+    picking = true;
+    try {
+      const result = await dialog.showOpenDialog(window, {
+        title: '选择并授权工作区',
+        properties: ['openDirectory', 'dontAddToRecent'],
+      });
+      if (result.canceled || !result.filePaths.length) return null;
+      return await host.registerWorkspace(result.filePaths[0]);
+    } finally {
+      picking = false;
+    }
+  });
+  bind('save', z.tuple([z.string().min(1).max(256), z.string().min(1).max(16384)]), (ref, key) =>
+    host.save(ref, key),
+  );
+  const createOptions = z.strictObject({
+    model: label.optional(),
+    workspacePath: z.string().min(1).max(4096).optional(),
+  });
+  bind('create', z.tuple([label, createOptions.optional()]), (title, opts = {}) => {
+    if (opts?.workspacePath && !host.trustedRoots.includes(opts.workspacePath))
+      throw new Error('WORKSPACE_NOT_AUTHORIZED');
+    return host.api('/api/sessions', { title, ...opts });
+  });
+  bind(
+    'turn',
+    z.tuple([
+      id,
+      text,
+      id,
+      z
+        .strictObject({
+          model: label.optional(),
+          preferredChannelId: label.optional(),
+          enableReasoning: z.boolean().optional(),
+        })
+        .optional(),
+    ]),
+    (s, text, clientTurnId, opts = {}) => host.api(session(s) + '/turns', { text, clientTurnId, ...opts }),
+  );
+  bind('run', z.tuple([id]), (r) => host.api(run(r)));
+  bind('cancel', z.tuple([id]), (r) => host.api(run(r) + '/cancel', {}));
+  bind('sessions', z.tuple([]), () => host.api('/api/sessions'));
+  bind('sessionTree', z.tuple([]), () => host.api('/api/sessions/tree'));
+  bind('sessionDetail', z.tuple([id]), (s) => host.api(session(s)));
+  bind('forkSession', z.tuple([id, z.strictObject({ fromMessageId: id, title: label.optional() })]), (s, p) =>
+    host.api(session(s) + '/fork', p),
+  );
+  bind('listQueue', z.tuple([id]), (s) => host.api(session(s) + '/queue'));
+  bind(
+    'enqueue',
+    z.tuple([id, z.strictObject({ clientTurnId: id, text, sendNow: z.boolean().optional() })]),
+    (s, p) => host.api(session(s) + '/queue', p),
+  );
+  bind('queueAction', z.tuple([id, id, z.enum(['resume', 'send-now', 'remove'])]), (s, q, a) =>
+    host.api(session(s) + '/queue/' + q + '/' + a, {}),
+  );
+  bind('getApproval', z.tuple([id]), (a) => host.api('/api/approvals/' + a));
+  bind('decideApproval', z.tuple([id, z.boolean()]), (a, approve) =>
+    host.api('/api/approvals/' + a + '/decision', { approve }),
+  );
+  bind(
+    'gitHistory',
+    z.tuple([
+      id,
+      z
+        .strictObject({ limit: z.int().min(1).max(100).optional(), cursor: z.string().max(128).optional() })
+        .optional(),
+    ]),
+    (s, opts = {}) => {
+      const q = new URLSearchParams({ limit: String(opts?.limit ?? 50) });
+      if (opts?.cursor) q.set('cursor', opts.cursor);
+      return host.api(session(s) + '/git/history?' + q);
+    },
+  );
+  bind('gitCommit', z.tuple([id, z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i)]), (s, sha) =>
+    host.api(session(s) + '/git/commits/' + sha),
+  );
+  bind('subscribe', z.tuple([id, id]), (key, runId) => subs.start(key, runId));
+  bind('ack', z.tuple([id, z.int().nonnegative()]), (key, seq) => subs.ack(key, seq));
+  bind('unsubscribe', z.tuple([id]), (key) => subs.stop(key));
+  contents.on('did-start-navigation', (details) => {
+    if (details.isMainFrame && !details.isSameDocument) subs.clear();
+  });
+  contents.on('render-process-gone', () => subs.clear());
+  const close = () => {
+    subs.clear();
+    for (const topic of installed.splice(0)) ipcMain.removeHandler(topic);
+  };
+  contents.once('destroyed', close);
+  return close;
+}

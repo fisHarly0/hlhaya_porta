@@ -1,12 +1,54 @@
 const { contextBridge, ipcRenderer } = require('electron');
-contextBridge.exposeInMainWorld(
-  'porta',
-  Object.freeze({
-    status: () => ipcRenderer.invoke('porta:status'),
-    saveCredential: (ref, value) => ipcRenderer.invoke('porta:save', ref, value),
-    createSession: (title) => ipcRenderer.invoke('porta:create', title),
-    turn: (sessionId, text, clientTurnId) => ipcRenderer.invoke('porta:turn', sessionId, text, clientTurnId),
-    run: (id) => ipcRenderer.invoke('porta:run', id),
-    cancel: (id) => ipcRenderer.invoke('porta:cancel', id),
-  }),
+const bindings = {
+  pickWorkspace: 'pickWorkspace',
+  status: 'status',
+  saveCredential: 'save',
+  createSession: 'create',
+  turn: 'turn',
+  run: 'run',
+  cancel: 'cancel',
+  sessions: 'sessions',
+  sessionTree: 'sessionTree',
+  sessionDetail: 'sessionDetail',
+  forkSession: 'forkSession',
+  listQueue: 'listQueue',
+  enqueue: 'enqueue',
+  queueAction: 'queueAction',
+  getApproval: 'getApproval',
+  decideApproval: 'decideApproval',
+  gitHistory: 'gitHistory',
+  gitCommit: 'gitCommit',
+};
+const api = Object.fromEntries(
+  Object.entries(bindings).map(([name, topic]) => [
+    name,
+    (...args) => ipcRenderer.invoke('porta:' + topic, ...args),
+  ]),
 );
+const streams = new Map();
+ipcRenderer.on('porta:stream', (_event, id, msg) => streams.get(id)?.(msg));
+api.subscribeRunEvents = (runId, onEvent, status) => {
+  if (typeof onEvent !== 'function') throw new TypeError('Missing event callback');
+  const id = crypto.randomUUID();
+  function stop() {
+    if (streams.delete(id)) void ipcRenderer.invoke('porta:unsubscribe', id).catch(() => {});
+  }
+  streams.set(id, (msg) => {
+    if (msg.kind === 'open') status?.onOpen?.(msg.sequence);
+    else if (msg.kind === 'event') {
+      try {
+        onEvent(msg.value);
+      } finally {
+        void ipcRenderer.invoke('porta:ack', id, msg.value.sequence).catch(() => {});
+      }
+    } else if (msg.kind === 'closed') {
+      streams.delete(id);
+      status?.onClose?.(msg.error);
+    }
+  });
+  void ipcRenderer.invoke('porta:subscribe', id, runId).catch(() => {
+    if (streams.delete(id)) status?.onClose?.('SUBSCRIBE_FAILED');
+  });
+  return stop;
+};
+contextBridge.exposeInMainWorld('porta', Object.freeze(api));

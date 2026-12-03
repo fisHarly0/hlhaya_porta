@@ -8,12 +8,33 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const checkout = path.basename(path.resolve(__dirname, "../.."));
 const windows = process.platform === "win32";
-const buildDir = process.env.HLHAYA_PORTA_BUILD_ROOT ?? path.join(windows ? "F:/dev/build/hlhaya_porta" : path.join(tmpdir(), "hlhaya_porta-build"), checkout);
+const buildDir =
+  process.env.HLHAYA_PORTA_BUILD_ROOT ??
+  path.join(windows ? "F:/dev/build/hlhaya_porta" : path.join(tmpdir(), "hlhaya_porta-build"), checkout);
 const cacheDir = path.join(windows ? "F:/dev/cache/hlhaya_porta" : tmpdir(), checkout, "vite-web");
 
 export default defineConfig({
   base: "./",
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: "workbench-csp",
+      apply: "build",
+      transformIndexHtml() {
+        return [
+          {
+            tag: "meta",
+            injectTo: "head-prepend",
+            attrs: {
+              "http-equiv": "Content-Security-Policy",
+              content:
+                "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://127.0.0.1:* http://localhost:*; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'",
+            },
+          },
+        ];
+      },
+    },
+  ],
   cacheDir,
   resolve: {
     alias: {

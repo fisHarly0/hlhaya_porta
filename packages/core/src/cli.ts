@@ -70,7 +70,27 @@ async function main() {
   process.once('SIGINT', stop);
   // 嵌入桌面宿主时可通过父进程 IPC 优雅关闭，Windows 不必模拟 POSIX 信号。
   if (process.send) {
+    const grant = z.strictObject({
+      type: z.literal('register-workspace'),
+      id: z.uuid(),
+      path: z.string().min(1).max(4096).refine(path.isAbsolute),
+    });
     process.on('message', (message) => {
+      if (env.HLHAYA_PORTA_HOST_BRIDGE === '1') {
+        const req = grant.safeParse(message);
+        if (req.success) {
+          const reply = (root: string | null) => {
+            if (process.connected)
+              process.send?.(
+                { type: 'workspace-result', id: req.data.id, path: root },
+                undefined,
+                {},
+                () => {},
+              );
+          };
+          void daemon.registerWorkspace(req.data.path).then(reply, () => reply(null));
+        }
+      }
       if (message === 'shutdown') void daemon.close().finally(() => process.disconnect?.());
     });
     process.once('disconnect', stop);
