@@ -7,6 +7,7 @@ const queue = z.strictObject({
   clientTurnId: z.uuid(),
   text: z.string().min(1).max(256000),
   sendNow: z.boolean().default(false),
+  expectedRunId:z.uuid().optional(),
 });
 const decision = z.strictObject({ approve: z.boolean() });
 type Parse = <T>(req: IncomingMessage, schema: z.ZodType<T>) => Promise<T>;
@@ -30,8 +31,18 @@ export async function workflowRoute(
     store.session(id);
     if (!entry && req.method === 'GET') return { status: 200, data: store.workflow.list(id) };
     if (!entry && req.method === 'POST') {
-      const q = await parse(req, queue),
-        result = store.workflow.enqueue(id, q.clientTurnId, q.text, q.sendNow);
+      const q = await parse(req, queue);
+      const active = store.session(id).activeRunId;
+      const target = q.expectedRunId ?? (active && store.run(active).engine === 'codex-app-server' ? active : undefined);
+      const result = store.write(() => {
+        const item = store.workflow.enqueue(id, q.clientTurnId, q.text, q.sendNow);
+        if (target) {
+          store.workflow.bindQueuedEngine(id, item.id, target);
+          store.workflow.holdEntry(id, item.id);
+        }
+        return item;
+      });
+      if (q.sendNow && q.expectedRunId) await runs.engines?.steer(id, result.id, q.expectedRunId);
       runs.pump(id);
       return { status: 200, data: store.workflow.actionRead(id, result.id) };
     }
@@ -40,6 +51,16 @@ export async function workflowRoute(
       req.method === 'POST' &&
       (operation === 'resume' || operation === 'send-now' || operation === 'remove')
     ) {
+      if(operation==='send-now'){
+        const q=await parse(req,z.strictObject({expectedRunId:z.uuid().optional()}));
+        const active=store.session(id).activeRunId;
+        if(q.expectedRunId || (active && store.run(active).engine==='codex-app-server')){
+          if(q.expectedRunId || active) store.workflow.bindQueuedEngine(id,entry,(q.expectedRunId??active)!);
+          store.workflow.holdEntry(id,entry);
+          if(q.expectedRunId){await runs.engines?.steer(id,entry,q.expectedRunId);runs.pump(id);}
+          return {status:200,data:store.workflow.actionRead(id,entry)};
+        }
+      }
       store.workflow.action(id, entry, operation);
       runs.pump(id);
       return { status: 200, data: store.workflow.actionRead(id, entry) };

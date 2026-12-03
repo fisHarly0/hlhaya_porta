@@ -168,6 +168,7 @@ export function installBridge(
     await board('save-profile', { name });
   });
   bind('switchboardPreviewProfile', z.tuple([label]), (name) => board('preview-profile', { name }));
+  bind('engineStatus', z.tuple([id]), (s) => host.api(session(s) + '/engines'));
   const nativeTasks = '/api/collaboration/tasks';
   const teams = '/api/collaboration/teams';
   const media = '/api/media/';
@@ -325,6 +326,8 @@ export function installBridge(
           preferredChannelId: label.optional(),
           enableReasoning: z.boolean().optional(),
           selections: selectionsInput.optional(),
+          engine: z.enum(['porta-native', 'codex-app-server']).optional(),
+          billingFingerprint: z.string().min(1).max(256).optional(),
         })
         .optional(),
     ]),
@@ -347,11 +350,21 @@ export function installBridge(
   bind('listQueue', z.tuple([id]), (s) => host.api(session(s) + '/queue'));
   bind(
     'enqueue',
-    z.tuple([id, z.strictObject({ clientTurnId: id, text, sendNow: z.boolean().optional() })]),
+    z.tuple([
+      id,
+      z.strictObject({
+        clientTurnId: id,
+        text,
+        sendNow: z.boolean().optional(),
+        expectedRunId: id.optional(),
+      }),
+    ]),
     (s, p) => host.api(session(s) + '/queue', p),
   );
-  bind('queueAction', z.tuple([id, id, z.enum(['resume', 'send-now', 'remove'])]), (s, q, a) =>
-    host.api(session(s) + '/queue/' + q + '/' + a, {}),
+  bind(
+    'queueAction',
+    z.tuple([id, id, z.enum(['resume', 'send-now', 'remove']), id.optional()]),
+    (s, q, a, expectedRunId?: string) => host.api(session(s) + '/queue/' + q + '/' + a, { expectedRunId }),
   );
   bind('getApproval', z.tuple([id]), (a) => host.api('/api/approvals/' + a));
   bind('decideApproval', z.tuple([id, z.boolean()]), (a, approve) =>

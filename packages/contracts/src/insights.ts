@@ -35,7 +35,7 @@ export interface UsageGroup {
   role: UsageRole;
   channelId: string;
   model: string;
-  protocol: RelayProtocol;
+  protocol: RelayAttemptTelemetry['protocol'];
   basis: string;
   attempts: number;
   unknownUsage: number;

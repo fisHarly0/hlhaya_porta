@@ -110,7 +110,9 @@ export class WorkflowStore {
         )
         .get(session);
       if (!row) return;
-      const input = { clientTurnId: String(row.client_id), text: String(row.text) };
+      const binding=this.db.prepare('SELECT fingerprint FROM engine_queue WHERE entry_id=?').get(row.id);
+      const input = { clientTurnId: String(row.client_id), text: String(row.text),
+        ...(binding?{engine:'codex-app-server' as const,billingFingerprint:String(binding.fingerprint)}:{}) };
       const run = this.store.accept(session, input, true).run;
       this.db.prepare("UPDATE queued_inputs SET state='consumed',run_id=? WHERE id=?").run(run.runId, row.id);
       return { run, input };
@@ -152,12 +154,60 @@ export class WorkflowStore {
         return id;
       };
       add('tool', results);
-      for (const q of this.list(r.sessionId).filter((q) => q.sendNow && !q.held)) {
-        add('user', [{ type: 'text', text: q.text }]);
+      // 官方引擎条目已绑定费用来源；手动恢复后也只能由独立的官方回合领取。
+      const nativeQueue = this.db.prepare(`SELECT id,text FROM queued_inputs q
+        WHERE session_id=? AND state='queued' AND send_now=1 AND held=0
+        AND NOT EXISTS (SELECT 1 FROM engine_queue e WHERE e.entry_id=q.id) ORDER BY q.rowid`);
+      for (const q of nativeQueue.all(r.sessionId)) {
+        add('user', [{ type: 'text', text: String(q.text) }]);
         this.db.prepare("UPDATE queued_inputs SET state='consumed',run_id=? WHERE id=?").run(r.runId, q.id);
       }
       this.db.prepare('UPDATE runs SET assistant_message_id=? WHERE id=?').run(add('assistant', []), r.runId);
       return this.store.run(r.runId);
+    });
+  }
+  bindQueuedEngine(session:string,id:string,run:string){
+    const target = this.db.prepare(`SELECT e.fingerprint FROM runs r JOIN engine_runs e ON e.run_id=r.id
+      WHERE r.session_id=? AND r.id=?`).get(session, run);
+    if (!target) throw new ApiFault(409, 'ENGINE_TARGET_MISMATCH');
+    this.actionRead(session, id);
+    this.db.prepare('INSERT OR IGNORE INTO engine_queue(entry_id,fingerprint) VALUES(?,?)').run(id, target.fingerprint);
+    const binding = this.db.prepare('SELECT fingerprint FROM engine_queue WHERE entry_id=?').get(id);
+    if (binding?.fingerprint !== target.fingerprint) throw new ApiFault(409, 'BILLING_FINGERPRINT_CHANGED');
+  }
+  fallbackAfter(session:string,id:string,run:string){
+    this.db.prepare(`INSERT OR IGNORE INTO engine_next_turn(entry_id,run_id)
+      SELECT q.id,r.id FROM queued_inputs q JOIN engine_queue e ON e.entry_id=q.id
+      JOIN runs r ON r.session_id=q.session_id JOIN engine_runs er ON er.run_id=r.id AND er.fingerprint=e.fingerprint
+      WHERE q.session_id=? AND q.id=? AND q.state='queued' AND r.id=? AND r.status IN ('running','completed')`).run(session,id,run);
+    this.releaseFallbacks(session,run);
+  }
+  releaseFallbacks(session:string,run:string){
+    this.db.prepare(`UPDATE queued_inputs SET held=0 WHERE session_id=? AND state='queued' AND id IN
+      (SELECT n.entry_id FROM engine_next_turn n JOIN runs r ON r.id=n.run_id WHERE n.run_id=? AND r.status='completed')`).run(session,run);
+  }
+  claimSteer(id:string){return !!this.db.prepare('UPDATE engine_queue SET claimed=1 WHERE entry_id=? AND claimed=0').run(id).changes;}
+  holdEntry(session:string,id:string){
+    this.db.prepare("UPDATE queued_inputs SET held=1 WHERE session_id=? AND id=? AND state='queued'").run(session,id);
+  }
+  consumeSteer(session:string,id:string,run:string) {
+    this.store.write(()=>{
+      const q=this.actionRead(session,id);
+      if(q.state!=='queued') return;
+      this.db.prepare("UPDATE queued_inputs SET state='consumed',run_id=? WHERE id=? AND session_id=?").run(run,id,session);
+      const ordinal=Number(this.db.prepare('SELECT max(ordinal) AS n FROM messages WHERE session_id=?').get(session)?.n??0)+1;
+      const mid=randomUUID();
+      this.db.prepare('INSERT INTO messages VALUES(?,?,?,?,?,?)').run(mid,session,ordinal,'user','committed',at());
+      this.db.prepare('INSERT INTO message_parts(message_id,payload) VALUES(?,?)').run(mid,JSON.stringify({type:'text',text:q.text}));
+    });
+  }
+  proposeEngine(r:RunRecord,call:string,info:Pick<ApprovalRequest,'kind'|'title'|'summary'|'payload'>){
+    return this.store.write(()=>{
+      this.phase(r.runId,'running','waiting_approval');
+      const a:ApprovalRequest={...info,id:randomUUID(),sessionId:r.sessionId,runId:r.runId,status:'pending',createdAt:at()};
+      this.db.prepare("INSERT INTO approvals(id,session_id,run_id,message_id,call_id,status,public_json) VALUES(?,?,?,?,?,'pending',?)")
+        .run(a.id,r.sessionId,r.runId,r.assistantMessageId,call,JSON.stringify(a));
+      return a;
     });
   }
   private phase(id: string, expected: string, status: string) {

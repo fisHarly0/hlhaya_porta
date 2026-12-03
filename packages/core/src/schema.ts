@@ -24,6 +24,10 @@ CREATE TABLE IF NOT EXISTS runs(
  finished_at TEXT, UNIQUE(session_id,client_turn_id)
 );
 CREATE UNIQUE INDEX IF NOT EXISTS one_active_run ON runs(session_id) WHERE status IN ('running','waiting_approval');
+CREATE TABLE IF NOT EXISTS engine_next_turn(entry_id TEXT PRIMARY KEY,run_id TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS engine_queue(entry_id TEXT PRIMARY KEY,fingerprint TEXT NOT NULL,claimed INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS engine_threads(session TEXT PRIMARY KEY,workspace TEXT NOT NULL,fingerprint TEXT NOT NULL,thread TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS engine_runs(run_id TEXT PRIMARY KEY REFERENCES runs(id),fingerprint TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS compactions(
  id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES sessions(id), boundary TEXT NOT NULL REFERENCES messages(id),
  summary TEXT NOT NULL, saved INTEGER, created_at TEXT NOT NULL
@@ -37,7 +41,7 @@ export const sessionFields = `id,title,origin,workspace_path AS workspacePath,
  (SELECT workspace_id FROM session_workspaces WHERE session_id=sessions.id) AS workspaceId,model,run_status AS runStatus,
  active_run_id AS activeRunId,parent_session_id AS parentSessionId,forked_from_message_id AS forkedFromMessageId,
  deleted_at AS deletedAt,updated_at AS updatedAt`;
-export const runFields = `id AS runId,session_id AS sessionId,client_turn_id AS clientTurnId,request_hash AS requestHash,
+export const runFields = `CASE WHEN EXISTS(SELECT 1 FROM engine_runs e WHERE e.run_id=runs.id) THEN 'codex-app-server' ELSE 'porta-native' END AS engine,id AS runId,session_id AS sessionId,client_turn_id AS clientTurnId,request_hash AS requestHash,
  model,user_message_id AS userMessageId,assistant_message_id AS assistantMessageId,status,finish_reason AS finishReason,
  last_event_sequence AS lastEventSequence,error_code AS errorCode,error_message AS errorMessage,started_at AS startedAt,
  finished_at AS finishedAt`;

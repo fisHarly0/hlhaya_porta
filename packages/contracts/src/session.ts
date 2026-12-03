@@ -53,6 +53,7 @@ export interface CompactionRecord {
  * - Daemon 启动恢复时，所有遗留的 running / waiting_approval Run 统一转为 interrupted。
  */
 export interface RunRecord {
+  engine?: "porta-native" | "codex-app-server";
   runId: string;
   sessionId: string;
   clientTurnId: string;
@@ -77,6 +78,8 @@ export interface CreateSessionRequest {
 }
 
 export interface CreateTurnRequest {
+  engine?: "porta-native" | "codex-app-server";
+  billingFingerprint?: string;
   selections?: import("./workspace-files.js").WorkspaceSelection[];
   /** 客户端生成的幂等键（UUID），网络抖动重发时必须复用同一键 */
   clientTurnId: string;

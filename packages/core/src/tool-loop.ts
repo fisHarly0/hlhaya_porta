@@ -44,6 +44,9 @@ export class ToolLoop {
   ) {
     signal.throwIfAborted();
     const a = await persist(() => this.store.workflow.propose(r, tool.toolCallId, p));
+    return this.waitForApproval(a,signal,notify);
+  }
+  async waitForApproval(a:ApprovalRequest,signal:AbortSignal,notify:(approval:ApprovalRequest)=>Promise<void>){
     let wake!: (approved: boolean) => void;
     const answer = new Promise<boolean>((done) => {
       wake = done;

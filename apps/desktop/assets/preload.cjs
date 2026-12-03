@@ -16,6 +16,7 @@ const bindings = {
   switchboardApplyCli: 'switchboardApplyCli',
   switchboardSaveProfile: 'switchboardSaveProfile',
   switchboardPreviewProfile: 'switchboardPreviewProfile',
+  engineStatus: 'engineStatus',
   workspaceMemory: 'workspaceMemory',
   changeMemory: 'changeMemory',
   routingStatus: 'routingStatus',

@@ -11,9 +11,11 @@ import { collaborationClient } from '../../../shared/collaboration-client';
 import { portaClient, type DaemonConnectionConfig } from '../../../shared/daemon-client';
 import { workspaceClient } from '../../../shared/workspace-client';
 import { Button } from '../../../ui';
+import { useEngineChoice } from '../components/EngineChoice';
 import { lines, roleList, roleLabel } from './team-labels';
 
 type SlotInput = {
+  conn: DaemonConnectionConfig;
   role: TeamRole;
   sid: string;
   sessions: SessionSummary[];
@@ -27,13 +29,24 @@ function target(
   key: string,
   catalog: NativeCatalog | undefined,
   capability: 'code' | 'review',
+  fingerprint?: string,
 ): NativeTarget {
   const match = catalog?.targets.find((t) => t.capability === capability && targetKey(t) === key);
   if (!match) throw Error('请选择此工作区宿主登记的写入与复核目标');
-  return { channelId: match.channelId, model: match.model };
+  if (match.channelId === 'codex-app-server' && !fingerprint) throw Error('请先确认此工程位 Codex 费用来源');
+  return { channelId: match.channelId, model: match.model, ...(match.channelId === 'codex-app-server' ? {billingFingerprint:fingerprint} : {}) };
 }
-function SlotEditor({ role, sid, sessions, catalog, existing, change, disabled }: SlotInput) {
+function SlotEditor({ conn, role, sid, sessions, catalog, existing, change, disabled }: SlotInput) {
   const label = roleLabel[role];
+  const [writer, setWriter] = useState<{ sid: string; key: string }>();
+  const key =
+    writer?.sid === sid ? writer.key : existing?.sessionId === sid ? targetKey(existing.writer) : '';
+  const official =
+    role === 'engineering' &&
+    catalog?.targets.some(
+      (t) => t.capability === 'code' && t.channelId === 'codex-app-server' && targetKey(t) === key,
+    );
+  const billing = useEngineChoice(conn, official ? sid : '', 'codex-app-server');
   return (
     <fieldset disabled={disabled} data-team-slot={role}>
       <legend>{label}</legend>
@@ -93,11 +106,12 @@ function SlotEditor({ role, sid, sessions, catalog, existing, change, disabled }
                 required
                 aria-label={label + (c === 'code' ? '写入目标' : '复核目标')}
                 name={role + c}
-                defaultValue={existing ? targetKey(c === 'code' ? existing.writer : existing.reviewer) : ''}
+                {...(c==='code'?{value:key,onChange:(e:React.ChangeEvent<HTMLSelectElement>)=>setWriter({sid,key:e.target.value})}
+                  :{defaultValue:existing ? targetKey(existing.reviewer) : ''})}
               >
                 <option value="">选择渠道与模型</option>
                 {catalog.targets
-                  .filter((t) => t.capability === c)
+                  .filter((t) => t.capability === c && (t.channelId!=='codex-app-server' || role==='engineering'&&c==='code'))
                   .map((t) => (
                     <option key={targetKey(t)} value={targetKey(t)}>
                       {t.channelId} / {t.model}
@@ -106,6 +120,13 @@ function SlotEditor({ role, sid, sessions, catalog, existing, change, disabled }
               </select>
             </label>
           ))}
+          {official&&<div aria-label="工程位引擎费用">
+            <p>{billing.info?.model && '模型 ' + billing.info.model + ' · '}{billing.info?.billingLabel??billing.error??'正在核对工程位费用来源…'}</p>
+            {billing.info?.available&&billing.info.billingFingerprint ? <label><input type="checkbox" required
+              aria-label="确认工程位 Codex 费用来源" checked={billing.authorized} onChange={e=>billing.confirm(e.target.checked)}/>
+              同意工程位使用此费用来源</label>:<p role="alert">{billing.info?.unavailableReason??'费用未核实，暂时无法授权。'}</p>}
+            {billing.authorized&&<input type="hidden" name="engineeringBilling" value={billing.info?.billingFingerprint}/>}
+          </div>}
           <fieldset>
             <legend>登记检查</legend>
             {catalog.checks.map((id) => (
@@ -206,7 +227,7 @@ export function TeamEditor({ conn, sessionId, existing, busy, save, cancel, conf
       writablePaths: lines(get(role + 'Paths')),
       writableGlobs: lines(get(role + 'Globs')),
       requestedPaths: lines(get(role + 'Requests')),
-      writer: target(get(role + 'code'), catalogs[role], 'code'),
+      writer: target(get(role + 'code'), catalogs[role], 'code', role==='engineering'?get('engineeringBilling'):undefined),
       reviewer: target(get(role + 'review'), catalogs[role], 'review'),
       checks: data.getAll(role + 'Checks').map(String),
     });
@@ -301,6 +322,7 @@ export function TeamEditor({ conn, sessionId, existing, busy, save, cancel, conf
           {roleList.map((role) => (
             <SlotEditor
               key={role}
+              conn={conn}
               role={role}
               sid={select[role]}
               sessions={sessions}

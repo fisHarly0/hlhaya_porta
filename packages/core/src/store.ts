@@ -270,6 +270,13 @@ export class Store {
       return this.detail(child);
     });
   }
+  engineThread(sid:string,workspace:string,fingerprint:string){
+    const row=this.db.prepare('SELECT thread FROM engine_threads WHERE session=? AND workspace=? AND fingerprint=?').get(sid,workspace,fingerprint);
+    return row ? String(row.thread) : undefined;
+  }
+  bindEngine(sid:string,workspace:string,fingerprint:string,thread:string){
+    this.db.prepare('INSERT OR REPLACE INTO engine_threads VALUES(?,?,?,?)').run(sid,workspace,fingerprint,thread);
+  }
   private turnHash(input: CreateTurnRequest, model: string) {
     const identity: unknown[] = [
       input.text,
@@ -277,6 +284,7 @@ export class Store {
       input.preferredChannelId ?? null,
       input.enableReasoning ?? false,
     ];
+    if (input.engine==='codex-app-server') identity.push(input.engine,input.billingFingerprint);
     if (input.selections?.length)
       identity.push(
         input.selections.map((s) => [s.workspaceId, s.relativePath, s.startLine, s.endLine, s.sha256]),
@@ -326,6 +334,7 @@ export class Store {
           "INSERT INTO runs(id,session_id,client_turn_id,request_hash,model,user_message_id,assistant_message_id,status,started_at) VALUES(?,?,?,?,?,?,?,'running',?)",
         )
         .run(run, id, input.clientTurnId, hash, model, user, assistant, at);
+      if(input.engine==='codex-app-server') this.db.prepare('INSERT INTO engine_runs VALUES(?,?)').run(run,input.billingFingerprint!);
       this.db
         .prepare("UPDATE sessions SET active_run_id=?,run_status='running',updated_at=? WHERE id=?")
         .run(run, at, id);

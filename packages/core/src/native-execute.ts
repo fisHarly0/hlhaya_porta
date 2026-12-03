@@ -11,6 +11,7 @@ export class NativeExecution {
     readonly gateway: RelayGateway,
     readonly media: LocalMediaAdapter,
     private record?: (t: RelayAttemptTelemetry, role: 'executor' | 'reviewer') => void,
+    private engines?:import('./engine-service.js').Engines,
   ) {}
   async run(id: string, a: Attempt, bus: CapabilityBus, signal: AbortSignal) {
     const ledger = this.ledger,
@@ -188,7 +189,14 @@ export class NativeExecution {
     let output = '',
       err = '',
       telemetry: RelayAttemptTelemetry | undefined;
-    await this.gateway.invoke(
+    if(a.target.channelId==='codex-app-server'){
+      demand(this.engines && s.capability==='code' && a.target.billingFingerprint,'TARGET_DENIED');
+      await this.engines.invoke({sid:spec.sessionId,runId:a.childRunId,role:'executor',model:a.target.model,
+        text:[role,spec.instruction,...text].join('\n'),fingerprint:a.target.billingFingerprint,
+        signal,beforeDispatch:()=>gate({}),delta:(kind,delta)=>{
+          if(kind==='text'){output+=delta;demand(output.length<=160000,'MODEL_OUTPUT_LIMIT');}
+        }});
+    } else await this.gateway.invoke(
       {
         requestId: a.id,
         runId: a.childRunId,

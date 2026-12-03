@@ -48,9 +48,10 @@ export class NativeService {
       t: import('@hlhaya-porta/contracts').RelayAttemptTelemetry,
       role: 'executor' | 'reviewer',
     ) => void,
+    private engines?:import('./engine-service.js').Engines,
   ) {
     this.teams = new TeamService(db, this, busFor);
-    this.execute = new NativeExecution(db, gateway, media, record);
+    this.execute = new NativeExecution(db, gateway, media, record,engines);
     for (const id of db.ids()) {
       const row = db.get(id);
       if (!row.attempts.some((a) => a.held || a.status === 'processing') && row.status !== 'running')
@@ -91,6 +92,7 @@ export class NativeService {
       .flatMap(({ channelId, model }) =>
         (['code', 'review'] as const).map((capability) => ({ channelId, model, capability })),
       );
+    if(this.engines?.config) text.push({channelId:'codex-app-server',model:this.engines.config.model,capability:'code'});
     return { targets: [...text, ...this.media.catalog()], checks: bus.checkProfiles().map((p) => p.id) };
   }
   validatePolicy(spec: NativeTaskSpec) {
@@ -113,6 +115,10 @@ export class NativeService {
           ),
           'TARGET_DENIED',
         );
+        if(t.channelId==='codex-app-server'){
+          demand(s.capability==='code' && t.billingFingerprint && t.model===this.engines?.config?.model,'TARGET_DENIED');
+          return t.model;
+        }
         return (['image', 'video'].includes(s.capability) ? this.media : this.gateway).resolvePin(
           t.channelId,
           t.model,

@@ -10,6 +10,7 @@ import type {
 import type { RelayGateway } from '@hlhaya-porta/relay-gateway';
 import { Store, type Terminal } from './store.js';
 
+import type { Engines } from './engine-service.js';
 import { ToolLoop, persist } from './tool-loop.js';
 import type { CapabilityBus } from '@hlhaya-porta/capability-bus';
 const terminal = (r: RunRecord) => r.status !== 'running' && r.status !== 'waiting_approval';
@@ -40,6 +41,7 @@ export class Runs {
     gateway: RelayGateway,
     busFor: (id: string) => CapabilityBus | undefined,
     memoryPrefix?: (id: string) => Promise<string | undefined>,
+    readonly engines?: Engines,
   ) {
     this.loop = new ToolLoop(store, gateway, busFor, memoryPrefix);
   }
@@ -96,7 +98,13 @@ export class Runs {
     const r = this.store.finish(id, status, reason, code);
     if (r) {
       this.publish(finished(r));
-      if (status === 'completed') this.pump(r.sessionId);
+      if (status === 'completed') {
+        if(r.engine==='codex-app-server'){
+          this.store.workflow.hold(r.sessionId,r.runId);
+          this.store.workflow.releaseFallbacks(r.sessionId,r.runId);
+        }
+        this.pump(r.sessionId);
+      }
     }
     return r;
   }
@@ -189,6 +197,16 @@ export class Runs {
               break;
           }
         };
+        if(input.engine==='codex-app-server' && this.engines) {
+          await this.engines.invoke({sid:r.sessionId,runId:r.runId,text:input.text,
+            fingerprint:input.billingFingerprint!,role:'planner',model:input.model??this.engines.config!.model,
+            signal:controller.signal,delta:(kind,delta)=>onEvent(r,{type:kind==='text'?'text_delta':'reasoning_delta',delta}),
+            ask:async(call,proposal,approvalSignal)=>{
+              const a=this.store.workflow.proposeEngine(r,call,proposal);
+              return this.loop.waitForApproval(a,approvalSignal,async approval=>this.emit(r,{type:'approval_requested',approval}));
+            }});
+          this.end(r.runId,'completed','stop');return;
+        }
         await this.loop.run(
           r,
           input,

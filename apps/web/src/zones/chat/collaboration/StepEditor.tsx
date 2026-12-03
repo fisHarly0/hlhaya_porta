@@ -16,7 +16,7 @@ export function StepEditor({ step, index, catalog, prior, change }: Props) {
     [hash, setHash] = useState(''),
     [start, setStart] = useState(''),
     [end, setEnd] = useState('');
-  const targets = catalog.targets.filter((t) => t.capability === step.capability);
+  const targets = catalog.targets.filter((t) => t.capability === step.capability && t.channelId !== 'codex-app-server');
   const numbered = (t: { channelId: string; model: string }) => t.channelId + ' · ' + t.model;
   const set = (value: Partial<NativeStep>) => change({ ...step, ...value });
   const add = (m: NativeMaterial) => set({ materials: [...step.materials, m] });

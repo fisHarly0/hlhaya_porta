@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import path from 'node:path';
+import test from 'node:test';
+import { Store } from '@hlhaya-porta/core';
+import { folder, remove } from './util.mjs';
+
+test('恢复的官方插话跳过原生工具步，独立派发时保留原计费身份', async (t) => {
+  const root = await folder();
+  const store = new Store(path.join(root, 'queue.sqlite'));
+  t.after(async () => {store.close(); await remove(root);});
+  const s = store.create('queue', 'fixture');
+  const turn = (text, extra = {}) => store.accept(s.id, {clientTurnId: randomUUID(), text, ...extra}).run;
+  const identity = {engine: 'codex-app-server', billingFingerprint: 'a'.repeat(64)};
+  const official = turn('first', identity);
+  const item = store.workflow.enqueue(s.id, randomUUID(), 'retained', true);
+  store.workflow.bindQueuedEngine(s.id, item.id, official.runId);
+  store.finish(official.runId, 'cancelled');
+  const native = turn('native');
+  store.workflow.action(s.id, item.id, 'resume');
+  const ordinary = store.workflow.enqueue(s.id, randomUUID(), 'native note', true);
+  assert.throws(() => store.workflow.bindQueuedEngine(s.id, item.id, native.runId), /ENGINE_TARGET_MISMATCH/);
+  store.workflow.nextStep(native, []);
+  assert.equal(store.workflow.actionRead(s.id, item.id).state, 'queued');
+  assert.equal(store.workflow.actionRead(s.id, ordinary.id).state, 'consumed');
+  store.finish(native.runId, 'completed');
+  const next = store.workflow.next(s.id);
+  assert.equal(next.input.engine, identity.engine);
+  assert.equal(next.input.billingFingerprint, identity.billingFingerprint);
+  assert.equal(next.input.text, 'retained');
+});

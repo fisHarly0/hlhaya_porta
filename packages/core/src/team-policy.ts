@@ -8,6 +8,7 @@ const path = z.string().min(1).max(1024),
 const target = z.strictObject({
   channelId: z.string().regex(/^(?:group\/)?[\w.-]{1,100}$/),
   model: z.string().min(1).max(200),
+  billingFingerprint:z.string().regex(/^[a-f0-9]{64}$/).optional(),
 }).refine(t=>!t.channelId.startsWith('group/')||t.model===t.channelId);
 const slot = z.strictObject({
   sessionId: id,

@@ -7,7 +7,7 @@ import type {
 } from '@hlhaya-porta/contracts';
 
 export function firstStep(catalog: NativeCatalog, capability: NativeCapability): NativeStep {
-  const target = catalog.targets.find((t) => t.capability === capability);
+  const target = catalog.targets.find((t) => t.capability === capability && t.channelId !== 'codex-app-server');
   return {
     id: capability,
     capability,

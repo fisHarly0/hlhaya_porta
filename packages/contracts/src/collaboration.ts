@@ -1,6 +1,7 @@
 /** 单棵已授权工作树上的任务。策略快照单独保存，历史派单不会跟随界面修改。 */
 export type NativeCapability = 'code' | 'review' | 'image' | 'video';
 export interface NativeTarget {
+  billingFingerprint?: string;
   channelId: string;
   model: string;
 }

@@ -3,10 +3,11 @@ import { Button, Icon, Tag } from "../../../ui";
 
 interface QueueBarProps {
   items: QueueEntryView[];
+  codex?: boolean;
   onAction: (entryId: string, action: QueueOperation) => void;
 }
 
-export function QueueBar({ items, onAction }: QueueBarProps) {
+export function QueueBar({ items, onAction, codex }: QueueBarProps) {
   const visible = items.filter((i) => i.state === "queued");
   if (visible.length === 0) return null;
 
@@ -36,7 +37,7 @@ export function QueueBar({ items, onAction }: QueueBarProps) {
               {item.held ? (
                 <Tag tone="warn">已挂起 (held)</Tag>
               ) : item.sendNow ? (
-                <Tag tone="info">下步插话 (Send Now)</Tag>
+                <Tag tone="info">{codex ? "当前回合引导 (Codex Steer)" : "下步插话 (Send Now)"}</Tag>
               ) : (
                 <Tag tone="neutral">顺序排队</Tag>
               )}
@@ -60,7 +61,7 @@ export function QueueBar({ items, onAction }: QueueBarProps) {
                   onClick={() => onAction(item.id, "send-now")}
                 >
                   <Icon name="bolt" size={12} />
-                  改为立即插话
+                  {codex ? "实时引导当前回合 (Codex Steer)" : "改为立即插话"}
                 </Button>
               )}
               <Button

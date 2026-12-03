@@ -30,6 +30,8 @@ export { nativeSpecInput, nativeActionInput } from './native-policy.js';
 export { teamSpecInput, teamActionInput } from './team-policy.js';
 import { Store, ApiFault } from './store.js';
 import { Runs } from './runs.js';
+import { Engines } from './engine-service.js';
+import { engineConfig,type EngineConfig } from './engine-rpc.js';
 import { ExtensionService, extensionInputs } from './extension-service.js';
 export { extensionInputs } from './extension-service.js';
 import type { HostMcpConfig } from '@hlhaya-porta/capability-bus';
@@ -58,6 +60,8 @@ const turnInput = z.strictObject({
   preferredChannelId: label.optional(),
   enableReasoning: z.boolean().optional(),
   selections: selectionsInput.optional(),
+  engine:z.enum(['porta-native','codex-app-server']).optional(),
+  billingFingerprint:z.string().regex(/^[a-f0-9]{64}$/).optional(),
 }) satisfies z.ZodType<CreateTurnRequest>;
 const forkInput = z.strictObject({
   fromMessageId: z.uuid(),
@@ -88,6 +92,8 @@ function json<T>(res: ServerResponse, status: number, value: ApiEnvelope<T>) {
 }
 export interface DaemonOptions extends Partial<Omit<DaemonSecurityConfig, 'host'>> {
   databaseFile: string;
+  codexEngine?: EngineConfig;
+  engineFixture?: string;
   gateway: RelayGateway;
   switchboard?:import('./switchboard.js').SwitchOptions;
   defaultModel?: string;
@@ -178,7 +184,8 @@ export async function startDaemon(options: DaemonOptions) {
   });
   const extensions = new ExtensionService(store.extensionSettings, busFor, extensionConfigs, aociProgram);
   const insights = insightRoutes(memory, store.usage, options.gateway);
-  const runs = new Runs(store, options.gateway, busFor, (id) => memory.prefix(id));
+  const engines=new Engines(engineConfig.optional().parse(options.codexEngine),store,busFor,options.engineFixture);
+  const runs = new Runs(store, options.gateway, busFor, (id) => memory.prefix(id),engines);
   const studio = new StudioService(
     store.studio,
     cas,
@@ -190,7 +197,7 @@ export async function startDaemon(options: DaemonOptions) {
   try {
     native = new NativeService(store.native, options.gateway, nativeMedia, busFor, (t, role) =>
       store.log(t, role),
-    );
+      engines);
   } catch (e) {
     await Promise.all([studio.close(), extensions.close()]);
     store.close();
@@ -293,12 +300,17 @@ export async function startDaemon(options: DaemonOptions) {
       if (api === 'api' && id && extra.length === 0) {
         if (resource === 'sessions') {
           if (method === 'GET' && !action) return ok(200, store.detail(id));
+          if (method==='GET' && action==='engines') return ok(200,await engines.status(id));
           if (method === 'POST' && action === 'fork')
             return ok(201, store.fork(id, await parse(req, forkInput)));
           if (method === 'POST' && action === 'turns') {
             const input = await parse(req, turnInput);
             const replay = store.replay(id, input);
             if (replay) return ok(200, replay);
+            if(input.engine==='codex-app-server') {
+              if(input.selections?.length || input.preferredChannelId) throw new ApiFault(400,'ENGINE_OPTION_CONFLICT');
+              await engines.preflight(id,input);
+            } else if(input.billingFingerprint) throw new ApiFault(400,'ENGINE_OPTION_CONFLICT');
             const evidence = input.selections
               ? await files.selected(busFor(id), input.selections)
               : undefined;

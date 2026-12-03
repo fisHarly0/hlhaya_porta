@@ -184,12 +184,13 @@ export interface RelayAttemptTelemetry {
   clientAgent?:string;
   groupId?:string;
   affinityWhy?:import('./switchboard.js').AffinityWhy;
+  engine?: "porta-native" | "codex-cli";
   requestId: string;
   sessionId?: string;
   runId?: string;
   attempt: number;
   channelId: string;
-  protocol: RelayProtocol;
+  protocol: RelayProtocol | "codex-app-server";
   requestedModel: string;
   countingBasis?: string;
   upstreamModel: string;

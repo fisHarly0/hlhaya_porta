@@ -1,10 +1,11 @@
 import type { NativeCatalog, NativeTask, NativeTaskAction, NativeTaskSpec } from "./collaboration.js";
 import type { CollaborationOverviewRow, OverviewQuery, TeamSpec, TeamCard, TeamAction } from "./team.js";
-import type { WorkspaceFileBridge, WorkspaceSelection } from "./workspace-files.js";
+import type { WorkspaceFileBridge } from "./workspace-files.js";
 import type {StudioAsset,StudioBytes,StudioChannel,StudioImport,StudioJob,StudioJobAction,StudioPreview,StudioQuery,StudioRequest} from "./studio.js";
 import type {
   ApprovalRequest,
   ConversationTreeNode,
+  CreateTurnRequest,
   DaemonEvent,
   ForkSessionRequest,
   GitCommitDetail,
@@ -65,13 +66,23 @@ export interface PortaDesktopBridge extends WorkspaceFileBridge, InsightsBridge,
   collaborationAction(id: string, action: NativeTaskAction): Promise<NativeTask>;
   pickWorkspace(): Promise<{ path: string } | null>;
   status(): Promise<DesktopHostStatus>;
+  engineStatus(sessionId: string): Promise<{engines: Array<{
+    engine: NonNullable<RunRecord['engine']>;
+    available: boolean;
+    version?: string;
+    model?: string;
+    billingLabel: string;
+    billingFingerprint?: string;
+    unavailableReason?: string;
+  }>}>;
+
   saveCredential(ref: string, value: string): Promise<void>;
   createSession(title: string, options?: { model?: string; workspacePath?: string }): Promise<SessionSummary>;
   turn(
     sessionId: string,
     text: string,
     clientTurnId: string,
-    options?: { model?: string; preferredChannelId?: string; enableReasoning?: boolean; selections?: WorkspaceSelection[] },
+    options?: Omit<CreateTurnRequest,'clientTurnId'|'text'>,
   ): Promise<TurnAcceptedResponse>;
   run(id: string): Promise<RunRecord>;
   cancel(id: string): Promise<RunRecord>;
@@ -83,9 +94,9 @@ export interface PortaDesktopBridge extends WorkspaceFileBridge, InsightsBridge,
   listQueue(sessionId: string): Promise<QueueEntryView[]>;
   enqueue(
     sessionId: string,
-    payload: { clientTurnId: string; text: string; sendNow?: boolean },
+    payload: { clientTurnId: string; text: string; sendNow?: boolean; expectedRunId?: string },
   ): Promise<QueueEntryView>;
-  queueAction(sessionId: string, entryId: string, action: QueueOperation): Promise<QueueEntryView>;
+  queueAction(sessionId: string, entryId: string, action: QueueOperation, expectedRunId?:string): Promise<QueueEntryView>;
   getApproval(approvalId: string): Promise<ApprovalRequest>;
   decideApproval(approvalId: string, approve: boolean): Promise<ApprovalRequest>;
   gitHistory(sessionId: string, options?: { limit?: number; cursor?: string }): Promise<GitGraphSnapshot>;

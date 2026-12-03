@@ -86,6 +86,21 @@ export class CapabilityBus {
     requireOk(new Set(parsed.map((p) => p.id)).size === parsed.length, 'DUPLICATE_PROFILE');
     return new CapabilityBus(await Workspace.open(root, blobs), parsed);
   }
+  approvedCommand(command: string) {
+    return this.profiles.find((profile) => {
+      const tokens = [profile.program, ...profile.args];
+      if (tokens.some((s) => !/^[\w./:\\ -]+$/.test(s) || s !== s.trim() || s.endsWith('\\'))) return false;
+      const line = tokens.map((s) => s.includes(' ') ? '"' + s + '"' : s).join(' ');
+      const script = profile.program.includes(' ') ? '& ' + line : line;
+      if (command === line || command === script) return true;
+      if (process.platform !== 'win32') return false;
+      // 0.153.4 按 JSON 字符串呈现 Windows argv。只从登记项生成期望串，绝不解析或执行显示文本。
+      const shell = path.win32.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe');
+      const executable = JSON.stringify(shell);
+      return command.slice(0, executable.length).toLowerCase() === executable.toLowerCase()
+        && command.slice(executable.length) === ' -Command ' + JSON.stringify(script);
+    });
+  }
   checkProfiles() {
     return this.profiles.map(({ id, label }) => ({ id, label }));
   }

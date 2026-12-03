@@ -8,12 +8,14 @@ import { profileSchema } from '@hlhaya-porta/capability-bus';
 import { studioChannelSchema } from '@hlhaya-porta/media-channels';
 import { parentCredentials } from './host-credentials.js';
 import { startDaemon, extensionInputs } from './index.js';
+import { engineConfig } from './engine-rpc.js';
 
 async function main() {
   const env = process.env;
   const folder = path.join(env.LOCALAPPDATA ?? homedir(), 'hlhaya_porta');
   const configSchema = z.strictObject({
     channels: z.array(channelSchema),
+    codexEngine:engineConfig.optional(),
     mediaChannels: z
       .array(
         z.union([
@@ -65,6 +67,7 @@ async function main() {
           circuitBreaker: { failureThreshold: 3, cooldownMs: 30_000, halfOpenMaxCalls: 1 },
         },
         defaultModel: undefined,
+        codexEngine:undefined,
         trustedRoots: undefined,
         checkProfiles: undefined,
         mcpServers: undefined,
@@ -97,6 +100,7 @@ async function main() {
     switchboard:{home:env.HLHAYA_PORTA_CLI_HOME??config.cliConfigHome??homedir(),resolve:resolveCredential,port:config.inferencePort,magpieOrigin:config.magpieOrigin,metadataSource:config.metadataSource},
     gateway,
     defaultModel: config.defaultModel,
+    codexEngine:config.codexEngine,
     trustedRoots: config.trustedRoots,
     checkProfiles: config.checkProfiles,
     mcpServers: config.mcpServers,

@@ -2,7 +2,7 @@ import type { CreateTurnRequest } from "@hlhaya-porta/contracts";
 import { portaClient, type DaemonConnectionConfig } from "../../../shared/daemon-client";
 
 type TurnDraft = { kind: "turn"; payload: Omit<CreateTurnRequest, "clientTurnId"> };
-type QueueDraft = { kind: "queue"; payload: { text: string; sendNow: boolean } };
+type QueueDraft = { kind: "queue"; payload: { text: string; sendNow: boolean; expectedRunId?: string } };
 export type SubmissionDraft = TurnDraft | QueueDraft;
 type Request =
   | { kind: "turn"; payload: CreateTurnRequest }
@@ -20,7 +20,7 @@ function restore(raw: string | null): Request | undefined {
   const p = row?.payload;
   if (!p || typeof p.clientTurnId !== "string" || typeof p.text !== "string") return;
   if (row.kind === "queue" && typeof p.sendNow === "boolean") {
-    return { kind: "queue", payload: { text: p.text, clientTurnId: p.clientTurnId, sendNow: p.sendNow } };
+    return { kind: "queue", payload: { text: p.text, clientTurnId: p.clientTurnId, sendNow: p.sendNow, ...(p.expectedRunId ? {expectedRunId:p.expectedRunId} : {}) } };
   }
   if (row.kind === "turn") {
     return {
@@ -28,6 +28,8 @@ function restore(raw: string | null): Request | undefined {
       payload: {
         text: p.text,
         clientTurnId: p.clientTurnId,
+        ...(p.engine !== undefined ? {engine:p.engine} : {}),
+        ...(p.billingFingerprint !== undefined ? {billingFingerprint:p.billingFingerprint} : {}),
         model: p.model,
         preferredChannelId: p.preferredChannelId,
         enableReasoning: p.enableReasoning,
@@ -85,7 +87,7 @@ export function submissionStore(storage?: StoragePort) {
     } catch (cause) {
       // 只有这些 Core 响应能证明这次操作被拒绝。网络错误、超时和未知错误都保留原请求。
       const rejected =
-        /\b(SESSION_BUSY|QUEUE_FULL|INVALID_RANGE|PREIMAGE_CONFLICT|SELECTION_[A-Z_]+|WORKSPACE_[A-Z_]+|BINARY_FILE|FILE_TOO_LARGE|UNSUPPORTED_ENCODING|INVALID_REQUEST|SESSION_NOT_FOUND|TURN_ID_RESERVED|IDEMPOTENCY_CONFLICT|UNAUTHORIZED)\b/.test(
+        /\b(SESSION_BUSY|QUEUE_FULL|INVALID_RANGE|PREIMAGE_CONFLICT|SELECTION_[A-Z_]+|WORKSPACE_[A-Z_]+|BINARY_FILE|FILE_TOO_LARGE|UNSUPPORTED_ENCODING|INVALID_REQUEST|SESSION_NOT_FOUND|TURN_ID_RESERVED|IDEMPOTENCY_CONFLICT|UNAUTHORIZED|SAFE_MODE|ENGINE_UNAVAILABLE|BILLING_FINGERPRINT_CHANGED)\b/.test(
           String(cause),
         );
       update(key, rejected ? undefined : { request, sending: false });

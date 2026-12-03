@@ -12,6 +12,7 @@ import { Button, Icon, InlineNotice, Tag } from "../../ui";
 import { ApprovalList } from "./components/ApprovalList";
 import { MessageStream } from "./components/MessageStream";
 import { QueueBar } from "./components/QueueBar";
+import { EngineChoice } from "./components/EngineChoice";
 import { SessionGraphPane } from "./components/SessionGraphPane";
 import { useChatWorkspace } from "./hooks/useChatWorkspace";
 import "./chat.css";
@@ -140,17 +141,18 @@ export function ChatZone({
           onDecide={ws.decideApproval}
         />
 
-        <QueueBar items={ws.queueItems} onAction={ws.handleQueueAction} />
+        <QueueBar items={ws.queueItems} onAction={ws.handleQueueAction} codex={ws.engineChoice.codex && isBusy} />
 
         <footer className="chat-composer">
+          {conn.mode !== "mock" && <EngineChoice model={ws.engineChoice} busy={isBusy || !!ws.submission.pending} />}
           <div className="chat-composer-meta">
             <label htmlFor="porta-chat-input">
               {isBusy
-                ? "当前会话执行中：输入新消息可加入队列或标记下步立即插话 (Send Now)"
+                ? ws.engineChoice.codex ? "实时引导只作用于当前 Codex 回合。引擎明确报告没有活动回合时转入下一轮。回执不明时挂起，等待手动处理。" : "当前会话执行中：输入新消息可加入队列或标记下步立即插话 (Send Now)"
                 : "输入指令（关闭页面不停止后台生成，点击停止才取消）"}
             </label>
             <div className="chat-header-actions">
-              <span>模型</span>
+              {!ws.engineChoice.codex && <><span>模型</span>
               <select
                 aria-label="选择请求模型"
                 className="ui-select mono"
@@ -161,7 +163,7 @@ export function ChatZone({
                 <option value="claude-opus-4-6">claude-opus-4-6 (Anthropic)</option>
                 <option value="gemini-3.1-pro">gemini-3.1-pro (Gemini Native)</option>
                 <option value="deepseek-r1">deepseek-r1 (&lt;think&gt; 拆包)</option>
-              </select>
+              </select></>}
             </div>
           </div>
 
@@ -212,7 +214,7 @@ export function ChatZone({
                     onClick={() => ws.enqueueInput(true)}
                   >
                     <Icon name="bolt" size={13} />
-                    立即插话
+                    {ws.engineChoice.codex ? "实时引导当前回合 (Codex Steer)" : "立即插话"}
                   </Button>
                   <Button variant="danger" onClick={ws.stopExplicit}>
                     <Icon name="stop" size={13} />
@@ -222,7 +224,7 @@ export function ChatZone({
               ) : (
                 <Button
                   variant="primary"
-                  disabled={!ws.input.trim() || Boolean(ws.submission.pending) || (isBusy && quotes.length > 0)}
+                  disabled={!ws.engineChoice.ready || !ws.input.trim() || Boolean(ws.submission.pending) || (isBusy && quotes.length > 0)}
                   onClick={ws.sendTurn}
                 >
                   <Icon name="send" size={13} />

@@ -54,6 +54,8 @@ export function ApprovalList({ approvals, root, decidingId, onDecide }: Approval
       <div className="chat-approvals-list">
         {approvals.map((item) => {
           const st = statusBadge(item.status);
+          const codex = item.payload.engine === "codex-app-server";
+          const paths = codex && Array.isArray(item.payload.files) ? item.payload.files.filter((p): p is string => typeof p === "string") : [];
           const busy = decidingId === item.id;
           const filePayload =
             item.kind === "file-diff"
@@ -117,7 +119,11 @@ export function ApprovalList({ approvals, root, decidingId, onDecide }: Approval
                 </div>
               </div>
 
-              {filePayload && ws && <Button size="sm" onClick={() => panel.show(root,filePayload.file)}>查看提案文件</Button>}
+              {codex && <section aria-label="Codex 单次审批" data-codex-approval={item.id}>
+                <strong>Codex CLI · 仅批准本次{item.kind==="file-diff"?"文件变更":"命令执行"}</strong>
+                {paths.length>0&&<ul>{paths.map(path=><li key={path}><code>{path}</code></li>)}</ul>}
+              </section>}
+              {filePayload && !codex && ws && <Button size="sm" onClick={() => panel.show(root,filePayload.file)}>查看提案文件</Button>}
               {tab && (changed || isTabDirty(tab)) && <div data-proposal-conflict role="alert" className="wd-conflict-box">
                 <strong>{changed ? "提案前像与磁盘版本冲突，请重新生成并审批新版提案。" : "此文件同时有未保存草稿，请对照两个版本。"}</strong>
                 {changed && tab.doc && typeof item.payload.proposedText === "string" && <ProposalComparison disk={tab.doc.text} proposed={item.payload.proposedText}/>}
@@ -126,7 +132,7 @@ export function ApprovalList({ approvals, root, decidingId, onDecide }: Approval
                 </details>
               </div>}
               {filePayload && filePayload.diff && (
-                <pre className="chat-diff-preview mono" aria-label={`${filePayload.file} 补丁预览`}>
+                <pre className="chat-diff-preview mono" aria-label={codex ? "Codex 文件变更" : `${filePayload.file} 补丁预览`}>
                   {filePayload.diff.split("\n").map((line, idx) => {
                     const cls = line.startsWith("+")
                       ? "chat-diff-line--add"
@@ -157,7 +163,7 @@ export function ApprovalList({ approvals, root, decidingId, onDecide }: Approval
                   <div>
                     <span className="chat-exec-label">命令数组：</span>
                     <code>
-                      {[execPayload.program, ...execPayload.args].filter(Boolean).join(" ")}
+                      {codex ? JSON.stringify([execPayload.program, ...execPayload.args]) : [execPayload.program, ...execPayload.args].filter(Boolean).join(" ")}
                     </code>
                   </div>
                   {execPayload.cwd && (

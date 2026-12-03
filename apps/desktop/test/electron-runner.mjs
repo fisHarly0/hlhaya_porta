@@ -81,8 +81,20 @@ async function run() {
   win.webContents.on('did-finish-load', () => {
     for (const metric of app.getAppMetrics()) processes.add(metric.pid);
   });
-  if (process.env.PORTA_INTEGRATION === '1') app.once('window-all-closed', () => {}); // 先核对销毁时订阅清理，再触发托盘菜单的退出动作。
-  if (process.env.PORTA_INTEGRATION === 'phase3-cli-switch') {
+  if (process.env.PORTA_INTEGRATION === 'phase3-engine') {
+    const { exerciseEngine } = await import('./phase3-engine-scenarios.mjs');
+    const reopen = () => {
+      const open = trayMenu.items.find((item) => item.label === '打开');
+      assert.ok(open);
+      open.click(open, win);
+    };
+    await exerciseEngine(page, dir, win, reopen);
+    console.log('ENGINE_WINDOW_PASS');
+  } else if (process.env.PORTA_INTEGRATION === 'phase3-engine-reopen') {
+    const { checkEngineRecovery } = await import('./phase3-engine-scenarios.mjs');
+    await checkEngineRecovery(page, dir);
+    console.log('ENGINE_RECOVERY_PASS');
+  } else if (process.env.PORTA_INTEGRATION === 'phase3-cli-switch') {
     const { exerciseCliSwitch } = await import('./phase3-cli-switch-scenarios.mjs');
     await exerciseCliSwitch(page, win, dir);
     console.log('CLI_SWITCH_WINDOW_PASS');
@@ -106,13 +118,14 @@ async function run() {
     const { exerciseFiles } = await import('./file-scenarios.mjs');
     await exerciseFiles(page, win, dir, faults);
   } else if (process.env.PORTA_INTEGRATION === '1') {
+    app.once('window-all-closed', () => {}); // 销毁窗口后仍能验证托盘退出时的清理。
     const { exercise } = await import('./workbench-scenarios.mjs');
     await exercise(page, win, { streams, opened: () => opened, dir, faults });
   } else {
     assert.equal(await page.js('typeof window.require'), 'undefined');
     assert.deepEqual(
       (await page.js('Object.keys(window.porta)')).sort(),
-      'status pickWorkspace saveCredential createSession turn run cancel sessions sessionTree sessionDetail forkSession listQueue enqueue queueAction getApproval decideApproval gitHistory gitCommit subscribeRunEvents listWorkspaces listDirectory readText saveText workingDiff fileChanges undoFile restoreFile previewRestore collaborationCatalog collaborationCreate collaborationList collaborationTask collaborationAction collaborationOverview teamCreate teamDetail teamAction teamDelivery studioCatalog studioPreview studioSubmit studioJobs studioJob studioAssets studioAsset studioJobAction studioImport studioBytes workspaceMemory changeMemory routingStatus switchRouting relayUsage channelBalance extensionsState setExtensionSafeMode setMcpServer setWorkspaceSkill searchExtensionTools workspaceAoci switchboardState switchboardCopyTemplate switchboardPreviewImport switchboardDiscardImport switchboardConfirmImport switchboardAdd switchboardDiscover switchboardSyncModels switchboardProbeMagpie switchboardSaveGroup switchboardUnrest switchboardRotate switchboardPreviewCli switchboardApplyCli switchboardSaveProfile switchboardPreviewProfile'
+      'status pickWorkspace saveCredential createSession turn run cancel sessions sessionTree sessionDetail forkSession listQueue enqueue queueAction getApproval decideApproval gitHistory gitCommit subscribeRunEvents listWorkspaces listDirectory readText saveText workingDiff fileChanges undoFile restoreFile previewRestore collaborationCatalog collaborationCreate collaborationList collaborationTask collaborationAction collaborationOverview teamCreate teamDetail teamAction teamDelivery studioCatalog studioPreview studioSubmit studioJobs studioJob studioAssets studioAsset studioJobAction studioImport studioBytes workspaceMemory changeMemory routingStatus switchRouting relayUsage channelBalance extensionsState setExtensionSafeMode setMcpServer setWorkspaceSkill searchExtensionTools workspaceAoci switchboardState switchboardCopyTemplate switchboardPreviewImport switchboardDiscardImport switchboardConfirmImport switchboardAdd switchboardDiscover switchboardSyncModels switchboardProbeMagpie switchboardSaveGroup switchboardUnrest switchboardRotate switchboardPreviewCli switchboardApplyCli switchboardSaveProfile switchboardPreviewProfile engineStatus'
         .split(' ')
         .sort(),
     );

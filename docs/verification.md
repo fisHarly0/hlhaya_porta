@@ -1,5 +1,11 @@
 # 验证记录（Verification Log）
 
+## 010 · 官方引擎与按次审批
+
+Windows 正式工作树根 build、typecheck、test 均退出 0。60 个测试文件，189/189 通过，跳过 0。源码最长 480 行。L2 为 PASS 9、WARN 0、FAIL 0。日志为 `F:\dev\cache\hlhaya_porta\phase3-010-final-{build,typecheck,test,L2}.log`。
+
+同一构建另用官方 0.153.4 完成文本流及三次真实命令审批。未登记命令和人为拒绝的已登记命令均收到 decline；单次 accept 后运行时实际返回 v24.22.1。共 7 次回环 Responses POST、工作区写入 0、跟踪 11 个进程、残留 0。记录在 `F:\dev\cache\hlhaya_porta\010-final-official.log`。本机官方模型工具目录未提供 apply_patch，真实文件前像及实际落盘使用同协议的本机夹具在正式窗口验证。窗口覆盖关闭至托盘后继续引导、明确无活动回合仅续发一次、未知回执重启仍 held。另有回归覆盖原生工具步拒领已绑定其他引擎计费来源的消息。
+
 ## 009 · 双端口、缓存亲和与四客户端配置
 
 根 build / typecheck / test 均退出 0，55 个测试文件，184/184 通过，跳过 0；L2 为 PASS 9、WARN 0、FAIL 0。正式 Windows 窗口覆盖预设确认、路由组、遥测、四个客户端的配置预览与取消、前像冲突、Profile、令牌轮换、原生恢复。隔离验收在 F 盘临时用户目录运行，配置场景上游生成请求 0，本次窗口及其子进程全部退出。四协议回环推理和管理口交叉令牌拒绝另有独立集成测试。

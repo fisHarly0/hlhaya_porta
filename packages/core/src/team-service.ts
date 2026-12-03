@@ -37,6 +37,7 @@ export class TeamService {
     for (const role of roles) {
       const slot = spec.slots[role],
         bus = this.bus(slot.sessionId);
+      demand(slot.reviewer.channelId!=='codex-app-server' && (role==='engineering'||slot.writer.channelId!=='codex-app-server'),'TARGET_DENIED');
       await bus.workspace.verify();
       roots[role] = workspaceId(bus);
       this.native.validatePolicy(this.childSpec(spec, role));

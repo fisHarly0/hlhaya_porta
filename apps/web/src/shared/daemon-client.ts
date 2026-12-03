@@ -137,6 +137,8 @@ export const portaClient = {
     if (cfg.mode === "desktop") {
       return requireBridge().turn(sessionId, payload.text, payload.clientTurnId, {
         model: payload.model,
+        ...(payload.engine ? {engine:payload.engine} : {}),
+        ...(payload.billingFingerprint ? {billingFingerprint:payload.billingFingerprint} : {}),
         preferredChannelId: payload.preferredChannelId,
         enableReasoning: payload.enableReasoning,
         ...(payload.selections?.length ? { selections: payload.selections } : {}),
@@ -180,7 +182,7 @@ export const portaClient = {
   async enqueueTurn(
     cfg: DaemonConnectionConfig,
     sessionId: string,
-    payload: { clientTurnId: string; text: string; sendNow?: boolean },
+    payload: { clientTurnId: string; text: string; sendNow?: boolean; expectedRunId?:string },
   ): Promise<QueueEntryView> {
     if (cfg.mode === "desktop") {
       const bridge = requireBridge();
@@ -199,15 +201,16 @@ export const portaClient = {
     sessionId: string,
     entryId: string,
     action: QueueOperation,
+    expectedRunId?: string,
   ): Promise<QueueEntryView> {
     if (cfg.mode === "desktop") {
       const bridge = requireBridge();
-      return normalizeQueueItem(await bridge.queueAction(sessionId, entryId, action));
+      return normalizeQueueItem(await bridge.queueAction(sessionId, entryId, action, expectedRunId));
     }
     const item = await requestEnvelope<QueuedInputItem>(
       cfg,
       `/api/sessions/${encodeURIComponent(sessionId)}/queue/${encodeURIComponent(entryId)}/${action}`,
-      { method: "POST", body: "{}" },
+      { method: "POST", body: JSON.stringify({expectedRunId}) },
     );
     return normalizeQueueItem(item);
   },

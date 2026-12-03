@@ -23,6 +23,7 @@ const affinityLabels = {
   resting: '原成员冷却中', spent: '原成员配额接近耗尽', gone: '原成员已退出路由组',
 };
 const metric = (n: number | null | undefined) => n ?? '未知';
+const engineLabel = (protocol: string) => protocol === 'codex-app-server' ? 'Codex CLI' : 'Porta Native';
 export function LiveRelay({ conn }: { conn: DaemonConnectionConfig }) {
   const api = useMemo(() => insightsClient(conn), [conn]);
   const [routing, setRouting] = useState<RoutingView>(),
@@ -298,6 +299,7 @@ export function LiveRelay({ conn }: { conn: DaemonConnectionConfig }) {
                 <thead>
                   <tr>
                     <th>角色 / 渠道 / 模型</th>
+                    <th>引擎</th>
                     <th>协议与计数口径</th>
                     <th>尝试 / 未知用量</th>
                     <th>平均 TTFT</th>
@@ -312,6 +314,7 @@ export function LiveRelay({ conn }: { conn: DaemonConnectionConfig }) {
                         {roleLabel[g.role]} · <span className="mono">{g.channelId}</span> ·{' '}
                         <span className="mono">{g.model}</span>
                       </td>
+                      <td>{engineLabel(g.protocol)}</td>
                       <td className="mono">
                         {g.protocol} · {g.basis}
                       </td>
@@ -337,6 +340,7 @@ export function LiveRelay({ conn }: { conn: DaemonConnectionConfig }) {
                 <thead>
                   <tr>
                     <th>请求</th>
+                    <th>执行引擎</th>
                     <th>角色与目标</th>
                     <th>调用来源 / 亲和原因</th>
                     <th>结果</th>
@@ -354,6 +358,7 @@ export function LiveRelay({ conn }: { conn: DaemonConnectionConfig }) {
                       <td className="mono">
                         {a.requestId} #{a.attempt}
                       </td>
+                      <td>{engineLabel(a.protocol)}</td>
                       <td>
                         {roleLabel[a.role]} · <span className="mono">{a.channelId} / {a.upstreamModel}</span>
                       </td>

@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 export class ExtensionSettings {
+  onSafeMode?:()=>void;
   constructor(private db: DatabaseSync) {
     db.exec(
       'CREATE TABLE IF NOT EXISTS extension_preferences(workspace TEXT NOT NULL,kind TEXT NOT NULL,entry TEXT NOT NULL,enabled INTEGER NOT NULL CHECK(enabled IN (0,1)),PRIMARY KEY(workspace,kind,entry))',
@@ -22,5 +23,6 @@ export class ExtensionSettings {
         'INSERT INTO extension_preferences VALUES(?,?,?,?) ON CONFLICT(workspace,kind,entry) DO UPDATE SET enabled=excluded.enabled',
       )
       .run(workspace, kind, key, Number(enabled));
+    if(kind==='mode' && key==='safe' && enabled)this.onSafeMode?.();
   }
 }

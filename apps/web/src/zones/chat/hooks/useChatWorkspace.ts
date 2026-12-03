@@ -13,6 +13,7 @@ import { sameRoot } from "../../../workspace-dock/useWorkspaceDock";
 import { watchRun } from "./watch-run";
 import { useSubmission, applyReceipt } from "./use-submission";
 import { runSimulatedTurn } from "./mockChatEngine";
+import { useEngineChoice } from "../components/EngineChoice";
 
 let persistedSessionsCache: Record<string, SessionDetail> = INITIAL_SESSIONS;
 let persistedActiveSessionId = "sess-root";
@@ -66,6 +67,8 @@ export function useChatWorkspace(
   }, [initialSessionId]);
 
   const current = sessions[activeId];
+  const activeRun = current?.runs.find(r => r.runId === current.activeRunId);
+  const engineChoice = useEngineChoice(conn, current?.id ?? "", activeRun ? activeRun.engine ?? "porta-native" : undefined);
   const quotes = panel.quotes[activeId] ?? [];
   useEffect(() => {
     if (current) panel.setBinding({id: current.id, path: current.workspacePath, approvals: current.pendingApprovals,
@@ -236,7 +239,7 @@ export function useChatWorkspace(
 
   const sendTurn = async () => {
     const promptText = input.trim();
-    if (!promptText || isBusy || submission.pending || preparing.current.has(activeId)) return;
+    if (!promptText || isBusy || !engineChoice.ready || submission.pending || preparing.current.has(activeId)) return;
     if (quotes.length) {
       preparing.current.add(activeId);
       try {
@@ -253,7 +256,11 @@ export function useChatWorkspace(
     setInput(prev => prev.trim() === promptText ? "" : prev);
     setStatusNotice("");
     if (conn.mode !== "mock") {
-      await submission.submit({ kind: "turn", payload: { text: promptText, model: selectedModel, enableReasoning: true, ...(quotes.length ? { selections: quotes } : {}) } });
+      const options = engineChoice.codex
+        ? {engine: "codex-app-server" as const, billingFingerprint:engineChoice.info?.billingFingerprint}
+        : {model:selectedModel,enableReasoning:true};
+      if (engineChoice.codex) engineChoice.confirm(false);
+      await submission.submit({ kind: "turn", payload: { text: promptText, ...options, ...(quotes.length ? { selections: quotes } : {}) } });
       return;
     }
 
@@ -265,7 +272,8 @@ export function useChatWorkspace(
     if (!promptText || submission.pending || quotes.length) return;
     setInput("");
     if (conn.mode !== "mock") {
-      await submission.submit({ kind: "queue", payload: { text: promptText, sendNow } });
+      const expectedRunId = sendNow && engineChoice.codex ? current.activeRunId : undefined;
+      await submission.submit({ kind: "queue", payload: { text: promptText, sendNow, expectedRunId } });
       return;
     }
     const clientTurnId = crypto.randomUUID();
@@ -296,7 +304,8 @@ export function useChatWorkspace(
   const handleQueueAction = async (entryId: string, action: QueueOperation) => {
     if (conn.mode !== "mock") {
       try {
-        await portaClient.queueAction(conn, current.id, entryId, action);
+        const expected = engineChoice.codex && action === "send-now" ? current.activeRunId : undefined;
+        await portaClient.queueAction(conn, current.id, entryId, action, expected);
         await refreshRemoteSession(current.id);
       } catch (err) {
         setStatusNotice(`队列操作失败：${err instanceof Error ? err.message : String(err)}`);
@@ -448,6 +457,7 @@ export function useChatWorkspace(
     workspacePath,setWorkspacePath,
     isRunning,
     isBusy,
+    engineChoice,
     queueItems,
     decidingApprovalId,
     input,

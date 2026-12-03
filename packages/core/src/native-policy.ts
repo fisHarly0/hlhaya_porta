@@ -12,7 +12,7 @@ const file = z
       .split('/')
       .every((s) => s && s !== '.' && s !== '..' && !/[\\:<>|?*"\x00-\x1f]/u.test(s) && !/[. ]$/.test(s)),
   );
-const target = z.strictObject({ channelId: z.string().regex(/^(?:group\/)?[\w.-]{1,100}$/), model }).refine(t=>!t.channelId.startsWith('group/')||t.model===t.channelId);
+const target=z.strictObject({channelId:z.string().regex(/^(?:group\/)?[\w.-]{1,100}$/),model,billingFingerprint:sha.optional()}).refine(t=>!t.channelId.startsWith('group/')||t.model===t.channelId);
 const range = z.number().int().positive().max(131073);
 const material = z.union([
   z.strictObject({ kind: z.literal('file'), path: file, expectedSha256: sha }),
