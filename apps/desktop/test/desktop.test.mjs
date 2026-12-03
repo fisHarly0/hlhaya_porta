@@ -1,3 +1,4 @@
+import { verifyExited } from './process-check.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
@@ -10,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 test(
   'Windows Electron sandbox, DPAPI persistence and restricted Core child IPC',
-  { skip: process.platform !== 'win32', timeout: 120000 },
+  { skip: process.platform !== 'win32', timeout: 240000 },
   async (t) => {
     const base = process.env.HLHAYA_PORTA_TEST_ROOT ?? 'F:/dev/cache/hlhaya_porta/tests';
     await fs.mkdir(base, { recursive: true });
@@ -63,7 +64,7 @@ test(
       encoding: 'utf8',
       windowsHide: true,
     }).trim();
-    const entry = await fs.realpath(fileURLToPath(new URL('../dist/shell.js', import.meta.url)));
+    const entry = await fs.realpath(fileURLToPath(new URL('../dist/main.js', import.meta.url)));
     for (const save of [true, false]) {
       const env = { ...process.env, PORTA_FIXTURE_DIR: dir, PORTA_SHELL_ENTRY: entry };
       delete env.ELECTRON_RUN_AS_NODE;
@@ -79,18 +80,23 @@ test(
         err = '';
       child.stdout.on('data', (v) => (out += v));
       child.stderr.on('data', (v) => (err += v));
-      const stop = setTimeout(() => child.kill(), 45000);
+      const stop = setTimeout(() => child.kill(), 100000);
       try {
         const [code] = await once(child, 'exit');
         assert.equal(code, 0, (out + err).replaceAll(secret, '[redacted]').slice(-1500));
       } finally {
         clearTimeout(stop);
       }
+      assert.ok(
+        !err.includes('DESKTOP_TEST_ERROR') && out.includes('PROCESS_IDS'),
+        (out + err).replaceAll(secret, '[redacted]').slice(-2500),
+      );
+      t.diagnostic('本次已退出的 PID ' + (await verifyExited(out)).join(', '));
       assert.match(out, /"electron":"45\.6\.0"/);
     }
     assert.equal(requests, 2);
     assert.equal(matched, 2);
-    const db = new DatabaseSync(path.join(dir, 'credentials.sqlite'), { readOnly: true });
+    const db = new DatabaseSync(path.join(dir, 'hlhaya_porta', 'credentials.sqlite'), { readOnly: true });
     try {
       const row = db.prepare('SELECT encrypted FROM vault WHERE ref=?').get('test-ref');
       assert.ok(row.encrypted instanceof Uint8Array);
@@ -98,7 +104,11 @@ test(
     } finally {
       db.close();
     }
-    assert.ok(!(await fs.readFile(path.join(dir, 'credentials.sqlite'))).includes(Buffer.from(secret)));
+    assert.ok(
+      !(await fs.readFile(path.join(dir, 'hlhaya_porta', 'credentials.sqlite'))).includes(
+        Buffer.from(secret),
+      ),
+    );
     t.diagnostic(
       'Electron 45.6.0 · 两次独立启动 · DPAPI 解密后的模拟上游鉴权命中 2/2 · renderer 无读取凭据接口',
     );

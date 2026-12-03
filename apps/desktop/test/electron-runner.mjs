@@ -1,77 +1,116 @@
-import { app } from 'electron';
+import { app, BrowserWindow, dialog, Tray } from 'electron';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import assert from 'node:assert/strict';
+import childProcess from 'node:child_process';
+import { syncBuiltinESMExports } from 'node:module';
+let trayMenu;
+const setTrayMenu = Tray.prototype.setContextMenu;
+Tray.prototype.setContextMenu = function (menu) {
+  trayMenu = menu;
+  return setTrayMenu.call(this, menu);
+};
+const fork = childProcess.fork;
+const coreChildren = [];
+childProcess.fork = (...args) => {
+  const child = fork(...args);
+  coreChildren.push(child.pid);
+  return child;
+};
+syncBuiltinESMExports();
 import { setTimeout as delay } from 'node:timers/promises';
+import { driver } from './page-driver.mjs';
 const dir = process.env.PORTA_FIXTURE_DIR;
+app.setPath('appData', dir);
 app.setPath('userData', path.join(dir, 'electron-user'));
-app.setPath('sessionData', path.join(dir, 'electron-user'));
+app.setPath('sessionData', app.getPath('userData'));
 app.commandLine.appendSwitch('disable-gpu');
-async function run() {
-  let shell;
-  try {
-    await app.whenReady();
-    const { startShell } = await import(pathToFileURL(process.env.PORTA_SHELL_ENTRY).href);
-    shell = await startShell(dir, path.join(dir, 'config.json'), false);
-    shell.window.close();
-    assert.equal(shell.window.isDestroyed(), false);
-    assert.equal(shell.window.isVisible(), false);
-    const js = (script) => shell.window.webContents.executeJavaScript(script);
-    const status = await js('window.porta.status()');
-    assert.deepEqual(status.refs, ['test-ref']);
-    assert.equal(status.health.status, 'ok');
-    assert.equal(await js('typeof window.require'), 'undefined');
-    assert.deepEqual(
-      (await js('Object.keys(window.porta)')).sort(),
-      ['status', 'saveCredential', 'createSession', 'turn', 'run', 'cancel'].sort(),
-    );
-    await assert.rejects(js("window.porta.saveCredential('unlisted','fixture')"));
-    async function waitFor(expression) {
-      for (let i = 0; i < 100; i++) {
-        const result = await js(expression);
-        if (result) return result;
-        await delay(40);
-      }
-      throw new Error('宿主页面状态未按时更新');
-    }
-    await waitFor('document.querySelector("#ref").value === "test-ref"');
-    if (process.env.PORTA_FIXTURE_SECRET) {
-      await js(
-        'document.querySelector("#key").value = ' +
-          JSON.stringify(process.env.PORTA_FIXTURE_SECRET) +
-          '; document.querySelector("#vault button").click()',
-      );
-      await waitFor('document.querySelector("#notice").textContent === "凭据已加密保存。"');
-      assert.equal(await js('document.querySelector("#key").value'), '');
-    }
-    await js(
-      'document.querySelector("#name").value = "desktop smoke"; document.querySelector("#session button").click()',
-    );
-    const id = await waitFor(
-      'document.querySelector("#notice").textContent.match(/^已创建会话 desktop smoke · ([0-9a-f-]{36})$/)?.[1]',
-    );
-    const turn = await js('window.porta.turn(' + JSON.stringify(id) + ',"hello",crypto.randomUUID())');
-    let r;
-    for (let i = 0; i < 100; i++) {
-      r = await js('window.porta.run(' + JSON.stringify(turn.run.runId) + ')');
-      if (r.status !== 'running') break;
-      await delay(40);
-    }
-    assert.equal(r.status, 'completed');
-    console.log(
-      JSON.stringify({
-        electron: process.versions.electron,
-        sessionCreated: true,
-        turn: r.status,
-        isolated: true,
-      }),
-    );
-    await shell.close();
-    app.exit(0);
-  } catch (e) {
-    console.error('DESKTOP_TEST_ERROR', e.name, e.message);
-    if (shell) await shell.close().catch(() => {});
-    app.exit(1);
+process.env.HLHAYA_PORTA_CONFIG = path.join(dir, 'config.json');
+const nativeFetch = globalThis.fetch;
+const streams = new Map();
+const faults = { gitDetail: 0, gitPages: [] };
+dialog.showErrorBox = (title, body) => console.error('HOST_STARTUP_ERROR', title, body);
+let opened = 0;
+globalThis.fetch = async (url, options) => {
+  if (String(url).includes('/git/history')) faults.gitPages.push(new URL(url).searchParams.get('cursor'));
+  if (String(url).includes('/git/commits/') && faults.gitDetail > 0) {
+    faults.gitDetail--;
+    console.log('TEST_FAULT git detail transport');
+    return nativeFetch(url, { ...options, signal: AbortSignal.abort() });
   }
+  if (!String(url).endsWith('/events')) return nativeFetch(url, options);
+  const id = ++opened,
+    ctrl = new AbortController();
+  const signal = AbortSignal.any([options.signal, ctrl.signal]);
+  streams.set(id, ctrl);
+  signal.addEventListener('abort', () => streams.delete(id), { once: true });
+  return nativeFetch(url, { ...options, signal });
+};
+app.on('web-contents-created', (_e, w) => {
+  w.on('console-message', (e) => {
+    if (e.level === 'error') console.error('RENDER_ERROR', e.message);
+  });
+  w.on('did-fail-load', (_e, code, desc) => console.error('LOAD_ERROR', code, desc));
+});
+async function run() {
+  await import(pathToFileURL(process.env.PORTA_SHELL_ENTRY).href);
+  await app.whenReady();
+  let win;
+  for (let i = 0; i < 700; i++) {
+    win = BrowserWindow.getAllWindows()[0];
+    if (win?.webContents.getURL().endsWith('/index.html')) break;
+    await delay(50);
+  }
+  assert.ok(win, '正式入口未创建窗口');
+  const page = driver(win);
+  await page.ready();
+  const processes = new Set(app.getAppMetrics().map((m) => m.pid));
+  assert.equal(coreChildren.length, 1);
+  for (const pid of coreChildren) processes.add(pid);
+  win.webContents.on('did-finish-load', () => {
+    for (const metric of app.getAppMetrics()) processes.add(metric.pid);
+  });
+  if (process.env.PORTA_INTEGRATION === '1') app.once('window-all-closed', () => {}); // 先核对销毁时订阅清理，再触发托盘菜单的退出动作。
+  if (process.env.PORTA_INTEGRATION === '1') {
+    const { exercise } = await import('./workbench-scenarios.mjs');
+    await exercise(page, win, { streams, opened: () => opened, dir, faults });
+  } else {
+    assert.equal(await page.js('typeof window.require'), 'undefined');
+    assert.deepEqual(
+      (await page.js('Object.keys(window.porta)')).sort(),
+      'status pickWorkspace saveCredential createSession turn run cancel sessions sessionTree sessionDetail forkSession listQueue enqueue queueAction getApproval decideApproval gitHistory gitCommit subscribeRunEvents'
+        .split(' ')
+        .sort(),
+    );
+    await assert.rejects(page.js("window.porta.saveCredential('unlisted','fixture')"));
+    if (process.env.PORTA_FIXTURE_SECRET) {
+      await page.click('中转路由');
+      await page.input('input[aria-label="渠道密钥"]', process.env.PORTA_FIXTURE_SECRET);
+      await page.click('加密写入');
+      await page.text('凭据已加密保存');
+      assert.equal(await page.js('document.querySelector("input[type=password]").value'), '');
+      await page.click('对话与谱系');
+    }
+    const existing = (await page.js('window.porta.sessions()')).length;
+    await page.click('新建');
+    await page.wait(
+      'document.querySelector(".chat-header-title")?.innerText === ' +
+        JSON.stringify('新会话 #' + (existing + 1)),
+    );
+    await page.send('desktop smoke');
+    await page.wait('document.querySelector(".chat-header-actions")?.textContent.includes("completed")');
+    win.close();
+    assert.equal(win.isDestroyed(), false);
+    assert.equal(win.isVisible(), false);
+  }
+  console.log(JSON.stringify({ electron: process.versions.electron }));
+  const quitItem = trayMenu?.items.find((item) => item.label === '退出');
+  assert.ok(quitItem, '正式托盘退出入口');
+  for (const metric of app.getAppMetrics()) processes.add(metric.pid);
+  console.log('PROCESS_IDS ' + JSON.stringify([...processes]));
+  quitItem.click(quitItem, win);
 }
-void run();
+void run().catch((e) => {
+  console.error('DESKTOP_TEST_ERROR', e.stack);
+  app.quit();
+});
