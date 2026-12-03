@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-12-02T23:41:51Z",
-  "updated_at": "2026-12-03T21:54:44Z",
+  "updated_at": "2026-12-03T22:50:45Z",
   "files": {
     ".env.example": {
       "role": "index",
@@ -53,9 +53,9 @@
     },
     "THIRD_PARTY_NOTICES.md": {
       "role": "index",
-      "sha256": "0f248ef3a90c7ab5a182e638e6a3437de6afa286c3555cd7ceda4d6fd1bfcbb2",
-      "size": 3023,
-      "normalized_sha256": "0f248ef3a90c7ab5a182e638e6a3437de6afa286c3555cd7ceda4d6fd1bfcbb2"
+      "sha256": "cabac95bcc8c7b3e2960f310fafa0b09c089bbef304546105c619a78eb257eb7",
+      "size": 4285,
+      "normalized_sha256": "cabac95bcc8c7b3e2960f310fafa0b09c089bbef304546105c619a78eb257eb7"
     },
     "VERSION": {
       "role": "index",
@@ -65,9 +65,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "dba8f6da0818a0c2e27ce2eafeb5e7061d1e58f7f9a6f7b12d66578934994d99",
-      "size": 134988,
-      "normalized_sha256": "dba8f6da0818a0c2e27ce2eafeb5e7061d1e58f7f9a6f7b12d66578934994d99"
+      "sha256": "62c22fc32ac1e170325214fc8c08d89ec17b7b0348b614cf0d17a8d0ac32e13f",
+      "size": 144803,
+      "normalized_sha256": "62c22fc32ac1e170325214fc8c08d89ec17b7b0348b614cf0d17a8d0ac32e13f"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -83,9 +83,9 @@
     },
     "apps/desktop/assets/preload.cjs": {
       "role": "index",
-      "sha256": "d727f93c93e309d0005b572f2ce0b9380674834c9323b65acf2a392c2bce8448",
-      "size": 4423,
-      "normalized_sha256": "d727f93c93e309d0005b572f2ce0b9380674834c9323b65acf2a392c2bce8448"
+      "sha256": "964a4e1efa77b96d73aa39c0fb7dc177f6471408598a40fe9a7648a176b766a3",
+      "size": 4631,
+      "normalized_sha256": "964a4e1efa77b96d73aa39c0fb7dc177f6471408598a40fe9a7648a176b766a3"
     },
     "apps/desktop/assets/shell-ui.js": {
       "role": "index",
@@ -131,15 +131,15 @@
     },
     "apps/desktop/src/bridge.ts": {
       "role": "index",
-      "sha256": "5575174ab99c8e0a075105a542eb90aa1758092ed506dcee346f2d532cd1002a",
-      "size": 19915,
-      "normalized_sha256": "5575174ab99c8e0a075105a542eb90aa1758092ed506dcee346f2d532cd1002a"
+      "sha256": "d14db427f9f9d349a953e7d8be120569e55f57192a7d24250d2b6f2a150796da",
+      "size": 19936,
+      "normalized_sha256": "d14db427f9f9d349a953e7d8be120569e55f57192a7d24250d2b6f2a150796da"
     },
     "apps/desktop/src/channel-bridge.ts": {
       "role": "index",
-      "sha256": "f3f9e039e23defa0e0c2dc4bdc59d3fb6e9fb271971b14b10e72ec7914b088d5",
-      "size": 3842,
-      "normalized_sha256": "f3f9e039e23defa0e0c2dc4bdc59d3fb6e9fb271971b14b10e72ec7914b088d5"
+      "sha256": "507cb81cf55a3ab710a63eaa00c0b70981c725952457f58a8bad3f658837d6a5",
+      "size": 4477,
+      "normalized_sha256": "507cb81cf55a3ab710a63eaa00c0b70981c725952457f58a8bad3f658837d6a5"
     },
     "apps/desktop/src/host.ts": {
       "role": "index",
@@ -209,9 +209,9 @@
     },
     "apps/desktop/test/electron-runner.mjs": {
       "role": "index",
-      "sha256": "98ff0a1e6c69b8184ea1ef8fd0e36f190781687d8cb8e281c9444859caba6db5",
-      "size": 9974,
-      "normalized_sha256": "98ff0a1e6c69b8184ea1ef8fd0e36f190781687d8cb8e281c9444859caba6db5"
+      "sha256": "e035aef176d843674d4a05af75c637c4d5181e7f50c231230cac97bc1e97fbd3",
+      "size": 10780,
+      "normalized_sha256": "e035aef176d843674d4a05af75c637c4d5181e7f50c231230cac97bc1e97fbd3"
     },
     "apps/desktop/test/file-fixture.mjs": {
       "role": "index",
@@ -293,21 +293,21 @@
     },
     "apps/desktop/test/phase3-cli-switch-fixture.mjs": {
       "role": "index",
-      "sha256": "420025596de73c225560f67bc82d469301826525c91767291ec1a6f796b8dacd",
-      "size": 1469,
-      "normalized_sha256": "420025596de73c225560f67bc82d469301826525c91767291ec1a6f796b8dacd"
+      "sha256": "24dd9004601eff490ecd7bb6251d52c51639bf620711ae65c781a7f9d3e2b019",
+      "size": 1825,
+      "normalized_sha256": "24dd9004601eff490ecd7bb6251d52c51639bf620711ae65c781a7f9d3e2b019"
     },
     "apps/desktop/test/phase3-cli-switch-scenarios.mjs": {
       "role": "index",
-      "sha256": "f666a21cf189531a61621b221cc19eb4a7aa904c8e8cc96147af02b9de3e8772",
-      "size": 8164,
-      "normalized_sha256": "f666a21cf189531a61621b221cc19eb4a7aa904c8e8cc96147af02b9de3e8772"
+      "sha256": "e0458785883b7bd470ae0d28292c8af7a355358ddc2f9be23a5195cdb211c367",
+      "size": 9945,
+      "normalized_sha256": "e0458785883b7bd470ae0d28292c8af7a355358ddc2f9be23a5195cdb211c367"
     },
     "apps/desktop/test/phase3-cli-switch.test.mjs": {
       "role": "index",
-      "sha256": "fa7311900908ccd0af02b753f48651d002d96b97838e2f2638915d0a6715b822",
-      "size": 3848,
-      "normalized_sha256": "fa7311900908ccd0af02b753f48651d002d96b97838e2f2638915d0a6715b822"
+      "sha256": "84c017cdb7796acd51106530a90b6a9611d49b43b38ff709901eda11e25d93d8",
+      "size": 3941,
+      "normalized_sha256": "84c017cdb7796acd51106530a90b6a9611d49b43b38ff709901eda11e25d93d8"
     },
     "apps/desktop/test/phase3-diagnostic-picker.mjs": {
       "role": "index",
@@ -371,9 +371,21 @@
     },
     "apps/desktop/test/phase3-window-fixture.mjs": {
       "role": "index",
-      "sha256": "0bb07be95cca48b8b1588f57b9435d8a57ec2c516c0afd05238cf54f091b978f",
-      "size": 1896,
-      "normalized_sha256": "0bb07be95cca48b8b1588f57b9435d8a57ec2c516c0afd05238cf54f091b978f"
+      "sha256": "7129f7e5640a5bfbfaaf6beac4d67d1d5b5abbd0295c64c8f16cbd1d8fe95ff6",
+      "size": 1985,
+      "normalized_sha256": "7129f7e5640a5bfbfaaf6beac4d67d1d5b5abbd0295c64c8f16cbd1d8fe95ff6"
+    },
+    "apps/desktop/test/phase4-budget-scenarios.mjs": {
+      "role": "index",
+      "sha256": "6ee91af7350374af00a3d06633648abdd018d56ae21991343ac0ec60502aa890",
+      "size": 10529,
+      "normalized_sha256": "6ee91af7350374af00a3d06633648abdd018d56ae21991343ac0ec60502aa890"
+    },
+    "apps/desktop/test/phase4-budget.test.mjs": {
+      "role": "index",
+      "sha256": "13a32d82c1000c5c0df961aa3635272cecc2f942e3e7d2922c460c2a568658e2",
+      "size": 4148,
+      "normalized_sha256": "13a32d82c1000c5c0df961aa3635272cecc2f942e3e7d2922c460c2a568658e2"
     },
     "apps/desktop/test/phase4-channel-scenarios.mjs": {
       "role": "index",
@@ -404,6 +416,12 @@
       "sha256": "53aadf42932f3418cddd0d0890c0c8ad4242cc8d4e832d7ac7912cdfea87974a",
       "size": 1433,
       "normalized_sha256": "53aadf42932f3418cddd0d0890c0c8ad4242cc8d4e832d7ac7912cdfea87974a"
+    },
+    "apps/desktop/test/private-directory.test.mjs": {
+      "role": "index",
+      "sha256": "9cd4638ca7850df5d85eda7cdaca3c863e3775aa595ab1fae4775cf3f5506fa8",
+      "size": 4169,
+      "normalized_sha256": "9cd4638ca7850df5d85eda7cdaca3c863e3775aa595ab1fae4775cf3f5506fa8"
     },
     "apps/desktop/test/process-check.mjs": {
       "role": "index",
@@ -539,9 +557,9 @@
     },
     "apps/web/package.json": {
       "role": "index",
-      "sha256": "93056e1b0b1737d8e26beb39efd05c460d02f724dd4b7b57c25dbb95aae31445",
-      "size": 611,
-      "normalized_sha256": "93056e1b0b1737d8e26beb39efd05c460d02f724dd4b7b57c25dbb95aae31445"
+      "sha256": "87218253aa71555da92a5d0b97ba6224b7bcf8bd09f2c2338ae54ff99f682c51",
+      "size": 632,
+      "normalized_sha256": "87218253aa71555da92a5d0b97ba6224b7bcf8bd09f2c2338ae54ff99f682c51"
     },
     "apps/web/public/brand/candidates/01-archway-monolith.svg": {
       "role": "observe",
@@ -731,9 +749,9 @@
     },
     "apps/web/src/shared/switchboard-client.ts": {
       "role": "index",
-      "sha256": "c6b1fb51eded2b7fcb371fac4fc3f22ebe80e09e062f8bf0e1591313fe1e823d",
-      "size": 4628,
-      "normalized_sha256": "c6b1fb51eded2b7fcb371fac4fc3f22ebe80e09e062f8bf0e1591313fe1e823d"
+      "sha256": "10576d91a484d6589d2a9ace6d112b576f88cbb90024d1ef588ad244232812c6",
+      "size": 5205,
+      "normalized_sha256": "10576d91a484d6589d2a9ace6d112b576f88cbb90024d1ef588ad244232812c6"
     },
     "apps/web/src/shared/workspace-client.ts": {
       "role": "index",
@@ -1251,6 +1269,18 @@
       "size": 3268,
       "normalized_sha256": "3cdb20c68742bfc849dd2d8afa76a98d66c811c00bf6020aaaf479f561a412f4"
     },
+    "apps/web/src/zones/relay-hub/switchboard/BudgetForms.tsx": {
+      "role": "index",
+      "sha256": "2a24b9d20568a60bc644ae2d0074cf6d2ee74d9c20b42de7ba34be330a78e768",
+      "size": 7781,
+      "normalized_sha256": "2a24b9d20568a60bc644ae2d0074cf6d2ee74d9c20b42de7ba34be330a78e768"
+    },
+    "apps/web/src/zones/relay-hub/switchboard/BudgetSection.tsx": {
+      "role": "index",
+      "sha256": "32b18448e081bec029ab7944fd3b9c22e7949370ba8b6811616b14d3a0ceeb32",
+      "size": 10305,
+      "normalized_sha256": "32b18448e081bec029ab7944fd3b9c22e7949370ba8b6811616b14d3a0ceeb32"
+    },
     "apps/web/src/zones/relay-hub/switchboard/ChannelInventory.tsx": {
       "role": "index",
       "sha256": "187fba994bacc67f519e9ebad53cf0fb00915d71a60d6f5699de8a177be073ef",
@@ -1265,9 +1295,15 @@
     },
     "apps/web/src/zones/relay-hub/switchboard/CliSwitches.tsx": {
       "role": "index",
-      "sha256": "d564c082f02a6e8f2212424e1092b2e2b7363cdb2c2f22a4a415427c468b3edf",
-      "size": 11429,
-      "normalized_sha256": "d564c082f02a6e8f2212424e1092b2e2b7363cdb2c2f22a4a415427c468b3edf"
+      "sha256": "dfb0e5fd58d6785642e68fe9deb4c1c6445d58b19ce8506a04852b963b331fbe",
+      "size": 12340,
+      "normalized_sha256": "dfb0e5fd58d6785642e68fe9deb4c1c6445d58b19ce8506a04852b963b331fbe"
+    },
+    "apps/web/src/zones/relay-hub/switchboard/ConfigBundleDialog.tsx": {
+      "role": "index",
+      "sha256": "af5418e162ada9f4485e091d6725d0808875dceaf3e6d3956f5461549acb0ba9",
+      "size": 6797,
+      "normalized_sha256": "af5418e162ada9f4485e091d6725d0808875dceaf3e6d3956f5461549acb0ba9"
     },
     "apps/web/src/zones/relay-hub/switchboard/CustomChannelDetails.tsx": {
       "role": "index",
@@ -1289,15 +1325,21 @@
     },
     "apps/web/src/zones/relay-hub/switchboard/GroupEditor.tsx": {
       "role": "index",
-      "sha256": "a1b67b75a6e32118ba408601bd382b6329b009f128d579813eca5794af3dd36f",
-      "size": 11378,
-      "normalized_sha256": "a1b67b75a6e32118ba408601bd382b6329b009f128d579813eca5794af3dd36f"
+      "sha256": "4848593efc8533856f2e1c5a100a9275f586cacb2d648eccab6f4af0159a5d5d",
+      "size": 11512,
+      "normalized_sha256": "4848593efc8533856f2e1c5a100a9275f586cacb2d648eccab6f4af0159a5d5d"
     },
     "apps/web/src/zones/relay-hub/switchboard/Switchboard.tsx": {
       "role": "index",
-      "sha256": "1c0feebe581c509ddf11cfa7ad266cf30f833b44f01e41c9ba8b249995245af6",
-      "size": 4350,
-      "normalized_sha256": "1c0feebe581c509ddf11cfa7ad266cf30f833b44f01e41c9ba8b249995245af6"
+      "sha256": "b548935f3b1fe45e83566993990248b39347ff2983c57d7a6e5890340e9463c6",
+      "size": 4475,
+      "normalized_sha256": "b548935f3b1fe45e83566993990248b39347ff2983c57d7a6e5890340e9463c6"
+    },
+    "apps/web/src/zones/relay-hub/switchboard/budgets.css": {
+      "role": "index",
+      "sha256": "0768928bb605de969e4998b4764484c16e4192b7695af27fe316569ca3d00dd7",
+      "size": 434,
+      "normalized_sha256": "0768928bb605de969e4998b4764484c16e4192b7695af27fe316569ca3d00dd7"
     },
     "apps/web/src/zones/relay-hub/switchboard/switchboard.css": {
       "role": "index",
@@ -1395,6 +1437,12 @@
       "size": 4515,
       "normalized_sha256": "888ad75043185c9d0ca1d4371eaf0704967be8e28481470da46897ac83095433"
     },
+    "apps/web/test/finance.test.mjs": {
+      "role": "index",
+      "sha256": "b9e584bf6600c6ab485b2e5bf209c112b105ffbc468ac4b4e626da9a52c22341",
+      "size": 7353,
+      "normalized_sha256": "b9e584bf6600c6ab485b2e5bf209c112b105ffbc468ac4b4e626da9a52c22341"
+    },
     "apps/web/test/insights.test.mjs": {
       "role": "index",
       "sha256": "bbd0227aef292ec0bef77e265f7b3224a5d324dc8af635f2ce3f00d630d47236",
@@ -1403,9 +1451,9 @@
     },
     "apps/web/test/live-client.test.mjs": {
       "role": "index",
-      "sha256": "cdc592eb875ec0bcc0bb0a5f47b5e3481afacafa535b957bee750e052eecf55c",
-      "size": 3069,
-      "normalized_sha256": "cdc592eb875ec0bcc0bb0a5f47b5e3481afacafa535b957bee750e052eecf55c"
+      "sha256": "e66a8a7a088b055d04b6d6639f0ac6894992362d59f599d6f3e44e821afe2c62",
+      "size": 3718,
+      "normalized_sha256": "e66a8a7a088b055d04b6d6639f0ac6894992362d59f599d6f3e44e821afe2c62"
     },
     "apps/web/test/private-channel.test.mjs": {
       "role": "index",
@@ -1415,9 +1463,9 @@
     },
     "apps/web/test/retry.test.mjs": {
       "role": "index",
-      "sha256": "66377dacca45cefe7eb17f4b30d505009d891c90ef21d81be3b98fde9b052bcc",
-      "size": 5910,
-      "normalized_sha256": "66377dacca45cefe7eb17f4b30d505009d891c90ef21d81be3b98fde9b052bcc"
+      "sha256": "3e6d5ed6d56cc374f1fcf0d04522cb6d5e88bea910476f0599fd846dcae22713",
+      "size": 6345,
+      "normalized_sha256": "3e6d5ed6d56cc374f1fcf0d04522cb6d5e88bea910476f0599fd846dcae22713"
     },
     "apps/web/test/schedule-client.test.mjs": {
       "role": "index",
@@ -1443,11 +1491,17 @@
       "size": 7008,
       "normalized_sha256": "bb871eaa960bfba06dd87ec9d59f91bfb5f1ff79f5773d906ef1a693d5aca566"
     },
+    "apps/web/test/ui-fixture.mjs": {
+      "role": "index",
+      "sha256": "9a7bc491ff62819f639fcd94f80d1aaf96174df299ffbb58295320cd5ddce5de",
+      "size": 4346,
+      "normalized_sha256": "9a7bc491ff62819f639fcd94f80d1aaf96174df299ffbb58295320cd5ddce5de"
+    },
     "apps/web/test/ux-polish.test.mjs": {
       "role": "index",
-      "sha256": "4e38b3ce6788e20344c90ed0b451617c7bc65ab9b4a648e49bd1f6c319f4f014",
-      "size": 18702,
-      "normalized_sha256": "4e38b3ce6788e20344c90ed0b451617c7bc65ab9b4a648e49bd1f6c319f4f014"
+      "sha256": "d60a275320f6c908f984662c8d5323818b15521d5cb6bf37e1ff26f0b30f9d63",
+      "size": 14460,
+      "normalized_sha256": "d60a275320f6c908f984662c8d5323818b15521d5cb6bf37e1ff26f0b30f9d63"
     },
     "apps/web/tsconfig.json": {
       "role": "index",
@@ -1505,15 +1559,15 @@
     },
     "docs/handoff.md": {
       "role": "index",
-      "sha256": "229c5d8a304929499ec32bda11f7dd6abd6dd1fb1ab6054294ce274f90b331a3",
-      "size": 23097,
-      "normalized_sha256": "229c5d8a304929499ec32bda11f7dd6abd6dd1fb1ab6054294ce274f90b331a3"
+      "sha256": "e65359addb54320051b18b407fce52650df7d8c2245b111847461639f3af1e4b",
+      "size": 25085,
+      "normalized_sha256": "e65359addb54320051b18b407fce52650df7d8c2245b111847461639f3af1e4b"
     },
     "docs/reuse-registry.md": {
       "role": "index",
-      "sha256": "e79af56bd4e68abab5c38a1642054d6381b3eccc19497ce996750862da00ca06",
-      "size": 7043,
-      "normalized_sha256": "e79af56bd4e68abab5c38a1642054d6381b3eccc19497ce996750862da00ca06"
+      "sha256": "869fe5db60026dc91a146becf9fc50e8e809e5a81e780fb7077f06f1bac53371",
+      "size": 7249,
+      "normalized_sha256": "869fe5db60026dc91a146becf9fc50e8e809e5a81e780fb7077f06f1bac53371"
     },
     "docs/roles/design.md": {
       "role": "index",
@@ -1611,6 +1665,12 @@
       "size": 2875,
       "normalized_sha256": "bfd2ec508e347b41831ddece6c441b711dfa978877d04a83d9b8a07d91db4cc8"
     },
+    "docs/specs/014-expanded-switchboard-and-budgets.md": {
+      "role": "index",
+      "sha256": "93777de3fffb2209982b7fbd5a73e102ad504ca89b5b605170fd72e4f35e8491",
+      "size": 2989,
+      "normalized_sha256": "93777de3fffb2209982b7fbd5a73e102ad504ca89b5b605170fd72e4f35e8491"
+    },
     "docs/specs/phase3-00-ux-integration.md": {
       "role": "index",
       "sha256": "d8a00fc5470d6f8be282b34c7d1e4983be43781f7da2c9d88a3a8303f411ddc6",
@@ -1631,9 +1691,9 @@
     },
     "docs/verification.md": {
       "role": "index",
-      "sha256": "9128776e61678b81d81e98d3126f499bff2b851b7da6c49bd6aa0f6a5425223c",
-      "size": 39132,
-      "normalized_sha256": "9128776e61678b81d81e98d3126f499bff2b851b7da6c49bd6aa0f6a5425223c"
+      "sha256": "4d585dba00f9b3c031c40c7f937fe843a12a511742b390fec775bb877b48af0a",
+      "size": 42569,
+      "normalized_sha256": "4d585dba00f9b3c031c40c7f937fe843a12a511742b390fec775bb877b48af0a"
     },
     "package.json": {
       "role": "index",
@@ -1643,45 +1703,51 @@
     },
     "packages/capability-bus/package.json": {
       "role": "index",
-      "sha256": "930faa99dc79290b0cd2cb95291b4d1b11df7c4f79bece7899e1707ec39f70fd",
-      "size": 565,
-      "normalized_sha256": "930faa99dc79290b0cd2cb95291b4d1b11df7c4f79bece7899e1707ec39f70fd"
+      "sha256": "b3b6eeb66e6000adb62c7f615f4043e041b0d6c6d357c57dedfe9dd1c825718d",
+      "size": 607,
+      "normalized_sha256": "b3b6eeb66e6000adb62c7f615f4043e041b0d6c6d357c57dedfe9dd1c825718d"
     },
     "packages/capability-bus/src/cli-switch/clients.ts": {
       "role": "index",
-      "sha256": "81584d5bf71cb9fddd4fee3b8ba169629749a4aa12ef1830c3f59fc3373b0f82",
-      "size": 5045,
-      "normalized_sha256": "81584d5bf71cb9fddd4fee3b8ba169629749a4aa12ef1830c3f59fc3373b0f82"
+      "sha256": "ea1aa518ef95d71ba14ad8d019a14678f4f678546412f36e5ba36fbc51fb6700",
+      "size": 5539,
+      "normalized_sha256": "ea1aa518ef95d71ba14ad8d019a14678f4f678546412f36e5ba36fbc51fb6700"
     },
     "packages/capability-bus/src/cli-switch/files.ts": {
       "role": "index",
-      "sha256": "ad411bd49e30c5d98b4b43ec3b1772461edbf83afddf232a6bdd2967f51d3b3a",
-      "size": 8749,
-      "normalized_sha256": "ad411bd49e30c5d98b4b43ec3b1772461edbf83afddf232a6bdd2967f51d3b3a"
+      "sha256": "da85fbb435ec03287945fe51294578659e3b5c677c6a5ee4afbf9a71ef185fb4",
+      "size": 8924,
+      "normalized_sha256": "da85fbb435ec03287945fe51294578659e3b5c677c6a5ee4afbf9a71ef185fb4"
     },
     "packages/capability-bus/src/cli-switch/index.ts": {
       "role": "index",
-      "sha256": "34190944f5c35eb9a73c6df4e72ad624cd6300683e488629dcbca9827172b461",
+      "sha256": "7afd07da26700cc0aa7ab01830e8c5bf6a92e2b1f25c6fca8434f861b017eccd",
       "size": 5382,
-      "normalized_sha256": "34190944f5c35eb9a73c6df4e72ad624cd6300683e488629dcbca9827172b461"
+      "normalized_sha256": "7afd07da26700cc0aa7ab01830e8c5bf6a92e2b1f25c6fca8434f861b017eccd"
     },
     "packages/capability-bus/src/cli-switch/jsonc.ts": {
       "role": "index",
-      "sha256": "547d12c83eef3eec6ba7fd8ac2755c60c150b16e7aff7c2e77bf82d5c56b82ea",
-      "size": 4759,
-      "normalized_sha256": "547d12c83eef3eec6ba7fd8ac2755c60c150b16e7aff7c2e77bf82d5c56b82ea"
+      "sha256": "346be272515cf8e65700d8218fea18f2b5b6b8fa3135631e6e0cabe0b38533e7",
+      "size": 6362,
+      "normalized_sha256": "346be272515cf8e65700d8218fea18f2b5b6b8fa3135631e6e0cabe0b38533e7"
     },
     "packages/capability-bus/src/cli-switch/surgical-config.ts": {
       "role": "index",
-      "sha256": "fd1d3275e1157aee83cc56c2079e00847d30e6ac707966253026f3697c39479a",
-      "size": 5034,
-      "normalized_sha256": "fd1d3275e1157aee83cc56c2079e00847d30e6ac707966253026f3697c39479a"
+      "sha256": "7718b8bcdd453f6fb14c5e8a33dd467007dea1dc814f06f1963ea1e60cce12c8",
+      "size": 5057,
+      "normalized_sha256": "7718b8bcdd453f6fb14c5e8a33dd467007dea1dc814f06f1963ea1e60cce12c8"
     },
     "packages/capability-bus/src/cli-switch/toml-env.ts": {
       "role": "index",
       "sha256": "0d0f651ab9fa7b6761216a8f175bf571ccda283bfd39c9ca02e5dbf4fc41ed1f",
       "size": 7385,
       "normalized_sha256": "0d0f651ab9fa7b6761216a8f175bf571ccda283bfd39c9ca02e5dbf4fc41ed1f"
+    },
+    "packages/capability-bus/src/cli-switch/yaml.ts": {
+      "role": "index",
+      "sha256": "e86f355703976dffe95cdcf6a2177fbcfbc0e027c8417f1ee7918d1f1cd6f4e4",
+      "size": 2163,
+      "normalized_sha256": "e86f355703976dffe95cdcf6a2177fbcfbc0e027c8417f1ee7918d1f1cd6f4e4"
     },
     "packages/capability-bus/src/collaboration-git.ts": {
       "role": "index",
@@ -1835,9 +1901,9 @@
     },
     "packages/capability-bus/test/cli-switch.test.mjs": {
       "role": "index",
-      "sha256": "4b1965dcdb09e09ffa9ac3fdc2db9afb83faf32e99defa1f73ca61acf367e534",
-      "size": 13368,
-      "normalized_sha256": "4b1965dcdb09e09ffa9ac3fdc2db9afb83faf32e99defa1f73ca61acf367e534"
+      "sha256": "90fb7b133c8dae5a3bc663ff2d4d5bdfe7584208afe4f166ab119214d10ee053",
+      "size": 16090,
+      "normalized_sha256": "90fb7b133c8dae5a3bc663ff2d4d5bdfe7584208afe4f166ab119214d10ee053"
     },
     "packages/capability-bus/test/collaboration.test.mjs": {
       "role": "index",
@@ -1901,9 +1967,9 @@
     },
     "packages/cli/src/switch.ts": {
       "role": "index",
-      "sha256": "2256ceebf71bccaba3114c26a665caef1c7f66bc753e5e57eb8092d0be26a661",
-      "size": 2680,
-      "normalized_sha256": "2256ceebf71bccaba3114c26a665caef1c7f66bc753e5e57eb8092d0be26a661"
+      "sha256": "a8f5d82868626b74c5c4802032e4f65fef705b14ba5d253d144403ea659ad111",
+      "size": 2756,
+      "normalized_sha256": "a8f5d82868626b74c5c4802032e4f65fef705b14ba5d253d144403ea659ad111"
     },
     "packages/cli/test/cli.test.mjs": {
       "role": "index",
@@ -1919,9 +1985,9 @@
     },
     "packages/cli/test/switch.test.mjs": {
       "role": "index",
-      "sha256": "0a166490638f8ac4c9b205a87a0a551131123dc5f26bdcbdc3acf76f2eddd66b",
-      "size": 1071,
-      "normalized_sha256": "0a166490638f8ac4c9b205a87a0a551131123dc5f26bdcbdc3acf76f2eddd66b"
+      "sha256": "36725b662485653a0351192027d63a12b2f6849ee4cbaba32a0587372ec20b3f",
+      "size": 1380,
+      "normalized_sha256": "36725b662485653a0351192027d63a12b2f6849ee4cbaba32a0587372ec20b3f"
     },
     "packages/cli/tsconfig.json": {
       "role": "index",
@@ -1934,6 +2000,12 @@
       "sha256": "74b15c578ad494a67d29a9aa448ff7119bc8d71320917172ab02b967770752d5",
       "size": 435,
       "normalized_sha256": "74b15c578ad494a67d29a9aa448ff7119bc8d71320917172ab02b967770752d5"
+    },
+    "packages/contracts/src/budgets.ts": {
+      "role": "index",
+      "sha256": "6b4dabfb1516336e02a878828bf6854c79b5fbc50858901a94630065aa96cf84",
+      "size": 1846,
+      "normalized_sha256": "6b4dabfb1516336e02a878828bf6854c79b5fbc50858901a94630065aa96cf84"
     },
     "packages/contracts/src/capability.ts": {
       "role": "index",
@@ -1949,9 +2021,9 @@
     },
     "packages/contracts/src/desktop.ts": {
       "role": "index",
-      "sha256": "0a31abde6e8596f8b66d32a1082ad37aa792482168df8ff735a64dec478a7847",
-      "size": 6016,
-      "normalized_sha256": "0a31abde6e8596f8b66d32a1082ad37aa792482168df8ff735a64dec478a7847"
+      "sha256": "2dd751ae76b5329b4dc4a816f1ad0b00505c41e2c648aa803d07b19935cc2502",
+      "size": 6082,
+      "normalized_sha256": "2dd751ae76b5329b4dc4a816f1ad0b00505c41e2c648aa803d07b19935cc2502"
     },
     "packages/contracts/src/extensions.ts": {
       "role": "index",
@@ -1967,9 +2039,9 @@
     },
     "packages/contracts/src/index.ts": {
       "role": "index",
-      "sha256": "c5df15d80e435aaff4a2190f7dc6a7cce558339b2c5cec1f0b4d3c0b3764a453",
-      "size": 589,
-      "normalized_sha256": "c5df15d80e435aaff4a2190f7dc6a7cce558339b2c5cec1f0b4d3c0b3764a453"
+      "sha256": "b575bec6a75ffb8da569e44385e447bf878ad777f015b1f1bf1673039395d7ad",
+      "size": 624,
+      "normalized_sha256": "b575bec6a75ffb8da569e44385e447bf878ad777f015b1f1bf1673039395d7ad"
     },
     "packages/contracts/src/insights.ts": {
       "role": "index",
@@ -2021,9 +2093,9 @@
     },
     "packages/contracts/src/switchboard.ts": {
       "role": "index",
-      "sha256": "6789c3b313f1b4b15a4cf83a1e17f8e4820ebed780b2d30f9d428e435192e645",
-      "size": 3709,
-      "normalized_sha256": "6789c3b313f1b4b15a4cf83a1e17f8e4820ebed780b2d30f9d428e435192e645"
+      "sha256": "7eee93b6bec87706973ba9e0284185328de99d10281396f9a8c8873374e80719",
+      "size": 3743,
+      "normalized_sha256": "7eee93b6bec87706973ba9e0284185328de99d10281396f9a8c8873374e80719"
     },
     "packages/contracts/src/team.ts": {
       "role": "index",
@@ -2057,15 +2129,33 @@
     },
     "packages/core/package.json": {
       "role": "index",
-      "sha256": "a57bd77208d7d60557aa089ae6161e550897c7e3422eaeff229e020d139a7f1f",
-      "size": 705,
-      "normalized_sha256": "a57bd77208d7d60557aa089ae6161e550897c7e3422eaeff229e020d139a7f1f"
+      "sha256": "417f6ac4945e08d3e4feebfae8db7e1a5718a462307371ed68b7e3c5db03c72c",
+      "size": 726,
+      "normalized_sha256": "417f6ac4945e08d3e4feebfae8db7e1a5718a462307371ed68b7e3c5db03c72c"
+    },
+    "packages/core/src/budget-book.ts": {
+      "role": "index",
+      "sha256": "788d65e2e32206db903449ceecb867fb9bcbf65d5fbdfb4fe5ae051961b24863",
+      "size": 10446,
+      "normalized_sha256": "788d65e2e32206db903449ceecb867fb9bcbf65d5fbdfb4fe5ae051961b24863"
+    },
+    "packages/core/src/bundle-input.ts": {
+      "role": "index",
+      "sha256": "84237330d90f6ecc5f755e122223e21fa2755b512ff0a46f90a91e10bf0c0a6c",
+      "size": 3328,
+      "normalized_sha256": "84237330d90f6ecc5f755e122223e21fa2755b512ff0a46f90a91e10bf0c0a6c"
+    },
+    "packages/core/src/bundle.ts": {
+      "role": "index",
+      "sha256": "cd3b19217e198d950ddf903a681024a2149784714801a9db9ffc11daba1c1523",
+      "size": 6363,
+      "normalized_sha256": "cd3b19217e198d950ddf903a681024a2149784714801a9db9ffc11daba1c1523"
     },
     "packages/core/src/channel-manager.ts": {
       "role": "index",
-      "sha256": "55facb83d1687f076c2192dac3ae219f72a4e58b997f0bc57961431b0ae7e97f",
-      "size": 12576,
-      "normalized_sha256": "55facb83d1687f076c2192dac3ae219f72a4e58b997f0bc57961431b0ae7e97f"
+      "sha256": "bd774572020e8a79b81e182fe6488c6241c70fa07605bbeee5581ee2d23bb2bc",
+      "size": 12732,
+      "normalized_sha256": "bd774572020e8a79b81e182fe6488c6241c70fa07605bbeee5581ee2d23bb2bc"
     },
     "packages/core/src/channel-probe.ts": {
       "role": "index",
@@ -2111,9 +2201,9 @@
     },
     "packages/core/src/engine-session.ts": {
       "role": "index",
-      "sha256": "c31e0daaac8d94265b6c18ce0a266cd18d046159077c8ee2b86d951c839d15db",
-      "size": 9290,
-      "normalized_sha256": "c31e0daaac8d94265b6c18ce0a266cd18d046159077c8ee2b86d951c839d15db"
+      "sha256": "23057adce9a31776efb6803d051e034b2696101d31685711b7216db64afcfb58",
+      "size": 9513,
+      "normalized_sha256": "23057adce9a31776efb6803d051e034b2696101d31685711b7216db64afcfb58"
     },
     "packages/core/src/engine-settings.ts": {
       "role": "index",
@@ -2153,15 +2243,15 @@
     },
     "packages/core/src/index.ts": {
       "role": "index",
-      "sha256": "621cbefa8d46a59db02a8a6f2673b5a878539c783222fbe001159575f2850a42",
-      "size": 18851,
-      "normalized_sha256": "621cbefa8d46a59db02a8a6f2673b5a878539c783222fbe001159575f2850a42"
+      "sha256": "c16282383c239a36c17edfe5c6998a7bcbcef05c3087e0781561e569db755edf",
+      "size": 19004,
+      "normalized_sha256": "c16282383c239a36c17edfe5c6998a7bcbcef05c3087e0781561e569db755edf"
     },
     "packages/core/src/inference-server.ts": {
       "role": "index",
-      "sha256": "c037668ce697c2e0b1e7859be93a2b9af75314fed58437c73b575f45123f2fcc",
-      "size": 7960,
-      "normalized_sha256": "c037668ce697c2e0b1e7859be93a2b9af75314fed58437c73b575f45123f2fcc"
+      "sha256": "f1edd86ea352c3a30ec7c5468f15802fcb63b4f58e782e73e46a89e54015ba28",
+      "size": 8138,
+      "normalized_sha256": "f1edd86ea352c3a30ec7c5468f15802fcb63b4f58e782e73e46a89e54015ba28"
     },
     "packages/core/src/insight-routes.ts": {
       "role": "index",
@@ -2186,6 +2276,12 @@
       "sha256": "f0dc48d338d22fe1459627a65ec5b05aadbd66e83363f5d6a5275016bec67136",
       "size": 7482,
       "normalized_sha256": "f0dc48d338d22fe1459627a65ec5b05aadbd66e83363f5d6a5275016bec67136"
+    },
+    "packages/core/src/model-rates.ts": {
+      "role": "index",
+      "sha256": "6055b6371495bfe1111235f85f022d0b2b78e301ef82cd10afc81f893c6d82bd",
+      "size": 3644,
+      "normalized_sha256": "6055b6371495bfe1111235f85f022d0b2b78e301ef82cd10afc81f893c6d82bd"
     },
     "packages/core/src/native-delivery.ts": {
       "role": "index",
@@ -2255,9 +2351,9 @@
     },
     "packages/core/src/store.ts": {
       "role": "index",
-      "sha256": "03f0a8f69dc0bbaaf7a8631cab0c979187f21b81ace98b930079dc4b4ca4ef84",
-      "size": 18243,
-      "normalized_sha256": "03f0a8f69dc0bbaaf7a8631cab0c979187f21b81ace98b930079dc4b4ca4ef84"
+      "sha256": "9cbecbeecd7ff827cfa93aad78428d044b48a9ff320242f9559dd4c6b8500a03",
+      "size": 18593,
+      "normalized_sha256": "9cbecbeecd7ff827cfa93aad78428d044b48a9ff320242f9559dd4c6b8500a03"
     },
     "packages/core/src/studio-cas.ts": {
       "role": "index",
@@ -2297,9 +2393,9 @@
     },
     "packages/core/src/switch-cli.ts": {
       "role": "index",
-      "sha256": "1ee646919684b10169bcb08d25d711f9cedbc92a5cf46b6c7657ae6ef23067f3",
-      "size": 14662,
-      "normalized_sha256": "1ee646919684b10169bcb08d25d711f9cedbc92a5cf46b6c7657ae6ef23067f3"
+      "sha256": "f3ee078dbfa432283685fe60066f38b3e2354574527b082f8a263441042eb847",
+      "size": 16194,
+      "normalized_sha256": "f3ee078dbfa432283685fe60066f38b3e2354574527b082f8a263441042eb847"
     },
     "packages/core/src/switch-private.ts": {
       "role": "index",
@@ -2309,9 +2405,9 @@
     },
     "packages/core/src/switchboard.ts": {
       "role": "index",
-      "sha256": "59b2d14fc1c5a633abd1b2064e5c42589b5fc066bf505d1ada0a29b1edef5836",
-      "size": 14678,
-      "normalized_sha256": "59b2d14fc1c5a633abd1b2064e5c42589b5fc066bf505d1ada0a29b1edef5836"
+      "sha256": "22b6d34f6bb7fb69937510a3191ca152c10c572009939a8ba3cee9800ae9ae6f",
+      "size": 15331,
+      "normalized_sha256": "22b6d34f6bb7fb69937510a3191ca152c10c572009939a8ba3cee9800ae9ae6f"
     },
     "packages/core/src/team-history.ts": {
       "role": "index",
@@ -2385,6 +2481,24 @@
       "size": 5875,
       "normalized_sha256": "b30e1795575fbae4fd207260582e8e5349dd2a33a0c963a013e320ec3b28d978"
     },
+    "packages/core/test/budget-routing.test.mjs": {
+      "role": "index",
+      "sha256": "bbc086c81f8f6982188149480703dd09f5ef24ffd0e0f23c15727d017953d49f",
+      "size": 8247,
+      "normalized_sha256": "bbc086c81f8f6982188149480703dd09f5ef24ffd0e0f23c15727d017953d49f"
+    },
+    "packages/core/test/budgets.test.mjs": {
+      "role": "index",
+      "sha256": "359b51fd5c7d1fb4eb1ea350fe95fff2f54e42a53627b19b7be8987b2436bd28",
+      "size": 5831,
+      "normalized_sha256": "359b51fd5c7d1fb4eb1ea350fe95fff2f54e42a53627b19b7be8987b2436bd28"
+    },
+    "packages/core/test/bundle.test.mjs": {
+      "role": "index",
+      "sha256": "9ecd1ecf1b9cb60de33bdf00309f4d85d7f3dcb2442dcc5cea5b664abeb186e7",
+      "size": 5693,
+      "normalized_sha256": "9ecd1ecf1b9cb60de33bdf00309f4d85d7f3dcb2442dcc5cea5b664abeb186e7"
+    },
     "packages/core/test/channel-manager.test.mjs": {
       "role": "index",
       "sha256": "8f88a632e062334a17d26b37d8f99e7c3989c3a89f30dc070683916b1a457a8c",
@@ -2405,9 +2519,9 @@
     },
     "packages/core/test/engine-fixture.mjs": {
       "role": "index",
-      "sha256": "0d0aa2ffdb4e8b7b6678665ccb66a688b8b5da81dbe3222d804f26891843a8a0",
-      "size": 3639,
-      "normalized_sha256": "0d0aa2ffdb4e8b7b6678665ccb66a688b8b5da81dbe3222d804f26891843a8a0"
+      "sha256": "868c4c000d97f240048da95ded02d0fd49f6a44f6ee896f7d0bd0a6af2b774e4",
+      "size": 3827,
+      "normalized_sha256": "868c4c000d97f240048da95ded02d0fd49f6a44f6ee896f7d0bd0a6af2b774e4"
     },
     "packages/core/test/engine-queue-binding.test.mjs": {
       "role": "index",
@@ -2423,9 +2537,9 @@
     },
     "packages/core/test/engine.test.mjs": {
       "role": "index",
-      "sha256": "572ff7eb873dd988a259d8d55a7b6dcabf0f1fc11d9795353eb40e3e8bff25b1",
+      "sha256": "9bec0fae523d83f76de885eb0d9b251c1a08488e6a24bfbf98dc56239f1049a0",
       "size": 5345,
-      "normalized_sha256": "572ff7eb873dd988a259d8d55a7b6dcabf0f1fc11d9795353eb40e3e8bff25b1"
+      "normalized_sha256": "9bec0fae523d83f76de885eb0d9b251c1a08488e6a24bfbf98dc56239f1049a0"
     },
     "packages/core/test/extension-skills.test.mjs": {
       "role": "index",
@@ -2525,9 +2639,9 @@
     },
     "packages/core/test/switch-cli.test.mjs": {
       "role": "index",
-      "sha256": "35c86b36a0565a23b45a793dee59deb580c38cf037edb082d0384f7a6f8ec8ad",
-      "size": 8933,
-      "normalized_sha256": "35c86b36a0565a23b45a793dee59deb580c38cf037edb082d0384f7a6f8ec8ad"
+      "sha256": "1230a5500d310390c6924533fc70f788024ee2e93acbaa63b6d4594d2bbd19b8",
+      "size": 10781,
+      "normalized_sha256": "1230a5500d310390c6924533fc70f788024ee2e93acbaa63b6d4594d2bbd19b8"
     },
     "packages/core/test/team-audit.test.mjs": {
       "role": "index",
@@ -2555,9 +2669,9 @@
     },
     "packages/core/test/util.mjs": {
       "role": "index",
-      "sha256": "fa3ed54619d6a2d048a9e88738f1d91f212aa78c566451cb2e406fe3ecf1c792",
-      "size": 4020,
-      "normalized_sha256": "fa3ed54619d6a2d048a9e88738f1d91f212aa78c566451cb2e406fe3ecf1c792"
+      "sha256": "e63a61539534a856cb978551c528fcc9a61b5436780b73bc2944e2ac8aba910c",
+      "size": 4137,
+      "normalized_sha256": "e63a61539534a856cb978551c528fcc9a61b5436780b73bc2944e2ac8aba910c"
     },
     "packages/core/test/workflow.test.mjs": {
       "role": "index",
@@ -2697,6 +2811,12 @@
       "size": 1320,
       "normalized_sha256": "640b24054fa800a50b97fffba84805c95582d07cbf41aacf1ab4e98dffa1c441"
     },
+    "packages/relay-gateway/src/budget-gate.ts": {
+      "role": "index",
+      "sha256": "bc1862df80f6a4edf73745b24d822e7f082a89689bc33e4eaf98fdccaf772941",
+      "size": 301,
+      "normalized_sha256": "bc1862df80f6a4edf73745b24d822e7f082a89689bc33e4eaf98fdccaf772941"
+    },
     "packages/relay-gateway/src/client-input.ts": {
       "role": "index",
       "sha256": "8a804b86086cb2d6cd0c6d91739e9a2b8bee664c292f72ee920923ed01abfe33",
@@ -2715,11 +2835,17 @@
       "size": 3909,
       "normalized_sha256": "73bb6a3831ac48f75d0ca82683f922ce743c529f4552c7104789e139c9a81255"
     },
+    "packages/relay-gateway/src/credential.ts": {
+      "role": "index",
+      "sha256": "84e338eabda8896a2b323b62b42630cc21878d41acd1d9339fbd0069155d1360",
+      "size": 516,
+      "normalized_sha256": "84e338eabda8896a2b323b62b42630cc21878d41acd1d9339fbd0069155d1360"
+    },
     "packages/relay-gateway/src/index.ts": {
       "role": "index",
-      "sha256": "349b109e82d0ec55e2d791500c5acd0640861bb8b3f91b66988ad36dd271f6fb",
-      "size": 18904,
-      "normalized_sha256": "349b109e82d0ec55e2d791500c5acd0640861bb8b3f91b66988ad36dd271f6fb"
+      "sha256": "265c15fec080624ba3484c5698e02aaaae3f8f165a14e80aca06d22d33f7c7e1",
+      "size": 19829,
+      "normalized_sha256": "265c15fec080624ba3484c5698e02aaaae3f8f165a14e80aca06d22d33f7c7e1"
     },
     "packages/relay-gateway/src/preset-catalog.ts": {
       "role": "index",
@@ -2747,9 +2873,9 @@
     },
     "packages/relay-gateway/src/preset-network.ts": {
       "role": "index",
-      "sha256": "53697d5d32d34a25c324fecffb73b28497feac13c94e8b8d5937e87bbad4abfa",
-      "size": 7603,
-      "normalized_sha256": "53697d5d32d34a25c324fecffb73b28497feac13c94e8b8d5937e87bbad4abfa"
+      "sha256": "fc222cb622bb8f4e0fb13b6dabf412340fe726980065cbedca658d96f5344e12",
+      "size": 10075,
+      "normalized_sha256": "fc222cb622bb8f4e0fb13b6dabf412340fe726980065cbedca658d96f5344e12"
     },
     "packages/relay-gateway/src/preset-table.ts": {
       "role": "index",
@@ -2813,9 +2939,9 @@
     },
     "packages/relay-gateway/test/preset-network.test.mjs": {
       "role": "index",
-      "sha256": "0db47f4d782f755d9fa9116f3a6e2641996f933fb0f827fed523623b660bc096",
-      "size": 3627,
-      "normalized_sha256": "0db47f4d782f755d9fa9116f3a6e2641996f933fb0f827fed523623b660bc096"
+      "sha256": "4ffcfb332f869b6104ef20e58c555b61c7c60c9bd0d3b2a7e880d7c7e2386cd6",
+      "size": 6249,
+      "normalized_sha256": "4ffcfb332f869b6104ef20e58c555b61c7c60c9bd0d3b2a7e880d7c7e2386cd6"
     },
     "packages/relay-gateway/test/protocols.test.mjs": {
       "role": "index",
@@ -2843,15 +2969,15 @@
     },
     "pnpm-lock.yaml": {
       "role": "observe",
-      "sha256": "dca309f48a57d987c31eed7b64e0a8a7b9d96abca86af901ab68f3e926b51728",
-      "size": 42733,
-      "normalized_sha256": "dca309f48a57d987c31eed7b64e0a8a7b9d96abca86af901ab68f3e926b51728"
+      "sha256": "5f3caadc46e307e2e2e7dfceeba5dc7bc842d9a8ade7cf8e2eaed073e51eee93",
+      "size": 42999,
+      "normalized_sha256": "5f3caadc46e307e2e2e7dfceeba5dc7bc842d9a8ade7cf8e2eaed073e51eee93"
     },
     "pnpm-workspace.yaml": {
       "role": "index",
-      "sha256": "b4cc832312c5b82dc0d63f4ee99e0631070312cc9d6e3482c3d297e14867d50b",
-      "size": 70,
-      "normalized_sha256": "b4cc832312c5b82dc0d63f4ee99e0631070312cc9d6e3482c3d297e14867d50b"
+      "sha256": "ad5819bbf0596dd5479bea4813ad9b46faabdfe535d87e0ba3b49297ea5f577f",
+      "size": 190,
+      "normalized_sha256": "ad5819bbf0596dd5479bea4813ad9b46faabdfe535d87e0ba3b49297ea5f577f"
     },
     "scripts/build-brand.py": {
       "role": "index",
@@ -2891,9 +3017,21 @@
     },
     "scripts/test-isolated.mjs": {
       "role": "index",
-      "sha256": "c81b6d4241442809a7ea4652ecf3699d4b222d25ac403616099b09e8078a37e8",
-      "size": 2087,
-      "normalized_sha256": "c81b6d4241442809a7ea4652ecf3699d4b222d25ac403616099b09e8078a37e8"
+      "sha256": "cad48a4abccc9629a8d77fc45d25c3d3905015617f0937d1deb30eb13004d602",
+      "size": 2314,
+      "normalized_sha256": "cad48a4abccc9629a8d77fc45d25c3d3905015617f0937d1deb30eb13004d602"
+    },
+    "scripts/test-private-directory.mjs": {
+      "role": "index",
+      "sha256": "65dceaf167e22d6242624f974da69f65b92431338e1b3e1afc07321f13e46c77",
+      "size": 1734,
+      "normalized_sha256": "65dceaf167e22d6242624f974da69f65b92431338e1b3e1afc07321f13e46c77"
+    },
+    "scripts/test-private-directory.ps1": {
+      "role": "index",
+      "sha256": "9454d5a47f730bafb67629530dd91c10981a9f35e6e3b860ea48e5bde509149d",
+      "size": 1748,
+      "normalized_sha256": "9454d5a47f730bafb67629530dd91c10981a9f35e6e3b860ea48e5bde509149d"
     },
     "scripts/verify-codex-loopback-frames.mjs": {
       "role": "index",
