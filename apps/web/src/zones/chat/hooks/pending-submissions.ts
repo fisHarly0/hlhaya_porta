@@ -31,6 +31,7 @@ function restore(raw: string | null): Request | undefined {
         model: p.model,
         preferredChannelId: p.preferredChannelId,
         enableReasoning: p.enableReasoning,
+        ...(p.selections !== undefined ? {selections: p.selections} : {}),
       },
     };
   }
@@ -84,7 +85,7 @@ export function submissionStore(storage?: StoragePort) {
     } catch (cause) {
       // 只有这些 Core 响应能证明这次操作被拒绝。网络错误、超时和未知错误都保留原请求。
       const rejected =
-        /\b(SESSION_BUSY|QUEUE_FULL|INVALID_REQUEST|SESSION_NOT_FOUND|TURN_ID_RESERVED|IDEMPOTENCY_CONFLICT|UNAUTHORIZED)\b/.test(
+        /\b(SESSION_BUSY|QUEUE_FULL|INVALID_RANGE|PREIMAGE_CONFLICT|SELECTION_[A-Z_]+|WORKSPACE_[A-Z_]+|BINARY_FILE|FILE_TOO_LARGE|UNSUPPORTED_ENCODING|INVALID_REQUEST|SESSION_NOT_FOUND|TURN_ID_RESERVED|IDEMPOTENCY_CONFLICT|UNAUTHORIZED)\b/.test(
           String(cause),
         );
       update(key, rejected ? undefined : { request, sending: false });

@@ -11,6 +11,9 @@ import { subscribeZoneActions } from "./shared/zone-bus";
 import { ThemeDrawer, ThemeModeSwitch } from "./theme/ThemeDrawer";
 import { applyThemeToDocument, loadThemeState, saveThemeState, type ThemeState } from "./theme/tokens";
 import { Button, Icon, Tag } from "./ui";
+import { FilePanelContext } from "./shared/file-panel";
+import { WorkspaceDock } from "./workspace-dock";
+import { useWorkspaceDock } from "./workspace-dock/useWorkspaceDock";
 import { ChatZone } from "./zones/chat";
 import { GitVaultZone } from "./zones/git-vault";
 import { findZoneManifest, ZONE_MANIFESTS } from "./zones/registry";
@@ -33,6 +36,8 @@ export function App() {
   const [roots, setRoots] = useState<string[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<string>("");
 
+  const panel = useWorkspaceDock(conn, roots);
+  const [highlightMessage, setHighlightMessage] = useState("");
   const [gitFocusSha, setGitFocusSha] = useState<string | undefined>(undefined);
   const [videoFirstFrame, setVideoFirstFrame] = useState<{ assetId: string; prompt?: string }>();
 
@@ -70,6 +75,7 @@ export function App() {
         setActiveZone(action.target);
       } else if (action.type === "open_session_in_chat") {
         setActiveSessionId(action.sessionId);
+        setHighlightMessage(action.highlightMessageId ?? "");
         setActiveZone("chat");
       } else if (action.type === "open_repo_in_git_vault") {
         setGitFocusSha(action.focusSha);
@@ -96,7 +102,7 @@ export function App() {
   const bridgeAvailable = hasDesktopBridge();
 
   return (
-    <div className="porta-shell">
+    <FilePanelContext.Provider value={panel}><div className="porta-shell">
       <header className="porta-topbar">
         <div className="porta-brand">
           <span className="porta-brand-name">hlhaya_porta</span>
@@ -105,6 +111,7 @@ export function App() {
         </div>
 
         <div className="porta-topbar-actions">
+          {conn.mode !== "mock" && <Button size="sm" onClick={() => panel.show(panel.binding?.path)}>工作区文件</Button>}
           <Button
             size="sm"
             variant={conn.mode !== "mock" ? "primary" : "default"}
@@ -120,7 +127,7 @@ export function App() {
         </div>
       </header>
 
-      <div className="porta-body">
+      <div className={"porta-body" + (panel.open && conn.mode !== "mock" ? " has-file-panel" : "")}>
         <nav className="porta-rail" aria-label="功能区导航">
           <div className="porta-rail-nav">
             {ZONE_MANIFESTS.map((z) => (
@@ -211,7 +218,7 @@ export function App() {
           {activeZone === "chat" && (
             <ChatZone key={conn.mode + conn.baseUrl} roots={roots} onRootsChange={setRoots}
               conn={conn}
-              initialSessionId={activeSessionId || undefined}
+              highlightMessage={highlightMessage} initialSessionId={activeSessionId || undefined}
               onActiveSessionChange={setActiveSessionId}
             />
           )}
@@ -234,6 +241,7 @@ export function App() {
           )}
           {activeZone === "extensions" && <ExtensionsPreviewZone />}
         </main>
+        {conn.mode !== "mock" && <WorkspaceDock/>}
       </div>
 
       <footer className="porta-statusbar">
@@ -247,6 +255,6 @@ export function App() {
         onChange={setTheme}
         onClose={() => setDrawerOpen(false)}
       />
-    </div>
+    </div></FilePanelContext.Provider>
   );
 }

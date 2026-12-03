@@ -77,6 +77,7 @@ export interface CreateSessionRequest {
 }
 
 export interface CreateTurnRequest {
+  selections?: import("./workspace-files.js").WorkspaceSelection[];
   /** 客户端生成的幂等键（UUID），网络抖动重发时必须复用同一键 */
   clientTurnId: string;
   text: string;
@@ -98,6 +99,7 @@ export interface ForkSessionRequest {
 }
 
 export interface SessionSummary {
+  workspaceId?: string;
   id: string;
   title: string;
   origin: SessionOrigin;

@@ -1,8 +1,13 @@
 import type { ApprovalRequest } from "@hlhaya-porta/contracts";
+import { useFilePanel } from "../../../shared/file-panel";
+import { ProposalComparison } from "../../../shared/ProposalComparison";
+import { isTabDirty } from "../../../workspace-dock/tab-draft-store";
+import { sameRoot } from "../../../workspace-dock/useWorkspaceDock";
 import { Button, Icon, Tag, type TagTone } from "../../../ui";
 
 interface ApprovalListProps {
   approvals: ApprovalRequest[];
+  root?: string;
   decidingId: string | null;
   onDecide: (approvalId: string, approve: boolean) => void;
 }
@@ -28,7 +33,8 @@ function statusBadge(status: ApprovalRequest["status"]): { label: string; tone: 
   }
 }
 
-export function ApprovalList({ approvals, decidingId, onDecide }: ApprovalListProps) {
+export function ApprovalList({ approvals, root, decidingId, onDecide }: ApprovalListProps) {
+  const panel = useFilePanel();
   if (approvals.length === 0) return null;
 
   const pendingCount = approvals.filter((a) => a.status === "pending").length;
@@ -57,6 +63,10 @@ export function ApprovalList({ approvals, decidingId, onDecide }: ApprovalListPr
                   diff: typeof item.payload.diff === "string" ? item.payload.diff : "",
                 }
               : null;
+          const ws = panel.workspaces.find(w => sameRoot(root,w.rootPath));
+          const tab = panel.tabs.find(t => t.workspaceId === ws?.workspaceId && t.path === filePayload?.file);
+          const before = item.fileSnapshots?.[0];
+          const changed = tab?.doc && before && (!before.existedBefore || tab.doc.sha256 !== before.beforeSha256);
           const execPayload =
             item.kind === "shell-exec"
               ? {
@@ -107,6 +117,14 @@ export function ApprovalList({ approvals, decidingId, onDecide }: ApprovalListPr
                 </div>
               </div>
 
+              {filePayload && ws && <Button size="sm" onClick={() => panel.show(root,filePayload.file)}>查看提案文件</Button>}
+              {tab && (changed || isTabDirty(tab)) && <div data-proposal-conflict role="alert" className="wd-conflict-box">
+                <strong>{changed ? "提案前像与磁盘版本冲突，请重新生成并审批新版提案。" : "此文件同时有未保存草稿，请对照两个版本。"}</strong>
+                {changed && tab.doc && typeof item.payload.proposedText === "string" && <ProposalComparison disk={tab.doc.text} proposed={item.payload.proposedText}/>}
+                <details><summary>查看草稿、磁盘与提案</summary>
+                  {tab.draft && <pre>{tab.draft.text}</pre>}<pre>{tab.doc?.text}</pre><pre>{String(item.payload.proposedText ?? filePayload?.diff ?? "")}</pre>
+                </details>
+              </div>}
               {filePayload && filePayload.diff && (
                 <pre className="chat-diff-preview mono" aria-label={`${filePayload.file} 补丁预览`}>
                   {filePayload.diff.split("\n").map((line, idx) => {

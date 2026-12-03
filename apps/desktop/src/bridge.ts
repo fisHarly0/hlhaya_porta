@@ -1,5 +1,6 @@
 import { BrowserWindow, dialog, ipcMain, type WebContents, type IpcMainInvokeEvent } from 'electron';
 import { z } from 'zod';
+import { workspaceInputs, workspaceKey, selectionsInput } from '@hlhaya-porta/core';
 import type { startHost } from './host.js';
 import { Subscriptions } from './subscriptions.js';
 
@@ -79,6 +80,7 @@ export function installBridge(
           model: label.optional(),
           preferredChannelId: label.optional(),
           enableReasoning: z.boolean().optional(),
+          selections: selectionsInput.optional(),
         })
         .optional(),
     ]),
@@ -86,6 +88,12 @@ export function installBridge(
   );
   bind('run', z.tuple([id]), (r) => host.api(run(r)));
   bind('cancel', z.tuple([id]), (r) => host.api(run(r) + '/cancel', {}));
+  bind('listWorkspaces', z.tuple([]), () => host.api('/api/workspaces'));
+  for (const [name, schema] of Object.entries(workspaceInputs)) {
+    bind(name, z.tuple([workspaceKey, schema]), (workspace, payload) =>
+      host.api('/api/workspaces/' + workspace + '/' + name, payload),
+    );
+  }
   bind('sessions', z.tuple([]), () => host.api('/api/sessions'));
   bind('sessionTree', z.tuple([]), () => host.api('/api/sessions/tree'));
   bind('sessionDetail', z.tuple([id]), (s) => host.api(session(s)));

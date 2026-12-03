@@ -1,3 +1,4 @@
+import { useFilePanel } from "../../shared/file-panel";
 import type { DaemonConnectionConfig } from "../../shared/daemon-client";
 import { WorkspaceChoice } from "./components/WorkspaceChoice";
 import { dispatchZoneAction } from "../../shared/zone-bus";
@@ -13,17 +14,20 @@ interface ChatZoneProps {
   conn: DaemonConnectionConfig;
   roots: string[];
   onRootsChange: (roots: string[]) => void;
+  highlightMessage?: string;
   initialSessionId?: string;
   onActiveSessionChange?: (sessionId: string) => void;
 }
 
 export function ChatZone({
   conn, roots, onRootsChange,
-  initialSessionId,
+  initialSessionId, highlightMessage,
   onActiveSessionChange,
 }: ChatZoneProps) {
   const ws = useChatWorkspace(conn, initialSessionId, onActiveSessionChange);
   const { current, isRunning, isBusy } = ws;
+  const panel = useFilePanel();
+  const quotes = panel.quotes[current?.id ?? ""] ?? [];
 
   return (
     <div className="zone-chat">
@@ -78,13 +82,14 @@ export function ChatZone({
         {ws.submission.canRefresh && <Button size="sm" onClick={ws.submission.refresh}>重新读取会话</Button>}
 
         <MessageStream
-          messages={current.messages}
+          messages={current.messages} root={current.workspacePath} highlightMessage={highlightMessage}
+          onLocation={conn.mode !== "mock" && current.workspacePath ? (path,line) => panel.show(current.workspacePath,path,line) : undefined}
           isRunning={isRunning}
           onForkFromMessage={ws.forkFromMessage}
         />
 
         <ApprovalList
-          approvals={current.pendingApprovals}
+          approvals={current.pendingApprovals} root={current.workspacePath}
           decidingId={ws.decidingApprovalId}
           onDecide={ws.decideApproval}
         />
@@ -114,6 +119,14 @@ export function ChatZone({
             </div>
           </div>
 
+          {quotes.length > 0 && <div className="wd-row-actions" aria-label="发送选区">
+            {quotes.map((q,i) => <span key={i} data-selection={q.relativePath} title={q.sha256}>
+              {q.relativePath}:L{q.startLine}–L{q.endLine} · {q.sha256.slice(0,12)}
+              <Button size="sm" aria-label="移除引用" onClick={() => panel.setQuotes(all =>
+                ({...all,[current.id]:(all[current.id] ?? []).filter((_,index) => index !== i)}))}>×</Button>
+            </span>)}
+            {isBusy && <span>带选区的消息须在当前回合结束后发送。</span>}
+          </div>}
           <div className="chat-composer-row">
             <textarea
               id="porta-chat-input"
@@ -141,7 +154,7 @@ export function ChatZone({
               {isBusy ? (
                 <>
                   <Button
-                    disabled={!ws.input.trim() || Boolean(ws.submission.pending)}
+                    disabled={!ws.input.trim() || Boolean(ws.submission.pending) || (isBusy && quotes.length > 0)}
                     onClick={() => ws.enqueueInput(false)}
                   >
                     <Icon name="layers" size={13} />
@@ -149,7 +162,7 @@ export function ChatZone({
                   </Button>
                   <Button
                     variant="primary"
-                    disabled={!ws.input.trim() || Boolean(ws.submission.pending)}
+                    disabled={!ws.input.trim() || Boolean(ws.submission.pending) || (isBusy && quotes.length > 0)}
                     onClick={() => ws.enqueueInput(true)}
                   >
                     <Icon name="bolt" size={13} />
@@ -163,7 +176,7 @@ export function ChatZone({
               ) : (
                 <Button
                   variant="primary"
-                  disabled={!ws.input.trim() || Boolean(ws.submission.pending)}
+                  disabled={!ws.input.trim() || Boolean(ws.submission.pending) || (isBusy && quotes.length > 0)}
                   onClick={ws.sendTurn}
                 >
                   <Icon name="send" size={13} />

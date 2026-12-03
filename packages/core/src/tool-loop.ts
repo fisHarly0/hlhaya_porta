@@ -83,7 +83,27 @@ export class ToolLoop {
     }
     const id = await this.permission(r, tool, result.proposal, signal, notify);
     try {
-      const output = await bus.apply(result.proposal, signal);
+      const proposal = result.proposal;
+      let output: ToolExecutionOutput;
+      if (proposal.kind === 'file-diff') {
+        await this.store.files.mutate(
+          bus,
+          proposal.file.replaceAll('\\', '/'),
+          id,
+          {
+            actor: 'agent-proposal',
+            approvalId: id,
+            messageId: r.assistantMessageId,
+            runId: r.runId,
+            sessionId: r.sessionId,
+          },
+          [proposal.snapshot, proposal.replacement],
+          (hooks) => bus.apply(proposal, signal, hooks),
+        );
+        output = { summary: '已应用文件提案', content: proposal.file, anchors: [proposal.file] };
+      } else {
+        output = await bus.apply(proposal, signal);
+      }
       await persist(() => this.store.workflow.settle(id, 'applied'));
       return output;
     } catch (e) {

@@ -5,6 +5,9 @@ CREATE TABLE IF NOT EXISTS sessions(
  parent_session_id TEXT REFERENCES sessions(id), forked_from_message_id TEXT,
  deleted_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS session_workspaces(
+ session_id TEXT PRIMARY KEY REFERENCES sessions(id), workspace_id TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS messages(
  id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES sessions(id), ordinal INTEGER NOT NULL,
  role TEXT NOT NULL, commit_state TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(session_id,ordinal)
@@ -30,7 +33,8 @@ CREATE TABLE IF NOT EXISTS usage_logs(
  payload TEXT NOT NULL, PRIMARY KEY(request_id,attempt)
 );
 `;
-export const sessionFields = `id,title,origin,workspace_path AS workspacePath,model,run_status AS runStatus,
+export const sessionFields = `id,title,origin,workspace_path AS workspacePath,
+ (SELECT workspace_id FROM session_workspaces WHERE session_id=sessions.id) AS workspaceId,model,run_status AS runStatus,
  active_run_id AS activeRunId,parent_session_id AS parentSessionId,forked_from_message_id AS forkedFromMessageId,
  deleted_at AS deletedAt,updated_at AS updatedAt`;
 export const runFields = `id AS runId,session_id AS sessionId,client_turn_id AS clientTurnId,request_hash AS requestHash,

@@ -1,13 +1,10 @@
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import type {
-  GitGraphSnapshot,
-  GitSaveNode,
-  GitCommitDetail,
-  GitBranchLine,
-} from '@hlhaya-porta/contracts';
+import type { GitGraphSnapshot, GitSaveNode, GitCommitDetail, GitBranchLine } from '@hlhaya-porta/contracts';
 import { Workspace, requireOk } from './workspace.js';
 import { commitFiles } from './git-patch.js';
+import { GitFiles } from './git-files.js';
+import type { MutationHooks } from './file-data.js';
 import { runProgram } from './process.js';
 const format = '%H%x00%P%x00%s%x00%an%x00%aI%x00%D';
 function nodes(raw: string, head: string): GitSaveNode[] {
@@ -38,7 +35,15 @@ export class GitReader {
   private run(args: string[], signal: AbortSignal, byteLimit = 2 * 1024 * 1024) {
     return runProgram(
       this.program,
-      ['--no-pager', '-c', 'core.fsmonitor=false', '-c', 'core.untrackedCache=false', ...args],
+      [
+        '--no-pager',
+        '--no-replace-objects',
+        '-c',
+        'core.fsmonitor=false',
+        '-c',
+        'core.untrackedCache=false',
+        ...args,
+      ],
       this.ws.root,
       signal,
       byteLimit,
@@ -51,6 +56,31 @@ export class GitReader {
       path.relative(this.ws.root, (await this.run(['rev-parse', '--show-toplevel'], signal)).trim()) === '',
       'NOT_WORKSPACE_REPO',
     );
+  }
+  private get files() {
+    return new GitFiles(this.ws, this.program, this.run.bind(this));
+  }
+  async workingDiff(file: string, signal: AbortSignal = new AbortController().signal) {
+    await this.root(signal);
+    return this.files.workingDiff(file, signal);
+  }
+  async previewRestore(file: string, sha: string, signal: AbortSignal = new AbortController().signal) {
+    await this.root(signal);
+    return this.files.previewRestore(file, sha, signal);
+  }
+  async restoreFile(
+    file: string,
+    sha: string,
+    expected: string | null,
+    hooks?: MutationHooks,
+    signal: AbortSignal = new AbortController().signal,
+  ) {
+    await this.root(signal);
+    return this.files.restoreFile(file, sha, expected, hooks, signal);
+  }
+  async currentBranch(signal: AbortSignal = new AbortController().signal) {
+    await this.root(signal);
+    return (await this.run(['branch', '--show-current'], signal)).trim();
   }
   async history(
     limit = 50,

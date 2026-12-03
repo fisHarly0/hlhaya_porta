@@ -33,7 +33,7 @@ function authHeaders(bootToken: string): Record<string, string> {
   return headers;
 }
 
-async function requestEnvelope<T>(
+export async function requestEnvelope<T>(
   cfg: DaemonConnectionConfig,
   path: string,
   init?: RequestInit,
@@ -52,7 +52,7 @@ async function requestEnvelope<T>(
   return body.data;
 }
 
-function requireBridge(): PortaDesktopBridge {
+export function requireBridge(): PortaDesktopBridge {
   if (!window.porta) {
     throw new Error("[BRIDGE_UNAVAILABLE] 当前不在 Electron 桌面宿主内，无法调用 window.porta");
   }
@@ -139,6 +139,7 @@ export const portaClient = {
         model: payload.model,
         preferredChannelId: payload.preferredChannelId,
         enableReasoning: payload.enableReasoning,
+        ...(payload.selections?.length ? { selections: payload.selections } : {}),
       });
     }
     return requestEnvelope<TurnAcceptedResponse>(

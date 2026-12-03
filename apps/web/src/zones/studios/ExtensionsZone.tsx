@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { CapabilityDescriptor, MemoryItem } from "@hlhaya-porta/contracts";
 import { Button, Icon, SectionHeader, Tag, type TagTone } from "../../ui";
-import { WorkspaceDock } from "../../workspace-dock";
+import { useFilePanel } from "../../shared/file-panel";
 import {
   INITIAL_CAPABILITIES,
   INITIAL_COMPACTIONS,
@@ -19,6 +19,7 @@ function riskTone(risk: CapabilityDescriptor["riskLevel"]): TagTone {
 }
 
 export function ExtensionsZone() {
+  const panel = useFilePanel();
   const [subTab, setSubTab] = useState<ExtensionTab>("workspace-dock");
   const [caps, setCaps] = useState<CapabilityDescriptor[]>(INITIAL_CAPABILITIES);
   const [clientIsolated, setClientIsolated] = useState(true);
@@ -97,7 +98,7 @@ export function ExtensionsZone() {
 
       {subTab === "workspace-dock" && (
         <div className="ext-dock-host">
-          <WorkspaceDock />
+          {panel.available ? <Button onClick={() => panel.show(panel.binding?.path)}>打开共享文件面板</Button> : <p>请连接桌面宿主或 Core 后打开授权工作区。</p>}
         </div>
       )}
 

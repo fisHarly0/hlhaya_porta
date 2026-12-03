@@ -32,6 +32,17 @@ const faults = { gitDetail: 0, gitPages: [] };
 dialog.showErrorBox = (title, body) => console.error('HOST_STARTUP_ERROR', title, body);
 let opened = 0;
 globalThis.fetch = async (url, options) => {
+  if (
+    String(url).endsWith('/listDirectory') &&
+    faults.pauseDirectory &&
+    JSON.parse(options.body).relativePath === 'many'
+  ) {
+    const response = await nativeFetch(url, options);
+    const pause = faults.pauseDirectory;
+    delete faults.pauseDirectory;
+    await pause();
+    return response;
+  }
   if (String(url).includes('/git/history')) faults.gitPages.push(new URL(url).searchParams.get('cursor'));
   if (String(url).includes('/git/commits/') && faults.gitDetail > 0) {
     faults.gitDetail--;
@@ -71,14 +82,17 @@ async function run() {
     for (const metric of app.getAppMetrics()) processes.add(metric.pid);
   });
   if (process.env.PORTA_INTEGRATION === '1') app.once('window-all-closed', () => {}); // 先核对销毁时订阅清理，再触发托盘菜单的退出动作。
-  if (process.env.PORTA_INTEGRATION === '1') {
+  if (process.env.PORTA_INTEGRATION === 'files') {
+    const { exerciseFiles } = await import('./file-scenarios.mjs');
+    await exerciseFiles(page, win, dir, faults);
+  } else if (process.env.PORTA_INTEGRATION === '1') {
     const { exercise } = await import('./workbench-scenarios.mjs');
     await exercise(page, win, { streams, opened: () => opened, dir, faults });
   } else {
     assert.equal(await page.js('typeof window.require'), 'undefined');
     assert.deepEqual(
       (await page.js('Object.keys(window.porta)')).sort(),
-      'status pickWorkspace saveCredential createSession turn run cancel sessions sessionTree sessionDetail forkSession listQueue enqueue queueAction getApproval decideApproval gitHistory gitCommit subscribeRunEvents'
+      'status pickWorkspace saveCredential createSession turn run cancel sessions sessionTree sessionDetail forkSession listQueue enqueue queueAction getApproval decideApproval gitHistory gitCommit subscribeRunEvents listWorkspaces listDirectory readText saveText workingDiff fileChanges undoFile restoreFile previewRestore'
         .split(' ')
         .sort(),
     );

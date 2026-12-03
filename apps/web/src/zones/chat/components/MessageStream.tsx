@@ -1,15 +1,23 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ChatMessage } from "@hlhaya-porta/contracts";
+import { findFileLocations, toolResultText } from "../../../shared/file-locations";
 import { Button, Icon, RichText, Tag } from "../../../ui";
 
 interface MessageStreamProps {
   messages: ChatMessage[];
   isRunning: boolean;
+  highlightMessage?: string;
+  root?: string;
+  onLocation?: (path: string, line: number) => void;
   onForkFromMessage: (msg: ChatMessage) => void;
 }
 
-export function MessageStream({ messages, isRunning, onForkFromMessage }: MessageStreamProps) {
+export function MessageStream({ messages, isRunning, highlightMessage, root, onLocation, onForkFromMessage }: MessageStreamProps) {
   const [expandedTools, setExpandedTools] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    if (highlightMessage) document.getElementById("message-" + highlightMessage)?.scrollIntoView({block:"nearest"});
+  }, [highlightMessage, messages.length]);
 
   if (messages.length === 0) {
     return (
@@ -37,7 +45,7 @@ export function MessageStream({ messages, isRunning, onForkFromMessage }: Messag
 
         return (
           <article
-            key={msg.id}
+            key={msg.id} id={"message-" + msg.id} data-highlighted={highlightMessage === msg.id || undefined}
             className={[
               "chat-turn",
               msg.role === "user" ? "chat-turn--user" : "chat-turn--agent",
@@ -81,7 +89,7 @@ export function MessageStream({ messages, isRunning, onForkFromMessage }: Messag
                 return (
                   <RichText
                     key={idx}
-                    text={part.text}
+                    text={part.text} root={root} onLocation={onLocation}
                     streamingCursor={isRunning && msg === messages[messages.length - 1]}
                   />
                 );
@@ -89,6 +97,11 @@ export function MessageStream({ messages, isRunning, onForkFromMessage }: Messag
               return null;
             })}
 
+            {onLocation && findFileLocations(msg.parts.map(p =>
+              p.type === "tool_result" ? toolResultText(p.toolResult) : ""
+            ).join("\n")).map(location => <Button key={location.label} size="sm"
+                data-file-location={location.path} data-line={location.line}
+                onClick={() => onLocation(location.path, location.line)}>{location.label}</Button>)}
             {toolParts.length > 0 && (
               <div className="chat-tools-fold">
                 <Button

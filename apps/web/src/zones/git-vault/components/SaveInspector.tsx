@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useFilePanel } from "../../../shared/file-panel";
 import { FilePatchView } from "./FilePatchView";
 import type { GitGraphSnapshot, GitSaveNode } from "@hlhaya-porta/contracts";
 import { dispatchZoneAction } from "../../../shared/zone-bus";
@@ -49,6 +50,7 @@ export function SaveInspector({
   onConfirmAction,
   ledger,
 }: SaveInspectorProps) {
+  const panel = useFilePanel();
   const [nameInput, setNameInput] = useState("");
   const [ledgerOpen, setLedgerOpen] = useState(false);
 
@@ -251,7 +253,11 @@ export function SaveInspector({
                 </span>
               </button>
               {expanded && (
-                <FilePatchView file={file} readOnly={readOnly} />
+                <><FilePatchView file={file} readOnly={readOnly} />
+                  {readOnly && !comparing && <div className="wd-row-actions">
+                    <Button size="sm" onClick={() => panel.show(snapshot.repoRoot,file.path)}>查看工作区文件</Button>
+                    <Button size="sm" onClick={() => panel.show(snapshot.repoRoot,file.path,undefined,selectedNode.sha)}>预览单文件恢复</Button>
+                  </div>}</>
               )}
             </div>
           );

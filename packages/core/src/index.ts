@@ -19,6 +19,9 @@ import { Runs } from './runs.js';
 import { guard, handshake } from './security.js';
 import { readFileSync, realpathSync } from 'node:fs';
 export { Store } from './store.js';
+export { workspaceKey, workspaceInputs, selectionsInput } from './file-inputs.js';
+import { selectionsInput } from './file-inputs.js';
+import { WorkspaceFiles, workspaceId } from './workspace-files.js';
 const version: string = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 const label = z.string().trim().min(1).max(300);
 const sessionInput = z.strictObject({
@@ -32,6 +35,7 @@ const turnInput = z.strictObject({
   model: label.optional(),
   preferredChannelId: label.optional(),
   enableReasoning: z.boolean().optional(),
+  selections: selectionsInput.optional(),
 }) satisfies z.ZodType<CreateTurnRequest>;
 const forkInput = z.strictObject({
   fromMessageId: z.uuid(),
@@ -75,6 +79,8 @@ export async function startDaemon(options: DaemonOptions) {
   await mkdir(dirname(options.databaseFile), { recursive: true });
   const buses = new Map<string, CapabilityBus>();
   const foldedNames = new Set<string>();
+  let files: WorkspaceFiles;
+  const activeFileRequests = new Set<Promise<unknown>>();
   async function registerWorkspace(root: string) {
     const bus = await CapabilityBus.open(
       root,
@@ -83,21 +89,23 @@ export async function startDaemon(options: DaemonOptions) {
     );
     const canonical = resolve(bus.workspace.root);
     const existing = buses.get(canonical);
-    if (existing) {
-      await existing.workspace.verify();
-      buses.set(resolve(root), existing);
-    } else {
-      buses.set(canonical, bus);
-      buses.set(resolve(root), bus);
+    const current = existing && workspaceId(existing) === workspaceId(bus) ? existing : bus;
+    if (existing && existing !== current) {
+      for (const [name, granted] of buses) if (granted === existing) buses.delete(name);
+      files.unregister(existing);
     }
+    buses.set(canonical, current);
+    buses.set(resolve(root), current);
     foldedNames.add(canonical.toLowerCase());
     foldedNames.add(resolve(root).toLowerCase());
+    files?.register(current);
     return bus.workspace.root;
   }
   for (const root of options.trustedRoots ?? []) await registerWorkspace(root);
   const store = new Store(options.databaseFile, options.busyTimeoutMs);
-  const busFor = (id: string) => {
-    const root = store.session(id).workspacePath;
+  files = new WorkspaceFiles(store);
+  for (const bus of buses.values()) files.register(bus);
+  const authorized = (root?: string) => {
     if (!root || !isAbsolute(root)) return;
     const path = resolve(root);
     const exact = buses.get(path);
@@ -108,6 +116,15 @@ export async function startDaemon(options: DaemonOptions) {
     } catch {
       return undefined;
     }
+  };
+  const busFor = (id: string) => {
+    const session = store.session(id);
+    const bus = authorized(session.workspacePath);
+    if (!bus) return;
+    const key = workspaceId(bus);
+    if (session.workspaceId && session.workspaceId !== key) return;
+    if (!session.workspaceId) store.bindWorkspace(id, key);
+    return bus;
   };
   const runs = new Runs(store, options.gateway, busFor);
   let port = 0,
@@ -140,12 +157,15 @@ export async function startDaemon(options: DaemonOptions) {
         if (method === 'GET') return ok(200, store.sessions());
         if (method === 'POST') {
           const input = await parse(req, sessionInput);
+          const bus = authorized(input.workspacePath);
+          if (bus) await bus.workspace.verify();
           return ok(
             201,
             store.create(
               input.title ?? '新会话',
               input.model ?? options.defaultModel ?? 'default',
-              input.workspacePath,
+              bus?.workspace.root ?? input.workspacePath,
+              bus && workspaceId(bus),
             ),
           );
         }
@@ -158,8 +178,13 @@ export async function startDaemon(options: DaemonOptions) {
           if (method === 'POST' && action === 'fork')
             return ok(201, store.fork(id, await parse(req, forkInput)));
           if (method === 'POST' && action === 'turns') {
-            const input = await parse(req, turnInput),
-              result = store.accept(id, input);
+            const input = await parse(req, turnInput);
+            const replay = store.replay(id, input);
+            if (replay) return ok(200, replay);
+            const evidence = input.selections
+              ? await files.selected(busFor(id), input.selections)
+              : undefined;
+            const result = store.accept(id, input, false, evidence);
             if (!result.deduplicated) runs.start(result.run, input);
             return ok(result.deduplicated ? 200 : 201, result);
           }
@@ -168,6 +193,16 @@ export async function startDaemon(options: DaemonOptions) {
           if (method === 'GET' && !action) return ok(200, store.run(id));
           if (method === 'GET' && action === 'events') return runs.subscribe(id, res);
           if (method === 'POST' && action === 'cancel') return ok(200, runs.cancel(id));
+        }
+      }
+      if (p === '/api/workspaces' || p.startsWith('/api/workspaces/')) {
+        const task = files.route(req, url, parse);
+        activeFileRequests.add(task);
+        try {
+          const result = await task;
+          if (result) return ok(result.status, result.data);
+        } finally {
+          activeFileRequests.delete(task);
         }
       }
       const workflow = await workflowRoute(req, url, store, runs, busFor, parse);
@@ -181,7 +216,10 @@ export async function startDaemon(options: DaemonOptions) {
       const busy = (e as { errcode?: number })?.errcode === 5;
       const fault =
         e instanceof CapabilityFault
-          ? new ApiFault(e.code === 'STALE_CURSOR' ? 409 : 400, e.code)
+          ? new ApiFault(
+              ['STALE_CURSOR', 'PREIMAGE_CONFLICT', 'WRITE_BUSY'].includes(e.code) ? 409 : 400,
+              e.code,
+            )
           : e instanceof ApiFault
             ? e
             : new ApiFault(busy ? 503 : 500, busy ? 'STORAGE_BUSY' : 'INTERNAL_ERROR');
@@ -221,6 +259,8 @@ export async function startDaemon(options: DaemonOptions) {
         } finally {
           server.closeAllConnections();
           await stopped;
+          // 请求方断线后仍要完成已经授权的文件写入与收据，随后才关闭 SQLite。
+          await Promise.allSettled(activeFileRequests);
           try {
             await cleanHandshake?.();
           } finally {

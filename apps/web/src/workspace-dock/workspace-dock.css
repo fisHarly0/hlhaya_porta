@@ -364,3 +364,18 @@
     grid-template-columns: 1fr;
   }
 }
+.porta-body.has-file-panel { grid-template-columns: var(--rail-w) minmax(0, 1fr) minmax(360px, 40%); }
+.porta-workspace-dock { border-left: 1px solid var(--term-line); background: var(--term-panel); min-width: 0; }
+.wd-pane-heading { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--term-line); }
+.wd-split { grid-template-columns: minmax(106px, 27%) minmax(0, 1fr); }
+.wd-document-scroll { min-height: 0; overflow: auto; }
+.wd-doc-toolbar { flex-wrap: wrap; overflow-wrap: anywhere; }
+.wd-tree-pane, .wd-ws-switcher select { min-width: 0; }
+.wd-code-lines { max-height: 48vh; overflow: auto; }
+.wd-review { padding: 10px; font-size: var(--fs-xs); border-top: 1px solid var(--term-line); }
+.wd-review h4 { margin: 10px 0 4px; }
+.wd-review .wd-audit-row { display: block; padding: 6px 0; overflow-wrap: anywhere; }
+@media (max-width: 980px) {
+  .porta-body.has-file-panel { grid-template-columns: var(--rail-w) minmax(0, 1fr); }
+  .porta-workspace-dock { position: fixed; right: 0; top: 58px; bottom: 26px; height: auto; width: min(570px, 92vw); z-index: 4; }
+}

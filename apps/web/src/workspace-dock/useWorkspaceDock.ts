@@ -1,412 +1,205 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { dispatchZoneAction } from "../shared/zone-bus";
-import type {
-  FileChangeAuditRecord,
-  WorkspaceDescriptor,
-  WorkspaceFsPort,
-  WorkspaceSearchHit,
-} from "./contracts";
-import {
-  executeAgentProposalApply,
-  executeAuditRevert,
-  executeManualSave,
-} from "./dockActions";
-import { defaultMockWorkspaceFs } from "./mock-fs-port";
-import {
-  DetachedDraftPool,
-  isDocumentEditable,
-  isTabDirty,
-  makeWorkspaceFileKey,
-  type WorkspaceTabRecord,
-} from "./tab-draft-store";
-import {
-  WorkspaceTreeModel,
-  countLoadedTreeMatches,
-  filterLoadedTreeRows,
-} from "./tree-model";
+import type { ApprovalRequest, RestorePreview, WorkspaceDescriptor, WorkspaceFileChange, WorkspaceSelection, WorkspaceTextDocument } from "@hlhaya-porta/contracts";
+import { type DaemonConnectionConfig } from "../shared/daemon-client";
+import { workspaceClient } from "../shared/workspace-client";
+import { makeWorkspaceFileKey, DetachedDraftPool, isTabDirty, type WorkspaceTabRecord } from "./tab-draft-store";
+import { normalizeRelativePath } from "./tree-model";
 
-const sharedDetachedDrafts = new DetachedDraftPool();
-let tabInstanceCounter = 1;
+interface Binding { id: string; path?: string; approvals: ApprovalRequest[]; status: string }
+type WorkingDiff = Awaited<ReturnType<ReturnType<typeof workspaceClient>["workingDiff"]>>;
+interface Review { key: string; ledger: WorkspaceFileChange[]; diff?: WorkingDiff; error?: string }
+const pathKey = (s: string) => s.replaceAll("\\", "/").replace(/\/$/, "").toLowerCase();
+export function sameRoot(a?: string, b?: string) { return Boolean(a && b && pathKey(a) === pathKey(b)); }
+export function fileError(cause: unknown) {
+  const error = String(cause);
+  const labels: Record<string, string> = { FILE_TOO_LARGE: "文件超过 128 KiB 读取上限", BINARY_FILE: "二进制文件无法文本编辑",
+    UNSUPPORTED_ENCODING: "此编码暂不支持", PREIMAGE_CONFLICT: "磁盘前像已变化，请比对版本", FILE_NOT_FOUND: "当前磁盘没有此文件" };
+  const code = Object.keys(labels).find(k => error.includes(k));
+  return code ? labels[code] + " · " + error : error;
+}
 
-export function useWorkspaceDock(port: WorkspaceFsPort = defaultMockWorkspaceFs) {
+export function useWorkspaceDock(conn: DaemonConnectionConfig, roots: string[]) {
+  const api = useMemo(() => workspaceClient(conn), [conn]);
+  const [open, setOpen] = useState(false);
   const [workspaces, setWorkspaces] = useState<WorkspaceDescriptor[]>([]);
-  const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>("wt-web");
-  const [treeRevision, setTreeRevision] = useState(0);
-  const [filterMode, setFilterMode] = useState<"tree" | "search">("tree");
-  const [filterQuery, setFilterQuery] = useState("");
-  const [searchHits, setSearchHits] = useState<WorkspaceSearchHit[]>([]);
-  const [searching, setSearching] = useState(false);
-
+  const [workspaceId, setWorkspaceId] = useState("");
   const [tabs, setTabs] = useState<WorkspaceTabRecord[]>([]);
-  const [activeTabKey, setActiveTabKey] = useState<string | null>(null);
-  const [closingDirtyTabKey, setClosingDirtyTabKey] = useState<string | null>(null);
-  const [selectionRange, setSelectionRange] = useState<[number, number] | null>(null);
-  const [auditLedger, setAuditLedger] = useState<FileChangeAuditRecord[]>([]);
-  const [discardedStaleLoads, setDiscardedStaleLoads] = useState(0);
-  const [notice, setNotice] = useState<string>("");
-
-  const treeByWorkspaceRef = useRef<Map<string, WorkspaceTreeModel>>(new Map());
-  const generationRef = useRef(0);
-
-  const getTreeModel = useCallback((workspaceId: string): WorkspaceTreeModel => {
-    let model = treeByWorkspaceRef.current.get(workspaceId);
-    if (!model) {
-      model = new WorkspaceTreeModel();
-      treeByWorkspaceRef.current.set(workspaceId, model);
-    }
-    return model;
-  }, []);
-
-  const bumpTree = () => setTreeRevision((v) => v + 1);
-
-  const loadDirectory = useCallback(
-    async (workspaceId: string, dirPath: string, append = false, expectedGen?: number) => {
-      const gen = expectedGen ?? generationRef.current;
-      const model = getTreeModel(workspaceId);
-      const cursor = append ? model.getNextCursor(dirPath) : undefined;
-      if (append && !cursor) return;
-      if (!model.beginLoad(dirPath, append)) return;
-      bumpTree();
-      try {
-        const res = await port.listDirectory(workspaceId, dirPath, { limit: 4, cursor });
-        if (gen !== generationRef.current) {
-          model.cancelLoad(dirPath);
-          setDiscardedStaleLoads((c) => c + 1);
-          bumpTree();
-          return;
-        }
-        model.commitLoad(dirPath, res, append);
-      } catch (err) {
-        if (gen !== generationRef.current) {
-          model.cancelLoad(dirPath);
-          setDiscardedStaleLoads((c) => c + 1);
-          bumpTree();
-          return;
-        }
-        model.failLoad(dirPath, err instanceof Error ? err.message : String(err));
-      }
-      bumpTree();
-    },
-    [getTreeModel, port],
-  );
+  const [tabKey, setTabKey] = useState("");
+  const [closeKey, setCloseKey] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [reviews, setReviews] = useState<Record<string,Review>>({});
+  const [restore, setRestore] = useState<{key: string; preview: RestorePreview}>();
+  const [binding, setBinding] = useState<Binding>();
+  const [quotes, setQuotes] = useState<Record<string, WorkspaceSelection[]>>({});
+  const detached = useMemo(() => new DetachedDraftPool(), [api]);
+  const target = useRef(0);
+  const readTickets = useRef(new Map<string, number>());
+  const reviewTickets = useRef(new Map<string,number>());
+  const listTicket = useRef(0);
+  const writeLock = useRef(false);
+  const operationIds = useRef(new Map<string, string>());
+  const active = tabs.find(t => t.key === tabKey && t.workspaceId === workspaceId);
+  const descriptor = workspaces.find(w => w.workspaceId === workspaceId);
 
   useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      const list = await port.listWorkspaces();
-      if (cancelled) return;
-      setWorkspaces(list);
-      const targetWs = list.find((w) => w.workspaceId === activeWorkspaceId) ?? list[0];
-      if (targetWs) {
-        generationRef.current += 1;
-        const model = getTreeModel(targetWs.workspaceId);
-        if (!model.hasLoaded("")) {
-          await loadDirectory(targetWs.workspaceId, "", false, generationRef.current);
-        } else {
-          bumpTree();
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [activeWorkspaceId, getTreeModel, loadDirectory, port]);
+    ++target.current; reviewTickets.current.clear(); readTickets.current.clear(); operationIds.current.clear();
+    setReviews({});
+    setOpen(false); setTabs([]); setWorkspaceId(""); setTabKey(""); setWorkspaces([]); setQuotes({});
+    setRestore(undefined); setNotice(""); setBinding(undefined);
+  }, [api]);
 
-  const switchWorkspace = (nextWorkspaceId: string) => {
-    if (nextWorkspaceId === activeWorkspaceId) return;
-    generationRef.current += 1;
-    setActiveWorkspaceId(nextWorkspaceId);
-    setSelectionRange(null);
-    setSearchHits([]);
-  };
+  const list = useCallback(async () => {
+    const version = ++listTicket.current;
+    const allowed = await api.listWorkspaces();
+    if (listTicket.current === version) setWorkspaces(allowed);
+    return allowed;
+  }, [api]);
+  useEffect(() => {
+    if (conn.mode !== "mock") void list().catch(e => setNotice(fileError(e)));
+    return () => { ++listTicket.current; };
+  }, [conn.mode, list, roots]);
 
-  const openFile = useCallback(
-    async (workspaceId: string, relativePath: string, jumpLine?: number) => {
-      const tabKey = makeWorkspaceFileKey(workspaceId, relativePath);
-      const existing = tabs.find((t) => t.tabKey === tabKey);
-      if (existing) {
-        setActiveTabKey(tabKey);
-        if (jumpLine) setSelectionRange([jumpLine, jumpLine]);
-        return;
+  function select(id: string, key?: string) {
+    ++target.current;
+    setWorkspaceId(id);
+    setTabKey(key ?? (id === workspaceId && active ? active.key : tabs.filter(t => t.workspaceId === id).at(-1)?.key) ?? "");
+    setRestore(undefined);
+    setNotice("");
+  }
+  function modify(key: string, update: (t: WorkspaceTabRecord) => WorkspaceTabRecord) {
+    setTabs(all => all.map(t => t.key === key ? update(t) : t));
+  }
+  const read = useCallback(async (id: string, path: string, afterSave?: { baseSha: string; text: string; after: string | null }) => {
+    const key = makeWorkspaceFileKey(id, path);
+    const ticket = (readTickets.current.get(key) ?? 0) + 1;
+    readTickets.current.set(key, ticket);
+    let doc: WorkspaceTextDocument | undefined;
+    let readError: string | undefined;
+    try { doc = await api.readText(id, {relativePath: path}); }
+    catch (e) { readError = fileError(e); }
+    if (ticket !== readTickets.current.get(key)) return;
+    modify(key, tab => {
+      let draft = tab.draft;
+      if (afterSave && draft?.baseSha === afterSave.baseSha && doc?.sha256 === afterSave.after) {
+        draft = draft.text === afterSave.text ? undefined : { ...draft, baseSha: doc.sha256, baseText: afterSave.text };
       }
+      return { ...tab, doc, readError, draft };
+    });
+  }, [api]);
+
+  async function show(root?: string, path?: string, line?: number, commitSha?: string) {
+    const ticket = ++target.current;
+    setOpen(true);
+    setNotice("");
+    try {
+      const allowed = await list();
+      if (target.current !== ticket) return;
+      const found = root ? allowed.find(w => sameRoot(w.rootPath, root)) :
+        allowed.find(w => w.workspaceId === workspaceId) ?? allowed[0];
+      if (!found) { select(""); setNotice(root ? "会话工作区尚未授权。" : "没有已授权的工作区。"); return; }
+      if (!path) { select(found.workspaceId); return; }
+      await openFile(found.workspaceId, path, line, commitSha);
+    } catch (e) { if (ticket === target.current) setNotice(fileError(e)); }
+  }
+
+  async function openFile(id: string, input: string, line?: number, commitSha?: string) {
+    const path = normalizeRelativePath(input);
+    if (!path) { setNotice("文件位置无效。"); return; }
+    const key = makeWorkspaceFileKey(id, path);
+    select(id, key);
+    const ticket = target.current;
+    const recovered = detached.take(key);
+    setTabs(all => {
+      const t = all.find(t => t.key === key);
+      if (t) return line ? all.map(t => t.key === key ? { ...t, range: [line, line] } : t) : all;
+      return [...all, {key, path, workspaceId: id, draft:recovered, range: line ? [line, line] : undefined}];
+    });
+    void read(id, path);
+    if (commitSha) {
       try {
-        const doc = await port.readFile(workspaceId, relativePath);
-        const wsMeta = workspaces.find((w) => w.workspaceId === workspaceId);
-        const recovered = sharedDetachedDrafts.takeIfValid(tabKey);
-        const hasRecovered = Boolean(recovered && recovered.draftText !== doc.text);
-        const created: WorkspaceTabRecord = {
-          tabKey,
-          workspaceId,
-          workspaceLabel: wsMeta?.label ?? workspaceId,
-          relativePath,
-          name: doc.name,
-          instanceId: tabInstanceCounter++,
-          document: doc,
-          editing: hasRecovered,
-          draftText: hasRecovered ? recovered!.draftText : doc.text,
-          draftBaseSha256: hasRecovered ? recovered!.draftBaseSha256 : doc.sha256,
-          conflictMessage: hasRecovered
-            ? "已从限时脱离缓冲池恢复你上次未保存的手改草稿。"
-            : undefined,
-        };
-        setTabs((prev) => [...prev, created]);
-        setActiveTabKey(tabKey);
-        setSelectionRange(jumpLine ? [jumpLine, jumpLine] : null);
-      } catch (err) {
-        setNotice(`读取文件失败：${err instanceof Error ? err.message : String(err)}`);
-      }
-    },
-    [port, tabs, workspaces],
-  );
+        const preview = await api.previewRestore(id, {relativePath: path, commitSha});
+        if (target.current === ticket) setRestore({key, preview});
+      } catch (e) { if (target.current === ticket) setNotice(fileError(e)); }
+    }
+  }
 
-  const toggleDirectory = async (dirPath: string) => {
-    const model = getTreeModel(activeWorkspaceId);
-    if (model.isExpanded(dirPath)) {
-      model.setExpanded(dirPath, false);
-      bumpTree();
-      return;
+  const loadReview = useCallback(async (key: string, id: string, path: string) => {
+    const ticket = (reviewTickets.current.get(key) ?? 0) + 1;
+    reviewTickets.current.set(key,ticket);
+    const [history, patch] = await Promise.allSettled([api.fileChanges(id, {relativePath: path}), api.workingDiff(id, {relativePath: path})]);
+    if (ticket !== reviewTickets.current.get(key)) return;
+    setReviews(all => ({ ...all, [key]: { key, ledger: history.status === "fulfilled" ? history.value : [], diff: patch.status === "fulfilled" ? patch.value : undefined,
+      error: [history, patch].flatMap(v => v.status === "rejected" ? [fileError(v.reason)] : []).join(" · ") }}));
+  }, [api]);
+  const key = active?.key, path = active?.path;
+  useEffect(() => {
+    if (open && key && path) {
+      void read(workspaceId, path);
+      void loadReview(key, workspaceId, path);
     }
-    model.setExpanded(dirPath, true);
-    bumpTree();
-    if (!model.hasLoaded(dirPath)) {
-      await loadDirectory(activeWorkspaceId, dirPath, false, generationRef.current);
-    }
-  };
 
-  const runFullSearch = async () => {
-    const q = filterQuery.trim();
-    if (!q) {
-      setSearchHits([]);
-      return;
-    }
-    setSearching(true);
+  }, [open, key, path, workspaceId, binding?.status, read, loadReview]);
+
+  async function mutate(tab: WorkspaceTabRecord, kind: "save" | "undo" | "restore", data?: WorkspaceFileChange | RestorePreview) {
+    if (writeLock.current) return false;
+    writeLock.current = true;
+    setBusy(true);
+    setNotice("");
+    const {workspaceId: id, path: relativePath, draft} = tab;
+    const fields = { relativePath };
+    const identity = JSON.stringify([tab.key, kind, kind === "save" ? draft : data]);
+    const operationId = operationIds.current.get(identity) ?? crypto.randomUUID();
+    operationIds.current.set(identity, operationId);
     try {
-      setSearchHits(await port.searchText(activeWorkspaceId, q));
-    } finally {
-      setSearching(false);
+      let result: WorkspaceFileChange;
+      if (kind === "save" && draft) result = await api.saveText(id, {...fields, operationId, text: draft.text, expectedSha256: draft.baseSha});
+      else if (kind === "undo" && data && "id" in data) result = await api.undoFile(id, {...fields, operationId, changeId: data.id});
+      else if (kind === "restore" && data && "sourceCommitSha" in data) result = await api.restoreFile(id,
+        {...fields, operationId, commitSha: data.sourceCommitSha, expectedSha256: data.expectedSha256});
+      else return false;
+      operationIds.current.delete(identity);
+      setRestore(undefined);
+      setNotice("已记录文件变更 " + result.id);
+      await read(id, relativePath, kind === "save" && draft ? {...draft, after: result.afterSha256} : undefined);
+      await loadReview(tab.key, id, relativePath);
+      return true;
+    } catch (e) {
+      setNotice(fileError(e));
+      if (String(e).includes("PREIMAGE_CONFLICT")) { setRestore(undefined); await read(id, relativePath); }
+      await loadReview(tab.key, id, relativePath);
+      return false;
+    } finally { writeLock.current = false; setBusy(false); }
+  }
+  function close(tab: WorkspaceTabRecord, discard = false, stash = false) {
+    if (stash) detached.preserve(tab);
+    if (!discard && isTabDirty(tab)) { setTabKey(tab.key); setCloseKey(tab.key); return; }
+    readTickets.current.set(tab.key,(readTickets.current.get(tab.key) ?? 0)+1);
+    reviewTickets.current.set(tab.key,(reviewTickets.current.get(tab.key) ?? 0)+1);
+    setReviews(all => {const next = {...all}; delete next[tab.key]; return next;});
+    setTabs(all => all.filter(t => t.key !== tab.key));
+    if (tabKey === tab.key) setTabKey(tabs.filter(t => t.key !== tab.key && t.workspaceId === workspaceId).at(-1)?.key ?? "");
+    setCloseKey("");
+  }
+
+  function quote() {
+    if (!active?.doc || !active.range || !binding || !sameRoot(binding.path, descriptor?.rootPath)) {
+      setNotice("请先选择绑定此工作区的会话与原文行。"); return false;
     }
-  };
-
-  const activeTab = tabs.find((t) => t.tabKey === activeTabKey) ?? null;
-
-  const startEditingTab = (tabKey: string) => {
-    setTabs((prev) =>
-      prev.map((t) =>
-        t.tabKey !== tabKey || !isDocumentEditable(t.document)
-          ? t
-          : {
-              ...t,
-              editing: true,
-              draftText: t.editing ? t.draftText : t.document.text,
-              draftBaseSha256: t.editing ? t.draftBaseSha256 : t.document.sha256,
-            },
-      ),
-    );
-  };
-
-  const updateDraftText = (tabKey: string, nextText: string) => {
-    setTabs((prev) =>
-      prev.map((t) => (t.tabKey === tabKey ? { ...t, draftText: nextText } : t)),
-    );
-  };
-
-  const saveManualEdit = async (tabKey: string, forceOverwriteBaseSha?: string) => {
-    const tab = tabs.find((t) => t.tabKey === tabKey);
-    if (!tab) return false;
-    const res = await executeManualSave(port, tab, forceOverwriteBaseSha);
-    setTabs((prev) => prev.map((t) => (t.tabKey === tabKey ? res.updatedTab : t)));
-    setNotice(res.notice);
-    if (res.ok) {
-      setAuditLedger((prev) => [res.audit, ...prev]);
-      getTreeModel(tab.workspaceId).markChange(tab.relativePath, "modified");
-      bumpTree();
+    const [startLine,endLine] = active.range;
+    if (endLine > active.doc.text.split("\n").length) { setNotice("行范围已变化，请重新选择。"); return false; }
+    const item = { workspaceId, relativePath: active.path, startLine, endLine, sha256: active.doc.sha256 };
+    const existing = quotes[binding.id] ?? [];
+    if (existing.length >= 8 && !existing.some(s => JSON.stringify(s) === JSON.stringify(item))) {
+      setNotice("每次最多引用八段代码，请先移除部分引用。"); return false;
     }
-    return res.ok;
-  };
-
-  const applyPendingAgentProposal = async (tabKey: string) => {
-    const tab = tabs.find((t) => t.tabKey === tabKey);
-    if (!tab) return;
-    const res = await executeAgentProposalApply(port, tab);
-    if (res.updatedTab) {
-      setTabs((prev) => prev.map((t) => (t.tabKey === tabKey ? res.updatedTab! : t)));
-    }
-    if (res.audit) setAuditLedger((prev) => [res.audit!, ...prev]);
-    setNotice(res.notice);
-  };
-
-  const revertAuditRecord = async (record: FileChangeAuditRecord) => {
-    const res = await executeAuditRevert(port, tabs, record);
-    if (res.updatedDoc) {
-      setTabs((prev) =>
-        prev.map((t) =>
-          t.tabKey === res.tabKey
-            ? {
-                ...t,
-                document: res.updatedDoc!,
-                editing: false,
-                draftText: res.updatedDoc!.text,
-                draftBaseSha256: res.updatedDoc!.sha256,
-              }
-            : t,
-        ),
-      );
-    }
-    if (res.audit) setAuditLedger((prev) => [res.audit!, ...prev]);
-    setNotice(res.notice);
-  };
-
-  const requestCloseTab = (tabKey: string) => {
-    const tab = tabs.find((t) => t.tabKey === tabKey);
-    if (!tab) return;
-    if (isTabDirty(tab)) {
-      setClosingDirtyTabKey(tabKey);
-      return;
-    }
-    performCloseTab(tabKey, false);
-  };
-
-  const performCloseTab = (tabKey: string, preserveDetached: boolean) => {
-    const target = tabs.find((t) => t.tabKey === tabKey);
-    if (target && preserveDetached && isTabDirty(target)) {
-      sharedDetachedDrafts.preserve({
-        tabKey: target.tabKey,
-        workspaceId: target.workspaceId,
-        relativePath: target.relativePath,
-        draftText: target.draftText,
-        draftBaseSha256: target.draftBaseSha256,
-      });
-    }
-    setClosingDirtyTabKey(null);
-    setTabs((prev) => {
-      const next = prev.filter((t) => t.tabKey !== tabKey);
-      if (activeTabKey === tabKey) setActiveTabKey(next.at(-1)?.tabKey ?? null);
-      return next;
+    setQuotes(all => {
+      const kept = (all[binding.id] ?? []).filter(s => JSON.stringify(s) !== JSON.stringify(item));
+      return {...all, [binding.id]: [...kept, item]};
     });
-  };
-
-  const acceptDiskVersionOnConflict = (tabKey: string) => {
-    setTabs((prev) =>
-      prev.map((t) => {
-        if (t.tabKey !== tabKey || !t.conflictDiskDocument) return t;
-        const disk = t.conflictDiskDocument;
-        return {
-          ...t,
-          document: disk,
-          editing: false,
-          draftText: disk.text,
-          draftBaseSha256: disk.sha256,
-          conflictKind: undefined,
-          conflictDiskDocument: undefined,
-          conflictMessage: undefined,
-        };
-      }),
-    );
-    setNotice("已采用最新磁盘版本并退出草稿编辑。");
-  };
-
-  const selectLineNumber = (lineNo: number, extendRange: boolean) => {
-    setSelectionRange((prev) => {
-      if (!extendRange || !prev) return [lineNo, lineNo];
-      return [Math.min(prev[0], lineNo), Math.max(prev[1], lineNo)];
-    });
-  };
-
-  const quoteSelectionToChat = () => {
-    if (!activeTab) return;
-    const range = selectionRange ?? [1, Math.min(6, activeTab.document.text.split("\n").length)];
-    const refTag = `[${activeTab.workspaceId}:${activeTab.relativePath}#L${range[0]}-L${range[1]}@${activeTab.document.sha256.slice(0, 8)}]`;
-    try {
-      sessionStorage.setItem("hlhaya_porta.pending_file_quote", refTag);
-    } catch {
-      // 忽略受限存储
-    }
-    setNotice(`已生成带工作区与版本指纹的选区引用 ${refTag}，正在切回对话区…`);
-    dispatchZoneAction({ type: "switch_zone", target: "chat" });
-  };
-
-  const simulateExternalChangeOnActiveTab = async () => {
-    if (!activeTab) return;
-    const mutated = await defaultMockWorkspaceFs.simulateExternalDiskMutation(
-      activeTab.workspaceId,
-      activeTab.relativePath,
-      "// [外部进程手改写入] 模拟保存前的并发磁盘变更",
-    );
-    if (mutated) {
-      setNotice(
-        `已模拟外部进程修改磁盘上的 ${activeTab.relativePath}（新哈希 ${mutated.sha256.slice(0, 8)}…）；现在点击保存手改将触发冲突保护！`,
-      );
-    }
-  };
-
-  const simulateStaleDirectorySwitch = async () => {
-    defaultMockWorkspaceFs.setArtificialDelayMs(260);
-    const other = activeWorkspaceId === "wt-web" ? "wt-main" : "wt-web";
-    const staleGen = generationRef.current;
-    getTreeModel(activeWorkspaceId).reset();
-    const pending = loadDirectory(activeWorkspaceId, "", false, staleGen);
-    switchWorkspace(other);
-    await pending;
-    defaultMockWorkspaceFs.setArtificialDelayMs(0);
-    setNotice("已演练慢目录请求期间切换工作树：旧工作树的迟到响应已被 generation 守卫安全丢弃。");
-  };
-
-  const rawRows = useMemo(() => {
-    void treeRevision;
-    return getTreeModel(activeWorkspaceId).flatten(
-      Boolean(filterQuery.trim() && filterMode === "tree"),
-    );
-  }, [activeWorkspaceId, filterMode, filterQuery, getTreeModel, treeRevision]);
-
-  const visibleRows = useMemo(
-    () => (filterMode === "tree" ? filterLoadedTreeRows(rawRows, filterQuery) : rawRows),
-    [filterMode, filterQuery, rawRows],
-  );
-
-  const loadedMatchCount = useMemo(
-    () => countLoadedTreeMatches(rawRows, filterQuery),
-    [filterQuery, rawRows],
-  );
-
-  return {
-    workspaces,
-    activeWorkspaceId,
-    switchWorkspace,
-    treeModel: getTreeModel(activeWorkspaceId),
-    visibleRows,
-    loadedMatchCount,
-    filterMode,
-    setFilterMode,
-    filterQuery,
-    setFilterQuery,
-    searchHits,
-    searching,
-    runFullSearch,
-    toggleDirectory,
-    loadMoreInDirectory: (dirPath: string) =>
-      loadDirectory(activeWorkspaceId, dirPath, true, generationRef.current),
-    openFile,
-    tabs,
-    activeTab,
-    setActiveTabKey,
-    closingDirtyTabKey,
-    setClosingDirtyTabKey,
-    requestCloseTab,
-    performCloseTab,
-    startEditingTab,
-    updateDraftText,
-    saveManualEdit,
-    applyPendingAgentProposal,
-    acceptDiskVersionOnConflict,
-    selectionRange,
-    selectLineNumber,
-    quoteSelectionToChat,
-    auditLedger,
-    revertAuditRecord,
-    discardedStaleLoads,
-    simulateExternalChangeOnActiveTab,
-    simulateStaleDirectorySwitch,
-    notice,
-    setNotice,
-  };
+    return true;
+  }
+  return { api, available:conn.mode !== "mock", open, setOpen, show, select, openFile, modify, read, loadReview, busy, mutate, close, closeKey, setCloseKey, active,
+    workspaceId, workspaces, descriptor, tabs, binding, setBinding, quote, quotes, setQuotes, restore, setRestore,
+    review: reviews[tabKey], notice, setNotice };
 }

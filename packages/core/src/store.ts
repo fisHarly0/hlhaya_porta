@@ -15,6 +15,7 @@ import type {
   ConversationTreeNode,
 } from '@hlhaya-porta/contracts';
 import { WorkflowStore, workflowSchema } from './workflow-store.js';
+import { FileLedger, fileLedgerSchema } from './file-ledger.js';
 import { runFields, sessionFields, schema } from './schema.js';
 export class ApiFault extends Error {
   constructor(
@@ -32,6 +33,7 @@ function compact<T>(row: object): T {
 export type Terminal = 'completed' | 'cancelled' | 'failed' | 'interrupted';
 
 export class Store {
+  readonly files: FileLedger;
   readonly workflow: WorkflowStore;
   private db: DatabaseSync;
   private owner: DatabaseSync;
@@ -44,11 +46,16 @@ export class Store {
       );
       this.db = new DatabaseSync(file, { timeout });
       this.workflow = new WorkflowStore(this.db, this);
+      this.files = new FileLedger(this.db);
       try {
         this.db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;');
         this.write(() => {
           this.db.exec(schema);
           this.db.exec(workflowSchema);
+          this.db.exec(fileLedgerSchema);
+          // 文件后像已提交但进程在审批回执前退出时，通过同一笔变更认回已落盘的提案。
+          this.db.exec(`UPDATE approvals SET status='applied' WHERE status='failed' AND id IN
+            (SELECT json_extract(record,'$.approvalId') FROM file_changes WHERE phase='applied')`);
           // 已经发出请求但进程未收到最终用量时，保留尝试身份和不确定计费状态供核对。
           this.db
             .exec(`UPDATE usage_logs SET payload=json_set(payload,'$.status','failed','$.errorCode','DAEMON_RESTART',
@@ -121,8 +128,17 @@ export class Store {
   sessions() {
     return this.all<SessionSummary>(`SELECT ${sessionFields} FROM sessions ORDER BY updated_at DESC,id`);
   }
-  create(title: string, model: string, workspacePath?: string) {
-    return this.write(() => this.session(this.addSession(title, model, workspacePath)));
+  bindWorkspace(id: string, workspace: string) {
+    this.db
+      .prepare('INSERT OR IGNORE INTO session_workspaces(session_id,workspace_id) VALUES(?,?)')
+      .run(id, workspace);
+  }
+  create(title: string, model: string, workspacePath?: string, workspace?: string) {
+    return this.write(() => {
+      const id = this.addSession(title, model, workspacePath);
+      if (workspace) this.bindWorkspace(id, workspace);
+      return this.session(id);
+    });
   }
   tree() {
     return this
@@ -212,6 +228,7 @@ export class Store {
         id,
         req.fromMessageId,
       );
+      if (parent.workspaceId) this.bindWorkspace(child, parent.workspaceId);
       for (const m of this.all<{ id: string; ordinal: number; role: string; at: string }>(
         "SELECT id,ordinal,role,created_at AS at FROM messages WHERE session_id=? AND ordinal<=? AND commit_state='committed' ORDER BY ordinal",
         id,
@@ -230,27 +247,36 @@ export class Store {
       return this.detail(child);
     });
   }
-  accept(id: string, input: CreateTurnRequest, fromQueue = false): TurnAcceptedResponse {
+  private turnHash(input: CreateTurnRequest, model: string) {
+    const identity: unknown[] = [
+      input.text,
+      model,
+      input.preferredChannelId ?? null,
+      input.enableReasoning ?? false,
+    ];
+    if (input.selections?.length)
+      identity.push(
+        input.selections.map((s) => [s.workspaceId, s.relativePath, s.startLine, s.endLine, s.sha256]),
+      );
+    return createHash('sha256').update(JSON.stringify(identity)).digest('hex');
+  }
+  replay(id: string, input: CreateTurnRequest): TurnAcceptedResponse | undefined {
+    const previous = this.db
+      .prepare('SELECT id,model,request_hash FROM runs WHERE session_id=? AND client_turn_id=?')
+      .get(id, input.clientTurnId);
+    if (!previous) return;
+    if (previous.request_hash !== this.turnHash(input, input.model ?? String(previous.model)))
+      throw new ApiFault(409, 'IDEMPOTENCY_CONFLICT');
+    return { run: this.run(String(previous.id)), deduplicated: true };
+  }
+  accept(id: string, input: CreateTurnRequest, fromQueue = false, evidence?: string): TurnAcceptedResponse {
     return this.write(() => {
       const s = this.session(id),
         model = input.model ?? s.model;
-      const hash = createHash('sha256')
-        .update(
-          JSON.stringify([
-            input.text,
-            model,
-            input.preferredChannelId ?? null,
-            input.enableReasoning ?? false,
-          ]),
-        )
-        .digest('hex');
-      const previous = this.db
-        .prepare('SELECT id,request_hash FROM runs WHERE session_id=? AND client_turn_id=?')
-        .get(id, input.clientTurnId);
-      if (previous) {
-        if (previous.request_hash !== hash) throw new ApiFault(409, 'IDEMPOTENCY_CONFLICT');
-        return { run: this.run(String(previous.id)), deduplicated: true };
-      }
+      const previous = this.replay(id, input);
+      if (previous) return previous;
+      if (input.selections?.length && !evidence) throw new ApiFault(400, 'SELECTION_NOT_VERIFIED');
+      const hash = this.turnHash(input, model);
       if (
         !fromQueue &&
         this.db
@@ -270,6 +296,7 @@ export class Store {
       const insert = this.db.prepare('INSERT INTO messages VALUES(?,?,?,?,?,?)');
       insert.run(user, id, seq, 'user', 'committed', at);
       this.append(user, { type: 'text', text: input.text });
+      if (evidence) this.append(user, { type: 'text', text: '\n工作区选区引用\n' + evidence });
       insert.run(assistant, id, seq + 1, 'assistant', 'interrupted_partial', at);
       this.db
         .prepare(

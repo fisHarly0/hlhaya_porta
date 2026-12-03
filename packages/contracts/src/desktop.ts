@@ -1,3 +1,4 @@
+import type { WorkspaceFileBridge, WorkspaceSelection } from "./workspace-files.js";
 import type {
   ApprovalRequest,
   ConversationTreeNode,
@@ -29,7 +30,7 @@ export interface SubscriptionStatus {
   onClose?(error?: string): void;
 }
 
-export interface PortaDesktopBridge {
+export interface PortaDesktopBridge extends WorkspaceFileBridge {
   pickWorkspace(): Promise<{ path: string } | null>;
   status(): Promise<DesktopHostStatus>;
   saveCredential(ref: string, value: string): Promise<void>;
@@ -38,7 +39,7 @@ export interface PortaDesktopBridge {
     sessionId: string,
     text: string,
     clientTurnId: string,
-    options?: { model?: string; preferredChannelId?: string; enableReasoning?: boolean },
+    options?: { model?: string; preferredChannelId?: string; enableReasoning?: boolean; selections?: WorkspaceSelection[] },
   ): Promise<TurnAcceptedResponse>;
   run(id: string): Promise<RunRecord>;
   cancel(id: string): Promise<RunRecord>;

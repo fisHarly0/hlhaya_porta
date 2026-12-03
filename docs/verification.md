@@ -1,5 +1,25 @@
 # 验证记录（Verification Log）
 
+## 004 · 共享文件工作区与正式 Windows 窗口
+
+主仓从 `d8eb42d` 快进至 `b90f70c`。独立索引提交 `99d92e3` 仅改 `aoci.code.txt` 和 `.aoci/baseline.json`。项目绑定工具确认 152/152 项，`verify`、`check` 退出 0，最终 Guide 的 `stage=aligned`、`executable_targets=0`。相关 JSON 留在 `F:\dev\cache\hlhaya_porta\004-authoring\final-*.json`。
+
+在 `feat/phase1-shared-workspace-files` 上，从正式窗口打开 F 盘临时 TypeScript Git 仓。测试使用真实 SQLite、两棵工作树、Windows Electron、Git 和本机锁定的 TypeScript，模型上游为回环夹具。来自最后一次根测试的工作区 ID 为 `34fa3b4c026dbce319f55ab123cd284c5d1b56f7b7f5dce2904212b907774d3d` 和 `205be289a36deec5281b19c2a04ace3f68a1e97bafd8a52b66065bbc7e8c7333`。
+
+| 正式入口与操作 | 实测结果 |
+| --- | --- |
+| 从聊天路径和 Git 提交打开 `src/relay.ts` | 两处复用同一工作区页签；第二棵工作树同名文件有独立草稿。延迟返回旧目录时新树未串入旧项。目录 135 项分批加载，无重项。 |
+| 阅读、选区与发送 | SHA 覆盖 BOM、CRLF 和最后一行。混合换行只读，超限、二进制、坏编码分别报告原因。选取第 3–4 行后，上游收到 `const headers: Record<string, string> = {};` 和 `return headers;` 的原缩进及中间 CRLF，附工作区 ID、路径、行号和版本。文件上下两侧哨兵均未发送。改盘或换根后旧引用未发起模型请求。 |
+| 手改与审批相撞 | 两侧显示草稿、磁盘和提案。先手改，旧审批返回 `PREIMAGE_CONFLICT`；重新生成并批准只落盘一次。先批准时旧草稿保留，Ctrl+S 无法覆盖新版。同操作并发重发只得到一个变更 ID。 |
+| Git 审阅、撤回与恢复 | 未提交 hunk 在第 3 行加入 `Authorization: auth`，与实际 `git diff` 对照。面板区分人工、模型、存档来源；从台账可回到原模型消息。撤回新建文件后路径返回 `FILE_NOT_FOUND`。外部改动使旧撤回与恢复预览失效。显式恢复记录来源提交 `f0bb4a0d7b2caa957c42ca131e0b9d2f638cba4f`，相邻文件及其暂存状态保持。 |
+| 批准登记的 TypeScript 检查 | 修正后真实退出 0；注入类型错误后退出 2，页面点击 `src/relay.ts(4,3)` 的 `TS2322` 回到正确行。 |
+
+`src/relay.ts` 原始 SHA-256 为 `4f854e2a083fa25be12d30a60b586a78f9d68c13f37c4c908b4fe168539e4537`，手改后为 `2c26a95e5afbc9397ca6a37ac5a5cce83662c391a2e216eb46f71504a8c7e80f`，审批后为 `73acd6dd871ad1b5d0eaa9484e66e53378e896462b3edccd7570ea8aba1e323f`。能力总线另测创建中断后的临时硬链接恢复、128 KiB 临界值、外部 Git 过滤器限制及 Windows CRLF 干净文件。Core HTTP 另测同路径更换根目录不继承旧会话授权、回执前中断的后像认领，以及旧选区的幂等重发。
+
+根 `pnpm run build`、`pnpm run typecheck`、`pnpm run test` 均退出 0。18 个测试文件共 54/54，含 003 的 41 例和 004 新增的 13 例。按包分别为 contracts 1、relay 14、capability-bus 12、core 16、desktop 6、web 5。L2 为 9 PASS、0 WARN、0 FAIL。源码扫描涵盖 147 个 TS、JS、CSS 与 PowerShell 文件，最长 474 行。本次四组桌面进程共登记 20 个 PID，退出检查全部通过。004 文件场景的五个 PID 为 50776、7428、1080、49268、13560。
+
+完整输出在 `F:\dev\cache\hlhaya_porta\004-{build,typecheck,test,L2}.log`。运行 `pnpm test` 可重建独立临时仓、执行正式页面操作并在结束时回收该夹具。
+
 ## 003 · Windows 正式六分区桌面
 
 在应用与验收代码提交 `8e71e0e` 对应的内容上，从集成树根顺序运行 `pnpm run build`、`pnpm run typecheck`、`pnpm run test`，均退出 0。14 个测试文件共 41/41 例通过，失败、取消、跳过均为 0，覆盖原有 33 例和新增 8 例。L2 门禁 `repo-release-check.ps1 -Path . -Level L2 -FailOnFail` 为 PASS=9、WARN=0、FAIL=0。包级结果如下。

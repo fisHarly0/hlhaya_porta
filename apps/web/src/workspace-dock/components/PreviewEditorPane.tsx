@@ -1,355 +1,107 @@
-import { Button, Icon, SectionHeader, Tag } from "../../ui";
-import type { FileChangeAuditRecord } from "../contracts";
-import { isDocumentEditable, isTabDirty, type WorkspaceTabRecord } from "../tab-draft-store";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useFilePanel } from "../../shared/file-panel";
+import { dispatchZoneAction } from "../../shared/zone-bus";
+import { Button } from "../../ui";
+import { isDraftConflict, isTabDirty } from "../tab-draft-store";
+import { sameRoot } from "../useWorkspaceDock";
+import { ProposalComparison } from "../../shared/ProposalComparison";
+import { FileReview } from "./FileReview";
 
-interface PreviewEditorPaneProps {
-  tabs: WorkspaceTabRecord[];
-  activeTab: WorkspaceTabRecord | null;
-  closingDirtyTabKey: string | null;
-  selectionRange: [number, number] | null;
-  auditLedger: FileChangeAuditRecord[];
-  onSelectTab: (tabKey: string) => void;
-  onRequestCloseTab: (tabKey: string) => void;
-  onCancelCloseDirty: () => void;
-  onDiscardAndClose: (tabKey: string, preserveDetached: boolean) => void;
-  onSaveAndClose: (tabKey: string) => void;
-  onStartEditing: (tabKey: string) => void;
-  onChangeDraft: (tabKey: string, nextText: string) => void;
-  onSaveManual: (tabKey: string, forceOverwriteBaseSha?: string) => void;
-  onApplyAgentProposal: (tabKey: string) => void;
-  onAcceptDiskOnConflict: (tabKey: string) => void;
-  onSelectLine: (lineNo: number, extendRange: boolean) => void;
-  onQuoteSelection: () => void;
-  onSimulateExternalMutation: () => void;
-  onRevertAuditRecord: (record: FileChangeAuditRecord) => void;
-}
-
-export function PreviewEditorPane({
-  tabs,
-  activeTab,
-  closingDirtyTabKey,
-  selectionRange,
-  auditLedger,
-  onSelectTab,
-  onRequestCloseTab,
-  onCancelCloseDirty,
-  onDiscardAndClose,
-  onSaveAndClose,
-  onStartEditing,
-  onChangeDraft,
-  onSaveManual,
-  onApplyAgentProposal,
-  onAcceptDiskOnConflict,
-  onSelectLine,
-  onQuoteSelection,
-  onSimulateExternalMutation,
-  onRevertAuditRecord,
-}: PreviewEditorPaneProps) {
-  if (!activeTab) {
-    return (
-      <section className="wd-editor-empty">
-        <div className="wd-empty-card">
-          <Icon name="file" size={22} />
-          <h4>从左侧选择项目文件查看或手改草稿</h4>
-          <p>
-            试试分别在「主仓 · main」与「界面工作树」下打开同名{" "}
-            <code>apps/web/src/App.tsx</code>，或打开{" "}
-            <code>packages/contracts/src/session.ts</code> 演练手改草稿与 Agent 提案冲突保护。
-          </p>
-        </div>
-      </section>
-    );
-  }
-
-  const { document: doc } = activeTab;
-  const dirty = isTabDirty(activeTab);
-  const editable = isDocumentEditable(doc);
-  const lines = doc.text.split("\n");
-  const scopedLedger = auditLedger.filter(
-    (r) => r.workspaceId === activeTab.workspaceId && r.relativePath === activeTab.relativePath,
-  );
-  const eolLabel =
-    doc.encoding.lineEnding === "crlf"
-      ? "CRLF"
-      : doc.encoding.lineEnding === "mixed"
-        ? "MIXED 混合换行"
-        : "LF";
-
-  return (
-    <section className="wd-editor-pane" aria-label="工作区文件预览与受控编辑区">
-      {/* 多工作区复合键标签栏 */}
-      <div className="wd-tab-strip" role="tablist" aria-label="打开的文件页签">
-        {tabs.map((tab) => {
-          const tabDirty = isTabDirty(tab);
-          const isCurrent = tab.tabKey === activeTab.tabKey;
-          return (
-            <div
-              key={tab.tabKey}
-              className={`wd-tab-chip ${isCurrent ? "is-active" : ""}`}
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={isCurrent}
-                className="wd-tab-select"
-                onClick={() => onSelectTab(tab.tabKey)}
-                title={`${tab.workspaceLabel} :: ${tab.relativePath}`}
-              >
-                <span className="wd-tab-ws">{tab.workspaceId}</span>
-                <span className="mono">{tab.name}</span>
-                {tabDirty && <span className="wd-dirty-dot" aria-label="存在未保存修改">●</span>}
-              </button>
-              <button
-                type="button"
-                aria-label={`关闭 ${tab.name}`}
-                className="wd-tab-close"
-                onClick={() => onRequestCloseTab(tab.tabKey)}
-              >
-                <Icon name="close" size={11} />
-              </button>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* 关闭未保存页签内联确认条（不使用浏览器原生 confirm） */}
-      {closingDirtyTabKey === activeTab.tabKey && (
-        <div className="wd-inline-guard" role="alert">
-          <span>
-            页签 <code>{activeTab.relativePath}</code> 含未保存草稿：请选择保存后关闭或放弃草稿（也可暂存至 10 分钟内存恢复池）。
-          </span>
+export function PreviewEditorPane() {
+  const p = useFilePanel();
+  const {active, tabs, busy} = p;
+  const linesRef = useRef<HTMLDivElement>(null);
+  const doc = active?.doc;
+  const lines = useMemo(() => doc?.text.split("\n") ?? [], [doc?.text]);
+  const pageSize = 160;
+  const [topLine, setTopLine] = useState(0);
+  const top = Math.min(topLine, Math.max(0,Math.floor((lines.length - 1) / pageSize) * pageSize));
+  const dirty = Boolean(active && isTabDirty(active));
+  const conflict = Boolean(active && isDraftConflict(active));
+  const proposal = active && sameRoot(p.descriptor?.rootPath,p.binding?.path)
+    ? p.binding?.approvals.find(a => a.kind === "file-diff" && a.status === "pending" && a.payload.file === active.path) : undefined;
+  const proposedText = typeof proposal?.payload.proposedText === "string" ? proposal.payload.proposedText : doc?.pendingProposal?.proposedText;
+  const snapshot = proposal?.fileSnapshots?.[0];
+  const before = snapshot ? (snapshot.existedBefore ? snapshot.beforeSha256 : "") : doc?.pendingProposal?.targetBaseSha256;
+  const staleProposal = Boolean(doc && before !== undefined && before !== doc.sha256);
+  const rangeStart = active?.range?.[0];
+  useEffect(() => setTopLine(Math.floor(Math.max(0,(rangeStart ?? 1) - 1) / pageSize) * pageSize), [active?.key,rangeStart]);
+  useEffect(() => {
+    if (rangeStart) linesRef.current?.querySelector(`[data-line="${rangeStart}"]`)?.scrollIntoView({block:"nearest"});
+  }, [active?.key, rangeStart, Boolean(doc), top]);
+  useEffect(() => {
+    if (!active?.draft) return;
+    function save(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        if (active && dirty && !busy) void p.mutate(active, "save");
+      }
+    }
+    window.addEventListener("keydown",save);
+    return () => window.removeEventListener("keydown",save);
+  }, [active, p, dirty, busy]);
+  return <section className="wd-editor-pane" aria-label="工作区文件预览与受控编辑区">
+    <div className="wd-tab-strip" role="tablist" aria-label="打开的文件页签">
+      {tabs.filter(t => t.workspaceId === p.workspaceId).map(t => <div className="wd-tab-chip" key={t.key}>
+        <button role="tab" className="wd-tab-select" aria-selected={t.key === active?.key}
+          data-workspace={t.workspaceId} data-path={t.path} onClick={() => p.select(t.workspaceId,t.key)}>
+          {t.path}{isTabDirty(t) && " ●"}</button>
+        <button className="wd-tab-close" aria-label={"关闭 " + t.path.split("/").at(-1)} onClick={() => p.close(t)}>×</button>
+      </div>)}
+    </div>
+    {!active ? <p>从文件树选择要查看的文件。</p> :
+      <div className="wd-document-scroll" data-workspace={active.workspaceId} data-path={active.path} data-sha256={doc?.sha256}>
+        {p.closeKey === active.key && <div className="wd-inline-guard" role="alert">当前文件有未保存草稿。
+          <Button disabled={busy} onClick={async () => { if (await p.mutate(active,"save")) p.close(active,true); }}>保存并关闭</Button>
+          <Button onClick={() => p.close(active,true,true)}>暂存草稿并关闭</Button>
+          <Button onClick={() => p.close(active,true)}>放弃草稿并关闭</Button>
+          <Button onClick={() => p.setCloseKey("")}>继续编辑</Button>
+        </div>}
+        {active.readError && <p role="alert">{active.readError}</p>}
+        {doc && <header className="wd-doc-toolbar"><code>{active.path}</code>
+          <span>{doc.encoding.hasUtf8Bom ? "UTF-8 BOM" : "UTF-8"} · {doc.encoding.lineEnding.toUpperCase()} · {doc.encoding.byteLength} B</span>
+          <code title={doc.sha256}>{doc.sha256.slice(0,12)}</code>
+          {doc.readonlyReason && <span>{doc.readonlyReason}</span>}
           <div className="wd-row-actions">
-            <Button size="sm" variant="primary" onClick={() => onSaveAndClose(activeTab.tabKey)}>
-              保存并关闭
-            </Button>
-            <Button size="sm" onClick={() => onDiscardAndClose(activeTab.tabKey, true)}>
-              暂存草稿池并关闭
-            </Button>
-            <Button
-              size="sm"
-              variant="danger"
-              onClick={() => onDiscardAndClose(activeTab.tabKey, false)}
-            >
-              彻底放弃
-            </Button>
-            <Button size="sm" variant="quiet" onClick={onCancelCloseDirty}>
-              取消
-            </Button>
+            {!active.draft && <Button size="sm" disabled={Boolean(doc.readonlyReason)} onClick={() =>
+              p.modify(active.key, t => ({...t, draft: {text:doc.text,baseText:doc.text,baseSha:doc.sha256}}))}>编辑草稿</Button>}
+            {active.draft && <Button size="sm" variant="primary" disabled={!dirty || busy} onClick={() => p.mutate(active,"save")}>保存手改</Button>}
+            {!active.draft && <Button size="sm" disabled={!active.range} onClick={() => {
+              if (p.quote()) { p.setOpen(false); dispatchZoneAction({type:"switch_zone",target:"chat"}); }
+            }}>引用到对话</Button>}
           </div>
-        </div>
-      )}
-
-      {/* 文件编码、换行、SHA-256 与动作工具栏 */}
-      <header className="wd-doc-toolbar">
-        <div className="wd-doc-meta mono">
-          <span>{activeTab.relativePath}</span>
-          <Tag tone="neutral">{doc.encoding.hasUtf8Bom ? "UTF-8 BOM" : "UTF-8"}</Tag>
-          <Tag tone={doc.encoding.lineEnding === "mixed" ? "warn" : "info"}>{eolLabel}</Tag>
-          <Tag tone="neutral">sha256:{doc.sha256.slice(0, 10)}</Tag>
-        </div>
-
-        <div className="wd-row-actions">
-          <Button size="sm" onClick={onQuoteSelection}>
-            <Icon name="chat" size={12} />
-            {selectionRange
-              ? `引用 L${selectionRange[0]}-L${selectionRange[1]} 到对话`
-              : "引用文件到对话"}
-          </Button>
-          <Button size="sm" onClick={onSimulateExternalMutation}>
-            模拟外部改磁盘
-          </Button>
-          {activeTab.editing ? (
-            <Button
-              size="sm"
-              variant="primary"
-              onClick={() => onSaveManual(activeTab.tabKey)}
-            >
-              <Icon name="check" size={12} />
-              保存手改 (校验哈希)
-            </Button>
-          ) : (
-            <Button
-              size="sm"
-              variant="primary"
-              disabled={!editable}
-              onClick={() => onStartEditing(activeTab.tabKey)}
-            >
-              编辑草稿
-            </Button>
-          )}
-        </div>
-      </header>
-
-      {/* 待批 Agent 提案条（与未保存手改共存时亮起双版本保护警告） */}
-      {doc.pendingProposal && (
-        <div className="wd-proposal-banner" role="region" aria-label="模型待批修改提案">
-          <div className="wd-proposal-head">
-            <div className="wd-doc-meta">
-              <Tag tone="warn">模型提案 · 待批 #{doc.pendingProposal.approvalId}</Tag>
-              <span>{doc.pendingProposal.summary}</span>
-              <code className="mono">base:{doc.pendingProposal.targetBaseSha256.slice(0, 8)}</code>
-            </div>
-            <Button
-              size="sm"
-              variant="primary"
-              onClick={() => onApplyAgentProposal(activeTab.tabKey)}
-            >
-              批准应用模型提案
-            </Button>
+        </header>}
+        {(conflict || staleProposal || (dirty && proposedText !== undefined)) && <div role="alert" className="wd-conflict-box" data-draft-conflict>
+          <strong>{conflict ? "磁盘已变化，草稿已保留" : staleProposal ? "旧提案的前像已变化，请按新版差异重新审批" : "当前草稿与待批模型提案涉及同一文件"}</strong>
+          <div className="wd-conflict-grid">
+            {active.draft && <div>我的草稿<pre className="wd-mini-diff">{active.draft.text}</pre></div>}
+            <div>磁盘新版<pre className="wd-mini-diff">{doc?.text ?? active.readError}</pre></div>
           </div>
-          {dirty && (
-            <div className="wd-conflict-note">
-              警告：当前页签同时存在未保存的人工手改草稿与待批模型提案！系统已同时保留两份内容；若先保存手改，旧提案将因前像哈希失配自动被拦截并提示模型刷新。
-            </div>
-          )}
-          <pre className="wd-mini-diff mono">{doc.pendingProposal.diffPreview}</pre>
-        </div>
-      )}
-
-      {/* 哈希冲突双版本并排保留区 */}
-      {activeTab.conflictMessage && (
-        <div className="wd-conflict-box" role="alert">
-          <div className="wd-proposal-head">
-            <strong>版本前像冲突保护：{activeTab.conflictMessage}</strong>
-            {activeTab.conflictKind === "stale-proposal" ? (
-              <Button
-                size="sm"
-                onClick={() => onAcceptDiskOnConflict(activeTab.tabKey)}
-              >
-                保留当前磁盘手改版（等待模型刷新提案）
-              </Button>
-            ) : (
-              activeTab.conflictDiskDocument && (
-                <div className="wd-row-actions">
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    onClick={() =>
-                      onSaveManual(activeTab.tabKey, activeTab.conflictDiskDocument!.sha256)
-                    }
-                  >
-                    确认以我的手改覆盖最新磁盘版
-                  </Button>
-                  <Button
-                    size="sm"
-                    onClick={() => onAcceptDiskOnConflict(activeTab.tabKey)}
-                  >
-                    采用磁盘新版并丢弃草稿
-                  </Button>
-                </div>
-              )
-            )}
-          </div>
-          {activeTab.conflictKind === "stale-proposal" && doc.pendingProposal ? (
-            <div className="wd-conflict-grid">
-              <div>
-                <div className="wd-conflict-col-head">
-                  当前磁盘已保存版本 (sha256:{doc.sha256.slice(0, 8)})
-                </div>
-                <pre className="wd-mini-diff mono">{doc.text}</pre>
-              </div>
-              <div>
-                <div className="wd-conflict-col-head">
-                  被拦截的过期模型提案 (基于旧 base:{doc.pendingProposal.targetBaseSha256.slice(0, 8)})
-                </div>
-                <pre className="wd-mini-diff mono">{doc.pendingProposal.proposedText}</pre>
-              </div>
-            </div>
-          ) : (
-            activeTab.conflictDiskDocument && (
-              <div className="wd-conflict-grid">
-                <div>
-                  <div className="wd-conflict-col-head">我的当前草稿（已完整保留）</div>
-                  <pre className="wd-mini-diff mono">{activeTab.draftText}</pre>
-                </div>
-                <div>
-                  <div className="wd-conflict-col-head">
-                    磁盘当前版本 (sha256:{activeTab.conflictDiskDocument.sha256.slice(0, 8)})
-                  </div>
-                  <pre className="wd-mini-diff mono">{activeTab.conflictDiskDocument.text}</pre>
-                </div>
-              </div>
-            )
-          )}
-        </div>
-      )}
-
-      {/* 主文件渲染或文本编辑区（预览绝不执行内嵌脚本） */}
-      <div className="wd-viewport">
-        {doc.previewKind === "image" && doc.imageSvgDataUrl ? (
-          <div className="wd-image-preview">
-            <img src={doc.imageSvgDataUrl} alt={doc.name} />
-          </div>
-        ) : activeTab.editing ? (
-          <textarea
-            aria-label={`编辑 ${activeTab.relativePath}`}
-            className="ui-textarea wd-editor-textarea mono"
-            value={activeTab.draftText}
-            onChange={(e) => onChangeDraft(activeTab.tabKey, e.target.value)}
-          />
-        ) : (
-          <div className="wd-code-lines mono" role="region" aria-label="带行号只读原文">
-            {lines.map((line, idx) => {
-              const lineNo = idx + 1;
-              const inRange =
-                selectionRange !== null &&
-                lineNo >= selectionRange[0] &&
-                lineNo <= selectionRange[1];
-              return (
-                <div
-                  key={lineNo}
-                  className={`wd-code-row ${inRange ? "is-selected" : ""}`}
-                >
-                  <button
-                    type="button"
-                    className="wd-line-num"
-                    title="点击选择起始行，按住 Shift 点击选择结束行"
-                    onClick={(e) => onSelectLine(lineNo, e.shiftKey)}
-                  >
-                    {lineNo}
-                  </button>
-                  <span className="wd-line-text">{line || " "}</span>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {/* 三态来源区分台账（人工手改 / 模型提案 / 存档回退） */}
-      {scopedLedger.length > 0 && (
-        <footer className="wd-audit-strip" aria-label="本文件改动来源区分台账">
-          <SectionHeader title="当前文件变更来源记录（区分手改、模型提案与回退）" />
-          <div className="wd-audit-list">
-            {scopedLedger.map((rec) => (
-              <div key={rec.id} className="wd-audit-row">
-                <div className="wd-doc-meta">
-                  <Tag
-                    tone={
-                      rec.actor === "manual-save"
-                        ? "info"
-                        : rec.actor === "agent-proposal"
-                          ? "ok"
-                          : "warn"
-                    }
-                  >
-                    {rec.actorLabel}
-                  </Tag>
-                  <span className="mono">
-                    {rec.beforeSha256.slice(0, 8)} → {rec.afterSha256.slice(0, 8)}
-                  </span>
-                  <span className="mono">{rec.createdAt}</span>
-                </div>
-                {rec.actor !== "vault-restore" && doc.sha256 === rec.afterSha256 && (
-                  <Button size="sm" onClick={() => onRevertAuditRecord(rec)}>
-                    撤回此项改动
-                  </Button>
-                )}
-              </div>
-            ))}
-          </div>
-        </footer>
-      )}
-    </section>
-  );
+          {proposedText !== undefined && doc && <ProposalComparison disk={doc.text} proposed={proposedText}/>}
+          {active.draft &&
+          <Button onClick={() => p.modify(active.key,t=>({...t,draft:undefined}))}>采用磁盘新版并丢弃草稿</Button>}
+        </div>}
+        {active.draft ? <textarea aria-label={"编辑 " + active.path} className="ui-textarea wd-editor-textarea mono"
+          value={active.draft.text} disabled={busy} onChange={e => { const text = e.target.value;
+            p.modify(active.key,t=>t.draft ? {...t,draft:{...t.draft,text}} : t);
+          }}/> : doc && <div ref={linesRef} className="wd-code-lines mono" role="region" aria-label="带行号只读原文">
+          {lines.length > pageSize && <nav aria-label="原文分页">
+            <Button size="sm" disabled={top===0} onClick={() => setTopLine(top-pageSize)}>上一页</Button>
+            <span>{top+1}–{Math.min(lines.length,top+pageSize)} / {lines.length} 行</span>
+            <Button size="sm" disabled={top+pageSize>=lines.length} onClick={() => setTopLine(top+pageSize)}>下一页</Button>
+            <Button size="sm" onClick={() => setTopLine(Math.floor((lines.length-1)/pageSize)*pageSize)}>末页</Button>
+          </nav>}
+          {lines.slice(top,top+pageSize).map((line,i) => {
+            const n = top + i + 1, selected = active.range && n >= active.range[0] && n <= active.range[1];
+            return <div key={n} className={"wd-code-row" + (selected ? " is-selected" : "")}>
+              <button type="button" className="wd-line-num" data-line={n} aria-pressed={Boolean(selected)}
+                title="点击选行，Shift 点击扩展选区" onClick={e => {
+                  const start = e.shiftKey ? active.range?.[0] ?? n : n;
+                  p.modify(active.key,t=>({...t,range:[Math.min(start,n),Math.max(start,n)]}));
+                }}>{n}</button><span className="wd-line-text">{line || " "}</span></div>;
+          })}
+        </div>}
+        <FileReview/>
+      </div>}
+  </section>;
 }

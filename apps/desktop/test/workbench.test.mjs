@@ -3,11 +3,10 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { verifyExited } from './process-check.mjs';
+import { runTestElectron } from './run-test-electron.mjs';
 
 async function repository(root) {
   await fs.mkdir(root);
@@ -151,46 +150,9 @@ test(
         },
       }),
     );
-    const exe = execFileSync(
-      path.join(process.env.SystemRoot, 'System32/WindowsPowerShell/v1.0/powershell.exe'),
-      [
-        '-NoProfile',
-        '-ExecutionPolicy',
-        'Bypass',
-        '-File',
-        fileURLToPath(new URL('../../../scripts/prepare-electron.ps1', import.meta.url)),
-      ],
-      { encoding: 'utf8', windowsHide: true },
-    ).trim();
-    const env = {
-      ...process.env,
-      PORTA_FIXTURE_DIR: dir,
-      PORTA_INTEGRATION: '1',
-      PORTA_SHELL_ENTRY: await fs.realpath(fileURLToPath(new URL('../dist/main.js', import.meta.url))),
-    };
-    delete env.ELECTRON_RUN_AS_NODE;
-    delete env.NODE_OPTIONS;
-    const child = spawn(exe, [fileURLToPath(new URL('./electron-runner.mjs', import.meta.url))], {
-      env,
-      windowsHide: true,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    let out = '',
-      err = '';
-    child.stdout.on('data', (c) => (out += c));
-    child.stderr.on('data', (c) => (err += c));
-    const timer = setTimeout(() => child.kill(), 300000);
-    try {
-      const [code] = await once(child, 'exit');
-      assert.deepEqual(failures, []);
-      assert.ok(
-        code === 0 && out.includes('WORKBENCH_E2E_OK'),
-        'Electron exit ' + code + ' ' + (out + err).slice(-3500),
-      );
-    } finally {
-      clearTimeout(timer);
-    }
-    t.diagnostic('本次已退出的 PID ' + (await verifyExited(out)).join(', '));
+    const { pids } = await runTestElectron(dir, '1', 'WORKBENCH_E2E_OK');
+    assert.deepEqual(failures, []);
+    t.diagnostic('本次已退出的 PID ' + pids.join(', '));
     assert.deepEqual(requests, [
       'stream-case',
       'file-case',

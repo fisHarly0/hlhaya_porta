@@ -1,6 +1,15 @@
 const { contextBridge, ipcRenderer } = require('electron');
 const bindings = {
   pickWorkspace: 'pickWorkspace',
+  listWorkspaces: 'listWorkspaces',
+  listDirectory: 'listDirectory',
+  readText: 'readText',
+  fileChanges: 'fileChanges',
+  workingDiff: 'workingDiff',
+  previewRestore: 'previewRestore',
+  saveText: 'saveText',
+  undoFile: 'undoFile',
+  restoreFile: 'restoreFile',
   status: 'status',
   saveCredential: 'save',
   createSession: 'create',

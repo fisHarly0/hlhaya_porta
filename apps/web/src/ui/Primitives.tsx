@@ -1,5 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { dispatchZoneAction } from "../shared/zone-bus";
+import { fileLocationRanges } from "../shared/file-locations";
 import { Icon } from "./Icon";
 
 export type ButtonVariant = "default" | "primary" | "danger" | "quiet";
@@ -75,16 +76,33 @@ export function InlineNotice({
 /**
  * 轻量富文本渲染器：解析行内 `code`、代码块及 [label](git-vault://sha) 跨区直链，避免把原始 Markdown 符号直接裸露在界面上
  */
-function renderInlineTokens(line: string): ReactNode[] {
+type OpenLocation = (path: string, line: number) => void;
+
+function linkedLocations(text: string, open?: OpenLocation): ReactNode {
+  if (!open) return text;
+  const children: ReactNode[] = [];
+  let offset = 0;
+  for (const item of fileLocationRanges(text)) {
+    children.push(text.slice(offset, item.start));
+    children.push(<button key={item.start} className="ui-rich-link" type="button"
+      data-file-location={item.path} data-line={item.line} onClick={() => open(item.path,item.line)}>
+      {text.slice(item.start,item.end)}</button>);
+    offset = item.end;
+  }
+  children.push(text.slice(offset));
+  return children;
+}
+
+function renderInlineTokens(line: string, root?: string, open?: OpenLocation): ReactNode[] {
   const pattern = /(`[^`]+`|\[[^\]]+\]\(git-vault:\/\/[a-z0-9]+\))/gi;
   const segments = line.split(pattern);
 
   return segments.map((seg, i) => {
     if (seg.startsWith("`") && seg.endsWith("`") && seg.length > 2) {
-      return <code key={i}>{seg.slice(1, -1)}</code>;
+      return <code key={i}>{linkedLocations(seg.slice(1,-1),open)}</code>;
     }
     const linkMatch = seg.match(/^\[([^\]]+)\]\(git-vault:\/\/([a-z0-9]+)\)$/i);
-    if (linkMatch) {
+    if (linkMatch && root) {
       const [, label, sha] = linkMatch;
       return (
         <button
@@ -94,7 +112,7 @@ function renderInlineTokens(line: string): ReactNode[] {
           onClick={() =>
             dispatchZoneAction({
               type: "open_repo_in_git_vault",
-              repoPath: "D:\\AAA PROJECT\\hlhaya_porta",
+              repoPath: root,
               focusSha: sha,
             })
           }
@@ -105,11 +123,11 @@ function renderInlineTokens(line: string): ReactNode[] {
         </button>
       );
     }
-    return seg;
+    return linkedLocations(seg,open);
   });
 }
 
-export function RichText({ text, streamingCursor }: { text: string; streamingCursor?: boolean }) {
+export function RichText({ text, streamingCursor, root, onLocation }: { text: string; streamingCursor?: boolean; root?: string; onLocation?: OpenLocation }) {
   if (!text && streamingCursor) {
     return (
       <div className="ui-rich-text">
@@ -123,7 +141,7 @@ export function RichText({ text, streamingCursor }: { text: string; streamingCur
     <div className="ui-rich-text">
       {lines.map((line, idx) => (
         <p key={idx}>
-          {renderInlineTokens(line)}
+          {renderInlineTokens(line,root,onLocation)}
           {streamingCursor && idx === lines.length - 1 ? <span className="mono"> ▍</span> : null}
         </p>
       ))}

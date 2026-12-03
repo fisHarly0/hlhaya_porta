@@ -1,22 +1,27 @@
 import * as fs from 'node:fs/promises';
 import path from 'node:path';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
+import { directoryPage } from './workspace-directory.js';
+import { withFileLock } from './write-lock.js';
+import {
+  CapabilityFault,
+  requireOk,
+  digest,
+  limit,
+  decode,
+  encodeEdit,
+  preview,
+  type MutationHooks,
+} from './file-data.js';
+export { CapabilityFault, requireOk } from './file-data.js';
 import type { FileSnapshotRecord, ToolExecutionOutput } from '@hlhaya-porta/contracts';
 
-export class CapabilityFault extends Error {
-  constructor(readonly code: string) {
-    super(code);
-  }
-}
-export function requireOk(test: unknown, code: string): asserts test {
-  if (!test) throw new CapabilityFault(code);
-}
-const digest = (data: string | Buffer) => createHash('sha256').update(data).digest('hex');
 const protectedName =
-  /^(?:\.git(?:modules|config|credentials)?|\.hg|\.svn|\.aoci|node_modules|\.env(?:[._-].*)?|\.ssh|\.aws|\.npmrc|\.netrc|\.pypirc|con|prn|aux|nul|(?:com|lpt)[1-9¹²³](?:\..*)?)$|\.(?:pem|key|pfx|p12|kdbx)$/i;
+  /^(?:\.git(?:modules|config|credentials)?|\.hg|\.svn|\.aoci|node_modules|\.env(?:[._-].*)?|\.ssh|\.aws|\.npmrc|\.netrc|\.pypirc|(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[1-9¹²³])(?:\..*)?)$|\.(?:pem|key|pfx|p12|kdbx)$/i;
 export function isWorkspacePathAllowed(file: string): boolean {
   const parts = file.replaceAll('\\', '/').split('/');
-  return file.length <= 1024 &&
+  return (
+    file.length <= 1024 &&
     parts.every(
       (s) =>
         s &&
@@ -25,10 +30,11 @@ export function isWorkspacePathAllowed(file: string): boolean {
         !/[<>:"|?*~\x00-\x1f]/.test(s) &&
         !/[. ]$/.test(s) &&
         !protectedName.test(s) &&
-        !s.startsWith('.porta-tmp-'),
-    );
+        !s.toLowerCase().startsWith('.porta-tmp-'),
+    )
+  );
 }
-const limit = 128 * 1024;
+
 export interface FileProposal {
   kind: 'file-diff';
   file: string;
@@ -36,54 +42,39 @@ export interface FileProposal {
   diff: string;
   snapshot: FileSnapshotRecord;
 }
-function preview(file: string, before: string | null, after: string) {
-  const left = before === null ? [] : before.split(/\r?\n/),
-    right = after.split(/\r?\n/);
-  let a = 0,
-    b = 0;
-  while (a < Math.min(left.length, right.length) && left[a] === right[a]) a++;
-  while (b < Math.min(left.length, right.length) - a && left.at(-1 - b) === right.at(-1 - b)) b++;
-  const from = Math.max(0, a - 3),
-    endL = left.length - b,
-    endR = right.length - b,
-    tail = Math.min(b, 3);
-  const result = [
-    '--- ' + (before === null ? '/dev/null' : file),
-    '+++ ' + file,
-    '@@ -' +
-      (before === null ? 0 : from + 1) +
-      ',' +
-      (endL - from + tail) +
-      ' +' +
-      (from + 1) +
-      ',' +
-      (endR - from + tail) +
-      ' @@',
-    ...left.slice(from, a).map((s) => ' ' + s),
-    ...left.slice(a, endL).map((s) => '-' + s),
-    ...right.slice(a, endR).map((s) => '+' + s),
-    ...left.slice(endL, endL + tail).map((s) => ' ' + s),
-  ].join('\n');
-  requireOk(result.length <= 48000, 'DIFF_TOO_LARGE');
-  return result;
-}
 export class Workspace {
   private constructor(
     readonly root: string,
-    private identity: bigint,
+    private inode: bigint,
     private device: bigint,
     private blobs: string,
+    private birth: bigint,
   ) {}
+  get identity() {
+    return String(this.device) + ':' + String(this.inode) + ':' + String(this.birth);
+  }
   static async open(root: string, blobs: string) {
     const real = await fs.realpath(root),
       stat = await fs.stat(real, { bigint: true });
     requireOk(stat.isDirectory(), 'INVALID_ROOT');
-    return new Workspace(real, stat.ino, stat.dev, path.resolve(blobs));
+    return new Workspace(
+      real,
+      stat.ino,
+      stat.dev,
+      path.resolve(blobs),
+      process.platform === 'win32' ? stat.birthtimeNs : 0n,
+    );
   }
   async verify() {
     const real = await fs.realpath(this.root),
       s = await fs.stat(real, { bigint: true });
-    requireOk(real === this.root && s.ino === this.identity && s.dev === this.device, 'WORKSPACE_CHANGED');
+    requireOk(
+      real === this.root &&
+        s.ino === this.inode &&
+        s.dev === this.device &&
+        (process.platform !== 'win32' || this.birth === s.birthtimeNs),
+      'WORKSPACE_CHANGED',
+    );
   }
   async locate(file: string, opts: { missing?: boolean; directory?: boolean } = {}) {
     await this.verify();
@@ -106,7 +97,7 @@ export class Workspace {
     }
     return target;
   }
-  private async bytes(file: string, missing = false): Promise<Buffer | null> {
+  async readBytes(file: string, missing = false): Promise<Buffer | null> {
     const target = await this.locate(file, { missing });
     const h = await fs.open(target, 'r').catch((e) => {
       if (missing && e.code === 'ENOENT') return null;
@@ -116,14 +107,8 @@ export class Workspace {
     try {
       const st = await h.stat({ bigint: true }),
         live = await fs.lstat(await this.locate(file), { bigint: true });
-      requireOk(
-        st.isFile() &&
-          st.nlink === 1n &&
-          st.ino === live.ino &&
-          st.dev === live.dev &&
-          st.size <= BigInt(limit),
-        'FILE_CHANGED_OR_TOO_LARGE',
-      );
+      requireOk(st.isFile() && st.nlink === 1n && st.ino === live.ino && st.dev === live.dev, 'FILE_CHANGED');
+      requireOk(st.size <= BigInt(limit), 'FILE_TOO_LARGE');
       const bytes = Buffer.alloc(limit + 1);
       let n = 0;
       while (n <= limit) {
@@ -132,22 +117,97 @@ export class Workspace {
         n += part.bytesRead;
       }
       requireOk(n <= limit, 'FILE_TOO_LARGE');
+      const end = await h.stat({ bigint: true });
+      const named = await fs.lstat(await this.locate(file), { bigint: true });
+      requireOk(
+        st.ctimeNs === end.ctimeNs && st.size === BigInt(n) && named.ino === st.ino && named.dev === st.dev,
+        'FILE_CHANGED',
+      );
       return bytes.subarray(0, n);
     } finally {
       await h.close();
     }
   }
-  private decode(b: Buffer) {
-    requireOk(!b.includes(0), 'NOT_UTF8_TEXT');
-    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(b);
+  listDirectory(dir: string, cursor?: string, pageSize?: number) {
+    return directoryPage(this, dir, cursor, pageSize);
+  }
+  async readText(file: string) {
+    return { relativePath: file, ...decode((await this.readBytes(file))!) };
+  }
+  async withScratch<T>(work: (directory: string) => Promise<T>) {
+    await fs.mkdir(this.blobs, { recursive: true, mode: 0o700 });
+    const directory = await fs.mkdtemp(path.join(this.blobs, 'diff-'));
+    try {
+      return await work(directory);
+    } finally {
+      await fs.rm(directory, { recursive: true, force: true, maxRetries: 3 });
+    }
+  }
+  private stagePrefix(target: string, after: string | null) {
+    const key = process.platform === 'win32' ? target.toLowerCase() : target;
+    return '.porta-tmp-' + digest(key + '\0' + after) + '-';
+  }
+  async recoverHash(file: string, before: string | null, after: string | null) {
+    // prepared 记录的恢复也取写锁，可区分另一个仍在写的进程与上次崩溃。
+    requireOk(isWorkspacePathAllowed(file), 'PATH_DENIED');
+    const parts = file.replaceAll('\\', '/').split('/');
+    const leaf = parts.pop()!;
+    const parent = parts.length
+      ? await this.locate(parts.join('/'), { directory: true })
+      : (await this.verify(), this.root);
+    const target = path.join(parent, leaf);
+    return withFileLock(target, async () => {
+      if (before === null && after && /^[a-f0-9]{64}$/.test(after)) {
+        const current = await fs.lstat(target, { bigint: true }).catch((e) => {
+          if (e.code === 'ENOENT') return null;
+          throw e;
+        });
+        if (current?.isFile() && current.nlink === 2n && current.size <= BigInt(limit)) {
+          // 新文件的原子独占发布使用 link。只有两个名字都在本目录、对应同一条 intent 且字节吻合才解链接。
+          const prefix = this.stagePrefix(target, after);
+          for await (const entry of await fs.opendir(parent)) {
+            if (!entry.name.startsWith(prefix) || !entry.isFile()) continue;
+            const tmp = path.join(parent, entry.name);
+            const other = await fs.lstat(tmp, { bigint: true });
+            if (other.dev !== current.dev || other.ino !== current.ino || other.nlink !== 2n) continue;
+            requireOk(
+              (await fs.realpath(tmp)) === tmp && (await fs.realpath(target)) === target,
+              'REDIRECTED_PATH',
+            );
+            requireOk(digest(await fs.readFile(tmp)) === after, 'PREIMAGE_CONFLICT');
+            await fs.unlink(tmp);
+            break;
+          }
+        }
+      }
+      return this.currentHash(file);
+    });
+  }
+  async currentHash(file: string) {
+    const b = await this.readBytes(file, true);
+    return b ? digest(b) : null;
+  }
+  async selection(file: string, start: number, end: number, expectedSha256: string) {
+    const doc = await this.readText(file);
+    requireOk(doc.sha256 === expectedSha256, 'PREIMAGE_CONFLICT');
+    const parts = doc.text.split(/(\r\n|\r|\n)/);
+    requireOk(
+      Number.isSafeInteger(start) &&
+        Number.isSafeInteger(end) &&
+        start >= 1 &&
+        end >= start &&
+        end <= (parts.length + 1) / 2,
+      'INVALID_RANGE',
+    );
+    return parts.slice((start - 1) * 2, (end - 1) * 2 + 1).join('');
   }
   async read(file: string, start = 1, count = 100): Promise<ToolExecutionOutput & { sha256: string }> {
     requireOk(
       Number.isSafeInteger(start) && start >= 1 && Number.isSafeInteger(count) && count >= 1 && count <= 200,
       'INVALID_RANGE',
     );
-    const b = (await this.bytes(file))!,
-      lines = this.decode(b).split(/\r?\n/);
+    const b = (await this.readBytes(file))!,
+      lines = decode(b).text.split(/\r\n|\r|\n/);
     requireOk(start <= lines.length, 'INVALID_RANGE');
     const last = Math.min(lines.length, start + count - 1);
     const content = lines
@@ -173,80 +233,139 @@ export class Workspace {
     expected: string | null,
     messageId: string,
   ): Promise<FileProposal> {
-    requireOk(!text.includes('\0') && Buffer.byteLength(text) <= limit, 'INVALID_TEXT');
-    const old = await this.bytes(file, true),
-      hash = old ? digest(old) : null;
-    requireOk(expected === hash, 'PREIMAGE_CONFLICT');
-    const before = old ? this.decode(old) : null;
-    if (before?.startsWith('\uFEFF') && !text.startsWith('\uFEFF')) text = '\uFEFF' + text;
-    if (before?.includes('\r\n') && !before.replaceAll('\r\n', '').includes('\n'))
-      text = text.replace(/\r?\n/g, '\r\n');
-    requireOk(text !== before && Buffer.byteLength(text) <= limit, 'INVALID_CHANGE');
-    const diff = preview(file, before, text);
-    const base = { worktreeRoot: this.root, path: file, messageId, afterSha256: digest(text) };
+    const old = await this.readBytes(file, true);
+    requireOk((old ? digest(old) : null) === expected, 'PREIMAGE_CONFLICT');
+    if (old && decode(old).bom && text.startsWith('\uFEFF')) text = text.slice(1);
+    const replacement = encodeEdit(text, old);
+    requireOk(!old?.equals(replacement), 'NO_CHANGE');
+    const diff = preview(file, old, replacement);
+    requireOk(diff.length <= 48000, 'DIFF_TOO_LARGE');
+    const base = { worktreeRoot: this.root, path: file, messageId, afterSha256: digest(replacement) };
     let snapshot: FileSnapshotRecord;
-    if (old && hash) {
-      await fs.mkdir(this.blobs, { recursive: true, mode: 0o700 });
-      const dst = path.join(this.blobs, hash);
-      const tmp = path.join(this.blobs, '.' + randomUUID());
-      await fs.writeFile(tmp, old, { flag: 'wx', mode: 0o600 });
-      try {
-        await fs.link(tmp, dst).catch((e) => {
-          if (e.code !== 'EEXIST') throw e;
-        });
-        requireOk(digest(await fs.readFile(dst)) === hash, 'SNAPSHOT_CORRUPT');
-      } finally {
-        await fs.unlink(tmp);
-      }
-      snapshot = { ...base, existedBefore: true, beforeSha256: hash, backupBlobRef: 'sha256:' + hash };
+    if (old && expected) {
+      await this.backup(old, expected);
+      snapshot = {
+        ...base,
+        existedBefore: true,
+        beforeSha256: expected,
+        backupBlobRef: 'sha256:' + expected,
+      };
     } else snapshot = { ...base, existedBefore: false };
-    return { kind: 'file-diff', file, replacement: text, diff, snapshot };
+    return { kind: 'file-diff', file, replacement: replacement.toString('utf8'), diff, snapshot };
   }
-  private readonly writing = new Set<string>();
-  async apply(p: FileProposal, signal: AbortSignal) {
+  private async backup(bytes: Buffer, hash: string) {
+    await fs.mkdir(this.blobs, { recursive: true, mode: 0o700 });
+    const dst = path.join(this.blobs, hash),
+      tmp = path.join(this.blobs, '.' + randomUUID());
+    await fs.writeFile(tmp, bytes, { flag: 'wx', mode: 0o600, flush: true });
+    try {
+      await fs.link(tmp, dst).catch((e) => {
+        if (e.code !== 'EEXIST') throw e;
+      });
+      await this.blob(hash);
+    } finally {
+      await fs.unlink(tmp);
+    }
+  }
+  private async blob(hash: string) {
+    requireOk(/^[a-f0-9]{64}$/.test(hash), 'INVALID_SNAPSHOT');
+    const bytes = await fs.readFile(path.join(this.blobs, hash));
+    requireOk(digest(bytes) === hash, 'SNAPSHOT_CORRUPT');
+    return bytes;
+  }
+  async saveText(
+    file: string,
+    expected: string | null,
+    text: string,
+    hooks?: MutationHooks,
+    signal?: AbortSignal,
+  ) {
+    const old = await this.readBytes(file, true);
+    requireOk((old ? digest(old) : null) === expected, 'PREIMAGE_CONFLICT');
+    return this.replaceBytes(file, expected, encodeEdit(text, old), hooks, signal);
+  }
+  async restoreBlob(
+    file: string,
+    expected: string | null,
+    source: string | null,
+    hooks?: MutationHooks,
+    signal?: AbortSignal,
+  ) {
+    return this.replaceBytes(file, expected, source === null ? null : await this.blob(source), hooks, signal);
+  }
+  async apply(p: FileProposal, signal: AbortSignal, hooks?: MutationHooks) {
     const s = p.snapshot;
     requireOk(
       s.worktreeRoot === this.root && s.path === p.file && digest(p.replacement) === s.afterSha256,
       'INVALID_PROPOSAL',
     );
-    const target = await this.locate(p.file, { missing: true }),
-      key = process.platform === 'win32' ? target.toLowerCase() : target;
-    requireOk(!this.writing.has(key), 'WRITE_BUSY');
-    this.writing.add(key);
-    const tmp = path.join(path.dirname(target), '.porta-tmp-' + randomUUID());
-    let created = false;
-    try {
-      const current = await this.bytes(p.file, true);
-      requireOk(
-        (current ? digest(current) : null) === (s.existedBefore ? s.beforeSha256 : null),
-        'PREIMAGE_CONFLICT',
+    if (s.existedBefore) await this.blob(s.beforeSha256);
+    return this.replaceBytes(
+      p.file,
+      s.existedBefore ? s.beforeSha256 : null,
+      Buffer.from(p.replacement),
+      hooks,
+      signal,
+    );
+  }
+  async replaceBytes(
+    file: string,
+    expected: string | null,
+    next: Buffer | null,
+    hooks?: MutationHooks,
+    signal?: AbortSignal,
+  ) {
+    if (next) decode(next);
+    const target = await this.locate(file, { missing: true });
+    const change = { relativePath: file, beforeSha256: expected, afterSha256: next ? digest(next) : null };
+    return withFileLock(target, async () => {
+      const old = await this.readBytes(file, true);
+      requireOk((old ? digest(old) : null) === expected, 'PREIMAGE_CONFLICT');
+      requireOk(expected !== change.afterSha256, 'NO_CHANGE');
+      if (old && expected) {
+        decode(old);
+        await this.backup(old, expected);
+      }
+      const tmp = path.join(
+        path.dirname(target),
+        this.stagePrefix(target, change.afterSha256) + randomUUID(),
       );
-      if (s.existedBefore)
-        requireOk(
-          digest(await fs.readFile(path.join(this.blobs, s.beforeSha256))) === s.beforeSha256,
-          'SNAPSHOT_CORRUPT',
-        );
-      signal.throwIfAborted();
-      const mode = current ? (await fs.stat(target)).mode : 0o600;
-      await fs.writeFile(tmp, p.replacement, { flag: 'wx', mode });
-      created = true;
-      const final = await this.bytes(p.file, true);
-      requireOk(
-        (final ? digest(final) : null) === (s.existedBefore ? s.beforeSha256 : null),
-        'PREIMAGE_CONFLICT',
-      );
-      signal.throwIfAborted();
-      if (s.existedBefore) await fs.rename(tmp, target);
-      else await fs.link(tmp, target);
-    } finally {
+      let staged = false;
       try {
-        if (created)
+        if (next) {
+          const mode = old ? (await fs.stat(target)).mode : 0o600;
+          const stage = await fs.open(tmp, 'wx', mode);
+          staged = true;
+          try {
+            await stage.writeFile(next);
+            await stage.sync();
+          } finally {
+            await stage.close();
+          }
+        }
+        requireOk((await this.currentHash(file)) === expected, 'PREIMAGE_CONFLICT');
+        signal?.throwIfAborted();
+        hooks?.beforeWrite?.(change);
+        if (!next) await fs.unlink(target);
+        else if (old) {
+          await fs.rename(tmp, target);
+          staged = false;
+        } else {
+          await fs.link(tmp, target).catch((error) => {
+            if (error.code === 'EEXIST') throw new CapabilityFault('PREIMAGE_CONFLICT');
+            throw error;
+          });
+          await fs.unlink(tmp);
+          staged = false;
+        }
+        hooks?.afterWrite?.(change);
+        return change;
+      } finally {
+        if (staged)
           await fs.unlink(tmp).catch((e) => {
             if (e.code !== 'ENOENT') throw e;
           });
-      } finally {
-        this.writing.delete(key);
       }
-    }
+    });
   }
 }

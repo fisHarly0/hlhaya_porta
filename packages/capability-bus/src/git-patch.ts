@@ -8,7 +8,7 @@ const responseBudget = 512 * 1024;
 const fileCountBudget = 40;
 const diffOptions = ['--no-color', '--no-ext-diff', '--no-textconv', '--unified=3'];
 
-function parseHunks(raw: string): GitFilePatch {
+export function parseHunks(raw: string): GitFilePatch {
   if (raw.includes('\0') || /^Binary files .* differ$|^GIT binary patch$/m.test(raw)) return { kind: 'binary' };
   const hunks: Hunk[] = [];
   for (const line of raw.split('\n')) {

@@ -16,6 +16,7 @@
 | **cccodroid** | `D:\AAA PROJECT\别人的项目\cccodroid` | Apache-2.0 | 复用 `gateway/gw/queue.mjs` 的同会话串行与客户端幂等号思路（注意其 Send Now 与 `rewindFiles` 依赖 Claude CLI 进程注入，普通 HTTP 模型调用改为在下一轮模型调用边界消费插话，文件回退走本仓 `FileSnapshotRecord`）；Fork 直接按本仓消息 `ordinal` 实现，无需搬其 JSONL 修复逻辑 | 保留 Apache-2.0 归属声明；严格按 `docs/standards.md` 拆小模块 |
 | **cc-switch** | `D:\AAA PROJECT\别人的项目\cc-switch` | MIT | 1) 代理与路由层（`src-tauri/src/proxy/`）：候选选站看 `provider_router.rs`（`failover_switch.rs` 主管切站后去重与通知），移植半开名额释放（`circuit_breaker.rs`）、`<think>` 拆包（`inline_think.rs`）、同协议不同来源密文隔离（`opaque_state_rectifier.rs`）与 Gemini `parameters` / `parametersJsonSchema` 适配（`gemini_schema.rs`）；注意其 `browser_guard.rs` 默认拒一切带 Origin 请求，本仓改为精确匹配 `allowedOrigins` + `OPTIONS` 预检以兼容本地 Web；<br>2) 外部会话解析器（`src-tauri/src/session_manager/providers/`） | 保留 MIT 归属声明；底层 AI SDK 显式设 `maxRetries: 0`，避免与网关 `maxAttempts` 叠加 |
 | **hermes-agent** | `D:\AAA PROJECT\别人的项目\hermes-agent` | MIT | 显式记忆分层（`USER.md` 用户偏好 + `MEMORY.md` 项目/环境工作笔记）与可纠错记忆工具（`tools/memory_tool.py`） | 保留 MIT 归属声明；仅借鉴数据组织与更正语义，不引入 Python 网关运行时 |
+| **Rice-dog/code-codex** | `D:\AAA PROJECT\别人的项目\code-codex`，`37dae6105b397eb789abb976f1c897a5f6bc0def` | MIT，© 2026 Code-Codex contributors | `packages/explorer-ui/src/` 的 tree-model、file-filter、preview/tab-store、draft-store、directory-jobs 和 preview-editing 规则用于 `apps/web/src/workspace-dock/` | 原创模块与移植文件详见[目录声明](../apps/web/src/workspace-dock/NOTICE-CODE-CODEX.md)及[许可证全文](../THIRD_PARTY_NOTICES.md)。 |
 
 ## 3. 成熟开源依赖选型（直接 npm 安装，不自研底层）
 

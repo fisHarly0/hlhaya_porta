@@ -12,7 +12,7 @@ export interface CommandProposal {
   root: string;
   profile: CheckProfile;
 }
-export async function runProgram(
+export async function runProcess(
   program: string,
   args: string[],
   cwd: string,
@@ -32,7 +32,7 @@ export async function runProgram(
       GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null',
       LC_ALL: 'C',
     });
-  return new Promise<string>((resolve, reject) => {
+  return new Promise<{ bytes: Buffer; code: number }>((resolve, reject) => {
     const child = spawn(program, args, {
       cwd,
       env,
@@ -82,8 +82,13 @@ export async function runProgram(
     child.on('close', (code) => {
       clearTimeout(timer);
       signal.removeEventListener('abort', abort);
-      if (reason || code !== 0) reject(new CapabilityFault(reason || 'COMMAND_FAILED'));
-      else resolve(Buffer.concat(output).toString('utf8'));
+      if (reason || code === null) reject(new CapabilityFault(reason || 'COMMAND_FAILED'));
+      else resolve({ bytes: Buffer.concat(output), code });
     });
   });
+}
+export async function runProgram(...args: Parameters<typeof runProcess>) {
+  const { bytes, code } = await runProcess(...args);
+  requireOk(code === 0, 'COMMAND_FAILED');
+  return bytes.toString('utf8');
 }

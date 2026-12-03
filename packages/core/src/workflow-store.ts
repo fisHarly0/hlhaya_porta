@@ -179,7 +179,7 @@ export class WorkflowStore {
         title: file ? '应用文件提案' : '运行检查',
         summary: file ? p.file : p.profile.label,
         payload: file
-          ? { file: p.file, diff: p.diff }
+          ? { file: p.file, diff: p.diff, proposedText: p.replacement, messageId: r.assistantMessageId }
           : { program: p.profile.program, args: p.profile.args, cwd: p.root },
         fileSnapshots: file ? [p.snapshot] : undefined,
         status: 'pending',

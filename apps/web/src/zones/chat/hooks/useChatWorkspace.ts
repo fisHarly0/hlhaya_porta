@@ -8,6 +8,8 @@ import {
   type QueueOperation,
 } from "../../../shared/daemon-client";
 import { INITIAL_SESSIONS, buildTreeFromSessions } from "../../../shared/mock-data";
+import { useFilePanel } from "../../../shared/file-panel";
+import { sameRoot } from "../../../workspace-dock/useWorkspaceDock";
 import { watchRun } from "./watch-run";
 import { useSubmission, applyReceipt } from "./use-submission";
 import { runSimulatedTurn } from "./mockChatEngine";
@@ -26,6 +28,7 @@ export function useChatWorkspace(
   const [activeId, setActiveIdState] = useState<string>(
     () => initialSessionId ?? (conn.mode === "mock" ? persistedActiveSessionId : ""),
   );
+  const panel = useFilePanel();
   const [input, setInput] = useState("");
   const [selectedModel, setSelectedModel] = useState("gpt-6-astra");
   const [statusNotice, setStatusNotice] = useState("");
@@ -34,6 +37,7 @@ export function useChatWorkspace(
   const selection = useRef(activeId);
   const selectionVersion = useRef(0);
   const readOrder = useRef(0);
+  const preparing = useRef(new Set<string>());
   const latestRead = useRef(new Map<string, number>());
   const [workspacePath,setWorkspacePath] = useState("");
 
@@ -62,6 +66,12 @@ export function useChatWorkspace(
   }, [initialSessionId]);
 
   const current = sessions[activeId];
+  const quotes = panel.quotes[activeId] ?? [];
+  useEffect(() => {
+    if (current) panel.setBinding({id: current.id, path: current.workspacePath, approvals: current.pendingApprovals,
+      status: current.id + ":" + current.runStatus + ":" + current.pendingApprovals.map(a => a.id + a.status).join(",")});
+    else panel.setBinding(undefined);
+  }, [current, panel.setBinding]);
   const isRunning = current?.runStatus === "running";
   const isBusy =
     current?.runStatus === "running" || current?.runStatus === "waiting_approval";
@@ -219,17 +229,31 @@ export function useChatWorkspace(
     );
 
   const submission = useSubmission(conn, current?.id ?? "", (id, receipt) => {
+    if (receipt.kind === "turn") panel.setQuotes(all => ({...all,[id]:[]}));
     latestRead.current.set(id, ++readOrder.current);
     setSessions(prev => prev[id] ? { ...prev, [id]: applyReceipt(prev[id], receipt) } : prev);
   }, refreshRemoteSession, setStatusNotice, text => setInput(prev => prev || text));
 
   const sendTurn = async () => {
     const promptText = input.trim();
-    if (!promptText || isBusy || submission.pending) return;
-    setInput("");
+    if (!promptText || isBusy || submission.pending || preparing.current.has(activeId)) return;
+    if (quotes.length) {
+      preparing.current.add(activeId);
+      try {
+        for (const q of quotes) {
+          const root = panel.workspaces.find(w => w.workspaceId === q.workspaceId);
+          if (!sameRoot(current.workspacePath, root?.rootPath)) throw new Error("选区属于另一个工作区。");
+          const doc = await panel.api.readText(q.workspaceId, {relativePath:q.relativePath});
+          if (doc.sha256 !== q.sha256 || q.endLine > doc.text.split("\n").length) throw new Error("选区版本已变化，请移除引用并从磁盘新版重新选择。");
+        }
+      } catch (e) { setStatusNotice(String(e)); return; }
+      finally { preparing.current.delete(activeId); }
+      if (selection.current !== activeId) return;
+    }
+    setInput(prev => prev.trim() === promptText ? "" : prev);
     setStatusNotice("");
     if (conn.mode !== "mock") {
-      await submission.submit({ kind: "turn", payload: { text: promptText, model: selectedModel, enableReasoning: true } });
+      await submission.submit({ kind: "turn", payload: { text: promptText, model: selectedModel, enableReasoning: true, ...(quotes.length ? { selections: quotes } : {}) } });
       return;
     }
 
@@ -238,7 +262,7 @@ export function useChatWorkspace(
 
   const enqueueInput = async (sendNow: boolean) => {
     const promptText = input.trim();
-    if (!promptText || submission.pending) return;
+    if (!promptText || submission.pending || quotes.length) return;
     setInput("");
     if (conn.mode !== "mock") {
       await submission.submit({ kind: "queue", payload: { text: promptText, sendNow } });
@@ -337,9 +361,9 @@ export function useChatWorkspace(
     setDecidingApprovalId(approvalId);
     try {
       if (conn.mode !== "mock") {
-        await portaClient.decideApproval(conn, approvalId, approve);
+        const decision = await portaClient.decideApproval(conn, approvalId, approve);
         await refreshRemoteSession(current.id);
-        setStatusNotice(approve ? "已批准执行该受控提案。" : "已拒绝该提案，未修改磁盘文件。");
+        setStatusNotice(decision.status === "failed" ? "提案执行失败，请核对磁盘新版并重新生成提案。" : approve ? "已登记批准，执行结果见消息。" : "已拒绝该提案。");
         return;
       }
 

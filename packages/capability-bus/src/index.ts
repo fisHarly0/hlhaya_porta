@@ -3,7 +3,9 @@ import * as fs from 'node:fs/promises';
 import { z } from 'zod';
 import type { CapabilityDescriptor, ToolExecutionOutput, ModelToolDefinition } from '@hlhaya-porta/contracts';
 import { Workspace, requireOk, CapabilityFault, type FileProposal } from './workspace.js';
-import { runProgram, type CheckProfile, type CommandProposal } from './process.js';
+import type { MutationHooks } from './file-data.js';
+export type { MutationHooks, FileMutation } from './file-data.js';
+import { runProcess, type CheckProfile, type CommandProposal } from './process.js';
 import { GitReader } from './git.js';
 export { Workspace, GitReader, CapabilityFault };
 export type { FileProposal, CheckProfile, CommandProposal };
@@ -182,11 +184,11 @@ export class CapabilityBus {
       }
     }
   }
-  async apply(p: Proposal, signal: AbortSignal): Promise<ToolExecutionOutput> {
+  async apply(p: Proposal, signal: AbortSignal, hooks?: MutationHooks): Promise<ToolExecutionOutput> {
     signal.throwIfAborted();
     await this.workspace.verify();
     if (p.kind === 'file-diff') {
-      await this.workspace.apply(p, signal);
+      await this.workspace.apply(p, signal, hooks);
       return output('已应用文件提案', p.file);
     }
     const profile = this.profiles.find((c) => c.id === p.profile.id);
@@ -194,6 +196,7 @@ export class CapabilityBus {
       p.root === this.workspace.root && profile && JSON.stringify(profile) === JSON.stringify(p.profile),
       'PROFILE_CHANGED',
     );
-    return output('检查完成', await runProgram(profile.program, profile.args, this.workspace.root, signal));
+    const { code, bytes } = await runProcess(profile.program, profile.args, this.workspace.root, signal);
+    return { ...output('检查退出码 ' + code, bytes.toString('utf8')), isError: code !== 0 };
   }
 }
