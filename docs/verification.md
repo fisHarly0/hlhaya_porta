@@ -1,5 +1,35 @@
 # 验证记录（Verification Log）
 
+## 002 C 与 001/002 全量回归 · 2026-12-03
+
+Windows x64，裸 Node 24.22.1、SQLite 3.53.4、pnpm 11.21.0。工作树根 `pnpm run typecheck`、`pnpm test` 均退出 0，两条命令均先执行显式五包 `pnpm run build`。统计只计入 `*.test.mjs`，辅助夹具单列在各包 test 目录中。
+
+| 包 | 测试文件 | 通过用例 |
+| --- | ---: | ---: |
+| contracts | 1 | 1 |
+| relay-gateway | 2 | 14 |
+| capability-bus | 1 | 4 |
+| core | 4 | 13 |
+| desktop | 1 | 1 |
+| 合计 | 9 | 33 |
+
+全部 33 例通过，失败、取消、跳过均为 0。再次裸跑编译产物，`/health` 返回 200，带令牌创建会话返回 201，杀进程再启动后原 Run 为 `interrupted`，旧令牌返回 403。L2 只读检查为 PASS=9、WARN=0、FAIL=0。工程源码最长为 `packages/core/src/store.ts`，337 行。保留的终端输出位于 `F:\dev\cache\hlhaya_porta\002-typecheck.log` 和 `F:\dev\cache\hlhaya_porta\002-tests.log`。
+
+**桌面真实入口。** 同一个 F 盘临时数据目录先后启动两个独立的 Windows Electron 45.6.0 进程，每次均创建实际 BrowserWindow、托盘及 Core 子进程。通过宿主页面按钮保存随机测试凭据和创建会话，随后通过窄桥发起回合。凭据保存后密码框已清空，关闭窗口后仍可通过托盘保留的窗口工作。第二次启动没有传入测试凭据，本机 Mock 上游仍收到正确的 Bearer 鉴权，两次请求命中 2/2，两个 Run 均完成。检查 SQLite BLOB 和库文件均找不到测试明文，渲染页访问不到 `require`，仅暴露 6 个允许的方法，未授权引用被拒绝。关闭宿主后可再次打开同一文件库，临时 profile 和 SQLite 夹具均已清理。
+
+**依赖复核。** 保持 pnpm 锁文件和安装脚本禁用。以锁定的公开包名及精确版本查询 npm 官方 bulk advisories，本次 18 个版本返回空集。下表同时包含传递依赖。
+
+| 许可证 | 包与精确版本 |
+| --- | --- |
+| MIT | zod 4.6.7、eventsource-parser 3.0.6、electron 45.5.0、@electron/get 5.1.0、@electron-internal/extract-zip 1.0.11、@types/node 24.10.1 / 24.19.2、undici-types 7.16.0 / 7.24.6、undici 7.30.2、env-paths 3.0.0、debug 4.4.3、ms 2.1.3、progress 2.0.3 |
+| Apache-2.0 | typescript 5.9.3、sumchecker 3.0.1 |
+| ISC | semver 7.8.6 |
+| BlueOak-1.0.0 | graceful-fs 4.2.12 |
+
+Electron npm 开发包 45.5.0 提供编译期类型，保留 pnpm 依赖发布时间门槛。实际运行使用 45.6.0 Windows x64 官方发行包，脚本校验 158317007 字节归档的 SHA-256 `db3d574a51ccedc5b113002b364a9f5d89def2764dc42f9c3bbcf4fb49759ce9`。缓存与可执行文件均在 F 盘。一次性排版工具 Prettier 3.6.2（MIT）不属于项目依赖。[Electron 45.6.0 与校验清单](https://github.com/electron/electron/releases/tag/v45.6.0)
+
+**验收边界。** 所有上游走本机 HTTP 模拟渠道。实际收费渠道、完整六分区桌面联调和可分发的签名安装包尚待专项验收。
+
 ## 002 B · 队列、审批与多步调用
 
 工作树四包按依赖顺序 build 成功，Core 单独 typecheck 成功。Core 4 个测试文件 13/13 通过，含原 001 文件库、裸 Node、鉴权回归。真实 HTTP 验证两次并发批准同一文件提案只应用一次，Send Now 出现在第二次上游请求、普通队列在 Run 完成后才创建另一 Run；停止和中途失败后全部排队项挂起，新输入先执行，手动恢复和删除生效。真实文件库重开后待审批记录失效、队列全部挂起。真实 Git 临时仓历史及详情经鉴权 API 返回，批准的 Node 版本命令结果以匹配的工具 ID 回传；拒绝直接终止回合。模型首次未收到 deferred Schema，搜索后才收到。实际收费服务未调用。

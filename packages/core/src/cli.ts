@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import { z } from 'zod';
 import { channelSchema, policySchema, RelayGateway } from '@hlhaya-porta/relay-gateway';
 import { profileSchema } from '@hlhaya-porta/capability-bus';
+import { parentCredentials } from './host-credentials.js';
 import { startDaemon } from './index.js';
 
 async function main() {
@@ -33,8 +34,12 @@ async function main() {
         checkProfiles: undefined,
         allowedOrigins: undefined,
       };
-  const gateway = new RelayGateway(config.channels, config.policy, async (ref) =>
-    /^HLHAYA_PORTA_CREDENTIAL_[A-Z0-9_]+$/.test(ref) ? (env[ref] ?? null) : null,
+  const gateway = new RelayGateway(
+    config.channels,
+    config.policy,
+    env.HLHAYA_PORTA_HOST_BRIDGE === '1'
+      ? parentCredentials(new Set(config.channels.filter((c) => c.enabled).map((c) => c.credentialRef)))
+      : async (ref) => (/^HLHAYA_PORTA_CREDENTIAL_[A-Z0-9_]+$/.test(ref) ? (env[ref] ?? null) : null),
   );
   const port = z.coerce
     .number()
@@ -55,6 +60,7 @@ async function main() {
       (env.HLHAYA_PORTA_BOOT_TOKEN ? undefined : path.join(folder, 'runtime.json')),
   });
   console.log(JSON.stringify({ listening: daemon.url }));
+  if (process.send) process.send({ type: 'ready', port: daemon.port });
   const stop = () => {
     void daemon.close().catch(() => {
       process.exitCode = 1;

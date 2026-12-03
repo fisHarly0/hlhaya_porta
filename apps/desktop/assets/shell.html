@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>hlhaya porta</title>
+    <link rel="stylesheet" href="shell.css" />
+  </head>
+  <body>
+    <main>
+      <h1>桌面宿主</h1>
+      <p id="status" role="status">正在连接本机服务…</p>
+      <form id="vault">
+        <label>渠道凭据<select id="ref"></select></label
+        ><label>密钥<input type="password" id="key" autocomplete="off" required /></label
+        ><button>加密保存凭据</button>
+      </form>
+      <p id="notice" role="status"></p>
+      <form id="session">
+        <label>新会话名称<input id="name" required maxlength="300" /></label><button>创建会话</button>
+      </form>
+    </main>
+    <script src="shell-ui.js"></script>
+  </body>
+</html>

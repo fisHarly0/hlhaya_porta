@@ -7,9 +7,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- 001 提供四协议中转、故障切换与逐尝试用量记录，以及支持会话、Fork、SSE 和异常恢复的 SQLite Core Daemon。
+- 002 提供可挂起的插话队列、多步工具循环、受控文件和命令审批、Git 历史读接口、技能与工具延迟加载，以及 Windows Electron 托盘宿主与 DPAPI 凭据桥。
+
 ### Planned
-- Phase 1：`packages/relay-gateway`（多协议中转网关 + Failover + 聚合路由）与 `packages/core`（Headless Daemon + SQLite + SSE）
-- Phase 1：`apps/web` 桌面工作站交互界面与 `apps/desktop` Electron 宿主壳（DPAPI 凭据库）
+
+- 六分区工作台与本地宿主联调。
 
 ## [0.1.0] - 2026-12-03
 

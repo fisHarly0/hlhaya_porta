@@ -1,0 +1,142 @@
+import { fork } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { readFile, mkdir } from 'node:fs/promises';
+import path from 'node:path';
+import { z } from 'zod';
+import { Vault } from './vault.js';
+
+const request = z.strictObject({
+  type: z.literal('resolve-credential'),
+  id: z.uuid(),
+  ref: z.string().min(1).max(256),
+});
+const ready = z.strictObject({ type: z.literal('ready'), port: z.number().int().min(1).max(65535) });
+const configRefs = z.object({
+  channels: z.array(z.object({ credentialRef: z.string().min(1).max(256), enabled: z.boolean() })),
+});
+export async function startHost(dataDir: string, configFile?: string) {
+  await mkdir(dataDir, { recursive: true });
+  const refs = configFile
+    ? configRefs
+        .parse(JSON.parse(await readFile(configFile, 'utf8')))
+        .channels.filter((c) => c.enabled)
+        .map((c) => c.credentialRef)
+    : [];
+  const vault = new Vault(path.join(dataDir, 'credentials.sqlite'), new Set(refs));
+  const token = randomBytes(32).toString('base64url');
+  const allowed = new Set([
+    'systemroot',
+    'windir',
+    'path',
+    'temp',
+    'tmp',
+    'localappdata',
+    'appdata',
+    'programfiles',
+    'userprofile',
+    'home',
+    'lang',
+    'systemdrive',
+  ]);
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => allowed.has(k.toLowerCase())));
+  const cli = fileURLToPath(new URL('./cli.js', import.meta.resolve('@hlhaya-porta/core')));
+  const child = fork(cli, [], {
+    execPath: process.execPath,
+    execArgv: [],
+    silent: true,
+    env: {
+      ...env,
+      ELECTRON_RUN_AS_NODE: '1',
+      HLHAYA_PORTA_HOST_BRIDGE: '1',
+      HLHAYA_PORTA_PORT: '0',
+      HLHAYA_PORTA_DB: path.join(dataDir, 'core.sqlite'),
+      HLHAYA_PORTA_BOOT_TOKEN: token,
+      ...(configFile ? { HLHAYA_PORTA_CONFIG: configFile } : {}),
+    },
+  });
+  child.stdout?.resume();
+  child.stderr?.resume();
+  const exited = new Promise<void>((resolve) => {
+    child.once('close', () => {
+      vault.close();
+      resolve();
+    });
+  });
+  let port: number;
+  try {
+    port = await new Promise<number>((resolve, reject) => {
+      const timer = setTimeout(() => finish(new Error('Core startup timed out')), 10000);
+      const fail = () => finish(new Error('Core exited before ready'));
+      function finish(error?: Error, value?: number) {
+        clearTimeout(timer);
+        child.off('close', fail);
+        child.off('error', fail);
+        child.off('message', receive);
+        if (error) reject(error);
+        else resolve(value!);
+      }
+      function receive(m: unknown) {
+        const r = ready.safeParse(m);
+        if (r.success) finish(undefined, r.data.port);
+      }
+      child.once('close', fail);
+      child.once('error', fail);
+      child.on('message', receive);
+    });
+  } catch (e) {
+    child.kill();
+    await exited;
+    throw e;
+  }
+  child.on('message', async (raw) => {
+    const parsed = request.safeParse(raw);
+    if (!parsed.success) return;
+    const { id, ref } = parsed.data;
+    let value: string | null = null;
+    try {
+      value = await vault.resolve(ref);
+    } catch {
+      /* 只向子进程报告凭据不可用。 */
+    }
+    if (child.connected) child.send({ type: 'credential-result', id, value }, () => {});
+  });
+  const origin = 'http://127.0.0.1:' + port;
+  async function api(p: string, body?: unknown) {
+    const response = await fetch(origin + p, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      redirect: 'error',
+      signal: AbortSignal.timeout(10000),
+    });
+    const envelope = z
+      .discriminatedUnion('ok', [
+        z.object({ ok: z.literal(true), data: z.unknown() }),
+        z.object({ ok: z.literal(false), error: z.object({ code: z.string() }) }),
+      ])
+      .parse(await response.json());
+    if (!envelope.ok) throw new Error(envelope.error.code);
+    return envelope.data;
+  }
+  let closing: Promise<void> | undefined;
+  function close() {
+    return (closing ??= (async () => {
+      if (child.connected) child.send('shutdown', () => {});
+      const timeout = setTimeout(() => child.kill(), 5000);
+      try {
+        await exited;
+      } finally {
+        clearTimeout(timeout);
+      }
+    })());
+  }
+  return {
+    origin,
+    refs: [...new Set(refs)],
+    api,
+    save: (ref: string, value: string) => vault.save(ref, value),
+    close,
+    exited,
+  };
+}
