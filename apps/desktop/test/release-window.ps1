@@ -1,4 +1,4 @@
-# Run against one installed executable and a fresh profile on the interactive Windows desktop.
+﻿# Run against one installed executable and a fresh profile on the interactive Windows desktop.
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$Executable, [Parameter(Mandatory)][string]$ProfileDir,
       [Parameter(Mandatory)][string]$Report, [switch]$InspectPorts)
@@ -27,7 +27,9 @@ public static class PortaReleaseUI {
     public Guid guid;
   }
   [StructLayout(LayoutKind.Sequential)] struct Rect { public int left, top, right, bottom; }
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string title);
   [DllImport("shell32.dll")] static extern int Shell_NotifyIconGetRect(ref IconId icon, out Rect r);
+  public static bool HasShellTray() { return FindWindow("Shell_TrayWnd", null) != IntPtr.Zero; }
   public static IntPtr[] Windows(int owner, string cls, bool visible) {
     var list = new List<IntPtr>();
     EnumWindows((h,_) => {
@@ -138,18 +140,46 @@ try {
   $ports = if ($InspectPorts) {
     & (Join-Path $PSScriptRoot 'release-ports.ps1') -Profile $ProfileDir -CliHome $cliHome
   }
-  if (![PortaReleaseUI]::OpenTrayMenu($app.Id)) { throw 'No shell-registered tray icon for the installed process' }
-  $exitItem = $null
-  $until = [DateTime]::UtcNow.AddSeconds(15)
-  do {
-    foreach ($hwnd in [PortaReleaseUI]::Windows($app.Id, '', $true)) {
-      $exitItem = Find-Accessible $hwnd '退出' -Invokable
-      if ($exitItem) { break }
+  $shellTray = [PortaReleaseUI]::HasShellTray()
+  $exitMethod = 'tray-menu'
+  if ($shellTray) {
+    if (![PortaReleaseUI]::OpenTrayMenu($app.Id)) { throw 'No shell-registered tray icon for the installed process' }
+    $exitItem = $null
+    $until = [DateTime]::UtcNow.AddSeconds(15)
+    do {
+      foreach ($hwnd in [PortaReleaseUI]::Windows($app.Id, '', $true)) {
+        $exitItem = Find-Accessible $hwnd '退出' -Invokable
+        if ($exitItem) { break }
+      }
+      if (!$exitItem) { Start-Sleep -Milliseconds 100 }
+    } while (!$exitItem -and [DateTime]::UtcNow -lt $until)
+    if (!$exitItem) { throw 'Installed tray menu has no actionable exit item' }
+    $exitItem.Invoke()
+  } else {
+    $exitMethod = 'second-instance-quit'
+    if (@([PortaReleaseUI]::Windows($app.Id, 'Electron_NotifyIconHostWindow', $false)).Count -lt 1) {
+      throw 'Tray notify-icon host window was not initialized'
     }
-    if (!$exitItem) { Start-Sleep -Milliseconds 100 }
-  } while (!$exitItem -and [DateTime]::UtcNow -lt $until)
-  if (!$exitItem) { throw 'Installed tray menu has no actionable exit item' }
-  $exitItem.Invoke()
+    $quitOpt = [Diagnostics.ProcessStartInfo]::new()
+    $quitOpt.FileName = $exe
+    $quitOpt.Arguments = '--quit'
+    $quitOpt.WorkingDirectory = Split-Path -Parent $exe
+    $quitOpt.UseShellExecute = $false
+    foreach ($key in @($quitOpt.EnvironmentVariables.Keys)) {
+      if ($key -match '^(?:HLHAYA_PORTA_|ELECTRON_|NODE_|PNPM_)') { $quitOpt.EnvironmentVariables.Remove($key) }
+    }
+    $quitOpt.EnvironmentVariables['HLHAYA_PORTA_PROFILE_DIR'] = $ProfileDir
+    $quitOpt.EnvironmentVariables['HLHAYA_PORTA_CLI_HOME'] = $cliHome
+    $quitOpt.EnvironmentVariables['PATH'] = "$env:SystemRoot\System32;$env:SystemRoot"
+    $quitProc = [Diagnostics.Process]::Start($quitOpt)
+    try {
+      if (!$quitProc.WaitForExit(15000) -or $quitProc.ExitCode -ne 0) { throw 'Second-instance --quit launcher failed' }
+      $tracked[[int]$quitProc.Id] = (Get-Date)
+    } finally {
+      if (!$quitProc.HasExited) { $quitProc.Kill($true); [void]$quitProc.WaitForExit(5000) }
+      $quitProc.Dispose()
+    }
+  }
   if (!$app.WaitForExit(15000) -or $app.ExitCode -ne 0) { throw 'Tray exit did not finish cleanly' }
   $until = [DateTime]::UtcNow.AddSeconds(10)
   do { $remaining = @(Get-OwnedProcesses); if ($remaining) { Start-Sleep -Milliseconds 200 } } while ($remaining -and [DateTime]::UtcNow -lt $until)
@@ -157,6 +187,7 @@ try {
   [ordered]@{ os = [Environment]::OSVersion.VersionString; startedUtc = $started.ToUniversalTime().ToString('o')
     processId = $app.Id; interactiveMs = $interactiveMs; route = '中转路由'; trayWorkingSetBytes = $samples
     medianTrayMiB = [math]::Round((($samples | Sort-Object)[2] / 1MB),1)
+    shellTrayPresent = $shellTray; exitMethod = $exitMethod
     processIds = @($tracked.Keys | Sort-Object); remaining = $remaining.Count; exitCode = $app.ExitCode
     executableSha256 = (Get-FileHash -LiteralPath $exe).Hash; cli = $cli; portScope = $ports
   } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $Report -Encoding UTF8

@@ -31,8 +31,13 @@ export function Switchboard({ conn, refs }: { conn: DaemonConnectionConfig; refs
     [load, reload] = useState(0);
   useEffect(() => {
     const openEval = () => setEvalOpen(true);
+    const openCli = () => setTab('cli');
     window.addEventListener('porta:open-eval-runner', openEval);
-    return () => window.removeEventListener('porta:open-eval-runner', openEval);
+    window.addEventListener('porta:open-cli-tab', openCli);
+    return () => {
+      window.removeEventListener('porta:open-eval-runner', openEval);
+      window.removeEventListener('porta:open-cli-tab', openCli);
+    };
   }, []);
   const live = useRef(true),
     lock = useRef(false),

@@ -70,6 +70,30 @@ export function CommandPalette({
               onClose();
             },
           },
+          {
+            id: "panel:open-checks",
+            group: "工作区",
+            title: "打开工作区受控验证台（Checks）",
+            hint: "运行显式批准的编译/单测检查命令并直跳报错源码行",
+            keywords: "check test lint typecheck 验证台 检查 测试 报错",
+            run: () => {
+              filePanel.show(filePanel.binding?.path);
+              filePanel.setDockMode("checks");
+              onClose();
+            },
+          },
+          {
+            id: "panel:open-artifacts",
+            group: "工作区",
+            title: "打开右侧沙盒产物预览舱（Artifacts）",
+            hint: "隔离预览 HTML 原型、SVG、Mermaid 图与结构化报告",
+            keywords: "artifact preview html svg mermaid 产物 预览 沙盒",
+            run: () => {
+              filePanel.show(filePanel.binding?.path);
+              filePanel.setDockMode("artifact");
+              onClose();
+            },
+          },
         ]
       : [];
 
@@ -121,6 +145,66 @@ export function CommandPalette({
           window.setTimeout(() => {
             window.dispatchEvent(new CustomEvent("porta:open-icon-picker"));
           }, 0);
+        },
+      },
+      {
+        id: "workflow:session-trash",
+        group: "对话工作台",
+        title: "打开会话回收站（恢复或彻底清理）",
+        hint: "管理已软删会话，彻底清理时完整保留计费与预算台账",
+        keywords: "trash recycle restore purge 回收站 恢复 删除 会话",
+        run: () => {
+          dispatchZoneAction({ type: "switch_zone", target: "chat" });
+          window.setTimeout(() => window.dispatchEvent(new CustomEvent("porta:open-session-trash")), 0);
+          onClose();
+        },
+      },
+      {
+        id: "workflow:cli-profiles",
+        group: "中转与 CLI",
+        title: "切换本机 CLI Profile 与六大客户端配置",
+        hint: "管理 Codex / Claude / Gemini / OpenCode / Continue / Aider 路由切换",
+        keywords: "cli profile switch codex claude gemini 切换 客户端",
+        run: () => {
+          dispatchZoneAction({ type: "switch_zone", target: "relay-hub" });
+          window.setTimeout(() => window.dispatchEvent(new CustomEvent("porta:open-cli-tab")), 0);
+          onClose();
+        },
+      },
+      {
+        id: "workflow:eval-runner",
+        group: "中转与 CLI",
+        title: "打开渠道与模型批量回归对比沙盒",
+        hint: "本地多用例回环对比两个候选模型或路由组的通过率、延迟与精确成本",
+        keywords: "eval benchmark compare model 评测 回归 对比 延迟 成本",
+        run: () => {
+          dispatchZoneAction({ type: "switch_zone", target: "relay-hub" });
+          window.setTimeout(() => window.dispatchEvent(new CustomEvent("porta:open-eval-runner")), 0);
+          onClose();
+        },
+      },
+      {
+        id: "workflow:knowledge-vault",
+        group: "扩展与知识",
+        title: "前往本地混合检索项目知识库（RAG Vault）",
+        hint: "SQLite FTS5 BM25 + 可选向量混合重排与客户仓零串仓索引",
+        keywords: "knowledge rag vault bm25 embedding 知识库 检索 向量",
+        run: () => {
+          dispatchZoneAction({ type: "switch_zone", target: "extensions" });
+          window.setTimeout(() => window.dispatchEvent(new CustomEvent("porta:open-knowledge-tab")), 0);
+          onClose();
+        },
+      },
+      {
+        id: "workflow:remote-bridge",
+        group: "扩展与知识",
+        title: "打开受控远程通知与审批桥配置",
+        hint: "零入站端口、DPAPI 凭据加密、6 位单次配对与前像确认码审批",
+        keywords: "remote bridge telegram im approval 远程 通知 审批 配对",
+        run: () => {
+          dispatchZoneAction({ type: "switch_zone", target: "extensions" });
+          window.setTimeout(() => window.dispatchEvent(new CustomEvent("porta:open-remote-bridge")), 0);
+          onClose();
         },
       },
       {

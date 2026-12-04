@@ -36,6 +36,8 @@ CREATE TABLE IF NOT EXISTS usage_logs(
  request_id TEXT NOT NULL, attempt INTEGER NOT NULL, run_id TEXT REFERENCES runs(id), channel_id TEXT NOT NULL,
  payload TEXT NOT NULL, PRIMARY KEY(request_id,attempt)
 );
+CREATE INDEX IF NOT EXISTS idx_sessions_list ON sessions(deleted_at, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_usage_created ON usage_logs(json_extract(payload,'$.createdAt') DESC, channel_id);
 `;
 export const sessionFields = `id,title,origin,workspace_path AS workspacePath,
  (SELECT workspace_id FROM session_workspaces WHERE session_id=sessions.id) AS workspaceId,model,run_status AS runStatus,

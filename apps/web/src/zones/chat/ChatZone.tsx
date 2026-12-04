@@ -88,8 +88,10 @@ export function ChatZone({
 
   useEffect(() => {
     const onOpenArchive = () => setArchiveOpen(true);
+    const onOpenTrash = () => pro.setTrashOpen(true);
     window.addEventListener("porta:open-session-archive", onOpenArchive);
-    return () => window.removeEventListener("porta:open-session-archive", onOpenArchive);
+    window.addEventListener("porta:open-session-trash", onOpenTrash);
+    return () => { window.removeEventListener("porta:open-session-archive", onOpenArchive); window.removeEventListener("porta:open-session-trash", onOpenTrash); };
   }, []);
 
   useEffect(() => {

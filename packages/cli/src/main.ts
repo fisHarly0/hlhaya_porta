@@ -148,7 +148,43 @@ async function connectManagement() {
 
 export async function run(args: string[]) {
   if (!args.length || args[0] === '--help')
-    return 'porta status | sessions | ask --session <id> <text> | team list | aoci <session> | quota | cli-switch [<client> <model|native> [--effort <level>] [--yes]] | cli-switch --apply <previewId> | profile use <name> [--yes] | mcp-serve [--workspace <absolute-path>]';
+    return 'porta status | doctor | sessions | ask --session <id> <text> | team list | aoci <session> | quota | switch [<client> <model|native> [--effort <level>] [--yes] | profile <name> [--yes]] | cli-switch [<client> <model|native> [--effort <level>] [--yes]] | cli-switch --apply <previewId> | profile use <name> [--yes] | mcp-serve [--workspace <absolute-path>]';
+  if (args[0] === 'doctor' && args.length === 1) {
+    const request = await connectManagement();
+    const health = (await request('/health')) as { status?: string; version?: string };
+    const activity = (await request('/api/activity')) as { state?: string };
+    let channelsCount = 0;
+    let enabledChannelsCount = 0;
+    let profiles: string[] = [];
+    try {
+      const sb = (await request('/api/switchboard/state')) as {
+        channels?: Array<{ enabled?: boolean }>;
+        profiles?: string[];
+      };
+      channelsCount = sb.channels?.length ?? 0;
+      enabledChannelsCount = sb.channels?.filter((c) => c.enabled).length ?? 0;
+      profiles = sb.profiles ?? [];
+    } catch {
+      // 独立无路由板模式下保留基础健康状态
+    }
+    return {
+      ok: health.status === 'ok',
+      version: health.version ?? 'unknown',
+      state: activity.state ?? 'idle',
+      channelsCount,
+      enabledChannelsCount,
+      profiles,
+      mcpReady: true,
+    };
+  }
+  if (args[0] === 'switch') {
+    const normalized =
+      args[1] === 'profile' && args[2]
+        ? ['profile', 'use', ...args.slice(2)]
+        : ['cli-switch', ...args.slice(1)];
+    const request = await connectManagement();
+    return switchCommand(normalized, request);
+  }
   if (args[0] === 'mcp-serve') {
     const workspace = args[2];
     if (

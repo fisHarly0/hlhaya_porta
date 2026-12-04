@@ -29,6 +29,8 @@ function coalesceDisplayParts(parts: ChatMessagePart[]): ChatMessagePart[] {
   return out;
 }
 
+const WINDOW_PAGE_SIZE = 120;
+
 export function MessageStream({
   messages,
   compactions = [],
@@ -41,13 +43,23 @@ export function MessageStream({
   onRewindFromMessage,
 }: MessageStreamProps) {
   const [expandedTools, setExpandedTools] = useState<Record<string, boolean>>({});
+  const [visibleCount, setVisibleCount] = useState(WINDOW_PAGE_SIZE);
   const latestCompaction = compactions.at(-1);
+  const firstMessageId = messages[0]?.id ?? "";
 
   useEffect(() => {
-    if (highlightMessage) {
-      document.getElementById("message-" + highlightMessage)?.scrollIntoView({ block: "nearest" });
+    setVisibleCount(WINDOW_PAGE_SIZE);
+  }, [firstMessageId]);
+
+  useEffect(() => {
+    if (!highlightMessage) return;
+    const idx = messages.findIndex((m) => m.id === highlightMessage);
+    if (idx >= 0 && idx < messages.length - visibleCount) {
+      setVisibleCount(messages.length - idx + 20);
+      return;
     }
-  }, [highlightMessage, messages.length]);
+    document.getElementById("message-" + highlightMessage)?.scrollIntoView({ block: "nearest" });
+  }, [highlightMessage, messages, visibleCount]);
 
   if (messages.length === 0) {
     return (
@@ -63,9 +75,30 @@ export function MessageStream({
     );
   }
 
+  const hiddenCount = Math.max(0, messages.length - visibleCount);
+  const renderedMessages = hiddenCount > 0 ? messages.slice(hiddenCount) : messages;
+
   return (
     <div className="chat-stream">
-      {messages.map((msg) => {
+      {hiddenCount > 0 && (
+        <div className="chat-window-banner" data-windowed-hidden={hiddenCount}>
+          <span>已折叠更早 {hiddenCount} 条消息以保持长会话流畅</span>
+          <div className="chat-turn-actions">
+            <Button
+              size="sm"
+              onClick={() =>
+                setVisibleCount((prev) => Math.min(messages.length, prev + WINDOW_PAGE_SIZE))
+              }
+            >
+              加载更早 {Math.min(WINDOW_PAGE_SIZE, hiddenCount)} 条
+            </Button>
+            <Button size="sm" variant="quiet" onClick={() => setVisibleCount(messages.length)}>
+              展开全部 ({messages.length})
+            </Button>
+          </div>
+        </div>
+      )}
+      {renderedMessages.map((msg) => {
         const displayParts = coalesceDisplayParts(msg.parts);
         const toolParts = msg.parts.filter(
           (p) => p.type === "tool_call" || p.type === "tool_result",

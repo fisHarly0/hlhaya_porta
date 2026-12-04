@@ -38,8 +38,13 @@ export function LiveExtensions({
 
   useEffect(() => {
     const openBridge = () => setRemoteBridgeOpen(true);
+    const openKnowledge = () => setTab('knowledge');
     window.addEventListener('porta:open-remote-bridge', openBridge);
-    return () => window.removeEventListener('porta:open-remote-bridge', openBridge);
+    window.addEventListener('porta:open-knowledge-tab', openKnowledge);
+    return () => {
+      window.removeEventListener('porta:open-remote-bridge', openBridge);
+      window.removeEventListener('porta:open-knowledge-tab', openKnowledge);
+    };
   }, []);
 
   useEffect(() => {
@@ -49,7 +54,7 @@ export function LiveExtensions({
     portaClient
       .fetchSessions(conn)
       .then((v) => {
-        if (active) setSessions(v.filter((s) => s.workspaceId));
+        if (active) setSessions(v.filter((s) => s.workspaceId || s.workspacePath));
       })
       .catch((e) => {
         if (active) setError(String(e));

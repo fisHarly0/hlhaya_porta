@@ -1,5 +1,18 @@
 # 验证记录（Verification Log）
 
+## 024 · 全栈高负载压测、键盘流精修与 Windows 2.0.0 旗舰发布
+
+最终八包根 `build`、`typecheck`、`test` 均退出 0。总计 **267/267** 通过（`contracts` 2、`relay-gateway` 37、`media-channels` 12、`capability-bus` 42、`core` 106、`desktop` 32、`web` 28、`cli` 8），失败、取消与跳过均为 0；其中桌面包 25 项运行正式 Windows Electron 窗口。全仓 358 份 `.ts / .tsx / .css` 源码最长 498 行（严格 ≤ 500 行），`impeccable` 对 `apps/web/src` 返回 `[]`（0 告警），L2 门禁 `PASS=9, WARN=0, FAIL=0`。复核全仓密封测试与安装验收全部跟踪 PID，存活测试进程为 0。证据见 `F:\dev\cache\hlhaya_porta\v2-024-sealed-{test,L2,pids}.{log,json}`。
+
+- 高负载压测 `packages/core/test/high-load-benchmark.test.mjs` 实测单会话 **620 条消息** 会话读取与尾部窗口化载荷耗时达标、FTS5 全文检索毫秒级命中、Git 存档库 **1,020 个提交节点** 双页游标读取、遥测台账 **5,200 条记录** 聚合统计、以及项目知识库 **2,112 个文档分块** BM25 混合检索全部在阈值内完成。
+- CLI 专项 `packages/cli/test/doctor-and-switch.test.mjs` 与桌面正式窗口 `phase4-perf-and-polish.test.mjs` 验证 `porta doctor`（`version: "2.0.0"` 且零凭据泄露）、`porta switch` / `porta switch profile cli-fast --yes`、620 条消息默认渲染最近 120 条并按需展开至 240 条、日间暖纸（`rgb(245, 242, 233)`）与夜间磷光（`rgb(0, 0, 0)`）双主题色板、`Ctrl+K` 全局动作直达全部新增工作台抽屉/弹窗、以及 `Escape` 逐层关闭栈（本次窗口 5 个 PID 全部退出）。
+- **Windows `2.0.0` 旗舰安装器与实机验收**（`F:\dev\build\hlhaya_porta\release-2.0.0\hlhaya-porta-2.0.0-win-x64`，证据 `F:\dev\cache\hlhaya_porta\release-benchmarks\report-4db2f6d660f54c1cbc150843a3f35404\verification.json`）：
+  - `hlhaya-porta-2.0.0-setup-x64.exe`（164,779,087 字节，SHA-256 `031a9d18ee79c9b37db1a0ad0764c8f1580a0081b1876ee8c0cc9d9046fd60d1`）；
+  - `portable\Porta.exe`（便携目录总计 526,962,770 字节，覆盖 **1,733** 个逐文件哈希校验载荷、0 符号链接/硬链接，主程序 SHA-256 `1299570ca19d1b19c3e9950a7a55b67d6afa8ccb38e0f427d1510b58036fa63f`，随包 `git version 2.56.1.windows.2`）；
+  - 非空目录安装拒绝（退出码 3）、重解析点联接安装拒绝（退出码 4）、重复覆盖安装拒绝（退出码 3）均通过；
+  - 三次全新隔离 Profile 冷启动首屏可操作时间分别为 **5.896s、4.683s、4.670s**，后台驻留进程树中位内存工作集分别为 **496.7 MiB、502.4 MiB、497.1 MiB**（当前无 `Shell_TrayWnd` 隔离桌面下核验 `Electron_NotifyIconHostWindow` 托盘宿主创建并通过 `--quit` 单实例优雅退出，三次主程序退出码均为 `0` 且进程残留均为 `0`）；
+  - 三次冷启动均实机调用已安装 `porta.cmd` 的 `--help`、`status`、`doctor`、`switch` 与 `mcp-serve`（stdio JSON-RPC `initialize` 返回 `porta@2.0.0`、未绑仓可见 3 项工具、EOF 退出码 `0`、凭据回显 `false`），首轮端口核验 `127.0.0.1` 隔离、跨端口 401/403 拒绝与诊断 `2.0.0` 脱敏通过；NSIS 静默卸载完整保留非自有文件与三份 `core.sqlite` 用户数据库。
+
 ## 023 · 桌面超壳（托盘秒切 Profile / 速问小窗）与受控远程通知审批桥
 
 最终八包根 `build`、`typecheck`、`test` 均退出 0。总计 **264/264** 通过（`contracts` 2、`relay-gateway` 37、`media-channels` 12、`capability-bus` 42、`core` 105、`desktop` 31、`web` 28、`cli` 7），失败、取消与跳过均为 0；其中桌面包 24 项运行正式 Windows Electron 窗口。全仓源码单文件均不超过 500 行，`impeccable` 对 `apps/web/src` 返回 `[]`，L2 门禁 `PASS=9, WARN=0, FAIL=0`。全仓日志跟踪进程核查后测试进程残留为 0。证据见 `F:\dev\cache\hlhaya_porta\v2-023-sealed-{test,L2}.log`。

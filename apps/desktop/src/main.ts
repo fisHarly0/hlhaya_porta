@@ -10,11 +10,17 @@ const dataDir = profile ?? path.join(app.getPath('appData'), 'hlhaya_porta');
 mkdirSync(dataDir, { recursive: true });
 app.setPath('userData', dataDir);
 app.setPath('sessionData', dataDir);
+const quitRequested = process.argv.includes('--quit');
 if (!app.requestSingleInstanceLock()) app.quit();
+else if (quitRequested) app.exit(0);
 else {
   const starting = app.whenReady().then(() => startShell(dataDir, process.env.HLHAYA_PORTA_CONFIG));
   let shuttingDown = false;
-  app.on('second-instance', () => {
+  app.on('second-instance', (_event, argv) => {
+    if (argv.includes('--quit')) {
+      app.quit();
+      return;
+    }
     if (!shuttingDown) void starting.then((shell) => shell.reveal()).catch(() => {});
   });
   app.on('before-quit', (event) => {

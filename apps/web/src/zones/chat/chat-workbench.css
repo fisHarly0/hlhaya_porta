@@ -350,3 +350,18 @@
   gap: 6px;
   flex-shrink: 0;
 }
+
+.chat-window-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  margin-bottom: 8px;
+  border: 1px dashed var(--term-line-soft);
+  background: var(--term-panel);
+  font-size: var(--fs-xs);
+  color: var(--term-dim);
+  font-variant-numeric: tabular-nums;
+}
