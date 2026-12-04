@@ -14,12 +14,19 @@ import type {
 import { ApiFault, type Store } from './store.js';
 import { workspaceId } from './file-ledger.js';
 import { contextWorkspaceInputs, workspaceInputs } from './file-inputs.js';
+import { CheckService } from './check-service.js';
 export { workspaceId };
 
 type Parse = <T>(req: IncomingMessage, schema: z.ZodType<T>) => Promise<T>;
 export class WorkspaceFiles {
   private roots = new Map<string, CapabilityBus>();
-  constructor(private store: Store) {}
+  readonly checks: CheckService;
+  constructor(private store: Store) {
+    this.checks = store.checks((id) => this.roots.get(id));
+  }
+  close() {
+    return this.checks.close();
+  }
   unregister(bus: CapabilityBus) {
     this.roots.delete(workspaceId(bus));
   }
@@ -55,6 +62,9 @@ export class WorkspaceFiles {
     return parts.join('\n\n');
   }
   async route(req: IncomingMessage, url: URL, parse: Parse) {
+    if (url.pathname.includes('/checks')) {
+      return this.checks.route(req, url, parse);
+    }
     if (url.pathname === '/api/workspaces' && req.method === 'GET') {
       const data = [];
       for (const [id, bus] of this.roots) {

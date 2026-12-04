@@ -1,5 +1,13 @@
 # 工程交接
 
+## 018 · 工作区受控验证台与报错直达修复闭环
+
+右侧按需展开的 `WorkspaceDock` 顶栏新增分段切换（`文件浏览 | 验证台`），允许在当前授权工作区内登记并运行显式批准的受控检查命令、实时流式查看脱敏干净输出、点击编译器报错定位芯片直跳源码行，并将失败摘要及受控源码选区一键送入对话完成修复闭环。
+
+- `startControlledCheckProcess` 严守 `shell: false`、固定可执行文件绝对路径与纯净白名单环境变量，自动剥离 ANSI/OSC 终端控制序列并执行 `redactSecrets` 脱敏；手动中止、超时或守护进程退出时通过 `taskkill /t /f`（Windows）或进程组信号完整回收子进程树并等待进程彻底退出。
+- `parseDiagnosticLocations` 统一解析 TypeScript `tsc`、Node Test / Vitest、ESLint、Python、Rust、Go 常见报错栈，将绝对或相对路径收敛校验至受控工作区内部并排除受保护文件（如 `.env`）与越界路径。
+- `CheckService.buildFailureHandoff` 读取报错位置周边源码行并实时核算磁盘 `sha256` 组装 `WorkspaceSelection`，经 `CrossZoneAction`（`send_check_failure_to_chat`）自动切回对话区填入脱敏摘要与选区芯片；同时保留 `runAndWait` 供后续多阶段研发流水线直接作为检查门禁调用。
+
 ## 017 · 工作区智能上下文引擎与多文件原子变更集
 
 聊天输入舱新增按需触发的 `@file / @symbol / @git` 上下文速引浮层与行首 `/` 指令模板菜单；工具循环与审批栏新增 `propose_changeset` 多文件原子变更集；已提交消息新增节点时间点回溯（Rewind）弹窗。

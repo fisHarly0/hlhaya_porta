@@ -1,5 +1,12 @@
 # 验证记录（Verification Log）
 
+## 018 · 工作区受控验证台与报错直达修复闭环
+
+最终八包根 `build`、`typecheck`、`test` 均退出 0。总计 **253/253** 通过（`contracts` 2、`relay-gateway` 36、`media-channels` 12、`capability-bus` 42、`core` 100、`desktop` 26、`web` 28、`cli` 7），失败、取消与跳过均为 0；其中桌面包 19 项运行正式 Windows Electron 窗口。全仓源码单文件均小于 500 行，`impeccable` 对 `apps/web/src` 返回 `[]`，L2 门禁 `PASS=9, WARN=0, FAIL=0`。全仓日志跟踪进程核查后测试进程残留为 0。证据见 `F:\dev\cache\hlhaya_porta\v2-018-sealed-{test,L2}.log`。
+
+- Core 专项 `check-runner.test.mjs` 验证 ANSI/OSC 终端控制序列剥离、多语言诊断报错栈（TypeScript `tsc`、Node、Python、Rust）路径收敛与 `.env`/越界路径拦截、宿主预设检查只读保护、双层子进程树实时流式日志与手动取消后父子进程 100% 退出零残留、检查输出敏感凭据自动脱敏、以及 `buildFailureHandoff` 报错行周边源码选区与实时 `sha256` 组装。
+- 桌面正式窗口 `phase4-check-runner.test.mjs` 实测展开 `WorkspaceDock` 切换至「验证台」、弹窗登记受控检查、运行长时流式脚本并手动点击「停止检查」确认子进程 PID 已退出、运行编译校验触发 `TS2322` 报错后点击 `src/calc.ts:6` 定位芯片自动切回文件浏览区高亮第 6 行、点击「发送失败摘要到当前对话」自动携带带 `sha256` 源码选区与脱敏摘要送入对话输入舱、模型提交修复补丁获批落盘后重跑检查转为「通过」（`exit 0`）。
+
 ## 017 · 工作区智能上下文引擎与多文件原子变更集
 
 最终八包根 `build`、`typecheck`、`test` 均退出 0。总计 **251/251** 通过（`contracts` 2、`relay-gateway` 36、`media-channels` 12、`capability-bus` 42、`core` 99、`desktop` 25、`web` 28、`cli` 7），失败、取消与跳过均为 0；其中桌面包 18 项运行正式 Windows Electron 窗口。全仓源码单文件均小于 500 行，`impeccable` 对 `apps/web/src` 返回 `[]`，L2 门禁 `PASS=9, WARN=0, FAIL=0`。全仓日志跟踪进程核查后测试进程残留为 0。证据见 `F:\dev\cache\hlhaya_porta\v2-017-sealed-{test,L2}.log`。

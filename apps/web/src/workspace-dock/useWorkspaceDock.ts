@@ -18,9 +18,12 @@ export function fileError(cause: unknown) {
   return code ? labels[code] + " · " + error : error;
 }
 
+export type WorkspaceDockMode = "files" | "checks";
+
 export function useWorkspaceDock(conn: DaemonConnectionConfig, roots: string[]) {
   const api = useMemo(() => workspaceClient(conn), [conn]);
   const [open, setOpen] = useState(false);
+  const [dockMode, setDockMode] = useState<WorkspaceDockMode>("files");
   const [workspaces, setWorkspaces] = useState<WorkspaceDescriptor[]>([]);
   const [workspaceId, setWorkspaceId] = useState("");
   const [tabs, setTabs] = useState<WorkspaceTabRecord[]>([]);
@@ -45,7 +48,7 @@ export function useWorkspaceDock(conn: DaemonConnectionConfig, roots: string[]) 
   useEffect(() => {
     ++target.current; reviewTickets.current.clear(); readTickets.current.clear(); operationIds.current.clear();
     setReviews({});
-    setOpen(false); setTabs([]); setWorkspaceId(""); setTabKey(""); setWorkspaces([]); setQuotes({});
+    setOpen(false); setDockMode("files"); setTabs([]); setWorkspaceId(""); setTabKey(""); setWorkspaces([]); setQuotes({});
     setRestore(undefined); setNotice(""); setBinding(undefined);
   }, [api]);
 
@@ -103,9 +106,32 @@ export function useWorkspaceDock(conn: DaemonConnectionConfig, roots: string[]) 
     } catch (e) { if (ticket === target.current) setNotice(fileError(e)); }
   }
 
+  async function openChecks(root?: string) {
+    const ticket = ++target.current;
+    setOpen(true);
+    setDockMode("checks");
+    setNotice("");
+    try {
+      const allowed = await list();
+      if (target.current !== ticket) return;
+      const found = root
+        ? allowed.find((w) => sameRoot(w.rootPath, root))
+        : allowed.find((w) => w.workspaceId === workspaceId) ?? allowed[0];
+      if (!found) {
+        select("");
+        setNotice(root ? "会话工作区尚未授权。" : "没有已授权的工作区。");
+        return;
+      }
+      select(found.workspaceId);
+    } catch (e) {
+      if (ticket === target.current) setNotice(fileError(e));
+    }
+  }
+
   async function openFile(id: string, input: string, line?: number, commitSha?: string) {
     const path = normalizeRelativePath(input);
     if (!path) { setNotice("文件位置无效。"); return; }
+    setDockMode("files");
     const key = makeWorkspaceFileKey(id, path);
     select(id, key);
     const ticket = target.current;
@@ -199,7 +225,7 @@ export function useWorkspaceDock(conn: DaemonConnectionConfig, roots: string[]) 
     });
     return true;
   }
-  return { api, available:conn.mode !== "mock", open, setOpen, show, select, openFile, modify, read, loadReview, busy, mutate, close, closeKey, setCloseKey, active,
+  return { conn, api, available:conn.mode !== "mock", open, setOpen, dockMode, setDockMode, openChecks, show, select, openFile, modify, read, loadReview, busy, mutate, close, closeKey, setCloseKey, active,
     workspaceId, workspaces, descriptor, tabs, binding, setBinding, quote, quotes, setQuotes, restore, setRestore,
     review: reviews[tabKey], notice, setNotice };
 }

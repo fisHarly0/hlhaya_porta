@@ -47,6 +47,7 @@ import { trayActivity } from './tray-activity.js';
 import { StudioStore } from './studio-store.js';
 import { SessionWorkbench } from './session-workbench.js';
 import { ContextService } from './context-service.js';
+import { CheckService } from './check-service.js';
 export class Store {
   readonly studio: StudioStore;
   readonly native: NativeLedger;
@@ -68,6 +69,9 @@ export class Store {
   }
   context(...args:ConstructorParameters<typeof ContextService> extends [unknown,unknown,...infer A]?A:never) {
     return new ContextService(this.db,this,...args);
+  }
+  checks(...args:ConstructorParameters<typeof CheckService> extends [unknown,unknown,...infer A]?A:never) {
+    return new CheckService(this.db,this,...args);
   }
   trayActivity() { return trayActivity(this.db); }
   enginePreference(): EnginePreference | null | undefined {

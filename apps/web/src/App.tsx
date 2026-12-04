@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { ZoneId } from "@hlhaya-porta/contracts";
+import type { CheckFailureHandoff, ZoneId } from "@hlhaya-porta/contracts";
 import {
   hasDesktopBridge,
   loadConnectionConfig,
@@ -68,6 +68,7 @@ export function App() {
   const [highlightMessage, setHighlightMessage] = useState("");
   const [gitFocusSha, setGitFocusSha] = useState<string | undefined>(undefined);
   const [videoFirstFrame, setVideoFirstFrame] = useState<{ assetId: string; prompt?: string }>();
+  const [pendingCheckHandoff, setPendingCheckHandoff] = useState<CheckFailureHandoff | null>(null);
 
   useEffect(() => {
     applyThemeToDocument(theme);
@@ -111,6 +112,9 @@ export function App() {
       } else if (action.type === "send_image_to_video_first_frame") {
         setVideoFirstFrame({ assetId: action.assetId, prompt: action.prompt });
         setActiveZone("video-studio");
+      } else if (action.type === "send_check_failure_to_chat") {
+        setPendingCheckHandoff(action.handoff);
+        setActiveZone("chat");
       }
     });
   }, []);
@@ -297,6 +301,8 @@ export function App() {
               conn={conn}
               highlightMessage={highlightMessage} initialSessionId={activeSessionId || undefined}
               onActiveSessionChange={setActiveSessionId}
+              pendingCheckHandoff={pendingCheckHandoff}
+              onConsumeCheckHandoff={() => setPendingCheckHandoff(null)}
             />
           )}
           {activeZone === "git-vault" && (

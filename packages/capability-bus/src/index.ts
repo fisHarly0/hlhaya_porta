@@ -18,6 +18,12 @@ export { mcpServerSchema, type McpServerConfig, type HostMcpConfig } from './mcp
 export { workspaceAoci } from './workspace-aoci.js';
 export { searchWorkspaceFiles, searchWorkspaceSymbols } from './workspace-symbols.js';
 export { applyChangesetAtomically, proposeChangeset, type ChangesetProposal } from './workspace-changeset.js';
+export {
+  parseDiagnosticLocations,
+  startControlledCheckProcess,
+  stripTerminalControlSequences,
+  type ControlledCheckHandle,
+} from './check-runner.js';
 export { Workspace, GitReader, CapabilityFault };
 export type { FileProposal, CheckProfile, CommandProposal };
 export type Proposal = FileProposal | ChangesetProposal | CommandProposal | McpProposal;
@@ -132,6 +138,9 @@ export class CapabilityBus {
   }
   checkProfiles() {
     return this.profiles.map(({ id, label }) => ({ id, label }));
+  }
+  checkProfileDetails() {
+    return this.profiles.map((p) => structuredClone(p));
   }
   get git() {
     return new GitReader(this.workspace);

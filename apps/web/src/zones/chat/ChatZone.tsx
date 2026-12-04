@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { CollaborationOverviewRow } from "@hlhaya-porta/contracts";
+import type { CheckFailureHandoff, CollaborationOverviewRow } from "@hlhaya-porta/contracts";
 import { SessionArchiveModal } from "../../session-archive";
 import { TeamPanel } from "./collaboration/TeamPanel";
 import { CollaborationOverview } from "./collaboration/CollaborationOverview";
@@ -40,6 +40,8 @@ interface ChatZoneProps {
   highlightMessage?: string;
   initialSessionId?: string;
   onActiveSessionChange?: (sessionId: string) => void;
+  pendingCheckHandoff?: CheckFailureHandoff | null;
+  onConsumeCheckHandoff?: () => void;
 }
 
 export function ChatZone({
@@ -49,6 +51,8 @@ export function ChatZone({
   initialSessionId,
   highlightMessage,
   onActiveSessionChange,
+  pendingCheckHandoff,
+  onConsumeCheckHandoff,
 }: ChatZoneProps) {
   const ws = useChatWorkspace(conn, initialSessionId, onActiveSessionChange);
   const pro = useSessionPro(conn, ws);
@@ -89,6 +93,45 @@ export function ChatZone({
     window.addEventListener("porta:open-session-archive", onOpenArchive);
     return () => window.removeEventListener("porta:open-session-archive", onOpenArchive);
   }, []);
+
+  useEffect(() => {
+    if (!pendingCheckHandoff) return;
+    const handoff = pendingCheckHandoff;
+    onConsumeCheckHandoff?.();
+    void (async () => {
+      let targetSessionId =
+        current && sameRoot(current.workspacePath, handoff.workspaceRoot)
+          ? current.id
+          : Object.values(ws.sessions).find(
+              (s) => !s.deletedAt && sameRoot(s.workspacePath, handoff.workspaceRoot),
+            )?.id;
+      if (!targetSessionId) {
+        ws.setWorkspacePath(handoff.workspaceRoot);
+        const created = await ws.createRootSession(
+          `修复检查: ${handoff.profileLabel}`,
+          handoff.workspaceRoot,
+        );
+        targetSessionId = created?.id;
+      } else if (targetSessionId !== current?.id) {
+        ws.setActiveId(targetSessionId);
+      }
+      if (targetSessionId && handoff.selections.length > 0) {
+        panel.setQuotes((all) => {
+          const existing = all[targetSessionId!] ?? [];
+          const merged = [...existing];
+          for (const sel of handoff.selections) {
+            if (!merged.some((x) => JSON.stringify(x) === JSON.stringify(sel))) {
+              merged.push(sel);
+            }
+          }
+          return { ...all, [targetSessionId!]: merged.slice(0, 8) };
+        });
+      }
+      ws.setInput(handoff.promptText);
+      panel.setOpen(false);
+      setTimeout(() => composerRef.current?.focus(), 0);
+    })();
+  }, [pendingCheckHandoff]);
 
   function openTask(row: CollaborationOverviewRow) {
     setTarget({ kind: row.kind, id: row.id });

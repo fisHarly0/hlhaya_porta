@@ -1,0 +1,204 @@
+/*
+ * 工作区受控验证台样式（018）
+ */
+
+.wd-heading-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.wd-mode-tabs {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--term-line);
+  background: var(--term-bg);
+}
+
+.wd-mode-tab {
+  border: none;
+  background: transparent;
+  color: var(--term-dim);
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  padding: 3px 10px;
+  cursor: pointer;
+}
+
+.wd-mode-tab:hover {
+  color: var(--term-text);
+}
+
+.wd-mode-tab.is-active {
+  background: var(--term-surface-2);
+  color: var(--term-text);
+  font-weight: 600;
+}
+
+.wd-check-pane {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--term-bg);
+}
+
+.wd-check-toolbar {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--term-line);
+  background: var(--term-panel);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wd-check-ws-row,
+.wd-check-run-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wd-check-ws-select,
+.wd-check-profile-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.wd-check-cmd-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: var(--fs-2xs);
+  color: var(--term-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wd-check-history-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--term-line-soft);
+  overflow-x: auto;
+}
+
+.wd-check-history-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--term-line-soft);
+  background: var(--term-panel);
+  color: var(--term-text);
+  font-size: var(--fs-2xs);
+  padding: 3px 8px;
+  cursor: pointer;
+}
+
+.wd-check-history-chip.is-active {
+  border-color: var(--term-accent);
+}
+
+.wd-check-empty {
+  padding: 28px 16px;
+  font-size: var(--fs-xs);
+  color: var(--term-dim);
+}
+
+.wd-check-result {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.wd-check-status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--term-line-soft);
+  background: var(--term-surface-1);
+}
+
+.wd-check-status-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: var(--fs-xs);
+}
+
+.wd-check-metric {
+  font-size: var(--fs-2xs);
+  color: var(--term-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.wd-check-locations {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--term-line-soft);
+  background: var(--term-panel);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wd-check-location-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.wd-check-loc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--term-line);
+  background: var(--term-bg);
+  color: var(--term-accent);
+  font-size: var(--fs-2xs);
+  padding: 2px 8px;
+  cursor: pointer;
+}
+
+.wd-check-loc-chip:hover {
+  border-color: var(--term-accent);
+  background: var(--term-surface-2);
+}
+
+.wd-check-output {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--term-text);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.wd-check-modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wd-check-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.wd-check-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--fs-xs);
+  color: var(--term-dim);
+}

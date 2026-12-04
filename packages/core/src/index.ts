@@ -52,6 +52,7 @@ export {previewProviderImport,groupSchema as switchboardGroupInput} from '@hlhay
 export { workspaceKey, workspaceInputs, contextWorkspaceInputs, gitContextsInput, selectionsInput } from './file-inputs.js';
 export { lifecycleInput, compactInput } from './session-workbench.js';
 export { promptTemplateSchema, rewindExecuteInput } from './context-service.js';
+export { registerCheckProfileInput } from './check-service.js';
 import { gitContextsInput, selectionsInput } from './file-inputs.js';
 import { WorkspaceFiles, workspaceId } from './workspace-files.js';
 const version: string = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
@@ -448,7 +449,7 @@ export async function startDaemon(options: DaemonOptions) {
         diagnostics.close();
         const stopped = new Promise<void>((resolve) => server.close(() => resolve()));
         try {
-          await Promise.all([schedules.close(),switchboard?.close(),native.close(), runs.close(), studio.close(), extensions.close()]);
+          await Promise.all([files.close(),schedules.close(),switchboard?.close(),native.close(), runs.close(), studio.close(), extensions.close()]);
         } finally {
           server.closeAllConnections();
           await stopped;
@@ -468,7 +469,7 @@ export async function startDaemon(options: DaemonOptions) {
     diagnostics.close();
     server.closeAllConnections();
     server.close();
-    await Promise.all([schedules.close(),switchboard?.close(),studio.close(), extensions.close(), native.close(), runs.close()]);
+    await Promise.all([files.close(),schedules.close(),switchboard?.close(),studio.close(), extensions.close(), native.close(), runs.close()]);
     store.close();
     throw e;
   }

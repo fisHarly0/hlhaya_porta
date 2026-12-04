@@ -1,3 +1,5 @@
+import type { CheckFailureHandoff } from "./check-runner.js";
+
 /**
  * 前端功能分区（Zone）注册与跨区联动契约
  * 约束：分区之间禁止直接 import 内部文件，所有跨区动作必须走 CrossZoneAction。
@@ -26,4 +28,5 @@ export type CrossZoneAction =
   | { type: "open_session_in_chat"; sessionId: string; highlightMessageId?: string }
   | { type: "open_repo_in_git_vault"; repoPath: string; focusSha?: string }
   | { type: "send_image_to_video_first_frame"; assetId: string; prompt?: string }
-  | { type: "attach_media_to_chat"; assetId: string; sessionId?: string };
+  | { type: "attach_media_to_chat"; assetId: string; sessionId?: string }
+  | { type: "send_check_failure_to_chat"; handoff: CheckFailureHandoff };

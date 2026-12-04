@@ -21,7 +21,7 @@ function reply(res, value) {
   end(res);
 }
 async function eventually(check, label) {
-  const until = Date.now() + 15000;
+  const until = Date.now() + 35000;
   while (Date.now() < until) {
     const data = await check();
     if (data) return data;

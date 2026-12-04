@@ -64,22 +64,34 @@ import type {ExtensionState,ExtensionTool,WorkspaceAociStatus} from './extension
 import type { SwitchboardDesktopBridge } from './switchboard-desktop.js';
 import type {
   BranchCompareView,
+  CheckFailureHandoff,
+  CheckProfileSummary,
+  CheckRunSnapshot,
   CompactSessionRequest,
   CompactionRecord,
   GitContextPreview,
   GitContextTarget,
   PromptTemplateItem,
+  RegisterCheckProfileInput,
   RewindExecuteRequest,
   RewindExecuteResponse,
   RewindPreviewResponse,
   SessionLifecycleCommand,
   SessionSearchHit,
+  WorkspaceChecksState,
   WorkspaceFileMatch,
   WorkspaceSymbolMatch,
 } from "./index.js";
 import type { FinanceBridge } from './budgets.js';
 import type { McpClient, McpLaunch } from './mcp-config.js';
 export interface PortaDesktopBridge extends WorkspaceFileBridge, InsightsBridge, SwitchboardDesktopBridge, FinanceBridge {
+  workspaceChecks(workspaceId: string): Promise<WorkspaceChecksState>;
+  saveWorkspaceCheckProfile(workspaceId: string, input: RegisterCheckProfileInput): Promise<CheckProfileSummary[]>;
+  deleteWorkspaceCheckProfile(workspaceId: string, profileId: string): Promise<CheckProfileSummary[]>;
+  startWorkspaceCheck(workspaceId: string, profileId: string): Promise<CheckRunSnapshot>;
+  getWorkspaceCheckRun(workspaceId: string, runId: string): Promise<CheckRunSnapshot>;
+  cancelWorkspaceCheckRun(workspaceId: string, runId: string): Promise<CheckRunSnapshot>;
+  handoffWorkspaceCheckFailure(workspaceId: string, runId: string): Promise<CheckFailureHandoff>;
   searchWorkspaceFiles(workspaceId: string, query: string, limit?: number): Promise<WorkspaceFileMatch[]>;
   searchWorkspaceSymbols(workspaceId: string, query: string, limit?: number): Promise<WorkspaceSymbolMatch[]>;
   readGitContext(workspaceId: string, target: GitContextTarget): Promise<GitContextPreview>;
