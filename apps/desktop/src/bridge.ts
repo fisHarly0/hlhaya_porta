@@ -29,6 +29,7 @@ import { Subscriptions } from './subscriptions.js';
 import { installChannelBridge } from './channel-bridge.js';
 import { installCheckBridge } from './check-bridge.js';
 import { installMcpBridge } from './mcp-bridge.js';
+import { installKnowledgeBridge } from './knowledge-bridge.js';
 import { installSessionBridge } from './session-bridge.js';
 import { installStudioBridge } from './studio-bridge.js';
 
@@ -83,6 +84,7 @@ export function installBridge(
   installChannelBridge(bind, contents, host);
   installCheckBridge(bind, host);
   installMcpBridge(bind, () => host.api('/api/workspaces'));
+  installKnowledgeBridge(bind, host);
   installSessionBridge(bind, host);
   installStudioBridge(bind, host);
   const confirmReceipt = z.object({

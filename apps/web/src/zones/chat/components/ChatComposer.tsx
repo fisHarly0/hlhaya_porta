@@ -35,6 +35,8 @@ export function ChatComposer({
   onRemoveDocument,
   uploadingAttachment = false,
   onAttachFiles,
+  useKnowledgeVault = false,
+  onToggleKnowledgeVault,
   onPaste,
   onDrop,
   estimatedTokens,
@@ -71,6 +73,8 @@ export function ChatComposer({
   onRemoveDocument?: (fileName: string) => void;
   uploadingAttachment?: boolean;
   onAttachFiles?: (files: File[]) => void;
+  useKnowledgeVault?: boolean;
+  onToggleKnowledgeVault?: () => void;
   onPaste?: (e: ClipboardEvent<HTMLTextAreaElement>) => void;
   onDrop?: (e: DragEvent<HTMLDivElement>) => void;
   estimatedTokens: number;
@@ -264,6 +268,18 @@ export function ChatComposer({
                   {uploadingAttachment ? "读取中…" : "附件"}
                 </Button>
               </>
+            )}
+            {conn.mode !== "mock" && !engineChoice.codex && onToggleKnowledgeVault && (
+              <Button
+                size="sm"
+                variant={useKnowledgeVault ? "primary" : "quiet"}
+                aria-pressed={useKnowledgeVault}
+                disabled={isBusy}
+                title="开启后每轮提问自动检索本项目知识库 Top-K 分块并附带可点击来源证言"
+                onClick={onToggleKnowledgeVault}
+              >
+                挂载知识库
+              </Button>
             )}
             {hasCurrentSession && committedCount > 0 && !isBusy && (
               <span className="chat-composer-pill mono" title="当前生效上下文体量估算">

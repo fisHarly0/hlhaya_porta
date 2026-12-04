@@ -247,6 +247,33 @@ export function MessageStream({
                   )}
                 </div>
               )}
+              {msg.knowledgeCitations && msg.knowledgeCitations.length > 0 && (
+                <details
+                  className="chat-rag-citations"
+                  data-rag-citations={msg.knowledgeCitations.length}
+                >
+                  <summary>项目知识库引用证言（{msg.knowledgeCitations.length} 处）</summary>
+                  <div className="chat-rag-list">
+                    {msg.knowledgeCitations.map((c) => (
+                      <div key={c.chunkId} className="chat-rag-item">
+                        <div className="chat-rag-head">
+                          <Button
+                            size="sm"
+                            data-rag-cite={`${c.relativePath}:${c.startLine}`}
+                            onClick={() => onLocation?.(c.relativePath, c.startLine)}
+                          >
+                            {c.relativePath}:{c.startLine}–{c.endLine}
+                          </Button>
+                          <span className="mono">
+                            {c.heading} · 命中度 {c.score}
+                          </span>
+                        </div>
+                        <p className="chat-rag-snippet">{c.snippet}</p>
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              )}
             </article>
 
             {isCompactionBoundary && latestCompaction && (

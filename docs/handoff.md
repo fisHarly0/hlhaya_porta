@@ -1,5 +1,12 @@
 # 工程交接
 
+## 021 · 本地混合检索项目知识库（Local Hybrid RAG Vault）
+
+`扩展与记忆` 新增「项目知识库」主从双栏工作台，对话输入舱新增按需开启的「挂载知识库」开关，提供基于文件 `sha256` 增量的 SQLite FTS5 BM25 + 可选 Embedding 余弦重排双模检索与客户仓硬隔离保障。
+
+- `scanAuthorizedFolders` 与 `chunkDocumentText` 在 `CapabilityBus` 授权边界内按 Markdown 标题层级与代码块切分受控文档，落库及向量化外发前统一执行 `redactSecrets` 脱敏，并基于 `(workspaceId, relativePath, sha256, embedSignature)` 跳过未改动文件避免重复计算。
+- `KnowledgeVaultService` 复用 `MemoryService.boundContext` 强制隔离 `clientProjectIsolated: true` 客户仓分块与查询；未绑定向量渠道或向量端点异常时零报错自动降级至纯本地 FTS5 BM25；对话回合开启 `useKnowledgeVault` 时自动注入命中证据并持久化 `knowledgeCitations`，支持从消息流底部折叠证言一键点击打开右侧共享文件面板对应行。
+
 ## 020 · 图像与视频工作台 2.0（交互式蒙版画板、分镜故事板与对比检视）
 
 图像与视频工作台在保持默认「单次创作」四项核心配方极简呼吸感的前提下，新增按需弹出的局部重绘 Canvas 蒙版画板、A/B 叠映/并排对比检视器，以及顶栏可切换的「分镜故事板」序列模式。

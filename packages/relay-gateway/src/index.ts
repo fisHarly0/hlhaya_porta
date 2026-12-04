@@ -20,6 +20,7 @@ import type { BudgetAccess } from './budget-gate.js';
 export type { BudgetAccess } from './budget-gate.js';
 import { Breaker } from './breaker.js';
 import { balanceUrl, readBalance } from './balance.js';
+import { createEmbeddings } from './embeddings.js';
 import { channelSchema, policySchema, candidates, RelayFault } from './config.js';
 import { WireStream } from './stream.js';
 import { makeRequest } from './request.js';
@@ -134,6 +135,9 @@ export class RelayGateway {
       this.channels.find((c) => c.id === id),
       this.resolve,
     );
+  }
+  embed(id: string, model: string, inputs: string[], signal?: AbortSignal) {
+    return createEmbeddings(this.channels.find((c) => c.id === id), model, inputs, this.resolve, signal);
   }
   health(id: string) {
     return this.breakers.get(id)?.state();

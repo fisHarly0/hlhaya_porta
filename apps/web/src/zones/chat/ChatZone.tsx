@@ -63,6 +63,7 @@ export function ChatZone({
   const [collaborationSession, setCollaborationSession] = useState("");
   const [overview, setOverview] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const [useVault, setUseVault] = useState(false);
   const [target, setTarget] = useState<{ kind: "single" | "team"; id?: string }>();
   const composerRef = useRef<HTMLTextAreaElement>(null);
 
@@ -173,6 +174,7 @@ export function ChatZone({
       ...(gitToSend.length ? { gitContexts: gitToSend } : {}),
       ...(imgsToSend.length ? { images: imgsToSend } : {}),
       ...(docsToSend.length ? { documents: docsToSend } : {}),
+      ...(useVault && current?.workspacePath ? { useKnowledgeVault: true } : {}),
     });
   };
 
@@ -463,6 +465,8 @@ export function ChatZone({
           onRemoveDocument={att.removeDocument}
           uploadingAttachment={att.uploading}
           onAttachFiles={(files) => void att.attachFiles(files)}
+          useKnowledgeVault={useVault}
+          onToggleKnowledgeVault={current?.workspacePath ? () => setUseVault((v) => !v) : undefined}
           onPaste={att.handlePaste}
           onDrop={att.handleDrop}
           estimatedTokens={pro.estimatedTokens}

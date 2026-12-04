@@ -6,6 +6,7 @@ import { useFilePanel } from '../../shared/file-panel';
 import { dispatchZoneAction } from '../../shared/zone-bus';
 import { Button } from '../../ui';
 import { CapabilityCenter } from './CapabilityCenter';
+import { KnowledgeVaultCenter } from './KnowledgeVaultCenter';
 import { McpMount } from './McpMount';
 import { MemoryCenter } from './MemoryCenter';
 import { ScheduleCenter } from './ScheduleCenter';
@@ -13,7 +14,7 @@ import { DiagnosticsPanel } from './DiagnosticsPanel';
 import { AociStatus } from '../../shared/WorkspaceAociStatus';
 import './extensions.css';
 
-type Tab = 'tools' | 'memory' | 'health' | 'schedules';
+type Tab = 'tools' | 'memory' | 'knowledge' | 'health' | 'schedules';
 
 export function LiveExtensions({
   conn,
@@ -84,6 +85,7 @@ export function LiveExtensions({
             [
               ['tools', '能力与 Skills'],
               ['memory', '记忆与检索'],
+              ['knowledge', '项目知识库'],
               ['schedules', '定时巡检'],
               ['health', '工作区健康'],
             ] as const
@@ -153,6 +155,8 @@ export function LiveExtensions({
             <CapabilityCenter api={api} sid={session.id} />
           ) : tab === 'memory' ? (
             <MemoryCenter api={api} sid={session.id} />
+          ) : tab === 'knowledge' ? (
+            <KnowledgeVaultCenter conn={conn} sessionId={session.id} workspacePath={session.workspacePath} />
           ) : tab === 'schedules' ? (
             <ScheduleCenter conn={conn} sid={session.id} />
           ) : (

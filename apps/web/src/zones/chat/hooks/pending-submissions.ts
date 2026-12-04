@@ -37,6 +37,7 @@ function restore(raw: string | null): Request | undefined {
         ...(p.gitContexts !== undefined ? {gitContexts: p.gitContexts} : {}),
         ...(p.images !== undefined ? {images: p.images} : {}),
         ...(p.documents !== undefined ? {documents: p.documents} : {}),
+        ...(p.useKnowledgeVault !== undefined ? {useKnowledgeVault: Boolean(p.useKnowledgeVault)} : {}),
       },
     };
   }

@@ -145,6 +145,7 @@ export const portaClient = {
         ...(payload.gitContexts?.length ? { gitContexts: payload.gitContexts } : {}),
         ...(payload.images?.length ? { images: payload.images } : {}),
         ...(payload.documents?.length ? { documents: payload.documents } : {}),
+        ...(payload.useKnowledgeVault ? { useKnowledgeVault: true } : {}),
       });
     }
     return requestEnvelope<TurnAcceptedResponse>(

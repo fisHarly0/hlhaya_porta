@@ -136,6 +136,7 @@ export interface ChatMessage {
    */
   commitState: MessageCommitState;
   createdAt: string;
+  knowledgeCitations?: import("./knowledge.js").KnowledgeCitation[];
 }
 
 export interface ModelToolDefinition {

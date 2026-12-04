@@ -120,3 +120,42 @@
   gap: 8px;
   font-size: var(--fs-xs);
 }
+
+.chat-rag-citations {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--term-line-soft);
+  font-size: var(--fs-xs);
+  color: var(--term-dim);
+}
+
+.chat-rag-citations summary {
+  cursor: pointer;
+  user-select: none;
+  margin-bottom: 6px;
+}
+
+.chat-rag-list {
+  display: grid;
+  gap: 6px;
+}
+
+.chat-rag-item {
+  padding: 6px 8px;
+  border: 1px solid var(--term-line-soft);
+  background: var(--term-panel);
+}
+
+.chat-rag-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-rag-snippet {
+  margin: 4px 0 0;
+  color: var(--term-prose);
+}

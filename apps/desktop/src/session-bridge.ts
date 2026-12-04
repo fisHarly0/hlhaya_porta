@@ -54,6 +54,7 @@ export function installSessionBridge(
           gitContexts: gitContextsInput.optional(),
           images: chatImagesInput.optional(),
           documents: chatDocsInput.optional(),
+          useKnowledgeVault: z.boolean().optional(),
           engine: z.enum(['porta-native', 'codex-app-server']).optional(),
           billingFingerprint: z.string().min(1).max(256).optional(),
         })

@@ -48,6 +48,7 @@ import { StudioStore } from './studio-store.js';
 import { SessionWorkbench } from './session-workbench.js';
 import { ContextService } from './context-service.js';
 import { CheckService } from './check-service.js';
+import { KnowledgeVaultService } from './knowledge-vault.js';
 export class Store {
   readonly studio: StudioStore;
   readonly native: NativeLedger;
@@ -72,6 +73,9 @@ export class Store {
   }
   checks(...args:ConstructorParameters<typeof CheckService> extends [unknown,unknown,...infer A]?A:never) {
     return new CheckService(this.db,this,...args);
+  }
+  knowledge(...args:ConstructorParameters<typeof KnowledgeVaultService> extends [unknown,...infer A]?A:never) {
+    return new KnowledgeVaultService(this.db,...args);
   }
   trayActivity() { return trayActivity(this.db); }
   enginePreference(): EnginePreference | null | undefined {
@@ -365,6 +369,7 @@ export class Store {
     if (input.gitContexts?.length) identity.push(input.gitContexts);
     if (input.images?.length) identity.push(input.images.map((i) => i.sha256));
     if (input.documents?.length) identity.push(input.documents.map((d) => d.sha256));
+    if (input.useKnowledgeVault) identity.push('kv');
     return createHash('sha256').update(JSON.stringify(identity)).digest('hex');
   }
   replay(id: string, input: CreateTurnRequest): TurnAcceptedResponse | undefined {

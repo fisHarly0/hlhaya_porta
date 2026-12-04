@@ -1,5 +1,12 @@
 # 验证记录（Verification Log）
 
+## 021 · 本地混合检索项目知识库（Local Hybrid RAG Vault）
+
+最终八包根 `build`、`typecheck`、`test` 均退出 0。总计 **260/260** 通过（`contracts` 2、`relay-gateway` 37、`media-channels` 12、`capability-bus` 42、`core` 103、`desktop` 29、`web` 28、`cli` 7），失败、取消与跳过均为 0；其中桌面包 22 项运行正式 Windows Electron 窗口。全仓源码单文件均不超过 500 行，`impeccable` 对 `apps/web/src` 返回 `[]`，L2 门禁 `PASS=9, WARN=0, FAIL=0`。全仓日志跟踪进程核查后测试进程残留为 0。证据见 `F:\dev\cache\hlhaya_porta\v2-021-sealed-{test,L2}.log`。
+
+- Core 专项 `knowledge-vault.test.mjs` 验证未配向量渠道时的纯本地 BM25 零报错检索、敏感凭据脱敏后外发 `/v1/embeddings`、无改动二次同步 **0 重复 Embedding 请求**、无字面重合词时的向量余弦重排命中、个人仓与 `clientProjectIsolated` 客户仓双向零串仓硬隔离、以及对话 `useKnowledgeVault` 证据注入与 `knowledgeCitations` 水合。
+- 桌面正式窗口 `phase4-knowledge-vault.test.mjs` 实测双工作区（个人仓 vs 客户隔离仓）增量索引 `0:2` 零重复请求、混合模式检索命中、客户隔离仓搜索个人仓词条 0 命中、对话开启「挂载知识库」提问后点击底部引用证言芯片自动展开右侧共享文件面板定位 `docs/architecture.md` 对应行。
+
 ## 020 · 图像与视频工作台 2.0（交互式蒙版画板、分镜故事板与对比检视）
 
 最终八包根 `build`、`typecheck`、`test` 均退出 0。总计 **258/258** 通过（`contracts` 2、`relay-gateway` 37、`media-channels` 12、`capability-bus` 42、`core` 102、`desktop` 28、`web` 28、`cli` 7），失败、取消与跳过均为 0；其中桌面包 21 项运行正式 Windows Electron 窗口。全仓源码单文件均不超过 500 行，`impeccable` 对 `apps/web/src` 返回 `[]`，L2 门禁 `PASS=9, WARN=0, FAIL=0`。全仓日志跟踪进程核查后测试进程残留为 0。证据见 `F:\dev\cache\hlhaya_porta\v2-020-sealed-{test,L2}.log`。

@@ -76,12 +76,17 @@ import type {
   ExportStoryboardResult,
   GitContextPreview,
   GitContextTarget,
+  KnowledgeQueryResult,
+  KnowledgeSyncSummary,
+  KnowledgeVaultState,
   PrepareChatDocInput,
   PromptTemplateItem,
+  QueryKnowledgeInput,
   RegisterCheckProfileInput,
   RewindExecuteRequest,
   RewindExecuteResponse,
   RewindPreviewResponse,
+  SaveKnowledgeConfigInput,
   SaveStoryboardInput,
   SessionLifecycleCommand,
   SessionSearchHit,
@@ -125,6 +130,10 @@ export interface PortaDesktopBridge extends WorkspaceFileBridge, InsightsBridge,
  setWorkspaceSkill(sessionId:string,name:string,enabled:boolean):Promise<ExtensionState>;
  searchExtensionTools(sessionId:string,query:string):Promise<{tools:ExtensionTool[]}>;
  workspaceAoci(sessionId:string):Promise<WorkspaceAociStatus>;
+  knowledgeState(sessionId:string):Promise<KnowledgeVaultState>;
+  knowledgeSaveConfig(input:SaveKnowledgeConfigInput):Promise<KnowledgeVaultState>;
+  knowledgeSync(sessionId:string):Promise<KnowledgeSyncSummary>;
+  knowledgeQuery(input:QueryKnowledgeInput):Promise<KnowledgeQueryResult>;
   studioCatalog():Promise<StudioChannel[]>;
   studioPreview(request:StudioRequest):Promise<StudioPreview>;
   studioSubmit(request:StudioRequest,confirmation?:string):Promise<StudioJob>;

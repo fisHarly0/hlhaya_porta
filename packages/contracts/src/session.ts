@@ -87,6 +87,7 @@ export interface CreateTurnRequest {
   gitContexts?: import("./context-engine.js").GitContextTarget[];
   images?: import("./multimodal.js").ChatImageAttachment[];
   documents?: import("./multimodal.js").ChatDocAttachment[];
+  useKnowledgeVault?: boolean;
   /** 客户端生成的幂等键（UUID），网络抖动重发时必须复用同一键 */
   clientTurnId: string;
   text: string;

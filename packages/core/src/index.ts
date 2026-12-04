@@ -54,8 +54,10 @@ export { lifecycleInput, compactInput } from './session-workbench.js';
 export { promptTemplateSchema, rewindExecuteInput } from './context-service.js';
 export { registerCheckProfileInput } from './check-service.js';
 export { storyboardExportInput, storyboardSaveInput, studioMaskUploadInput } from './studio-v2-service.js';
+export { queryKnowledgeInput, saveKnowledgeConfigInput, syncKnowledgeInput } from './knowledge-vault.js';
 export { AttachmentService, uploadChatImageInput, prepareChatDocInput, chatImagesInput, chatDocsInput } from './attachment-service.js';
 import { AttachmentService, chatImagesInput, chatDocsInput } from './attachment-service.js';
+import { handleSessionAndRunRoutes } from './turn-routes.js';
 import { gitContextsInput, selectionsInput } from './file-inputs.js';
 import { WorkspaceFiles, workspaceId } from './workspace-files.js';
 const version: string = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
@@ -75,6 +77,7 @@ const turnInput = z.strictObject({
   gitContexts: gitContextsInput.optional(),
   images: chatImagesInput.optional(),
   documents: chatDocsInput.optional(),
+  useKnowledgeVault: z.boolean().optional(),
   engine:z.enum(['porta-native','codex-app-server']).optional(),
   billingFingerprint:z.string().regex(/^[a-f0-9]{64}$/).optional(),
 }) satisfies z.ZodType<CreateTurnRequest>;
@@ -224,6 +227,7 @@ export async function startDaemon(options: DaemonOptions) {
   let switchboard:Awaited<ReturnType<Store['openSwitchboard']>>|undefined;
   const schedules=store.schedules(busFor,options.gateway,aociProgram);
   const contextSvc=store.context(busFor);
+  const knowledge=store.knowledge(busFor,memory,options.gateway);
   const mcp=new McpService({store,gateway:options.gateway,memory,schedules,authorized,
     switchboard:()=>switchboard,program:aociProgram,token});
   const diagnostics=store.diagnostics(options.gateway,version,busFor,aociProgram);
@@ -331,6 +335,15 @@ export async function startDaemon(options: DaemonOptions) {
       }
       const wb = await store.workbench.route(req, url, parse);
       if (wb) return ok(wb.status, wb.data);
+      if (p.startsWith('/api/knowledge/')) {
+        const task = knowledge.route(req, url, parse);
+        activeFileRequests.add(task);
+        try {
+          return ok(200, await task);
+        } finally {
+          activeFileRequests.delete(task);
+        }
+      }
       if (p.startsWith('/api/attachments/')) {
         const attRes = await attachments.route(req, url);
         if (attRes) return ok(attRes.status, attRes.data);
@@ -363,38 +376,25 @@ export async function startDaemon(options: DaemonOptions) {
         }
       }
       if (method === 'GET' && p === '/api/sessions/tree') return ok(200, store.tree());
-      const [, api, resource, id, action, ...extra] = p.split('/');
-      if (api === 'api' && id && extra.length === 0) {
-        if (resource === 'sessions') {
-          if (method === 'GET' && !action) return ok(200, store.detail(id));
-          if (method==='GET' && action==='engines') return ok(200,await engines.status(id));
-          if (method === 'POST' && action === 'fork')
-            return ok(201, store.fork(id, await parse(req, forkInput)));
-          if (method === 'POST' && action === 'turns') {
-            const input = await parse(req, turnInput);
-            const replay = store.replay(id, input);
-            if (replay) return ok(200, replay);
-            let program: EngineProgram | undefined;
-            if(input.engine==='codex-app-server') {
-              if(input.selections?.length || input.gitContexts?.length || input.images?.length || input.documents?.length || input.preferredChannelId) throw new ApiFault(400,'ENGINE_OPTION_CONFLICT');
-              program = await engines.preflight(id,input);
-            } else if(input.billingFingerprint) throw new ApiFault(400,'ENGINE_OPTION_CONFLICT');
-            const evParts: string[] = [];
-            if (input.selections?.length) evParts.push(await files.selected(busFor(id), input.selections));
-            if (input.gitContexts?.length) evParts.push(await files.gitContextEvidence(busFor(id), input.gitContexts));
-            const docEv = await attachments.verifyAndBuildDocEvidence(input.images, input.documents);
-            if (docEv) evParts.push(docEv);
-            const evidence = evParts.length ? evParts.join('\n\n') : undefined;
-            const result = store.accept(id, input, false, evidence);
-            if (!result.deduplicated) runs.start(result.run, input, program);
-            return ok(result.deduplicated ? 200 : 201, result);
-          }
-        }
-        if (resource === 'runs') {
-          if (method === 'GET' && !action) return ok(200, store.run(id));
-          if (method === 'GET' && action === 'events') return runs.subscribe(id, res);
-          if (method === 'POST' && action === 'cancel') return ok(200, runs.cancel(id));
-        }
+      if (
+        await handleSessionAndRunRoutes({
+          req,
+          res,
+          pathname: p,
+          parse,
+          turnInput,
+          forkInput,
+          store,
+          runs,
+          engines,
+          files,
+          attachments,
+          knowledge,
+          busFor,
+          ok,
+        })
+      ) {
+        return;
       }
       if (p === '/api/workspaces' || p.startsWith('/api/workspaces/')) {
         const task = files.route(req, url, parse);
