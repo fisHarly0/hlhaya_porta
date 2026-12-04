@@ -2,7 +2,7 @@ import path from 'node:path';
 import * as fs from 'node:fs/promises';
 import { z } from 'zod';
 import type { CapabilityDescriptor, ToolExecutionOutput, ModelToolDefinition } from '@hlhaya-porta/contracts';
-import { Workspace, requireOk, CapabilityFault, type FileProposal } from './workspace.js';
+import { Workspace, requireOk, CapabilityFault, isWorkspacePathAllowed, type FileProposal } from './workspace.js';
 import type { MutationHooks } from './file-data.js';
 export type { MutationHooks, FileMutation } from './file-data.js';
 import { runProcess, type CheckProfile, type CommandProposal } from './process.js';
@@ -24,7 +24,7 @@ export {
   stripTerminalControlSequences,
   type ControlledCheckHandle,
 } from './check-runner.js';
-export { Workspace, GitReader, CapabilityFault };
+export { Workspace, GitReader, CapabilityFault, isWorkspacePathAllowed };
 export type { FileProposal, CheckProfile, CommandProposal };
 export type Proposal = FileProposal | ChangesetProposal | CommandProposal | McpProposal;
 export type ToolOutcome = { output: ToolExecutionOutput; loaded?: string[] } | { proposal: Proposal };

@@ -106,6 +106,7 @@ export function AssetInfo({
   canRegenerate,
   select,
   send,
+  paintMask,
 }: {
   asset: StudioAsset;
   api: StudioClient;
@@ -114,6 +115,7 @@ export function AssetInfo({
   regenerate(a: StudioAsset): void;
   select(id: string): void;
   send(a: StudioAsset): void;
+  paintMask?(a: StudioAsset): void;
 }) {
   const a = asset;
   return (
@@ -221,6 +223,11 @@ export function AssetInfo({
         {a.sourceJobId && canRegenerate && (
           <Button size="sm" onClick={() => regenerate(a)}>
             重新生成
+          </Button>
+        )}
+        {a.kind === 'image' && paintMask && (
+          <Button size="sm" onClick={() => paintMask(a)}>
+            绘制局部重绘蒙版
           </Button>
         )}
         {a.kind === 'image' && (

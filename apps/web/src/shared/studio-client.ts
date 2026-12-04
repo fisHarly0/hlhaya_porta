@@ -1,8 +1,11 @@
 import type {
+  ExportStoryboardInput,
   PortaDesktopBridge,
+  SaveStoryboardInput,
   StudioAsset,
   StudioImport,
   StudioJobAction,
+  StudioMaskUploadInput,
   StudioQuery,
   StudioRequest,
 } from '@hlhaya-porta/contracts';
@@ -45,6 +48,14 @@ export function studioClient(cfg: DaemonConnectionConfig) {
         action,
       }),
     import: (input: StudioImport) => invoke((b) => b.studioImport(input), 'import', input),
+    uploadMask: (input: StudioMaskUploadInput) =>
+      invoke((b) => b.studioUploadMask(input), 'masks', input),
+    storyboard: (sessionId: string) =>
+      invoke((b) => b.studioStoryboard(sessionId), 'storyboards?' + q({ sessionId })),
+    saveStoryboard: (input: SaveStoryboardInput) =>
+      invoke((b) => b.studioSaveStoryboard(input), 'storyboards', input),
+    exportStoryboard: (input: ExportStoryboardInput) =>
+      invoke((b) => b.studioExportStoryboard(input), 'storyboards/export', input),
     async bytes(sessionId: string, asset: StudioAsset, signal: AbortSignal): Promise<Blob> {
       if (!asset.byteLength || asset.byteLength > limit) throw Error('MEDIA_BYTES_LIMIT');
       let data: Uint8Array<ArrayBuffer>;

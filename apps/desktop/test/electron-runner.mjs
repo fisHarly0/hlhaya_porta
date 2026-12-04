@@ -114,6 +114,10 @@ async function run() {
     const { exerciseWorkbenchPro } = await import('./phase4-workbench-pro-scenarios.mjs');
     await exerciseWorkbenchPro(page, win, dir);
     console.log('WORKBENCH_PRO_WINDOW_PASS');
+  } else if (process.env.PORTA_INTEGRATION === 'phase4-studio-v2') {
+    const { exerciseStudioV2 } = await import('./phase4-studio-v2-scenarios.mjs');
+    await exerciseStudioV2(page, dir);
+    console.log('STUDIO_V2_WINDOW_PASS');
   } else if (process.env.PORTA_INTEGRATION === 'phase4-015') {
     const { exerciseMcpConfig } = await import('./phase4-mcp-scenarios.mjs');
     await exerciseMcpConfig(page, dir, processes);
@@ -180,7 +184,7 @@ async function run() {
     assert.deepEqual(
       (await page.js('Object.keys(window.porta)')).sort(),
       'status pickWorkspace saveCredential createSession turn run cancel sessions sessionTree sessionDetail forkSession listQueue enqueue queueAction getApproval decideApproval gitHistory gitCommit subscribeRunEvents listWorkspaces listDirectory readText saveText workingDiff fileChanges undoFile restoreFile previewRestore collaborationCatalog collaborationCreate collaborationList collaborationTask collaborationAction collaborationOverview teamCreate teamDetail teamAction teamDelivery studioCatalog studioPreview studioSubmit studioJobs studioJob studioAssets studioAsset studioJobAction studioImport studioBytes workspaceMemory changeMemory routingStatus switchRouting relayUsage channelBalance extensionsState setExtensionSafeMode setMcpServer setWorkspaceSkill searchExtensionTools workspaceAoci switchboardState switchboardCopyTemplate switchboardPreviewImport switchboardDiscardImport switchboardConfirmImport switchboardAdd switchboardDiscover switchboardSyncModels switchboardProbeMagpie switchboardSaveGroup switchboardUnrest switchboardRotate switchboardPreviewCli switchboardApplyCli switchboardSaveProfile switchboardPreviewProfile engineStatus schedules createSchedule scheduleAction scheduleProposal exportDiagnostics'
-        .concat(' engineSettings engineRescan engineSave customChannelSave customChannelEnabled customChannelDelete customChannelProbe switchBudget switchBudgetChange switchBundleExport switchBundlePreview switchBundleApply mcpLaunch copyMcpConfig sessionAction trashedSessions searchSessions compactSession compareBranches searchWorkspaceFiles searchWorkspaceSymbols readGitContext promptTemplates savePromptTemplates previewRewind executeRewind uploadChatImage readChatImage prepareChatDocument workspaceChecks saveWorkspaceCheckProfile deleteWorkspaceCheckProfile startWorkspaceCheck getWorkspaceCheckRun cancelWorkspaceCheckRun handoffWorkspaceCheckFailure')
+        .concat(' engineSettings engineRescan engineSave customChannelSave customChannelEnabled customChannelDelete customChannelProbe switchBudget switchBudgetChange switchBundleExport switchBundlePreview switchBundleApply mcpLaunch copyMcpConfig sessionAction trashedSessions searchSessions compactSession compareBranches searchWorkspaceFiles searchWorkspaceSymbols readGitContext promptTemplates savePromptTemplates previewRewind executeRewind uploadChatImage readChatImage prepareChatDocument workspaceChecks saveWorkspaceCheckProfile deleteWorkspaceCheckProfile startWorkspaceCheck getWorkspaceCheckRun cancelWorkspaceCheckRun handoffWorkspaceCheckFailure studioUploadMask studioStoryboard studioSaveStoryboard studioExportStoryboard')
         .split(' ')
         .sort(),
     );

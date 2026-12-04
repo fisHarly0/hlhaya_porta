@@ -1,5 +1,12 @@
 # 验证记录（Verification Log）
 
+## 020 · 图像与视频工作台 2.0（交互式蒙版画板、分镜故事板与对比检视）
+
+最终八包根 `build`、`typecheck`、`test` 均退出 0。总计 **258/258** 通过（`contracts` 2、`relay-gateway` 37、`media-channels` 12、`capability-bus` 42、`core` 102、`desktop` 28、`web` 28、`cli` 7），失败、取消与跳过均为 0；其中桌面包 21 项运行正式 Windows Electron 窗口。全仓源码单文件均不超过 500 行，`impeccable` 对 `apps/web/src` 返回 `[]`，L2 门禁 `PASS=9, WARN=0, FAIL=0`。全仓日志跟踪进程核查后测试进程残留为 0。证据见 `F:\dev\cache\hlhaya_porta\v2-020-sealed-{test,L2}.log`。
+
+- Core 专项 `studio-v2.test.mjs` 验证伪造非 PNG 蒙版字节拒绝、真实 RGBA PNG 蒙版上传 CAS 去重与 `style_ref` 父资产血缘绑定、双镜头故事板绑定文稿行区间及修改文稿后的 `doc_changed` 旧/新哈希漂移告警、越界导出路径拦截与 `lineage.json` 归档哈希核验。
+- 桌面正式窗口 `phase4-studio-v2.test.mjs` 实测在 Canvas 蒙版画板涂抹笔触导出 CAS PNG 蒙版并自动回填配方完成 `/v1/images/edits` 局部重绘、开启 A/B 对比检视调节叠映分割比例与左右并排、切换分镜故事板完成双镜头文稿行绑定→首帧图生成→第一镜流转视频串联→分镜链连播→导出 `storyboard-archive/lineage.json` 及资产文件，并在磁盘改动文稿后重检触发分镜级漂移告警。
+
 ## 019 · 多模态视觉/文档输入与右侧受控 Artifact 预览舱
 
 最终八包根 `build`、`typecheck`、`test` 均退出 0。总计 **256/256** 通过（`contracts` 2、`relay-gateway` 37、`media-channels` 12、`capability-bus` 42、`core` 101、`desktop` 27、`web` 28、`cli` 7），失败、取消与跳过均为 0；其中桌面包 20 项运行正式 Windows Electron 窗口。全仓源码单文件均不超过 500 行，`impeccable` 对 `apps/web/src` 返回 `[]`，L2 门禁 `PASS=9, WARN=0, FAIL=0`。全仓日志跟踪进程核查后测试进程残留为 0。证据见 `F:\dev\cache\hlhaya_porta\v2-019-sealed-{test,L2}.log`。

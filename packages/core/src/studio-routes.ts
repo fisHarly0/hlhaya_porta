@@ -2,8 +2,13 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
 import { studioActionInput, studioImportInput, studioInput, studioSubmitInput } from './studio-inputs.js';
 import { StudioService } from './studio-service.js';
+import {
+  storyboardExportInput,
+  storyboardSaveInput,
+  studioMaskUploadInput,
+} from './studio-v2-service.js';
 import { ApiFault } from './store.js';
-type Parse = <T>(req: IncomingMessage, schema: z.ZodType<T>) => Promise<T>;
+type Parse = <T>(req: IncomingMessage, schema: z.ZodType<T>, maxBytes?: number) => Promise<T>;
 export async function studioRoute(
   req: IncomingMessage,
   res: ServerResponse,
@@ -20,6 +25,14 @@ export async function studioRoute(
     if (resource === 'catalog' && get) return service.drivers.catalog();
     if (resource === 'preview' && post) return service.preview(await parse(req, studioInput));
     if (resource === 'import' && post) return service.importAsset(await parse(req, studioImportInput));
+    if (resource === 'masks' && post)
+      return service.v2.uploadMask(await parse(req, studioMaskUploadInput, 8 * 1024 * 1024));
+    if (resource === 'storyboards' && get) {
+      if (!z.uuid().safeParse(session).success) throw new ApiFault(400, 'INVALID_REQUEST');
+      return service.v2.getStoryboard(session);
+    }
+    if (resource === 'storyboards' && post)
+      return service.v2.saveStoryboard(await parse(req, storyboardSaveInput));
     if (resource === 'jobs' && post) {
       const p = await parse(req, studioSubmitInput);
       return service.submit(p.request, p.confirmation);
@@ -32,6 +45,8 @@ export async function studioRoute(
         ? service.store.assets(workspace).filter((a) => !kind || a.kind === kind)
         : service.store.jobs(workspace).filter((j) => !kind || j.request.kind === kind);
     }
+  } else if (resource === 'storyboards' && id === 'export' && !op && post) {
+    return service.v2.exportStoryboard(await parse(req, storyboardExportInput));
   } else if (z.uuid().safeParse(id).success) {
     if (resource === 'jobs' && op === 'actions' && post) {
       const p = await parse(req, z.strictObject({ sessionId: z.uuid(), action: studioActionInput }));

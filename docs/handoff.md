@@ -1,5 +1,12 @@
 # 工程交接
 
+## 020 · 图像与视频工作台 2.0（交互式蒙版画板、分镜故事板与对比检视）
+
+图像与视频工作台在保持默认「单次创作」四项核心配方极简呼吸感的前提下，新增按需弹出的局部重绘 Canvas 蒙版画板、A/B 叠映/并排对比检视器，以及顶栏可切换的「分镜故事板」序列模式。
+
+- `StudioV2Service.uploadMask`（`POST /api/media/masks`）对画布导出的 RGBA PNG 执行 `StudioCas` 真实魔数与 CRC 校验后去重入库，自动绑定底图 `style_ref` 父血缘并回填至配方 `参考图` 与 `蒙版` 字段。
+- `StudioV2Service.getStoryboard / saveStoryboard / exportStoryboard` 按工作区持久化有序分镜格，读取时实时比对工作区文稿当前 `sha256` 与分镜绑定快照并在文稿修改后产出 `doc_changed` 漂移告警；支持从分镜文稿生成首帧图、一键流转生成对应分镜视频、连续预览整条分镜链，以及在防符号链接穿越校验后导出含完整 `lineage.json` 血缘清单与资产副本的归档子目录。
+
 ## 019 · 多模态视觉/文档输入与右侧受控 Artifact 预览舱
 
 对话输入舱新增 `Ctrl+V` 截图粘贴、拖拽及低调附件挂载（`PNG / JPEG / WebP` 图像与 `.md / .txt / .json / .csv / .log` 文本参考文档）；`relay-gateway` 四大协议完整打通多模态图像出入站序列化；消息流与右侧 `WorkspaceDock` 新增严格隔离的 `产物预览` 沙盒。

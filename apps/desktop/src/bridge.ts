@@ -23,9 +23,6 @@ import {
   nativeActionInput,
   teamSpecInput,
   teamActionInput,
-  studioInput,
-  studioActionInput,
-  studioImportInput,
 } from '@hlhaya-porta/core';
 import type { startHost } from './host.js';
 import { Subscriptions } from './subscriptions.js';
@@ -33,6 +30,7 @@ import { installChannelBridge } from './channel-bridge.js';
 import { installCheckBridge } from './check-bridge.js';
 import { installMcpBridge } from './mcp-bridge.js';
 import { installSessionBridge } from './session-bridge.js';
+import { installStudioBridge } from './studio-bridge.js';
 
 export function installBridge(
   contents: WebContents,
@@ -86,6 +84,7 @@ export function installBridge(
   installCheckBridge(bind, host);
   installMcpBridge(bind, () => host.api('/api/workspaces'));
   installSessionBridge(bind, host);
+  installStudioBridge(bind, host);
   const confirmReceipt = z.object({
     channelId: channel,
     credentialRef: label.optional(),
@@ -210,7 +209,6 @@ export function installBridge(
   );
   const nativeTasks = '/api/collaboration/tasks';
   const teams = '/api/collaboration/teams';
-  const media = '/api/media/';
   const insights = '/api/insights/';
   const ext = (s: string) => '/api/sessions/' + s + '/extensions';
   const registration = z
@@ -255,37 +253,6 @@ export function installBridge(
     host.api(ext(s) + '/skills/' + encodeURIComponent(k), { enabled }),
   );
   bind('searchExtensionTools', z.tuple([id, search]), (s, query) => host.api(ext(s) + '/search', { query }));
-  const mediaQuery = z.strictObject({ sessionId: id, kind: z.enum(['image', 'video']).optional() });
-  bind('studioCatalog', z.tuple([]), () => host.api(media + 'catalog'));
-  bind('studioPreview', z.tuple([studioInput]), (payload) => host.api(media + 'preview', payload));
-  bind(
-    'studioSubmit',
-    z.tuple([
-      studioInput,
-      z
-        .string()
-        .regex(/^[a-f0-9]{64}$/)
-        .optional(),
-    ]),
-    (request, confirmation?: string) => host.api(media + 'jobs', { request, confirmation }),
-  );
-  bind('studioImport', z.tuple([studioImportInput]), (payload) => host.api(media + 'import', payload));
-  for (const [rpc, name] of [
-    ['studioAssets', 'assets'],
-    ['studioJobs', 'jobs'],
-  ] as const) {
-    bind(rpc, z.tuple([mediaQuery]), ({ sessionId, kind }) => {
-      const q = new URLSearchParams({ sessionId });
-      if (kind) q.set('kind', kind);
-      return host.api(media + name + '?' + q);
-    });
-  }
-  bind('studioJob', z.tuple([id, id]), (s, k) => host.api(media + 'jobs/' + k + '?sessionId=' + s));
-  bind('studioAsset', z.tuple([id, id]), (s, k) => host.api(media + 'assets/' + k + '?sessionId=' + s));
-  bind('studioBytes', z.tuple([id, id]), (s, k) => host.mediaBytes(s, k));
-  bind('studioJobAction', z.tuple([id, id, studioActionInput]), (sessionId, k, action) =>
-    host.api(media + 'jobs/' + k + '/actions', { sessionId, action }),
-  );
   const filters = z.strictObject({
     query: z.string().max(256).optional(),
     status: z.enum(['active', 'review', 'uncertain', 'completed', 'revoked']).optional(),

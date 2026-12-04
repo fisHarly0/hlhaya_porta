@@ -146,7 +146,7 @@ export async function startHost(dataDir: string, configFile?: string) {
       inspection || /^\/api\/sessions\/[^/]+\/extensions\/aoci$/.test(p) || p.startsWith('/api/diagnostics?');
     const timeout = p.startsWith('/api/switchboard/')
       ? 120000
-      : p.startsWith('/api/attachments/')
+      : p.startsWith('/api/attachments/') || p.startsWith('/api/media/')
         ? 30000
         : slowRead
           ? 75000

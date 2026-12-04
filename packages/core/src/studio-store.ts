@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { StudioAsset, StudioJob } from '@hlhaya-porta/contracts';
+import type { StoryboardProject, StudioAsset, StudioJob } from '@hlhaya-porta/contracts';
 import { mediaAssert } from './studio-cas.js';
 export class StudioStore {
   constructor(private db: DatabaseSync) {
@@ -8,7 +8,8 @@ export class StudioStore {
   CREATE TABLE IF NOT EXISTS studio_assets(id TEXT PRIMARY KEY,workspace TEXT NOT NULL,sha TEXT NOT NULL,job TEXT,body TEXT NOT NULL);
   CREATE INDEX IF NOT EXISTS studio_assets_workspace ON studio_assets(workspace);
   CREATE TABLE IF NOT EXISTS studio_parents(asset TEXT NOT NULL,position INTEGER NOT NULL,parent TEXT NOT NULL,role TEXT NOT NULL,digest TEXT NOT NULL,PRIMARY KEY(asset,position));
-  CREATE TABLE IF NOT EXISTS studio_audit(job TEXT NOT NULL,at TEXT NOT NULL,event TEXT NOT NULL,detail TEXT NOT NULL);`);
+  CREATE TABLE IF NOT EXISTS studio_audit(job TEXT NOT NULL,at TEXT NOT NULL,event TEXT NOT NULL,detail TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS studio_storyboards(workspace TEXT PRIMARY KEY,body TEXT NOT NULL);`);
   }
   private tx<T>(fn: () => T) {
     this.db.exec('BEGIN IMMEDIATE');
@@ -80,6 +81,20 @@ export class StudioStore {
     return this.tx(() => {
       this.add(asset);
       return asset;
+    });
+  }
+  storyboard(workspace: string): StoryboardProject | undefined {
+    const row = this.db.prepare('SELECT body FROM studio_storyboards WHERE workspace=?').get(workspace);
+    return row ? (JSON.parse(String(row.body)) as StoryboardProject) : undefined;
+  }
+  saveStoryboard(project: StoryboardProject) {
+    return this.tx(() => {
+      this.db
+        .prepare(
+          'INSERT INTO studio_storyboards(workspace,body) VALUES(?,?) ON CONFLICT(workspace) DO UPDATE SET body=excluded.body',
+        )
+        .run(project.workspaceId, JSON.stringify(project));
+      return project;
     });
   }
   update(

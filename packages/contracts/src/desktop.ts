@@ -72,6 +72,8 @@ import type {
   CheckRunSnapshot,
   CompactSessionRequest,
   CompactionRecord,
+  ExportStoryboardInput,
+  ExportStoryboardResult,
   GitContextPreview,
   GitContextTarget,
   PrepareChatDocInput,
@@ -80,8 +82,11 @@ import type {
   RewindExecuteRequest,
   RewindExecuteResponse,
   RewindPreviewResponse,
+  SaveStoryboardInput,
   SessionLifecycleCommand,
   SessionSearchHit,
+  StoryboardProject,
+  StudioMaskUploadInput,
   UploadChatImageInput,
   WorkspaceChecksState,
   WorkspaceFileMatch,
@@ -130,6 +135,10 @@ export interface PortaDesktopBridge extends WorkspaceFileBridge, InsightsBridge,
   studioJobAction(sessionId:string,id:string,action:StudioJobAction):Promise<StudioJob>;
   studioImport(input:StudioImport):Promise<StudioAsset>;
   studioBytes(sessionId:string,id:string):Promise<StudioBytes>;
+  studioUploadMask(input:StudioMaskUploadInput):Promise<StudioAsset>;
+  studioStoryboard(sessionId:string):Promise<StoryboardProject>;
+  studioSaveStoryboard(input:SaveStoryboardInput):Promise<StoryboardProject>;
+  studioExportStoryboard(input:ExportStoryboardInput):Promise<ExportStoryboardResult>;
   collaborationOverview(query?: OverviewQuery): Promise<CollaborationOverviewRow[]>;
   teamCreate(spec: TeamSpec): Promise<TeamCard>;
   teamDetail(id: string): Promise<TeamCard>;

@@ -53,6 +53,7 @@ export { workspaceKey, workspaceInputs, contextWorkspaceInputs, gitContextsInput
 export { lifecycleInput, compactInput } from './session-workbench.js';
 export { promptTemplateSchema, rewindExecuteInput } from './context-service.js';
 export { registerCheckProfileInput } from './check-service.js';
+export { storyboardExportInput, storyboardSaveInput, studioMaskUploadInput } from './studio-v2-service.js';
 export { AttachmentService, uploadChatImageInput, prepareChatDocInput, chatImagesInput, chatDocsInput } from './attachment-service.js';
 import { AttachmentService, chatImagesInput, chatDocsInput } from './attachment-service.js';
 import { gitContextsInput, selectionsInput } from './file-inputs.js';
@@ -82,12 +83,12 @@ const forkInput = z.strictObject({
   title: label.optional(),
 }) satisfies z.ZodType<ForkSessionRequest>;
 
-async function parse<T>(req: IncomingMessage, shape: z.ZodType<T>) {
+async function parse<T>(req: IncomingMessage, shape: z.ZodType<T>, maxBytes = 1024 * 1024) {
   let size = 0;
   const chunks: Buffer[] = [];
   for await (const part of req) {
     size += part.length;
-    if (size > 1024 * 1024) throw new ApiFault(413, 'BODY_TOO_LARGE');
+    if (size > maxBytes) throw new ApiFault(413, 'BODY_TOO_LARGE');
     chunks.push(part);
   }
   let body: unknown;

@@ -12,8 +12,10 @@ import { workspaceId } from './file-ledger.js';
 import { mediaAssert, StudioCas, sha256 } from './studio-cas.js';
 import { prepareStudio, fingerprint } from './studio-lineage.js';
 import { StudioStore } from './studio-store.js';
+import { StudioV2Service } from './studio-v2-service.js';
 const end = (s: string) => ['completed', 'cancelled', 'failed'].includes(s);
 export class StudioService {
+  readonly v2: StudioV2Service;
   private stopped = false;
   private timers = new Map<string, NodeJS.Timeout>();
   private work = new Map<string, { signal: AbortController; done: Promise<void> }>();
@@ -25,6 +27,7 @@ export class StudioService {
     private busFor: (s: string) => CapabilityBus | undefined,
     private pollIntervals: Map<string, number>,
   ) {
+    this.v2 = new StudioV2Service(store, cas, (s) => this.bus(s));
     for (const job of store.jobs()) {
       if (job.status === 'submitting')
         store.update(job.id, 'restart_uncertain', (j) => {
