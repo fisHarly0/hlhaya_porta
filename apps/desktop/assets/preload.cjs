@@ -82,6 +82,14 @@ const bindings = {
   pipelineCancel: 'pipelineCancel',
   evalList: 'evalList',
   evalRun: 'evalRun',
+  remoteBridgeState: 'remoteBridgeState',
+  remoteBridgeSaveConfig: 'remoteBridgeSaveConfig',
+  remoteBridgeSaveToken: 'remoteBridgeSaveToken',
+  remoteBridgeCreatePairCode: 'remoteBridgeCreatePairCode',
+  remoteBridgeUnpair: 'remoteBridgeUnpair',
+  remoteBridgePollOnce: 'remoteBridgePollOnce',
+  openQuickAsk: 'openQuickAsk',
+  expandQuickAskSession: 'expandQuickAskSession',
   pickWorkspace: 'pickWorkspace',
   listWorkspaces: 'listWorkspaces',
   listDirectory: 'listDirectory',
@@ -140,6 +148,11 @@ const api = Object.fromEntries(
 );
 const streams = new Map();
 ipcRenderer.on('porta:stream', (_event, id, msg) => streams.get(id)?.(msg));
+ipcRenderer.on('porta:activate-session', (_event, sessionId) => {
+  if (typeof sessionId === 'string') {
+    window.dispatchEvent(new CustomEvent('porta:activate-session', { detail: sessionId }));
+  }
+});
 api.subscribeRunEvents = (runId, onEvent, status) => {
   if (typeof onEvent !== 'function') throw new TypeError('Missing event callback');
   const id = crypto.randomUUID();

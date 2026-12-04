@@ -1,0 +1,54 @@
+.rb-modal-body {
+  display: grid;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.rb-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.rb-box {
+  border: 1px solid var(--term-line-soft);
+  padding: 10px 12px;
+  display: grid;
+  gap: 8px;
+}
+
+.rb-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.rb-row input[type='text'],
+.rb-row input[type='password'],
+.rb-row input:not([type]) {
+  flex: 1;
+  min-width: 200px;
+  padding: 5px 8px;
+  background: var(--term-bg);
+  color: inherit;
+  border: 1px solid var(--term-line);
+}
+
+.rb-pair-code {
+  font-size: var(--fs-md);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  padding: 3px 8px;
+  border: 1px solid var(--term-line);
+  background: var(--term-bg);
+}
+
+.rb-audit-list {
+  margin: 6px 0 0;
+  padding-left: 16px;
+  max-height: 180px;
+  overflow-y: auto;
+  font-size: var(--fs-xs);
+}

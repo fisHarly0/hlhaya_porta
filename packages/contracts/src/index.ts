@@ -6,6 +6,7 @@ export type * from "./multimodal.js";
 export type * from "./studio-v2.js";
 export type * from "./knowledge.js";
 export type * from "./pipelines.js";
+export type * from "./remote-bridge.js";
 export * from "./mcp-config.js";
 export * from "./redact.js";
 export type * from "./budgets.js";

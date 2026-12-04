@@ -64,7 +64,9 @@ export function useChatWorkspace(
   };
 
   useEffect(() => {
-    if (initialSessionId && selection.current !== initialSessionId) setActiveId(initialSessionId);
+    if (!initialSessionId) return;
+    if (selection.current !== initialSessionId) setActiveId(initialSessionId);
+    if (conn.mode !== "mock" && !sessions[initialSessionId]) void refreshRemoteSession(initialSessionId).catch(() => {});
   }, [initialSessionId]);
 
   const current = sessions[activeId];

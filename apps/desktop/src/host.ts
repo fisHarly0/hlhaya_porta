@@ -148,7 +148,7 @@ export async function startHost(dataDir: string, configFile?: string) {
       ? 120000
       : p.startsWith('/api/pipelines') || p.startsWith('/api/eval/')
         ? 60000
-        : p.startsWith('/api/attachments/') || p.startsWith('/api/media/') || p.startsWith('/api/knowledge/')
+        : p.startsWith('/api/attachments/') || p.startsWith('/api/media/') || p.startsWith('/api/knowledge/') || p.startsWith('/api/remote-bridge/')
           ? 30000
           : slowRead
             ? 75000
@@ -272,6 +272,7 @@ export async function startHost(dataDir: string, configFile?: string) {
         if ((await current()) !== receipt) throw Error('CREDENTIAL_BINDING_CHANGED');
       });
     },
+    saveRemoteBridgeToken: (value: string) => vault.saveManaged('remote-bridge/bot', value, async () => {}),
     save: (ref: string, value: string) => vault.save(ref, value),
     close,
     exited,

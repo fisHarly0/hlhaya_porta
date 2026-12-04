@@ -17,14 +17,14 @@ export class Subscriptions {
     private contents: WebContents,
     private stream: (run: string, signal: AbortSignal) => Promise<Response>,
   ) {}
-  start(id: string, run: string) {
+  start(id: string, run: string, target: WebContents = this.contents) {
     if (this.active.size >= 32 || this.active.has(id)) throw new Error('SUBSCRIPTION_LIMIT');
     const ctrl = new AbortController();
     const sub = { ctrl, frames: new Map<number, number>(), bytes: 0 };
     this.active.set(id, sub);
     const emit = (payload: object) => {
-      if (!ctrl.signal.aborted && !this.contents.isDestroyed())
-        this.contents.send('porta:stream', id, payload);
+      if (!ctrl.signal.aborted && !target.isDestroyed())
+        target.send('porta:stream', id, payload);
     };
     void (async () => {
       try {

@@ -86,11 +86,14 @@ import type {
   PromptTemplateItem,
   QueryKnowledgeInput,
   RegisterCheckProfileInput,
+  RemoteBridgePairTicket,
+  RemoteBridgeState,
   RewindExecuteRequest,
   RewindExecuteResponse,
   RewindPreviewResponse,
   RunEvalInput,
   SaveKnowledgeConfigInput,
+  SaveRemoteBridgeConfigInput,
   SaveStoryboardInput,
   SessionLifecycleCommand,
   SessionSearchHit,
@@ -168,6 +171,14 @@ export interface PortaDesktopBridge extends WorkspaceFileBridge, InsightsBridge,
   pipelineCancel(id: string): Promise<PipelineRunRecord>;
   evalList(): Promise<EvalRunReport[]>;
   evalRun(input: RunEvalInput): Promise<EvalRunReport>;
+  remoteBridgeState(): Promise<RemoteBridgeState>;
+  remoteBridgeSaveConfig(input: SaveRemoteBridgeConfigInput): Promise<RemoteBridgeState>;
+  remoteBridgeSaveToken(botToken: string): Promise<{ saved: true }>;
+  remoteBridgeCreatePairCode(): Promise<RemoteBridgePairTicket>;
+  remoteBridgeUnpair(): Promise<RemoteBridgeState>;
+  remoteBridgePollOnce(): Promise<RemoteBridgeState>;
+  openQuickAsk(): Promise<void>;
+  expandQuickAskSession(sessionId: string): Promise<void>;
   pickWorkspace(): Promise<{ path: string } | null>;
   status(): Promise<DesktopHostStatus>;
   exportDiagnostics(sessionId:string,limit?:number):Promise<{saved:boolean;filename?:string}>;

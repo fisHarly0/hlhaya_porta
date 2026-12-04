@@ -1,5 +1,12 @@
 # 验证记录（Verification Log）
 
+## 023 · 桌面超壳（托盘秒切 Profile / 速问小窗）与受控远程通知审批桥
+
+最终八包根 `build`、`typecheck`、`test` 均退出 0。总计 **264/264** 通过（`contracts` 2、`relay-gateway` 37、`media-channels` 12、`capability-bus` 42、`core` 105、`desktop` 31、`web` 28、`cli` 7），失败、取消与跳过均为 0；其中桌面包 24 项运行正式 Windows Electron 窗口。全仓源码单文件均不超过 500 行，`impeccable` 对 `apps/web/src` 返回 `[]`，L2 门禁 `PASS=9, WARN=0, FAIL=0`。全仓日志跟踪进程核查后测试进程残留为 0。证据见 `F:\dev\cache\hlhaya_porta\v2-023-sealed-{test,L2}.log`。
+
+- Core 专项 `remote-bridge.test.mjs` 验证明文非回环 `http://` 端点拒绝（`INSECURE_REMOTE_ENDPOINT`）、未配对账号零出站回复静默丢弃并审计、6 位一次性配对码绑定与防二次复用、待审批项自动脱敏推送、错码/Safe Mode 开启/磁盘前像被外部篡改/重复重放指令全拦截、以及恢复原前像后正确确认码单次批准落盘生效。
+- 桌面正式窗口 `phase4-supershell-bridge.test.mjs` 实测托盘首项文案兼容、托盘二级菜单秒切 CLI Profile 生效、托盘一键解除全部上游冷却、托盘唤起速问悬浮小窗流式回答并一键在主工作台展开完整会话，以及通过弹窗完成 DPAPI 加密保存 Bot 凭据（核验 `core.sqlite` 与 `credentials.sqlite` 零明文残留）、6 位码配对与远程确认码单次批准闭环。
+
 ## 022 · 多阶段受控研发流水线与回归评测沙盒
 
 最终八包根 `build`、`typecheck`、`test` 均退出 0。总计 **262/262** 通过（`contracts` 2、`relay-gateway` 37、`media-channels` 12、`capability-bus` 42、`core` 104、`desktop` 30、`web` 28、`cli` 7），失败、取消与跳过均为 0；其中桌面包 23 项运行正式 Windows Electron 窗口。全仓源码单文件均不超过 500 行，`impeccable` 对 `apps/web/src` 返回 `[]`，L2 门禁 `PASS=9, WARN=0, FAIL=0`。全仓日志跟踪进程核查后测试进程残留为 0。证据见 `F:\dev\cache\hlhaya_porta\v2-022-sealed-{test,L2}.log`。

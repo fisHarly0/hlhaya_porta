@@ -317,6 +317,11 @@ export async function openSwitchboard(
       gw.groups.unrest(v.channelId, v.model);
       return { cooldowns: [...gw.groups.cooldowns(), ...budgets.cooldowns()] };
     }
+    if (path === 'unrest-all') {
+      input(empty, b);
+      for (const c of gw.groups.cooldowns()) gw.groups.unrest(c.channelId, c.model);
+      return { cooldowns: [...gw.groups.cooldowns(), ...budgets.cooldowns()] };
+    }
     if (path === 'rotate') {
       input(empty, b);
       return cli.rotate();

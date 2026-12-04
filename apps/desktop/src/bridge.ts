@@ -31,6 +31,7 @@ import { installCheckBridge } from './check-bridge.js';
 import { installMcpBridge } from './mcp-bridge.js';
 import { installKnowledgeBridge } from './knowledge-bridge.js';
 import { installPipelineBridge } from './pipeline-bridge.js';
+import { installRemoteBridge, type SupershellControls } from './remote-bridge.js';
 import { installSessionBridge } from './session-bridge.js';
 import { installStudioBridge } from './studio-bridge.js';
 
@@ -38,9 +39,12 @@ export function installBridge(
   contents: WebContents,
   page: string,
   host: Awaited<ReturnType<typeof startHost>>,
+  extraSenders?: Map<WebContents, string>,
+  controls?: SupershellControls,
 ) {
   const installed: string[] = [];
   const subs = new Subscriptions(contents, host.stream);
+  let activeSender: WebContents = contents;
   function bind<T extends unknown[]>(
     name: string,
     args: z.ZodType<T>,
@@ -48,15 +52,17 @@ export function installBridge(
   ) {
     const topic = 'porta:' + name;
     ipcMain.handle(topic, (e: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      const expectedUrl = e.sender === contents ? page : extraSenders?.get(e.sender);
       if (
-        e.sender !== contents ||
+        !expectedUrl ||
         !e.senderFrame ||
-        e.senderFrame !== contents.mainFrame ||
-        e.senderFrame.url !== page
+        e.senderFrame !== e.sender.mainFrame ||
+        e.senderFrame.url !== expectedUrl
       )
         throw new Error('Untrusted renderer');
       const result = args.safeParse(raw);
       if (!result.success) throw new Error('INVALID_REQUEST');
+      activeSender = e.sender;
       return action(...result.data);
     });
     installed.push(topic);
@@ -87,6 +93,7 @@ export function installBridge(
   installMcpBridge(bind, () => host.api('/api/workspaces'));
   installKnowledgeBridge(bind, host);
   installPipelineBridge(bind, host);
+  installRemoteBridge(bind, host, controls ?? { openQuickAsk() {}, expandQuickAskSession() {} });
   installSessionBridge(bind, host);
   installStudioBridge(bind, host);
   const confirmReceipt = z.object({
@@ -367,7 +374,7 @@ export function installBridge(
       host.api('/api/workspaces/' + workspace + '/' + name, payload),
     );
   }
-  bind('subscribe', z.tuple([id, id]), (key, runId) => subs.start(key, runId));
+  bind('subscribe', z.tuple([id, id]), (key, runId) => subs.start(key, runId, activeSender));
   bind('ack', z.tuple([id, z.int().nonnegative()]), (key, seq) => subs.ack(key, seq));
   bind('unsubscribe', z.tuple([id]), (key) => subs.stop(key));
   contents.on('did-start-navigation', (details) => {

@@ -1,7 +1,7 @@
 import { safeStorage } from 'electron';
 import { DatabaseSync } from 'node:sqlite';
 
-export const managedRef = /^switchboard\/[a-z0-9][a-z0-9_-]{0,63}$/;
+export const managedRef = /^(?:switchboard\/[a-z0-9][a-z0-9_-]{0,63}|remote-bridge\/bot)$/;
 
 export class Vault {
   private db: DatabaseSync;

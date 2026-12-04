@@ -98,7 +98,11 @@ async function run() {
   win.webContents.on('did-finish-load', () => {
     for (const metric of app.getAppMetrics()) processes.add(metric.pid);
   });
-  if (process.env.PORTA_INTEGRATION === 'phase4-pipelines-eval') {
+  if (process.env.PORTA_INTEGRATION === 'phase4-supershell-bridge') {
+    const { exerciseSupershellAndBridge } = await import('./phase4-supershell-bridge-scenarios.mjs');
+    await exerciseSupershellAndBridge(page, win, dir, () => trayMenu, BrowserWindow, driver, processes);
+    console.log('SUPERSHELL_BRIDGE_WINDOW_PASS');
+  } else if (process.env.PORTA_INTEGRATION === 'phase4-pipelines-eval') {
     const { exercisePipelinesAndEval } = await import('./phase4-pipelines-eval-scenarios.mjs');
     await exercisePipelinesAndEval(page, dir);
     console.log('PIPELINES_EVAL_WINDOW_PASS');
@@ -192,7 +196,7 @@ async function run() {
     assert.deepEqual(
       (await page.js('Object.keys(window.porta)')).sort(),
       'status pickWorkspace saveCredential createSession turn run cancel sessions sessionTree sessionDetail forkSession listQueue enqueue queueAction getApproval decideApproval gitHistory gitCommit subscribeRunEvents listWorkspaces listDirectory readText saveText workingDiff fileChanges undoFile restoreFile previewRestore collaborationCatalog collaborationCreate collaborationList collaborationTask collaborationAction collaborationOverview teamCreate teamDetail teamAction teamDelivery studioCatalog studioPreview studioSubmit studioJobs studioJob studioAssets studioAsset studioJobAction studioImport studioBytes workspaceMemory changeMemory routingStatus switchRouting relayUsage channelBalance extensionsState setExtensionSafeMode setMcpServer setWorkspaceSkill searchExtensionTools workspaceAoci switchboardState switchboardCopyTemplate switchboardPreviewImport switchboardDiscardImport switchboardConfirmImport switchboardAdd switchboardDiscover switchboardSyncModels switchboardProbeMagpie switchboardSaveGroup switchboardUnrest switchboardRotate switchboardPreviewCli switchboardApplyCli switchboardSaveProfile switchboardPreviewProfile engineStatus schedules createSchedule scheduleAction scheduleProposal exportDiagnostics'
-        .concat(' engineSettings engineRescan engineSave customChannelSave customChannelEnabled customChannelDelete customChannelProbe switchBudget switchBudgetChange switchBundleExport switchBundlePreview switchBundleApply mcpLaunch copyMcpConfig sessionAction trashedSessions searchSessions compactSession compareBranches searchWorkspaceFiles searchWorkspaceSymbols readGitContext promptTemplates savePromptTemplates previewRewind executeRewind uploadChatImage readChatImage prepareChatDocument workspaceChecks saveWorkspaceCheckProfile deleteWorkspaceCheckProfile startWorkspaceCheck getWorkspaceCheckRun cancelWorkspaceCheckRun handoffWorkspaceCheckFailure studioUploadMask studioStoryboard studioSaveStoryboard studioExportStoryboard knowledgeState knowledgeSaveConfig knowledgeSync knowledgeQuery pipelineList pipelineGet pipelineStart pipelineCancel evalList evalRun')
+        .concat(' engineSettings engineRescan engineSave customChannelSave customChannelEnabled customChannelDelete customChannelProbe switchBudget switchBudgetChange switchBundleExport switchBundlePreview switchBundleApply mcpLaunch copyMcpConfig sessionAction trashedSessions searchSessions compactSession compareBranches searchWorkspaceFiles searchWorkspaceSymbols readGitContext promptTemplates savePromptTemplates previewRewind executeRewind uploadChatImage readChatImage prepareChatDocument workspaceChecks saveWorkspaceCheckProfile deleteWorkspaceCheckProfile startWorkspaceCheck getWorkspaceCheckRun cancelWorkspaceCheckRun handoffWorkspaceCheckFailure studioUploadMask studioStoryboard studioSaveStoryboard studioExportStoryboard knowledgeState knowledgeSaveConfig knowledgeSync knowledgeQuery pipelineList pipelineGet pipelineStart pipelineCancel evalList evalRun remoteBridgeState remoteBridgeSaveConfig remoteBridgeSaveToken remoteBridgeCreatePairCode remoteBridgeUnpair remoteBridgePollOnce openQuickAsk expandQuickAskSession')
         .split(' ')
         .sort(),
     );

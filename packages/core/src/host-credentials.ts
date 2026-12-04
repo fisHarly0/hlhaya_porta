@@ -17,7 +17,7 @@ export function parentCredentials(allowed: Set<string>): CredentialResolver {
     for (const wake of pending.values()) wake(null);
   });
   return async (ref) => {
-    if ((!allowed.has(ref) && !/^switchboard\/[a-z0-9][a-z0-9_-]{0,63}$/.test(ref)) || !process.connected) return null;
+    if ((!allowed.has(ref) && !/^(?:switchboard\/[a-z0-9][a-z0-9_-]{0,63}|remote-bridge\/bot)$/.test(ref)) || !process.connected) return null;
     return new Promise((resolve) => {
       const id = randomUUID(),
         timer = setTimeout(() => finish(null), 3000);

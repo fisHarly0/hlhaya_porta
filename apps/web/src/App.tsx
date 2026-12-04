@@ -25,6 +25,7 @@ import {
   type HexGatePalette,
 } from "./ui";
 import { FilePanelContext } from "./shared/file-panel";
+import { QuickAskBar } from "./quick-ask/QuickAskBar";
 import {LiveStudio} from "./zones/studios/LiveStudio";
 import {LiveExtensions} from "./zones/extensions/LiveExtensions";
 import { WorkspaceDock } from "./workspace-dock";
@@ -137,9 +138,24 @@ export function App() {
 
   useEffect(() => {
     const onOpenPicker = () => setIconPickerOpen(true);
+    const onActivateSession = (ev: Event) => {
+      const sid = (ev as CustomEvent<string>).detail;
+      if (typeof sid === "string" && sid) {
+        setActiveSessionId(sid);
+        setActiveZone("chat");
+      }
+    };
     window.addEventListener("porta:open-icon-picker", onOpenPicker);
-    return () => window.removeEventListener("porta:open-icon-picker", onOpenPicker);
+    window.addEventListener("porta:activate-session", onActivateSession);
+    return () => {
+      window.removeEventListener("porta:open-icon-picker", onOpenPicker);
+      window.removeEventListener("porta:activate-session", onActivateSession);
+    };
   }, []);
+
+  if (typeof window !== "undefined" && new URLSearchParams(window.location?.search ?? "").get("quick-ask") === "1") {
+    return <QuickAskBar conn={conn} />;
+  }
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {

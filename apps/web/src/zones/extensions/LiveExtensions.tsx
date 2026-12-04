@@ -11,6 +11,7 @@ import { McpMount } from './McpMount';
 import { MemoryCenter } from './MemoryCenter';
 import { ScheduleCenter } from './ScheduleCenter';
 import { DiagnosticsPanel } from './DiagnosticsPanel';
+import { RemoteBridgeModal } from './RemoteBridgeModal';
 import { AociStatus } from '../../shared/WorkspaceAociStatus';
 import './extensions.css';
 
@@ -33,6 +34,13 @@ export function LiveExtensions({
   const [booting, setBooting] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [tab, setTab] = useState<Tab>('tools');
+  const [remoteBridgeOpen, setRemoteBridgeOpen] = useState(false);
+
+  useEffect(() => {
+    const openBridge = () => setRemoteBridgeOpen(true);
+    window.addEventListener('porta:open-remote-bridge', openBridge);
+    return () => window.removeEventListener('porta:open-remote-bridge', openBridge);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -104,6 +112,9 @@ export function LiveExtensions({
 
         <div className="ext-subnav-tabs">
           {tab === 'tools' && <McpMount conn={conn} workspaceId={session?.workspaceId} />}
+          <Button size="sm" onClick={() => setRemoteBridgeOpen(true)}>
+            远程通知审批桥
+          </Button>
           <label className="ext-field-inline">
             <span>工作区</span>
             <select
@@ -166,6 +177,9 @@ export function LiveExtensions({
             </div>
           )}
         </div>
+      )}
+      {remoteBridgeOpen && (
+        <RemoteBridgeModal conn={conn} onClose={() => setRemoteBridgeOpen(false)} />
       )}
     </div>
   );
