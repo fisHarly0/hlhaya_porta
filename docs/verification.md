@@ -1,5 +1,12 @@
 # 验证记录（Verification Log）
 
+## 022 · 多阶段受控研发流水线与回归评测沙盒
+
+最终八包根 `build`、`typecheck`、`test` 均退出 0。总计 **262/262** 通过（`contracts` 2、`relay-gateway` 37、`media-channels` 12、`capability-bus` 42、`core` 104、`desktop` 30、`web` 28、`cli` 7），失败、取消与跳过均为 0；其中桌面包 23 项运行正式 Windows Electron 窗口。全仓源码单文件均不超过 500 行，`impeccable` 对 `apps/web/src` 返回 `[]`，L2 门禁 `PASS=9, WARN=0, FAIL=0`。全仓日志跟踪进程核查后测试进程残留为 0。证据见 `F:\dev\cache\hlhaya_porta\v2-022-sealed-{test,L2}.log`。
+
+- Core 专项 `pipelines-and-eval.test.mjs` 验证契约路径与可写目标重叠拒绝（`CONTRACT_FILE_READONLY`）、首轮检查非零自动触发第 2 轮返工并通过独立只读审查锁定 `deliverySha256`、外部篡改契约触发 `CONTRACT_DRIFT` 安全挂起、超调用硬上限触发 `BUDGET_EXCEEDED` 安全挂起、以及双候选模型批量回归对比中 `unknownUsageCount` 独立统计不按 `$0` 混算。
+- 桌面正式窗口 `phase4-pipelines-eval.test.mjs` 实测从对话协作抽屉开启「多阶段流水线」跑通「首轮改码失败 → `018` 检查门禁自动触发第 2 轮返工 → 第 2 轮检查通过 → 独立只读审查通过 → 精确花费与交付 SHA 锁定」，并切换至中转路由「批量回归对比」弹窗完成双候选模型 `100% vs 50%` 断言对比表渲染与持久化。
+
 ## 021 · 本地混合检索项目知识库（Local Hybrid RAG Vault）
 
 最终八包根 `build`、`typecheck`、`test` 均退出 0。总计 **260/260** 通过（`contracts` 2、`relay-gateway` 37、`media-channels` 12、`capability-bus` 42、`core` 103、`desktop` 29、`web` 28、`cli` 7），失败、取消与跳过均为 0；其中桌面包 22 项运行正式 Windows Electron 窗口。全仓源码单文件均不超过 500 行，`impeccable` 对 `apps/web/src` 返回 `[]`，L2 门禁 `PASS=9, WARN=0, FAIL=0`。全仓日志跟踪进程核查后测试进程残留为 0。证据见 `F:\dev\cache\hlhaya_porta\v2-021-sealed-{test,L2}.log`。

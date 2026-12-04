@@ -72,6 +72,8 @@ import type {
   CheckRunSnapshot,
   CompactSessionRequest,
   CompactionRecord,
+  CreatePipelineInput,
+  EvalRunReport,
   ExportStoryboardInput,
   ExportStoryboardResult,
   GitContextPreview,
@@ -79,6 +81,7 @@ import type {
   KnowledgeQueryResult,
   KnowledgeSyncSummary,
   KnowledgeVaultState,
+  PipelineRunRecord,
   PrepareChatDocInput,
   PromptTemplateItem,
   QueryKnowledgeInput,
@@ -86,6 +89,7 @@ import type {
   RewindExecuteRequest,
   RewindExecuteResponse,
   RewindPreviewResponse,
+  RunEvalInput,
   SaveKnowledgeConfigInput,
   SaveStoryboardInput,
   SessionLifecycleCommand,
@@ -158,6 +162,12 @@ export interface PortaDesktopBridge extends WorkspaceFileBridge, InsightsBridge,
   collaborationList(sessionId: string): Promise<NativeTask[]>;
   collaborationTask(id: string): Promise<NativeTask>;
   collaborationAction(id: string, action: NativeTaskAction): Promise<NativeTask>;
+  pipelineList(sessionId: string): Promise<PipelineRunRecord[]>;
+  pipelineGet(id: string): Promise<PipelineRunRecord>;
+  pipelineStart(input: CreatePipelineInput): Promise<PipelineRunRecord>;
+  pipelineCancel(id: string): Promise<PipelineRunRecord>;
+  evalList(): Promise<EvalRunReport[]>;
+  evalRun(input: RunEvalInput): Promise<EvalRunReport>;
   pickWorkspace(): Promise<{ path: string } | null>;
   status(): Promise<DesktopHostStatus>;
   exportDiagnostics(sessionId:string,limit?:number):Promise<{saved:boolean;filename?:string}>;

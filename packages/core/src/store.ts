@@ -9,21 +9,11 @@ import { ExtensionSettings } from './extension-settings.js';
 import { settingsInput, type EnginePreference } from './engine-settings.js';
 import { MemoryLedger } from './memory-ledger.js';
 import { UsageLedger } from './usage-ledger.js';
-import type { UsageRole } from '@hlhaya-porta/contracts';
 import { createHash, randomUUID } from 'node:crypto';
 import type {
-  ChatMessage,
-  ChatMessagePart,
-  SessionSummary,
-  SessionDetail,
-  RunRecord,
-  CreateTurnRequest,
-  TurnAcceptedResponse,
-  ForkSessionRequest,
-  CompactionRecord,
-  RelayAttemptTelemetry,
-  ModelFinishReason,
-  ConversationTreeNode,
+  UsageRole, ChatMessage, ChatMessagePart, SessionSummary, SessionDetail, RunRecord,
+  CreateTurnRequest, TurnAcceptedResponse, ForkSessionRequest, CompactionRecord,
+  RelayAttemptTelemetry, ModelFinishReason, ConversationTreeNode,
 } from '@hlhaya-porta/contracts';
 import { WorkflowStore, workflowSchema } from './workflow-store.js';
 import { FileLedger, fileLedgerSchema } from './file-ledger.js';
@@ -78,6 +68,7 @@ export class Store {
     return new KnowledgeVaultService(this.db,...args);
   }
   trayActivity() { return trayActivity(this.db); }
+  rawDb() { return this.db; }
   enginePreference(): EnginePreference | null | undefined {
     const row = this.db.prepare("SELECT value FROM host_settings WHERE key='engine'").get();
     if (!row) return undefined;

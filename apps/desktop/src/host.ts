@@ -146,11 +146,13 @@ export async function startHost(dataDir: string, configFile?: string) {
       inspection || /^\/api\/sessions\/[^/]+\/extensions\/aoci$/.test(p) || p.startsWith('/api/diagnostics?');
     const timeout = p.startsWith('/api/switchboard/')
       ? 120000
-      : p.startsWith('/api/attachments/') || p.startsWith('/api/media/') || p.startsWith('/api/knowledge/')
-        ? 30000
-        : slowRead
-          ? 75000
-          : 10000;
+      : p.startsWith('/api/pipelines') || p.startsWith('/api/eval/')
+        ? 60000
+        : p.startsWith('/api/attachments/') || p.startsWith('/api/media/') || p.startsWith('/api/knowledge/')
+          ? 30000
+          : slowRead
+            ? 75000
+            : 10000;
     const response = await fetch(origin + p, {
       method: body === undefined ? 'GET' : 'POST',
       headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },

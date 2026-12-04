@@ -8,6 +8,7 @@ import { ChannelInventory } from './ChannelInventory';
 import { GroupEditor } from './GroupEditor';
 import { CliSwitches } from './CliSwitches';
 import { BudgetSection } from './BudgetSection';
+import { EvalRunnerModal } from './EvalRunnerModal';
 import './switchboard.css';
 export type BoardOps = {
   api: BoardClient;
@@ -26,7 +27,13 @@ export function Switchboard({ conn, refs }: { conn: DaemonConnectionConfig; refs
     [state, setState] = useState<BoardState>();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
+    [evalOpen, setEvalOpen] = useState(false),
     [load, reload] = useState(0);
+  useEffect(() => {
+    const openEval = () => setEvalOpen(true);
+    window.addEventListener('porta:open-eval-runner', openEval);
+    return () => window.removeEventListener('porta:open-eval-runner', openEval);
+  }, []);
   const live = useRef(true),
     lock = useRef(false),
     generation = useRef(0);
@@ -102,10 +109,16 @@ export function Switchboard({ conn, refs }: { conn: DaemonConnectionConfig; refs
             {label}
           </Button>
         ))}
+        <Button size="sm" disabled={busy} onClick={() => setEvalOpen(true)}>
+          批量回归对比
+        </Button>
         <Button size="sm" disabled={busy} onClick={() => reload((n) => n + 1)}>
           刷新管理状态
         </Button>
       </nav>
+      {evalOpen && (
+        <EvalRunnerModal conn={conn} board={state} onClose={() => setEvalOpen(false)} />
+      )}
       {error && <p role="alert">{error}</p>}
       <div className="switchboard-scroll">
         {tab === 'channels' && (

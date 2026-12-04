@@ -57,3 +57,58 @@
 .native-card summary {
   cursor: pointer;
 }
+
+.pipeline-panel {
+  font-variant-numeric: tabular-nums;
+}
+.pipeline-ws-meta {
+  font-size: var(--fs-xs);
+  color: var(--term-dim);
+}
+.pipeline-instruction-row {
+  display: flex !important;
+  flex-direction: column;
+  align-items: stretch !important;
+}
+.pipeline-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0;
+  font-size: var(--fs-xs);
+}
+.pipeline-stage-bar {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.pipeline-stage-step {
+  border: 1px solid var(--term-line-soft);
+  background: var(--term-bg);
+  padding: 6px 8px;
+  min-width: 0;
+}
+.pipeline-stage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: var(--fs-xs);
+}
+.pipeline-stage-meta {
+  margin-top: 4px;
+  font-size: var(--fs-xs);
+  color: var(--term-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pipeline-logs ul {
+  margin: 6px 0 0;
+  padding-left: 16px;
+  font-size: var(--fs-xs);
+}

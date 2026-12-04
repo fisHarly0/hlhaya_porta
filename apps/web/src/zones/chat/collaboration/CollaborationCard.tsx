@@ -13,6 +13,7 @@ export function CollaborationCard({
   root,
   onClose,
   onTeam,
+  onPipeline,
   initialId,
 }: {
   conn: DaemonConnectionConfig;
@@ -20,6 +21,7 @@ export function CollaborationCard({
   root: string;
   onClose(): void;
   onTeam(): void;
+  onPipeline?(): void;
   initialId?: string;
 }) {
   const api = useMemo(() => collaborationClient(conn), [conn]);
@@ -111,6 +113,11 @@ export function CollaborationCard({
         <Button size="sm" disabled={busy} onClick={onTeam}>
           双工作树
         </Button>
+        {onPipeline && (
+          <Button size="sm" disabled={busy} onClick={onPipeline}>
+            多阶段流水线
+          </Button>
+        )}
         <Button size="sm" onClick={onClose}>
           收起任务卡
         </Button>

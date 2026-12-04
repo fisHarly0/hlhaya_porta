@@ -55,6 +55,10 @@ export { promptTemplateSchema, rewindExecuteInput } from './context-service.js';
 export { registerCheckProfileInput } from './check-service.js';
 export { storyboardExportInput, storyboardSaveInput, studioMaskUploadInput } from './studio-v2-service.js';
 export { queryKnowledgeInput, saveKnowledgeConfigInput, syncKnowledgeInput } from './knowledge-vault.js';
+export { createPipelineInput, PipelineService } from './pipeline-service.js';
+export { runEvalInput, EvalService } from './eval-service.js';
+import { PipelineService } from './pipeline-service.js';
+import { EvalService } from './eval-service.js';
 export { AttachmentService, uploadChatImageInput, prepareChatDocInput, chatImagesInput, chatDocsInput } from './attachment-service.js';
 import { AttachmentService, chatImagesInput, chatDocsInput } from './attachment-service.js';
 import { handleSessionAndRunRoutes } from './turn-routes.js';
@@ -228,6 +232,8 @@ export async function startDaemon(options: DaemonOptions) {
   const schedules=store.schedules(busFor,options.gateway,aociProgram);
   const contextSvc=store.context(busFor);
   const knowledge=store.knowledge(busFor,memory,options.gateway);
+  const pipelines=new PipelineService(store.rawDb(),store,options.gateway,files.checks,busFor);
+  const evals=new EvalService(store.rawDb(),store,options.gateway);
   const mcp=new McpService({store,gateway:options.gateway,memory,schedules,authorized,
     switchboard:()=>switchboard,program:aociProgram,token});
   const diagnostics=store.diagnostics(options.gateway,version,busFor,aociProgram);
@@ -375,27 +381,16 @@ export async function startDaemon(options: DaemonOptions) {
           );
         }
       }
-      if (method === 'GET' && p === '/api/sessions/tree') return ok(200, store.tree());
-      if (
-        await handleSessionAndRunRoutes({
-          req,
-          res,
-          pathname: p,
-          parse,
-          turnInput,
-          forkInput,
-          store,
-          runs,
-          engines,
-          files,
-          attachments,
-          knowledge,
-          busFor,
-          ok,
-        })
-      ) {
-        return;
+      if (p.startsWith('/api/pipelines') || /^\/api\/sessions\/[^/]+\/pipelines$/.test(p)) {
+        const task = pipelines.route(req, url, parse); activeFileRequests.add(task);
+        try { const r = await task; if (r) return ok(r.status, r.data); } finally { activeFileRequests.delete(task); }
       }
+      if (p.startsWith('/api/eval/')) {
+        const task = evals.route(req, url, parse); activeFileRequests.add(task);
+        try { const r = await task; if (r) return ok(r.status, r.data); } finally { activeFileRequests.delete(task); }
+      }
+      if (method === 'GET' && p === '/api/sessions/tree') return ok(200, store.tree());
+      if (await handleSessionAndRunRoutes({ req, res, pathname: p, parse, turnInput, forkInput, store, runs, engines, files, attachments, knowledge, busFor, ok })) return;
       if (p === '/api/workspaces' || p.startsWith('/api/workspaces/')) {
         const task = files.route(req, url, parse);
         activeFileRequests.add(task);
@@ -461,7 +456,7 @@ export async function startDaemon(options: DaemonOptions) {
         diagnostics.close();
         const stopped = new Promise<void>((resolve) => server.close(() => resolve()));
         try {
-          await Promise.all([files.close(),schedules.close(),switchboard?.close(),native.close(), runs.close(), studio.close(), extensions.close()]);
+          await Promise.all([files.close(),schedules.close(),switchboard?.close(),native.close(),pipelines.close(), runs.close(), studio.close(), extensions.close()]);
         } finally {
           server.closeAllConnections();
           await stopped;
@@ -481,7 +476,7 @@ export async function startDaemon(options: DaemonOptions) {
     diagnostics.close();
     server.closeAllConnections();
     server.close();
-    await Promise.all([files.close(),schedules.close(),switchboard?.close(),studio.close(), extensions.close(), native.close(), runs.close()]);
+    await Promise.all([files.close(),schedules.close(),switchboard?.close(),studio.close(), extensions.close(), native.close(), pipelines.close(), runs.close()]);
     store.close();
     throw e;
   }

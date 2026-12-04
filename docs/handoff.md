@@ -1,5 +1,12 @@
 # 工程交接
 
+## 022 · 多阶段受控研发流水线与回归评测沙盒
+
+对话协作抽屉新增「多阶段流水线」五阶段编排面板（`规划拆解 → 工程改码 → 018 受控检查门禁 → 独立只读审查 → 汇总交付`），中转路由顶栏新增按需弹出的「批量回归对比」评测沙盒。
+
+- `PipelineService` 冻结 `contractPaths` 初始 `sha256` 基线并拒绝将只读契约列入可写目标文件，任一阶段前核验契约无漂移（否则以 `CONTRACT_DRIFT` 安全挂起）且调用次数/美元花费未超硬上限（否则以 `BUDGET_EXCEEDED` 安全挂起）；工程改码经 `FileLedger.mutate` 落盘，检查非零退出或独立审查返回 `rework` 时自动附带脱敏错误摘要进入下一轮返工，审查通过后锁定 `deliverySha256` 与 Git `baseCommit`。
+- `EvalService` 支持用 `2–10` 条本地断言用例（`mustInclude` 关键词与 `expectJsonKeys` 结构键）对双候选模型或 `group/<id>` 路由组执行回环对比，独立统计 `unknownUsageCount`（绝不按 `$0` 混入 `knownCostUsd`）并将评测报告持久化至 `eval_runs`。
+
 ## 021 · 本地混合检索项目知识库（Local Hybrid RAG Vault）
 
 `扩展与记忆` 新增「项目知识库」主从双栏工作台，对话输入舱新增按需开启的「挂载知识库」开关，提供基于文件 `sha256` 增量的 SQLite FTS5 BM25 + 可选 Embedding 余弦重排双模检索与客户仓硬隔离保障。

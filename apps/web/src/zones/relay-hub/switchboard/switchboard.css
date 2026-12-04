@@ -438,3 +438,45 @@
   margin: 0 0 4px;
   font-size: var(--fs-xs);
 }
+
+.eval-modal-body {
+  display: grid;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.eval-grid-row,
+.eval-candidates-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.eval-cand-box {
+  border: 1px solid var(--term-line-soft);
+  padding: 8px 10px;
+  display: grid;
+  gap: 6px;
+}
+.eval-cases-head,
+.eval-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.eval-case-item {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr auto;
+  gap: 6px;
+  margin-top: 6px;
+}
+.eval-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-xs);
+}
+.eval-table th,
+.eval-table td {
+  border-bottom: 1px solid var(--term-line-soft);
+  padding: 6px 8px;
+  text-align: left;
+}

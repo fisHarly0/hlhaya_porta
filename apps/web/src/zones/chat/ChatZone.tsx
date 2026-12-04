@@ -4,6 +4,7 @@ import { SessionArchiveModal } from "../../session-archive";
 import { TeamPanel } from "./collaboration/TeamPanel";
 import { CollaborationOverview } from "./collaboration/CollaborationOverview";
 import { CollaborationCard } from "./collaboration/CollaborationCard";
+import { PipelinePanel } from "./collaboration/PipelinePanel";
 import { useFilePanel } from "../../shared/file-panel";
 import { portaClient, type DaemonConnectionConfig } from "../../shared/daemon-client";
 import { sameRoot } from "../../workspace-dock/useWorkspaceDock";
@@ -46,14 +47,8 @@ interface ChatZoneProps {
 }
 
 export function ChatZone({
-  conn,
-  roots,
-  onRootsChange,
-  initialSessionId,
-  highlightMessage,
-  onActiveSessionChange,
-  pendingCheckHandoff,
-  onConsumeCheckHandoff,
+  conn, roots, onRootsChange, initialSessionId, highlightMessage,
+  onActiveSessionChange, pendingCheckHandoff, onConsumeCheckHandoff,
 }: ChatZoneProps) {
   const ws = useChatWorkspace(conn, initialSessionId, onActiveSessionChange);
   const att = useChatAttachments(conn, ws.setStatusNotice);
@@ -64,7 +59,7 @@ export function ChatZone({
   const [overview, setOverview] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [useVault, setUseVault] = useState(false);
-  const [target, setTarget] = useState<{ kind: "single" | "team"; id?: string }>();
+  const [target, setTarget] = useState<{ kind: "single" | "team" | "pipeline"; id?: string }>();
   const composerRef = useRef<HTMLTextAreaElement>(null);
 
   const { current, isRunning, isBusy } = ws;
@@ -347,6 +342,17 @@ export function ChatZone({
                 single={() => setTarget({ kind: "single" })}
                 close={() => setCollaborationSession("")}
               />
+            ) : target?.kind === "pipeline" ? (
+              <PipelinePanel
+                key={current.id}
+                conn={conn}
+                sessionId={current.id}
+                workspaceId={activeWorkspaceId}
+                root={current.workspacePath}
+                onSingle={() => setTarget({ kind: "single" })}
+                onTeam={() => setTarget({ kind: "team" })}
+                onClose={() => setCollaborationSession("")}
+              />
             ) : (
               <CollaborationCard
                 key={current.id}
@@ -355,6 +361,7 @@ export function ChatZone({
                 root={current.workspacePath}
                 initialId={target?.id}
                 onTeam={() => setTarget({ kind: "team" })}
+                onPipeline={() => setTarget({ kind: "pipeline" })}
                 onClose={() => setCollaborationSession("")}
               />
             )}
