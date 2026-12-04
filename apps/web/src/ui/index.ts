@@ -22,3 +22,4 @@ export {
   type ButtonVariant,
   type TagTone,
 } from "./Primitives";
+export { SettingsDialog } from "./SettingsDialog";

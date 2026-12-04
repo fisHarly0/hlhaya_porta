@@ -1,12 +1,20 @@
 import { useState } from "react";
-import type { ConversationTreeNode } from "@hlhaya-porta/contracts";
+import type { ConversationTreeNode, SessionSearchHit } from "@hlhaya-porta/contracts";
 import { Button, Icon, Tag, type TagTone } from "../../../ui";
 
 interface SessionGraphPaneProps {
   nodes: ConversationTreeNode[];
   activeSessionId: string;
+  searchQuery?: string;
+  searchHits?: SessionSearchHit[];
+  searching?: boolean;
+  onSearchQueryChange?: (q: string) => void;
+  onSelectSearchHit?: (hit: SessionSearchHit) => void;
   onSelectSession: (sessionId: string) => void;
   onCreateRootSession: () => void;
+  onRenameSession?: (node: ConversationTreeNode) => void;
+  onTogglePin?: (node: ConversationTreeNode) => void;
+  onTrashSession?: (node: ConversationTreeNode) => void;
 }
 
 interface PositionedSession {
@@ -21,9 +29,10 @@ function layoutSessionTree(nodes: ConversationTreeNode[]): PositionedSession[] {
   const idSet = new Set(nodes.map((n) => n.sessionId));
 
   for (const node of nodes) {
-    const pKey = node.parentSessionId && idSet.has(node.parentSessionId)
-      ? node.parentSessionId
-      : undefined;
+    const pKey =
+      node.parentSessionId && idSet.has(node.parentSessionId)
+        ? node.parentSessionId
+        : undefined;
     const list = byParent.get(pKey) ?? [];
     list.push(node);
     byParent.set(pKey, list);
@@ -51,16 +60,22 @@ function statusTone(status: ConversationTreeNode["runStatus"]): TagTone {
 export function SessionGraphPane({
   nodes,
   activeSessionId,
+  searchQuery = "",
+  searchHits = [],
+  searching = false,
+  onSearchQueryChange,
+  onSelectSearchHit,
   onSelectSession,
   onCreateRootSession,
+  onRenameSession,
+  onTogglePin,
+  onTrashSession,
 }: SessionGraphPaneProps) {
   const [viewMode, setViewMode] = useState<"list" | "graph">("list");
-  const [filterText, setFilterText] = useState("");
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const positioned = layoutSessionTree(nodes);
-  const filtered = filterText.trim()
-    ? positioned.filter((p) => p.node.title.toLowerCase().includes(filterText.trim().toLowerCase()))
-    : positioned;
   const rowHeight = 58;
+  const hasSearch = searchQuery.trim().length > 0;
 
   return (
     <aside className="chat-sidebar" aria-label="会话历史与分叉谱系">
@@ -89,20 +104,47 @@ export function SessionGraphPane({
         </div>
       </div>
 
-      {nodes.length > 3 && (
+      {onSearchQueryChange && (nodes.length > 0 || hasSearch) && (
         <div className="chat-sidebar-search">
           <input
             type="search"
             className="ui-input chat-search-input"
-            placeholder="筛选会话…"
-            aria-label="筛选会话列表"
-            value={filterText}
-            onChange={(e) => setFilterText(e.target.value)}
+            placeholder="搜索会话标题或正文…"
+            aria-label="搜索会话标题或正文"
+            value={searchQuery}
+            onChange={(e) => onSearchQueryChange(e.target.value)}
           />
         </div>
       )}
 
-      {positioned.length === 0 ? (
+      {hasSearch ? (
+        <div className="chat-search-hits" role="listbox" aria-label="全文检索结果">
+          {searching ? (
+            <div className="chat-sidebar-empty">正在检索…</div>
+          ) : searchHits.length === 0 ? (
+            <div className="chat-sidebar-empty">未找到匹配的会话或消息</div>
+          ) : (
+            searchHits.map((hit, idx) => (
+              <button
+                key={`${hit.sessionId}-${hit.messageId ?? "title"}-${idx}`}
+                type="button"
+                className="chat-hit-card"
+                data-hit-session={hit.sessionId}
+                data-hit-message={hit.messageId ?? ""}
+                onClick={() => onSelectSearchHit?.(hit)}
+              >
+                <div className="chat-hit-head">
+                  <span className="chat-hit-title">{hit.sessionTitle}</span>
+                  <Tag tone="neutral">
+                    {hit.matchedIn === "title" ? "标题" : `#${hit.ordinal ?? "?"}`}
+                  </Tag>
+                </div>
+                <div className="chat-hit-snippet">{hit.snippet}</div>
+              </button>
+            ))
+          )}
+        </div>
+      ) : positioned.length === 0 ? (
         <div className="chat-sidebar-empty">暂无历史对话，右侧输入即可开始</div>
       ) : viewMode === "graph" ? (
         <div className="chat-graph-canvas">
@@ -177,27 +219,100 @@ export function SessionGraphPane({
         </div>
       ) : (
         <div className="chat-session-list">
-          {filtered.map(({ node, depth }) => {
+          {positioned.map(({ node, depth }) => {
             const active = node.sessionId === activeSessionId;
+            const menuOpen = openMenuId === node.sessionId;
+            const isBusyNode =
+              node.runStatus === "running" || node.runStatus === "waiting_approval";
             return (
-              <button
-                key={node.sessionId}
-                type="button"
-                className={`chat-list-row chat-graph-card ${active ? "is-active" : ""}`}
-                style={{ paddingLeft: `${12 + depth * 14}px` }}
-                onClick={() => onSelectSession(node.sessionId)}
-              >
-                <div className="chat-card-title">
-                  {depth > 0 ? "↳ " : ""}
-                  {node.title}
-                </div>
-                <div className="chat-card-meta">
-                  <span className="mono">{node.messageCount} 轮</span>
-                  {node.runStatus !== "idle" && (
-                    <Tag tone={statusTone(node.runStatus)}>{node.runStatus}</Tag>
-                  )}
-                </div>
-              </button>
+              <div key={node.sessionId} className="chat-row-shell" data-session-row={node.sessionId}>
+                <button
+                  type="button"
+                  className={`chat-list-row chat-graph-card ${active ? "is-active" : ""}`}
+                  style={{ paddingLeft: `${12 + depth * 14}px` }}
+                  onClick={() => {
+                    setOpenMenuId(null);
+                    onSelectSession(node.sessionId);
+                  }}
+                >
+                  <div className="chat-card-title">
+                    {node.pinnedAt && (
+                      <span className="chat-pin-badge" title="已置顶">
+                        <Icon name="pin" size={11} />
+                      </span>
+                    )}
+                    {depth > 0 ? "↳ " : ""}
+                    {node.title}
+                  </div>
+                  <div className="chat-card-meta">
+                    <span className="mono">{node.messageCount} 轮</span>
+                    {node.runStatus !== "idle" && (
+                      <Tag tone={statusTone(node.runStatus)}>{node.runStatus}</Tag>
+                    )}
+                  </div>
+                </button>
+
+                {(onRenameSession || onTogglePin || onTrashSession) && (
+                  <Button
+                    size="sm"
+                    variant="quiet"
+                    className="chat-row-more"
+                    aria-label={`会话操作：${node.title}`}
+                    aria-expanded={menuOpen}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setOpenMenuId(menuOpen ? null : node.sessionId);
+                    }}
+                  >
+                    <Icon name="more" size={12} />
+                  </Button>
+                )}
+
+                {menuOpen && (
+                  <div className="chat-row-menu" role="menu">
+                    {onRenameSession && (
+                      <Button
+                        size="sm"
+                        variant="quiet"
+                        onClick={() => {
+                          setOpenMenuId(null);
+                          onRenameSession(node);
+                        }}
+                      >
+                        <Icon name="edit" size={11} />
+                        重命名
+                      </Button>
+                    )}
+                    {onTogglePin && (
+                      <Button
+                        size="sm"
+                        variant="quiet"
+                        onClick={() => {
+                          setOpenMenuId(null);
+                          onTogglePin(node);
+                        }}
+                      >
+                        <Icon name="pin" size={11} />
+                        {node.pinnedAt ? "取消置顶" : "置顶会话"}
+                      </Button>
+                    )}
+                    {onTrashSession && (
+                      <Button
+                        size="sm"
+                        variant="quiet"
+                        disabled={isBusyNode}
+                        onClick={() => {
+                          setOpenMenuId(null);
+                          onTrashSession(node);
+                        }}
+                      >
+                        <Icon name="trash" size={11} />
+                        移入回收站
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </div>
             );
           })}
         </div>

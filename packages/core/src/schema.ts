@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS usage_logs(
 export const sessionFields = `id,title,origin,workspace_path AS workspacePath,
  (SELECT workspace_id FROM session_workspaces WHERE session_id=sessions.id) AS workspaceId,model,run_status AS runStatus,
  active_run_id AS activeRunId,parent_session_id AS parentSessionId,forked_from_message_id AS forkedFromMessageId,
- deleted_at AS deletedAt,updated_at AS updatedAt`;
+ pinned_at AS pinnedAt,deleted_at AS deletedAt,updated_at AS updatedAt`;
 export const runFields = `CASE WHEN EXISTS(SELECT 1 FROM engine_runs e WHERE e.run_id=runs.id) THEN 'codex-app-server' ELSE 'porta-native' END AS engine,id AS runId,session_id AS sessionId,client_turn_id AS clientTurnId,request_hash AS requestHash,
  model,user_message_id AS userMessageId,assistant_message_id AS assistantMessageId,status,finish_reason AS finishReason,
  last_event_sequence AS lastEventSequence,error_code AS errorCode,error_message AS errorMessage,started_at AS startedAt,

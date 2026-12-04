@@ -31,7 +31,10 @@ export type IconName =
   | "lock"
   | "play"
   | "bolt"
-  | "trash";
+  | "trash"
+  | "pin"
+  | "edit"
+  | "more";
 
 interface IconProps extends SVGProps<SVGSVGElement> {
   name: IconName;
@@ -260,6 +263,26 @@ export function Icon({ name, size = 15, ...rest }: IconProps) {
       return (
         <svg {...common}>
           <path d="M3 4.5h10M6 4.5V3h4v1.5M4.5 4.5l.6 9h5.8l.6-9" />
+        </svg>
+      );
+    case "pin":
+      return (
+        <svg {...common}>
+          <path d="M5.5 2.5h5l-.8 4 2.3 2v1.2H4V8.5l2.3-2-.8-4ZM8 9.7v4" />
+        </svg>
+      );
+    case "edit":
+      return (
+        <svg {...common}>
+          <path d="M10.8 2.6l2.6 2.6-7.6 7.6H3.2v-2.6l7.6-7.6ZM2.5 14h11" />
+        </svg>
+      );
+    case "more":
+      return (
+        <svg {...common}>
+          <circle cx="4" cy="8" r="1" fill="currentColor" stroke="none" />
+          <circle cx="8" cy="8" r="1" fill="currentColor" stroke="none" />
+          <circle cx="12" cy="8" r="1" fill="currentColor" stroke="none" />
         </svg>
       );
   }

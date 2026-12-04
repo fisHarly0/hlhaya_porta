@@ -41,6 +41,9 @@ export interface CompactionRecord {
   id: string;
   sessionId: string;
   compactedUpToMessageId: string;
+  fromOrdinal?: number;
+  toOrdinal?: number;
+  summarySha256?: string;
   summaryMarkdown: string;
   savedTokensEstimate?: number;
   createdAt: string;
@@ -113,6 +116,7 @@ export interface SessionSummary {
   activeRunId?: string;
   parentSessionId?: string;
   forkedFromMessageId?: string;
+  pinnedAt?: string;
   deletedAt?: string;
   updatedAt: string;
 }
@@ -136,6 +140,8 @@ export interface ConversationTreeNode {
   messageCount: number;
   runStatus: RunStatus;
   activeRunId?: string;
+  pinnedAt?: string;
+  deletedAt?: string;
   updatedAt: string;
 }
 

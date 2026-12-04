@@ -60,7 +60,7 @@ export class WorkflowStore {
   }
   enqueue(session: string, clientId: string, text: string, sendNow: boolean) {
     return this.store.write(() => {
-      this.store.session(session);
+      this.store.workbench.assertNotDeleted(session);
       const existing = this.db
         .prepare('SELECT * FROM queued_inputs WHERE session_id=? AND client_id=?')
         .get(session, clientId);
@@ -132,6 +132,7 @@ export class WorkflowStore {
       if (fresh.status !== 'running' || fresh.assistantMessageId !== r.assistantMessageId)
         throw new ApiFault(409, 'RUN_NOT_ACTIVE');
       this.db.prepare("UPDATE messages SET commit_state='committed' WHERE id=?").run(r.assistantMessageId);
+      this.store.workbench.fts.indexMessage(r.sessionId, r.assistantMessageId);
       let ordinal = Number(
         this.db.prepare('SELECT MAX(ordinal) AS n FROM messages WHERE session_id=?').get(r.sessionId)!.n,
       );
@@ -159,7 +160,8 @@ export class WorkflowStore {
         WHERE session_id=? AND state='queued' AND send_now=1 AND held=0
         AND NOT EXISTS (SELECT 1 FROM engine_queue e WHERE e.entry_id=q.id) ORDER BY q.rowid`);
       for (const q of nativeQueue.all(r.sessionId)) {
-        add('user', [{ type: 'text', text: String(q.text) }]);
+        const umid = add('user', [{ type: 'text', text: String(q.text) }]);
+        this.store.workbench.fts.indexMessage(r.sessionId, umid);
         this.db.prepare("UPDATE queued_inputs SET state='consumed',run_id=? WHERE id=?").run(r.runId, q.id);
       }
       this.db.prepare('UPDATE runs SET assistant_message_id=? WHERE id=?').run(add('assistant', []), r.runId);
@@ -199,6 +201,7 @@ export class WorkflowStore {
       const mid=randomUUID();
       this.db.prepare('INSERT INTO messages VALUES(?,?,?,?,?,?)').run(mid,session,ordinal,'user','committed',at());
       this.db.prepare('INSERT INTO message_parts(message_id,payload) VALUES(?,?)').run(mid,JSON.stringify({type:'text',text:q.text}));
+      this.store.workbench.fts.indexMessage(session, mid);
     });
   }
   proposeEngine(r:RunRecord,call:string,info:Pick<ApprovalRequest,'kind'|'title'|'summary'|'payload'>){

@@ -19,7 +19,6 @@ import {
   memoryCommandInput,
   usageQueryInput,
   workspaceKey,
-  selectionsInput,
   nativeSpecInput,
   nativeActionInput,
   teamSpecInput,
@@ -32,6 +31,7 @@ import type { startHost } from './host.js';
 import { Subscriptions } from './subscriptions.js';
 import { installChannelBridge } from './channel-bridge.js';
 import { installMcpBridge } from './mcp-bridge.js';
+import { installSessionBridge } from './session-bridge.js';
 
 export function installBridge(
   contents: WebContents,
@@ -61,8 +61,7 @@ export function installBridge(
     installed.push(topic);
   }
   const id = z.uuid(),
-    label = z.string().trim().min(1).max(300),
-    text = z.string().min(1).max(256000);
+    label = z.string().trim().min(1).max(300);
   const session = (key: string) => '/api/sessions/' + key;
   const board = (method: string, body?: object) => host.api('/api/switchboard/' + method, body);
   const channel = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/),
@@ -84,6 +83,7 @@ export function installBridge(
 
   installChannelBridge(bind, contents, host);
   installMcpBridge(bind, () => host.api('/api/workspaces'));
+  installSessionBridge(bind, host);
   const confirmReceipt = z.object({
     channelId: channel,
     credentialRef: label.optional(),
@@ -316,7 +316,6 @@ export function installBridge(
   bind('collaborationAction', z.tuple([id, nativeActionInput]), (key, body) =>
     host.api(nativeTasks + '/' + key + '/actions', body),
   );
-  const run = (key: string) => '/api/runs/' + key;
   bind('status', z.tuple([]), async () => ({
     health: await host.api('/health'),
     refs: host.refs,
@@ -389,88 +388,12 @@ export function installBridge(
     if (host.refs.includes(ref) || !ref.startsWith('switchboard/')) return host.save(ref, key);
     await host.saveSwitchCredential(ref.slice('switchboard/'.length), key);
   });
-  const createOptions = z.strictObject({
-    model: label.optional(),
-    workspacePath: z.string().min(1).max(4096).optional(),
-  });
-  bind('create', z.tuple([label, createOptions.optional()]), (title, opts = {}) => {
-    if (opts?.workspacePath && !host.trustedRoots.includes(opts.workspacePath))
-      throw new Error('WORKSPACE_NOT_AUTHORIZED');
-    return host.api('/api/sessions', { title, ...opts });
-  });
-  bind(
-    'turn',
-    z.tuple([
-      id,
-      text,
-      id,
-      z
-        .strictObject({
-          model: label.optional(),
-          preferredChannelId: label.optional(),
-          enableReasoning: z.boolean().optional(),
-          selections: selectionsInput.optional(),
-          engine: z.enum(['porta-native', 'codex-app-server']).optional(),
-          billingFingerprint: z.string().min(1).max(256).optional(),
-        })
-        .optional(),
-    ]),
-    (s, text, clientTurnId, opts = {}) => host.api(session(s) + '/turns', { text, clientTurnId, ...opts }),
-  );
-  bind('run', z.tuple([id]), (r) => host.api(run(r)));
-  bind('cancel', z.tuple([id]), (r) => host.api(run(r) + '/cancel', {}));
   bind('listWorkspaces', z.tuple([]), () => host.api('/api/workspaces'));
   for (const [name, schema] of Object.entries(workspaceInputs)) {
     bind(name, z.tuple([workspaceKey, schema]), (workspace, payload) =>
       host.api('/api/workspaces/' + workspace + '/' + name, payload),
     );
   }
-  bind('sessions', z.tuple([]), () => host.api('/api/sessions'));
-  bind('sessionTree', z.tuple([]), () => host.api('/api/sessions/tree'));
-  bind('sessionDetail', z.tuple([id]), (s) => host.api(session(s)));
-  bind('forkSession', z.tuple([id, z.strictObject({ fromMessageId: id, title: label.optional() })]), (s, p) =>
-    host.api(session(s) + '/fork', p),
-  );
-  bind('listQueue', z.tuple([id]), (s) => host.api(session(s) + '/queue'));
-  bind(
-    'enqueue',
-    z.tuple([
-      id,
-      z.strictObject({
-        clientTurnId: id,
-        text,
-        sendNow: z.boolean().optional(),
-        expectedRunId: id.optional(),
-      }),
-    ]),
-    (s, p) => host.api(session(s) + '/queue', p),
-  );
-  bind(
-    'queueAction',
-    z.tuple([id, id, z.enum(['resume', 'send-now', 'remove']), id.optional()]),
-    (s, q, a, expectedRunId?: string) => host.api(session(s) + '/queue/' + q + '/' + a, { expectedRunId }),
-  );
-  bind('getApproval', z.tuple([id]), (a) => host.api('/api/approvals/' + a));
-  bind('decideApproval', z.tuple([id, z.boolean()]), (a, approve) =>
-    host.api('/api/approvals/' + a + '/decision', { approve }),
-  );
-  bind(
-    'gitHistory',
-    z.tuple([
-      id,
-      z
-        .strictObject({ limit: z.int().min(1).max(100).optional(), cursor: z.string().max(128).optional() })
-        .optional(),
-    ]),
-    (s, opts = {}) => {
-      const q = new URLSearchParams({ limit: String(opts?.limit ?? 50) });
-      if (opts?.cursor) q.set('cursor', opts.cursor);
-      return host.api(session(s) + '/git/history?' + q);
-    },
-  );
-  bind('gitCommit', z.tuple([id, z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i)]), (s, sha) =>
-    host.api(session(s) + '/git/commits/' + sha),
-  );
   bind('subscribe', z.tuple([id, id]), (key, runId) => subs.start(key, runId));
   bind('ack', z.tuple([id, z.int().nonnegative()]), (key, seq) => subs.ack(key, seq));
   bind('unsubscribe', z.tuple([id]), (key) => subs.stop(key));

@@ -10,14 +10,23 @@ import { WorkspaceChoice } from "./components/WorkspaceChoice";
 import { dispatchZoneAction } from "../../shared/zone-bus";
 import { Button, Icon, InlineNotice, Tag } from "../../ui";
 import { ApprovalList } from "./components/ApprovalList";
+import { BranchComparePane } from "./components/BranchComparePane";
+import { ChatLaunchpad } from "./components/ChatLaunchpad";
 import { MessageStream } from "./components/MessageStream";
 import { QueueBar } from "./components/QueueBar";
 import { EngineChoice } from "./components/EngineChoice";
 import { SessionGraphPane } from "./components/SessionGraphPane";
+import {
+  CompactSessionModal,
+  RenameSessionModal,
+  SessionTrashModal,
+} from "./components/SessionModals";
 import { useAvailableModels } from "./hooks/useAvailableModels";
 import { useChatWorkspace } from "./hooks/useChatWorkspace";
+import { useSessionPro } from "./hooks/useSessionPro";
 import "./chat.css";
 import "./chat-composer.css";
+import "./chat-workbench.css";
 
 interface ChatZoneProps {
   conn: DaemonConnectionConfig;
@@ -37,6 +46,7 @@ export function ChatZone({
   onActiveSessionChange,
 }: ChatZoneProps) {
   const ws = useChatWorkspace(conn, initialSessionId, onActiveSessionChange);
+  const pro = useSessionPro(conn, ws);
   const modelChoices = useAvailableModels(conn, ws.selectedModel, ws.setSelectedModel);
   const [collaborationSession, setCollaborationSession] = useState("");
   const [overview, setOverview] = useState(false);
@@ -82,6 +92,10 @@ export function ChatZone({
   const { current, isRunning, isBusy } = ws;
   const panel = useFilePanel();
   const quotes = panel.quotes[current?.id ?? ""] ?? [];
+  const committedCount = current
+    ? current.messages.filter((m) => m.commitState === "committed").length
+    : 0;
+  const effectiveHighlight = pro.jumpMessageId ?? highlightMessage;
 
   return (
     <div className="zone-chat">
@@ -95,6 +109,31 @@ export function ChatZone({
         onClose={() => setArchiveOpen(false)}
         onImportSession={ws.importLocalSession}
       />
+      {pro.renameTarget && (
+        <RenameSessionModal
+          initialTitle={pro.renameTarget.title}
+          busy={pro.busyAction}
+          onClose={() => pro.setRenameTarget(null)}
+          onSubmit={(t) => void pro.submitRename(t)}
+        />
+      )}
+      {pro.trashOpen && (
+        <SessionTrashModal
+          items={pro.trashItems}
+          busy={pro.busyAction}
+          onClose={() => pro.setTrashOpen(false)}
+          onRestore={(sid) => void pro.restoreFromTrash(sid)}
+          onPurge={(sid) => void pro.purgeFromTrash(sid)}
+        />
+      )}
+      {pro.compactOpen && current && (
+        <CompactSessionModal
+          session={current}
+          busy={pro.busyAction}
+          onClose={() => pro.setCompactOpen(false)}
+          onSubmit={(req) => void pro.submitCompact(req)}
+        />
+      )}
 
       <div className="chat-session-tools">
         <WorkspaceChoice
@@ -107,8 +146,21 @@ export function ChatZone({
         <SessionGraphPane
           nodes={ws.treeNodes}
           activeSessionId={current?.id ?? ""}
-          onSelectSession={ws.setActiveId}
+          searchQuery={pro.searchQuery}
+          searchHits={pro.searchHits}
+          searching={pro.searching}
+          onSearchQueryChange={pro.setSearchQuery}
+          onSelectSearchHit={(hit) => void pro.selectSearchHit(hit)}
+          onSelectSession={(sid) => {
+            pro.setJumpMessageId(undefined);
+            ws.setActiveId(sid);
+          }}
           onCreateRootSession={() => void ws.createRootSession()}
+          onRenameSession={(node) =>
+            pro.setRenameTarget({ sessionId: node.sessionId, title: node.title })
+          }
+          onTogglePin={(node) => void pro.togglePin(node.sessionId, !node.pinnedAt)}
+          onTrashSession={(node) => void pro.moveToTrash(node.sessionId)}
         />
         <div className="chat-sidebar-foot">
           {conn.mode !== "mock" ? (
@@ -122,6 +174,10 @@ export function ChatZone({
               导入外部日志
             </Button>
           )}
+          <Button size="sm" variant="quiet" onClick={() => void pro.openTrash()}>
+            <Icon name="trash" size={12} />
+            回收站
+          </Button>
         </div>
       </div>
 
@@ -135,6 +191,17 @@ export function ChatZone({
               </div>
             </div>
             <div className="chat-header-actions">
+              {pro.lineagePeers.length > 0 && (
+                <Button
+                  size="sm"
+                  variant={pro.compareOpen ? "primary" : "quiet"}
+                  aria-expanded={pro.compareOpen}
+                  onClick={() => pro.setCompareOpen(!pro.compareOpen)}
+                >
+                  <Icon name="compare" size={13} />
+                  对比分叉
+                </Button>
+              )}
               {conn.mode !== "mock" && (
                 <Button
                   size="sm"
@@ -221,38 +288,28 @@ export function ChatZone({
         )}
 
         {!current ? (
-          <div className="chat-launchpad">
-            <div className="chat-launchpad-inner">
-              <h2 className="chat-launchpad-title">今天想推进什么工作？</h2>
-              <p className="chat-launchpad-sub">
-                在下方直接输入即可自动创建对话；如需读写代码或运行验证，可先绑定本地项目目录。
-              </p>
-              <div className="chat-launchpad-actions">
-                {conn.mode === "desktop" && (
-                  <Button variant="primary" disabled={ws.startingFirstTurn} onClick={() => void quickPickAndStart()}>
-                    <Icon name="folder" size={14} />
-                    选择项目文件夹并开始
-                  </Button>
-                )}
-                <Button disabled={ws.startingFirstTurn} onClick={() => void ws.createRootSession(undefined, "")}>
-                  <Icon name="plus" size={14} />
-                  开启纯对话
-                </Button>
-                <Button
-                  variant="quiet"
-                  onClick={() => dispatchZoneAction({ type: "switch_zone", target: "relay-hub" })}
-                >
-                  配置中转与模型密钥
-                </Button>
-              </div>
-            </div>
-          </div>
+          <ChatLaunchpad
+            isDesktop={conn.mode === "desktop"}
+            starting={ws.startingFirstTurn}
+            onPickAndStart={() => void quickPickAndStart()}
+            onStartPureChat={() => void ws.createRootSession(undefined, "")}
+          />
+        ) : pro.compareOpen ? (
+          <BranchComparePane
+            peers={pro.lineagePeers}
+            selectedPeerId={pro.comparePeerId}
+            view={pro.compareView}
+            onSelectPeer={pro.setComparePeerId}
+            onSwitchActive={(sid) => ws.setActiveId(sid)}
+            onClose={() => pro.setCompareOpen(false)}
+          />
         ) : (
           <>
             <MessageStream
               messages={current.messages}
+              compactions={current.compactions}
               root={current.workspacePath}
-              highlightMessage={highlightMessage}
+              highlightMessage={effectiveHighlight}
               onLocation={
                 conn.mode !== "mock" && current.workspacePath
                   ? (path, line) => panel.show(current.workspacePath, path, line)
@@ -362,6 +419,18 @@ export function ChatZone({
                 )}
                 {conn.mode !== "mock" && (
                   <EngineChoice model={ws.engineChoice} busy={isBusy || !!ws.submission.pending} />
+                )}
+                {current && committedCount > 0 && !isBusy && (
+                  <span className="chat-composer-pill mono" title="当前生效上下文体量估算">
+                    <span>~{pro.estimatedTokens} tok</span>
+                    <Button
+                      size="sm"
+                      variant="quiet"
+                      onClick={() => pro.setCompactOpen(true)}
+                    >
+                      压缩上下文
+                    </Button>
+                  </span>
                 )}
               </div>
 

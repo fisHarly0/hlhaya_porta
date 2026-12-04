@@ -1,5 +1,12 @@
 # 验证记录（Verification Log）
 
+## 016 · 对话工作台深水区
+
+最终八包根 `build`、`typecheck`、`test` 均退出 0。总计 **249/249** 通过（`contracts` 2、`relay-gateway` 36、`media-channels` 12、`capability-bus` 42、`core` 98、`desktop` 24、`web` 28、`cli` 7），失败、取消与跳过均为 0；其中桌面包 17 项运行正式 Windows Electron 窗口。全仓源码单文件最长不超过 495 行，`impeccable` 对 `apps/web/src` 返回 `[]`，L2 门禁 `PASS=9, WARN=0, FAIL=0`。全仓日志提取的 148 个测试进程 PID 核查后存活测试进程为 0。证据见 `F:\dev\cache\hlhaya_porta\v2-016-sealed-{test,L2}.log`。
+
+- Core 专项 `session-workbench.test.mjs` 验证 1.0/015 旧 SQLite 库启动自动补列与全量 FTS5 回填、中文双字词与下划线/驼峰标识符混合命中、`redactSecrets` 摘录脱敏、`interrupted_partial` 半截消息与软删会话排除、未进回收站直接 Purge 拒绝、Purge 后保留 `usage_logs` 累计计费且上移子分支谱系、`porta-native` 压缩后上游请求消息收缩、以及官方 Codex 引擎压缩后自动解绑旧线程并触发 `thread/start` 重建压缩上下文前缀。
+- 桌面正式窗口 `phase4-workbench-pro.test.mjs` 实测悬停菜单重命名与置顶排序、移入回收站恢复与彻底删除、全文检索跳转高亮目标 `#message-<id>`、双栏分叉对照视图（共同分叉边界 `#2`、分叉后回合与用量对照）以及自定义压缩摘要落库后发送第三轮对话（回环上游实收 4 次且早期已压缩原文未重复外发，本次窗口 5 个进程全部退出）。
+
 ## 015 · 外部客户端挂载 Porta
 
 最终根 build、typecheck 通过。8 个包的根测试 247/247，失败、取消及跳过均为 0。桌面包 23/23，其中 16 项使用正式 Windows Electron 窗口。复核日志中 171 个不同 PID，本次测试进程存活 0。号码 7336 已由 services.exe 启动的 svchost.exe 复用。扫描 449 份源码及脚本，最长 495 行，impeccable 返回 `[]`。L2 通过 9 项，警告和失败均为 0。根日志位于 `F:\dev\cache\hlhaya_porta`，测试、进程和 L2 分别见 `v2-015-sealed-test.log`、`v2-015-sealed-pids.json`、`v2-015-sealed-L2.log`。

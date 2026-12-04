@@ -363,15 +363,27 @@ export const INITIAL_SESSIONS: Record<string, SessionDetail> = {
 };
 
 export function buildTreeFromSessions(map: Record<string, SessionDetail>): ConversationTreeNode[] {
-  return Object.values(map).map((s) => ({
-    sessionId: s.id,
-    title: s.title,
-    origin: s.origin,
-    parentSessionId: s.parentSessionId,
-    forkedFromMessageId: s.forkedFromMessageId,
-    messageCount: s.messages.filter((m) => m.commitState === "committed").length,
-    runStatus: s.runStatus,
-    activeRunId: s.activeRunId,
-    updatedAt: s.updatedAt,
-  }));
+  return Object.values(map)
+    .filter((s) => !s.deletedAt)
+    .sort((a, b) => {
+      const aPin = Boolean(a.pinnedAt);
+      const bPin = Boolean(b.pinnedAt);
+      if (aPin !== bPin) return bPin ? 1 : -1;
+      if (a.pinnedAt && b.pinnedAt && a.pinnedAt !== b.pinnedAt) {
+        return b.pinnedAt.localeCompare(a.pinnedAt);
+      }
+      return a.createdAt.localeCompare(b.createdAt);
+    })
+    .map((s) => ({
+      sessionId: s.id,
+      title: s.title,
+      origin: s.origin,
+      parentSessionId: s.parentSessionId,
+      forkedFromMessageId: s.forkedFromMessageId,
+      messageCount: s.messages.filter((m) => m.commitState === "committed").length,
+      runStatus: s.runStatus,
+      activeRunId: s.activeRunId,
+      pinnedAt: s.pinnedAt,
+      updatedAt: s.updatedAt,
+    }));
 }

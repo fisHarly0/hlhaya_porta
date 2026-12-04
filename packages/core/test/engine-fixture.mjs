@@ -35,6 +35,8 @@ for await (const raw of createInterface({ input: process.stdin })) {
   } else if (q.method === 'turn/start') {
     note('start');
     const text = p.input[0].text;
+    if (existsSync(path.join(root, '.record-engine-input')))
+      writeFileSync(path.join(root, '.last-engine-input'), text);
     // The local run already exists when a user can click Send Now; the engine's receipt may arrive later.
     if (text === 'wait') await new Promise(resolve => setTimeout(resolve, 180));
     result(q.id, { turn: { id: 'turn-one' } });

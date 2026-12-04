@@ -464,6 +464,7 @@ export function useChatWorkspace(
   };
 
   return {
+    sessions, setSessions, refreshRemoteSession,
     treeNodes: buildTreeFromSessions(sessions),
     current,
     workspacePath,setWorkspacePath,

@@ -45,6 +45,7 @@ export type Terminal = 'completed' | 'cancelled' | 'failed' | 'interrupted';
 
 import { trayActivity } from './tray-activity.js';
 import { StudioStore } from './studio-store.js';
+import { SessionWorkbench } from './session-workbench.js';
 export class Store {
   readonly studio: StudioStore;
   readonly native: NativeLedger;
@@ -54,6 +55,7 @@ export class Store {
   readonly usage: UsageLedger;
   readonly budgets: BudgetBook;
   readonly workflow: WorkflowStore;
+  readonly workbench: SessionWorkbench;
   openSwitchboard(dir:string, gateway:RelayGateway, options:SwitchOptions){
     return openSwitchboard(this.db,dir,gateway,options,t=>this.log(t),this.budgets);
   }
@@ -97,12 +99,14 @@ export class Store {
         this.extensionSettings = new ExtensionSettings(this.db);
         this.native = new NativeLedger(this.db);
         this.studio = new StudioStore(this.db);
+        this.workbench = new SessionWorkbench(this.db, this);
         this.db.exec(schema);
         this.db.exec('CREATE TABLE IF NOT EXISTS host_settings(key TEXT PRIMARY KEY,value TEXT NOT NULL)');
         if (schemaVersion === 0) this.db.exec('PRAGMA user_version=1');
         this.db.exec(workflowSchema);
         this.db.exec('CREATE TABLE IF NOT EXISTS schedule_proposals(id TEXT PRIMARY KEY,session TEXT NOT NULL,rule TEXT NOT NULL,body TEXT NOT NULL)');
         this.db.exec(fileLedgerSchema);
+        this.workbench.migrate();
         // 文件后像已提交但进程在审批回执前退出时，通过同一笔变更认回已落盘的提案。
         this.db.exec(`UPDATE approvals SET status='applied' WHERE status='failed' AND id IN
           (SELECT json_extract(record,'$.approvalId') FROM file_changes WHERE phase='applied')`);
@@ -199,7 +203,9 @@ export class Store {
       review:r.review ? String(r.review) : undefined}));
   }
   sessions() {
-    return this.all<SessionSummary>(`SELECT ${sessionFields} FROM sessions ORDER BY updated_at DESC,id`);
+    return this.all<SessionSummary>(
+      `SELECT ${sessionFields} FROM sessions WHERE deleted_at IS NULL ORDER BY pinned_at IS NOT NULL DESC, pinned_at DESC, updated_at DESC, id`,
+    );
   }
   bindWorkspace(id: string, workspace: string) {
     this.db
@@ -210,13 +216,14 @@ export class Store {
     return this.write(() => {
       const id = this.addSession(title, model, workspacePath);
       if (workspace) this.bindWorkspace(id, workspace);
+      this.workbench.fts.indexTitle(id, title);
       return this.session(id);
     });
   }
   tree() {
     return this
       .all<ConversationTreeNode>(`SELECT id AS sessionId,title,origin,parent_session_id AS parentSessionId,forked_from_message_id AS forkedFromMessageId,
-    (SELECT count(*) FROM messages WHERE session_id=sessions.id) AS messageCount,run_status AS runStatus,active_run_id AS activeRunId,updated_at AS updatedAt FROM sessions ORDER BY created_at,id`);
+    (SELECT count(*) FROM messages WHERE session_id=sessions.id) AS messageCount,run_status AS runStatus,active_run_id AS activeRunId,pinned_at AS pinnedAt,updated_at AS updatedAt FROM sessions WHERE deleted_at IS NULL ORDER BY pinned_at IS NOT NULL DESC,created_at,id`);
   }
   run(id: string) {
     return this.one<RunRecord>(`SELECT ${runFields} FROM runs WHERE id=?`, [id]);
@@ -260,7 +267,7 @@ export class Store {
       messages: this.messages(id),
       runs: this.all<RunRecord>(`SELECT ${runFields} FROM runs WHERE session_id=? ORDER BY rowid`, id),
       compactions: this.all<CompactionRecord>(
-        'SELECT id,session_id AS sessionId,boundary AS compactedUpToMessageId,summary AS summaryMarkdown,saved AS savedTokensEstimate,created_at AS createdAt FROM compactions WHERE session_id=? ORDER BY rowid',
+        'SELECT id,session_id AS sessionId,boundary AS compactedUpToMessageId,from_ordinal AS fromOrdinal,to_ordinal AS toOrdinal,summary_sha256 AS summarySha256,summary AS summaryMarkdown,saved AS savedTokensEstimate,created_at AS createdAt FROM compactions WHERE session_id=? ORDER BY rowid',
         id,
       ),
       pendingApprovals: this.workflow.pending(id),
@@ -275,7 +282,9 @@ export class Store {
         c.sessionId,
       ]);
       this.db
-        .prepare('INSERT INTO compactions VALUES(?,?,?,?,?,?)')
+        .prepare(
+          'INSERT INTO compactions(id,session_id,boundary,summary,saved,created_at,from_ordinal,to_ordinal,summary_sha256) VALUES(?,?,?,?,?,?,?,?,?)',
+        )
         .run(
           c.id,
           c.sessionId,
@@ -283,24 +292,29 @@ export class Store {
           c.summaryMarkdown,
           c.savedTokensEstimate ?? null,
           c.createdAt,
+          c.fromOrdinal ?? null,
+          c.toOrdinal ?? null,
+          c.summarySha256 ?? null,
         );
     });
   }
   fork(id: string, req: ForkSessionRequest) {
     return this.write(() => {
-      const parent = this.session(id);
+      const parent = this.workbench.assertNotDeleted(id);
       const target = this.one<{ ordinal: number }>(
         "SELECT ordinal FROM messages WHERE id=? AND session_id=? AND commit_state='committed'",
         [req.fromMessageId, id],
         'INVALID_FORK_POINT',
       );
+      const childTitle = req.title ?? parent.title;
       const child = this.addSession(
-        req.title ?? parent.title,
+        childTitle,
         parent.model,
         parent.workspacePath,
         id,
         req.fromMessageId,
       );
+      this.workbench.fts.indexTitle(child, childTitle);
       if (parent.workspaceId) this.bindWorkspace(child, parent.workspaceId);
       for (const m of this.all<{ id: string; ordinal: number; role: string; at: string }>(
         "SELECT id,ordinal,role,created_at AS at FROM messages WHERE session_id=? AND ordinal<=? AND commit_state='committed' ORDER BY ordinal",
@@ -316,6 +330,7 @@ export class Store {
             'INSERT INTO message_parts(message_id,payload) SELECT ?,payload FROM message_parts WHERE message_id=? ORDER BY n',
           )
           .run(copy, m.id);
+        if (m.role === 'user' || m.role === 'assistant') this.workbench.fts.indexMessage(child, copy);
       }
       return this.detail(child);
     });
@@ -352,7 +367,7 @@ export class Store {
   }
   accept(id: string, input: CreateTurnRequest, fromQueue = false, evidence?: string): TurnAcceptedResponse {
     return this.write(() => {
-      const s = this.session(id),
+      const s = this.workbench.assertNotDeleted(id),
         model = input.model ?? s.model;
       const previous = this.replay(id, input);
       if (previous) return previous;
@@ -378,6 +393,7 @@ export class Store {
       insert.run(user, id, seq, 'user', 'committed', at);
       this.append(user, { type: 'text', text: input.text });
       if (evidence) this.append(user, { type: 'text', text: '\n工作区选区引用\n' + evidence });
+      this.workbench.fts.indexMessage(id, user);
       insert.run(assistant, id, seq + 1, 'assistant', 'interrupted_partial', at);
       this.db
         .prepare(
@@ -413,10 +429,12 @@ export class Store {
       if (!changed.changes) return;
       const run = this.run(id);
       if (status !== 'completed') this.workflow.hold(run.sessionId, id);
-      if (status === 'completed')
+      if (status === 'completed') {
         this.db
           .prepare("UPDATE messages SET commit_state='committed' WHERE id=?")
           .run(run.assistantMessageId);
+        this.workbench.fts.indexMessage(run.sessionId, run.assistantMessageId);
+      }
       this.db
         .prepare(
           'UPDATE sessions SET active_run_id=NULL,run_status=?,updated_at=? WHERE id=? AND active_run_id=?',

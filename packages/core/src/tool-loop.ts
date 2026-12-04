@@ -145,7 +145,7 @@ export class ToolLoop {
           sessionId: r.sessionId,
           runId: r.runId,
           model: r.model,
-          messages: this.store.messages(r.sessionId, true),
+          messages: this.store.workbench.modelMessages(r.sessionId),
           staticSystemPrefix: await this.memoryPrefix?.(r.sessionId),
           preferredChannelId: input.preferredChannelId,
           enableReasoning: input.enableReasoning,

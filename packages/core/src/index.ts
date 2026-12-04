@@ -50,6 +50,7 @@ export { Store } from './store.js';
 export {gatewayTemplate} from '@hlhaya-porta/contracts';
 export {previewProviderImport,groupSchema as switchboardGroupInput} from '@hlhaya-porta/relay-gateway';
 export { workspaceKey, workspaceInputs, selectionsInput } from './file-inputs.js';
+export { lifecycleInput, compactInput } from './session-workbench.js';
 import { selectionsInput } from './file-inputs.js';
 import { WorkspaceFiles, workspaceId } from './workspace-files.js';
 const version: string = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
@@ -318,6 +319,8 @@ export async function startDaemon(options: DaemonOptions) {
           activeFileRequests.delete(task);
         }
       }
+      const wb = await store.workbench.route(req, url, parse);
+      if (wb) return ok(wb.status, wb.data);
       if (p === '/api/sessions') {
         if (method === 'GET') return ok(200, store.sessions());
         if (method === 'POST') {

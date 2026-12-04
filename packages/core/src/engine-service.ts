@@ -89,6 +89,11 @@ export class Engines {
     const workspace = this.store.session(args.sid).workspaceId!;
     const prior =
       args.role === 'planner' ? this.store.engineThread(args.sid, workspace, args.fingerprint) : undefined;
+    const prefix =
+      args.role === 'planner' && !prior && this.store.workbench.hasCompaction(args.sid)
+        ? this.store.workbench.engineContextPrefix(args.sid, args.runId)
+        : undefined;
+    const turnText = prefix ? `${prefix}\n${args.text}` : args.text;
     const turn = new EngineTurn(config, bus.workspace.root, this.fixture);
     const guard = new AbortController();
     this.guards.add(guard);
@@ -116,7 +121,7 @@ export class Engines {
     };
     try {
       await turn.perform(
-        { text: args.text, model, fingerprint: args.fingerprint, prior },
+        { text: turnText, model, fingerprint: args.fingerprint, prior },
         {
           beforeDispatch: () => {
             signal.throwIfAborted();

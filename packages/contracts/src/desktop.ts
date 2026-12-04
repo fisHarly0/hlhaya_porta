@@ -62,9 +62,21 @@ export interface SubscriptionStatus {
 import type {InsightsBridge} from './insights.js';
 import type {ExtensionState,ExtensionTool,WorkspaceAociStatus} from './extensions.js';
 import type { SwitchboardDesktopBridge } from './switchboard-desktop.js';
+import type {
+  BranchCompareView,
+  CompactSessionRequest,
+  CompactionRecord,
+  SessionLifecycleCommand,
+  SessionSearchHit,
+} from "./index.js";
 import type { FinanceBridge } from './budgets.js';
 import type { McpClient, McpLaunch } from './mcp-config.js';
 export interface PortaDesktopBridge extends WorkspaceFileBridge, InsightsBridge, SwitchboardDesktopBridge, FinanceBridge {
+  sessionAction(sessionId: string, command: SessionLifecycleCommand): Promise<{ deleted?: boolean; session?: SessionSummary }>;
+  trashedSessions(): Promise<SessionSummary[]>;
+  searchSessions(query: string, limit?: number): Promise<SessionSearchHit[]>;
+  compactSession(sessionId: string, payload?: CompactSessionRequest): Promise<CompactionRecord>;
+  compareBranches(leftSessionId: string, rightSessionId: string): Promise<BranchCompareView>;
  mcpLaunch():Promise<McpLaunch>;
  copyMcpConfig(client:McpClient,workspacePath?:string):Promise<void>;
  extensionsState(sessionId:string):Promise<ExtensionState>;
