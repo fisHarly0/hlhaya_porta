@@ -66,12 +66,27 @@ import type {
   BranchCompareView,
   CompactSessionRequest,
   CompactionRecord,
+  GitContextPreview,
+  GitContextTarget,
+  PromptTemplateItem,
+  RewindExecuteRequest,
+  RewindExecuteResponse,
+  RewindPreviewResponse,
   SessionLifecycleCommand,
   SessionSearchHit,
+  WorkspaceFileMatch,
+  WorkspaceSymbolMatch,
 } from "./index.js";
 import type { FinanceBridge } from './budgets.js';
 import type { McpClient, McpLaunch } from './mcp-config.js';
 export interface PortaDesktopBridge extends WorkspaceFileBridge, InsightsBridge, SwitchboardDesktopBridge, FinanceBridge {
+  searchWorkspaceFiles(workspaceId: string, query: string, limit?: number): Promise<WorkspaceFileMatch[]>;
+  searchWorkspaceSymbols(workspaceId: string, query: string, limit?: number): Promise<WorkspaceSymbolMatch[]>;
+  readGitContext(workspaceId: string, target: GitContextTarget): Promise<GitContextPreview>;
+  promptTemplates(): Promise<PromptTemplateItem[]>;
+  savePromptTemplates(items: PromptTemplateItem[]): Promise<PromptTemplateItem[]>;
+  previewRewind(sessionId: string, fromMessageId: string): Promise<RewindPreviewResponse>;
+  executeRewind(sessionId: string, payload: RewindExecuteRequest): Promise<RewindExecuteResponse>;
   sessionAction(sessionId: string, command: SessionLifecycleCommand): Promise<{ deleted?: boolean; session?: SessionSummary }>;
   trashedSessions(): Promise<SessionSummary[]>;
   searchSessions(query: string, limit?: number): Promise<SessionSearchHit[]>;

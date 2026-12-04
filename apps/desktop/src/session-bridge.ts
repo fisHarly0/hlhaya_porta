@@ -1,5 +1,13 @@
 import { z } from 'zod';
-import { compactInput, lifecycleInput, selectionsInput } from '@hlhaya-porta/core';
+import {
+  compactInput,
+  gitContextsInput,
+  lifecycleInput,
+  promptTemplateSchema,
+  rewindExecuteInput,
+  selectionsInput,
+  workspaceKey,
+} from '@hlhaya-porta/core';
 import type { startHost } from './host.js';
 
 type Bind = <T extends unknown[]>(
@@ -39,6 +47,7 @@ export function installSessionBridge(
           preferredChannelId: label.optional(),
           enableReasoning: z.boolean().optional(),
           selections: selectionsInput.optional(),
+          gitContexts: gitContextsInput.optional(),
           engine: z.enum(['porta-native', 'codex-app-server']).optional(),
           billingFingerprint: z.string().min(1).max(256).optional(),
         })
@@ -74,6 +83,34 @@ export function installSessionBridge(
     const q = new URLSearchParams({ left, right });
     return host.api('/api/sessions/compare?' + q);
   });
+  bind(
+    'searchWorkspaceFiles',
+    z.tuple([workspaceKey, z.string().max(256), z.int().min(1).max(50).optional()]),
+    (ws, query, limit = 20) => host.api('/api/workspaces/' + ws + '/searchFiles', { query, limit }),
+  );
+  bind(
+    'searchWorkspaceSymbols',
+    z.tuple([workspaceKey, z.string().max(256), z.int().min(1).max(50).optional()]),
+    (ws, query, limit = 20) => host.api('/api/workspaces/' + ws + '/searchSymbols', { query, limit }),
+  );
+  bind(
+    'readGitContext',
+    z.tuple([workspaceKey, z.enum(['unstaged', 'staged', 'head'])]),
+    (ws, target) => host.api('/api/workspaces/' + ws + '/gitContext', { target }),
+  );
+  bind('promptTemplates', z.tuple([]), () => host.api('/api/templates'));
+  bind(
+    'savePromptTemplates',
+    z.tuple([z.array(promptTemplateSchema).min(1).max(40)]),
+    (items) => host.api('/api/templates', { items }),
+  );
+  bind('previewRewind', z.tuple([id, id]), (s, fromMessageId) => {
+    const q = new URLSearchParams({ fromMessageId });
+    return host.api(session(s) + '/rewind?' + q);
+  });
+  bind('executeRewind', z.tuple([id, rewindExecuteInput]), (s, payload) =>
+    host.api(session(s) + '/rewind', payload),
+  );
   bind('listQueue', z.tuple([id]), (s) => host.api(session(s) + '/queue'));
   bind(
     'enqueue',

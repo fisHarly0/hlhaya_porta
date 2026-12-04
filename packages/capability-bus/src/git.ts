@@ -1,10 +1,17 @@
 import path from 'node:path';
 import { gitProgram } from './git-program.js';
 import { createHash } from 'node:crypto';
-import type { GitGraphSnapshot, GitSaveNode, GitCommitDetail, GitBranchLine } from '@hlhaya-porta/contracts';
+import type {
+  GitGraphSnapshot,
+  GitSaveNode,
+  GitCommitDetail,
+  GitBranchLine,
+  GitContextTarget,
+} from '@hlhaya-porta/contracts';
 import { Workspace, requireOk } from './workspace.js';
 import { commitFiles } from './git-patch.js';
 import { GitFiles } from './git-files.js';
+import { readRedactedGitContext } from './git-context.js';
 import type { MutationHooks } from './file-data.js';
 import { runProgram } from './process.js';
 const format = '%H%x00%P%x00%s%x00%an%x00%aI%x00%D';
@@ -62,6 +69,10 @@ export class GitReader {
   async workingDiff(file: string, signal: AbortSignal = new AbortController().signal) {
     await this.root(signal);
     return this.files.workingDiff(file, signal);
+  }
+  async contextDiff(target: GitContextTarget, signal: AbortSignal = new AbortController().signal) {
+    await this.root(signal);
+    return readRedactedGitContext(this.ws, this.run.bind(this), target, signal);
   }
   async previewRestore(file: string, sha: string, signal: AbortSignal = new AbortController().signal) {
     await this.root(signal);

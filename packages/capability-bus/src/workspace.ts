@@ -236,6 +236,33 @@ export class Workspace {
   ) {
     return this.replaceBytes(file, expected, source === null ? null : await this.blob(source), hooks, signal);
   }
+  async verifyProposalUnlocked(p: FileProposal) {
+    const s = p.snapshot;
+    requireOk(
+      s.worktreeRoot === this.root && s.path === p.file && digest(p.replacement) === s.afterSha256,
+      'INVALID_PROPOSAL',
+    );
+    if (s.existedBefore) await this.blob(s.beforeSha256);
+    await checkedPreimage(this.readBytes(p.file, true), s.existedBefore ? s.beforeSha256 : null);
+  }
+  async applyUnlocked(p: FileProposal, signal: AbortSignal, hooks?: MutationHooks) {
+    const s = p.snapshot;
+    requireOk(
+      s.worktreeRoot === this.root && s.path === p.file && digest(p.replacement) === s.afterSha256,
+      'INVALID_PROPOSAL',
+    );
+    if (s.existedBefore) await this.blob(s.beforeSha256);
+    return this.replaceBytesUnlocked(
+      p.file,
+      s.existedBefore ? s.beforeSha256 : null,
+      Buffer.from(p.replacement),
+      hooks,
+      signal,
+    );
+  }
+  async restoreBlobUnlocked(file: string, expected: string | null, source: string | null, signal?: AbortSignal) {
+    return this.replaceBytesUnlocked(file, expected, source === null ? null : await this.blob(source), undefined, signal);
+  }
   async apply(p: FileProposal, signal: AbortSignal, hooks?: MutationHooks) {
     const s = p.snapshot;
     requireOk(
@@ -258,10 +285,21 @@ export class Workspace {
     hooks?: MutationHooks,
     signal?: AbortSignal,
   ) {
-    if (next) decode(next);
     const target = await this.locate(file, { missing: true });
+    return withFileLock(target, () => this.replaceBytesUnlocked(file, expected, next, hooks, signal, target));
+  }
+  private async replaceBytesUnlocked(
+    file: string,
+    expected: string | null,
+    next: Buffer | null,
+    hooks?: MutationHooks,
+    signal?: AbortSignal,
+    resolvedTarget?: string,
+  ) {
+    if (next) decode(next);
+    const target = resolvedTarget ?? (await this.locate(file, { missing: true }));
     const change = { relativePath: file, beforeSha256: expected, afterSha256: next ? digest(next) : null };
-    return withFileLock(target, async () => {
+    {
       const old = await checkedPreimage(this.readBytes(file, true), expected);
       requireOk(expected !== change.afterSha256, 'NO_CHANGE');
       if (old && expected) {
@@ -342,6 +380,6 @@ export class Workspace {
             if (e.code !== 'ENOENT') throw e;
           });
       }
-    });
+    }
   }
 }

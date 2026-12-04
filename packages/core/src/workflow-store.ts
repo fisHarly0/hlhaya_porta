@@ -224,24 +224,46 @@ export class WorkflowStore {
     return this.store.write(() => {
       this.phase(r.runId, 'running', 'waiting_approval');
       const file = p.kind === 'file-diff';
+      const changeset = p.kind === 'changeset';
       const approval: ApprovalRequest = {
         id: randomUUID(),
         sessionId: r.sessionId,
         runId: r.runId,
         kind: p.kind,
-        title: file ? '应用文件提案' : p.kind === 'mcp-action' ? '调用外部 MCP 工具' : '运行检查',
-        summary: file ? p.file : p.kind === 'mcp-action' ? p.toolName : p.profile.label,
+        title: file
+          ? '应用文件提案'
+          : changeset
+            ? '应用多文件原子变更集'
+            : p.kind === 'mcp-action'
+              ? '调用外部 MCP 工具'
+              : '运行检查',
+        summary: file
+          ? p.file
+          : changeset
+            ? p.summary
+            : p.kind === 'mcp-action'
+              ? p.toolName
+              : p.profile.label,
         payload: file
           ? { file: p.file, diff: p.diff, proposedText: p.replacement, messageId: r.assistantMessageId }
-          : p.kind === 'mcp-action'
+          : changeset
             ? {
-                serverId: p.serverId,
-                toolName: p.toolName,
-                arguments: p.arguments,
-                workspaceId: p.workspaceId,
+                files: p.files.map((f) => ({
+                  file: f.file,
+                  diff: f.diff,
+                  proposedText: f.replacement,
+                })),
+                messageId: r.assistantMessageId,
               }
-            : { program: p.profile.program, args: p.profile.args, cwd: p.root },
-        fileSnapshots: file ? [p.snapshot] : undefined,
+            : p.kind === 'mcp-action'
+              ? {
+                  serverId: p.serverId,
+                  toolName: p.toolName,
+                  arguments: p.arguments,
+                  workspaceId: p.workspaceId,
+                }
+              : { program: p.profile.program, args: p.profile.args, cwd: p.root },
+        fileSnapshots: file ? [p.snapshot] : changeset ? p.files.map((f) => f.snapshot) : undefined,
         status: 'pending',
         createdAt: at(),
       };

@@ -25,6 +25,20 @@ export const workspaceInputs = {
   undoFile: file.extend({ changeId: z.uuid(), operationId }),
   restoreFile: restore.extend({ expectedSha256: sha.nullable(), operationId }),
 };
+export const contextWorkspaceInputs = {
+  searchFiles: z.strictObject({
+    query: z.string().max(256),
+    limit: z.int().min(1).max(50).optional(),
+  }),
+  searchSymbols: z.strictObject({
+    query: z.string().max(256),
+    limit: z.int().min(1).max(50).optional(),
+  }),
+  gitContext: z.strictObject({
+    target: z.enum(['unstaged', 'staged', 'head']),
+  }),
+};
+export const gitContextsInput = z.array(z.enum(['unstaged', 'staged', 'head'])).min(1).max(3);
 export const selectionsInput = z
   .array(
     file.extend({

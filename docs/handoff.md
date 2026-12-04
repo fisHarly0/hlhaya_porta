@@ -1,5 +1,13 @@
 # 工程交接
 
+## 017 · 工作区智能上下文引擎与多文件原子变更集
+
+聊天输入舱新增按需触发的 `@file / @symbol / @git` 上下文速引浮层与行首 `/` 指令模板菜单；工具循环与审批栏新增 `propose_changeset` 多文件原子变更集；已提交消息新增节点时间点回溯（Rewind）弹窗。
+
+- `searchWorkspaceFiles` 与 `searchWorkspaceSymbols` 在受控目录边界内离线提取文件及函数、类、接口、类型和标题的精确行区间与原始字节 `sha256`；`@git:unstaged / @git:staged / @git:head` 先过滤受保护路径（如 `.env`）再经 `redactSecrets` 脱敏注入回合证据。
+- `applyChangesetAtomically` 按规范路径字典序一次性锁定全部目标文件，在写入任何字节前统一复核全部前像 `beforeSha256`；任一文件出现外部篡改冲突时整批零写入拒绝，发布中途遇系统异常自动利用前像快照逆序回滚已写文件，成功后逐文件记入 `file_changes` 账本。
+- `ContextService` 的 `previewRewind` 与 `executeRewind` 聚合指定消息之后当前会话在 `file_changes` 中的净文件变更，撤回前逐文件比对当前磁盘哈希与预期 `afterSha256`，存在外部手改时锁定文件撤回防止强覆，安全撤回后自动在目标节点派生新分叉会话。
+
 ## 016 · 对话工作台深水区
 
 对话侧栏新增脱敏 SQLite FTS5 全文检索、会话置顶、重命名及渐进式回收站弹窗；输入舱底栏按需开启上下文压缩检查点弹窗，会话顶栏在存在同源谱系分支时按需展开双栏分叉对照视图。

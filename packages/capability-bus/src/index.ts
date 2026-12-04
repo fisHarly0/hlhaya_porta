@@ -8,12 +8,19 @@ export type { MutationHooks, FileMutation } from './file-data.js';
 import { runProcess, type CheckProfile, type CommandProposal } from './process.js';
 import { GitReader } from './git.js';
 import { ExtensionRuntime, type McpProposal } from './extension-runtime.js';
+import {
+  applyChangesetAtomically,
+  proposeChangeset,
+  type ChangesetProposal,
+} from './workspace-changeset.js';
 export { ExtensionRuntime } from './extension-runtime.js';
 export { mcpServerSchema, type McpServerConfig, type HostMcpConfig } from './mcp-config.js';
 export { workspaceAoci } from './workspace-aoci.js';
+export { searchWorkspaceFiles, searchWorkspaceSymbols } from './workspace-symbols.js';
+export { applyChangesetAtomically, proposeChangeset, type ChangesetProposal } from './workspace-changeset.js';
 export { Workspace, GitReader, CapabilityFault };
 export type { FileProposal, CheckProfile, CommandProposal };
-export type Proposal = FileProposal | CommandProposal | McpProposal;
+export type Proposal = FileProposal | ChangesetProposal | CommandProposal | McpProposal;
 export type ToolOutcome = { output: ToolExecutionOutput; loaded?: string[] } | { proposal: Proposal };
 const file = z.string().min(1).max(1024),
   slug = z.string().regex(/^[a-zA-Z0-9_.-]{1,80}$/);
@@ -31,6 +38,22 @@ const schemas = {
       .regex(/^[a-f0-9]{64}$/)
       .nullable(),
   }),
+  propose_changeset: z.strictObject({
+    summary: z.string().max(240).optional(),
+    edits: z
+      .array(
+        z.strictObject({
+          file,
+          replacement: z.string().max(131072),
+          expectedHash: z
+            .string()
+            .regex(/^[a-f0-9]{64}$/)
+            .nullable(),
+        }),
+      )
+      .min(2)
+      .max(12),
+  }),
   propose_check: z.strictObject({ profileId: slug }),
   search_capabilities: z.strictObject({ query: z.string().min(1).max(100) }),
   read_skill: z.strictObject({ name: slug, start: z.number().int().positive().optional() }),
@@ -44,6 +67,7 @@ type Name = keyof typeof schemas;
 const descriptions: Record<Name, string> = {
   read_file: '读取工作区 UTF-8 文件的带行号片段及 sha256。',
   propose_file: '提交可审批的文本替换，修改现有文件须带读取时的 expectedHash，新建传 null。',
+  propose_changeset: '提交多文件原子变更集（2–12 个文件），全部前像匹配时一次性原子落盘。',
   propose_check: '按已登记的 profileId 提交检查命令，用户批准后执行。',
   search_capabilities: '搜索延迟工具或技能的名称和摘要；匹配的工具下一步可用。',
   read_skill: '按名称读取当前工作区的 SKILL.md，内容作为参考资料。',
@@ -57,7 +81,12 @@ const description = (name: Name): CapabilityDescriptor => ({
   oneLineSummary: descriptions[name],
   description: descriptions[name],
   source: 'builtin',
-  riskLevel: name === 'propose_file' ? 'write-proposal' : name === 'propose_check' ? 'exec-approval' : 'read',
+  riskLevel:
+    name === 'propose_file' || name === 'propose_changeset'
+      ? 'write-proposal'
+      : name === 'propose_check'
+        ? 'exec-approval'
+        : 'read',
   enabled: true,
   loadingMode: deferred.has(name) ? 'deferred' : 'eager',
   inputSchema: z.toJSONSchema(schemas[name]),
@@ -196,6 +225,10 @@ export class CapabilityBus {
         const p = schemas.propose_file.parse(input);
         return { proposal: await this.workspace.propose(p.file, p.replacement, p.expectedHash, messageId) };
       }
+      case 'propose_changeset': {
+        const p = schemas.propose_changeset.parse(input);
+        return { proposal: await proposeChangeset(this.workspace, p.edits, messageId, p.summary) };
+      }
       case 'propose_check': {
         const p = schemas.propose_check.parse(input),
           profile = this.profiles.find((c) => c.id === p.profileId);
@@ -257,6 +290,10 @@ export class CapabilityBus {
     if (p.kind === 'file-diff') {
       await this.workspace.apply(p, signal, hooks);
       return output('已应用文件提案', p.file);
+    }
+    if (p.kind === 'changeset') {
+      const paths = await applyChangesetAtomically(this.workspace, p, signal);
+      return { ...output('已原子应用多文件变更集', paths.join('\n')), anchors: paths };
     }
     const profile = this.profiles.find((c) => c.id === p.profile.id);
     requireOk(

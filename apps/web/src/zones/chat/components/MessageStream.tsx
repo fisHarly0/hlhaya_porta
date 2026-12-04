@@ -11,6 +11,7 @@ interface MessageStreamProps {
   root?: string;
   onLocation?: (path: string, line: number) => void;
   onForkFromMessage: (msg: ChatMessage) => void;
+  onRewindFromMessage?: (msg: ChatMessage) => void;
 }
 
 export function MessageStream({
@@ -21,6 +22,7 @@ export function MessageStream({
   root,
   onLocation,
   onForkFromMessage,
+  onRewindFromMessage,
 }: MessageStreamProps) {
   const [expandedTools, setExpandedTools] = useState<Record<string, boolean>>({});
   const latestCompaction = compactions.at(-1);
@@ -79,10 +81,23 @@ export function MessageStream({
                 </div>
 
                 {msg.commitState === "committed" && (
-                  <Button size="sm" variant="quiet" className="chat-fork-btn" onClick={() => onForkFromMessage(msg)}>
-                    <Icon name="fork" size={12} />
-                    从此处分叉
-                  </Button>
+                  <div className="chat-turn-actions">
+                    {onRewindFromMessage && (
+                      <Button
+                        size="sm"
+                        variant="quiet"
+                        className="chat-rewind-btn"
+                        onClick={() => onRewindFromMessage(msg)}
+                      >
+                        <Icon name="history" size={12} />
+                        回溯
+                      </Button>
+                    )}
+                    <Button size="sm" variant="quiet" className="chat-fork-btn" onClick={() => onForkFromMessage(msg)}>
+                      <Icon name="fork" size={12} />
+                      从此处分叉
+                    </Button>
+                  </div>
                 )}
               </header>
 

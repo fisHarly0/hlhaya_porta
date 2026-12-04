@@ -46,6 +46,7 @@ export type Terminal = 'completed' | 'cancelled' | 'failed' | 'interrupted';
 import { trayActivity } from './tray-activity.js';
 import { StudioStore } from './studio-store.js';
 import { SessionWorkbench } from './session-workbench.js';
+import { ContextService } from './context-service.js';
 export class Store {
   readonly studio: StudioStore;
   readonly native: NativeLedger;
@@ -64,6 +65,9 @@ export class Store {
   }
   schedules(...args:ConstructorParameters<typeof Schedules> extends [unknown,...infer A]?A:never) {
     return new Schedules(this.db,...args);
+  }
+  context(...args:ConstructorParameters<typeof ContextService> extends [unknown,unknown,...infer A]?A:never) {
+    return new ContextService(this.db,this,...args);
   }
   trayActivity() { return trayActivity(this.db); }
   enginePreference(): EnginePreference | null | undefined {
@@ -354,6 +358,7 @@ export class Store {
       identity.push(
         input.selections.map((s) => [s.workspaceId, s.relativePath, s.startLine, s.endLine, s.sha256]),
       );
+    if (input.gitContexts?.length) identity.push(input.gitContexts);
     return createHash('sha256').update(JSON.stringify(identity)).digest('hex');
   }
   replay(id: string, input: CreateTurnRequest): TurnAcceptedResponse | undefined {
@@ -371,7 +376,8 @@ export class Store {
         model = input.model ?? s.model;
       const previous = this.replay(id, input);
       if (previous) return previous;
-      if (input.selections?.length && !evidence) throw new ApiFault(400, 'SELECTION_NOT_VERIFIED');
+      if ((input.selections?.length || input.gitContexts?.length) && !evidence)
+        throw new ApiFault(400, 'SELECTION_NOT_VERIFIED');
       const hash = this.turnHash(input, model);
       if (
         !fromQueue &&

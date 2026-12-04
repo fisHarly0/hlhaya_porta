@@ -7,7 +7,11 @@ import type {
   ModelFinishReason,
   ApprovalRequest,
 } from '@hlhaya-porta/contracts';
-import type { CapabilityBus, Proposal } from '@hlhaya-porta/capability-bus';
+import {
+  applyChangesetAtomically,
+  type CapabilityBus,
+  type Proposal,
+} from '@hlhaya-porta/capability-bus';
 import type { RelayGateway } from '@hlhaya-porta/relay-gateway';
 import { Store, ApiFault } from './store.js';
 export async function persist<T>(write: () => T): Promise<T> {
@@ -105,6 +109,33 @@ export class ToolLoop {
           (hooks) => bus.apply(proposal, signal, hooks),
         );
         output = { summary: '已应用文件提案', content: proposal.file, anchors: [proposal.file] };
+      } else if (proposal.kind === 'changeset') {
+        const appliedPaths = await applyChangesetAtomically(
+          bus.workspace,
+          proposal,
+          signal,
+          async (idx, fp, write) => {
+            await this.store.files.mutate(
+              bus,
+              fp.file.replaceAll('\\', '/'),
+              `${id}:${idx}`,
+              {
+                actor: 'agent-proposal',
+                approvalId: id,
+                messageId: r.assistantMessageId,
+                runId: r.runId,
+                sessionId: r.sessionId,
+              },
+              [fp.snapshot, fp.replacement],
+              write,
+            );
+          },
+        );
+        output = {
+          summary: `已原子应用 ${appliedPaths.length} 个文件变更`,
+          content: appliedPaths.join('\n'),
+          anchors: appliedPaths,
+        };
       } else {
         output = await bus.apply(proposal, signal);
       }

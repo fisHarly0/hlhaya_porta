@@ -142,6 +142,7 @@ export const portaClient = {
         preferredChannelId: payload.preferredChannelId,
         enableReasoning: payload.enableReasoning,
         ...(payload.selections?.length ? { selections: payload.selections } : {}),
+        ...(payload.gitContexts?.length ? { gitContexts: payload.gitContexts } : {}),
       });
     }
     return requestEnvelope<TurnAcceptedResponse>(

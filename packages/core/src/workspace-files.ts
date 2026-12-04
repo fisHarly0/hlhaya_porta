@@ -1,11 +1,19 @@
 import type { IncomingMessage } from 'node:http';
 import path from 'node:path';
 import type { z } from 'zod';
-import type { CapabilityBus } from '@hlhaya-porta/capability-bus';
-import type { WorkspaceSelection, WorkspaceTextDocument } from '@hlhaya-porta/contracts';
+import {
+  searchWorkspaceFiles,
+  searchWorkspaceSymbols,
+  type CapabilityBus,
+} from '@hlhaya-porta/capability-bus';
+import type {
+  GitContextTarget,
+  WorkspaceSelection,
+  WorkspaceTextDocument,
+} from '@hlhaya-porta/contracts';
 import { ApiFault, type Store } from './store.js';
 import { workspaceId } from './file-ledger.js';
-import { workspaceInputs } from './file-inputs.js';
+import { contextWorkspaceInputs, workspaceInputs } from './file-inputs.js';
 export { workspaceId };
 
 type Parse = <T>(req: IncomingMessage, schema: z.ZodType<T>) => Promise<T>;
@@ -35,6 +43,16 @@ export class WorkspaceFiles {
       excerpts.push({ ...item, text });
     }
     return excerpts.map((item) => JSON.stringify(item)).join('\n');
+  }
+  async gitContextEvidence(bus: CapabilityBus | undefined, targets: GitContextTarget[]) {
+    if (!bus) throw new ApiFault(403, 'WORKSPACE_NOT_AUTHORIZED');
+    const unique = [...new Set(targets)];
+    const parts: string[] = [];
+    for (const target of unique) {
+      const ctx = await bus.git.contextDiff(target);
+      parts.push(`[Git 受控上下文 ${ctx.summary} · sha256:${ctx.sha256}]\n${ctx.redactedPatch}`);
+    }
+    return parts.join('\n\n');
   }
   async route(req: IncomingMessage, url: URL, parse: Parse) {
     if (url.pathname === '/api/workspaces' && req.method === 'GET') {
@@ -158,6 +176,21 @@ export class WorkspaceFiles {
           [p.expectedSha256],
           (hooks) => bus.git.restoreFile(p.relativePath, p.commitSha, p.expectedSha256, hooks),
         );
+        break;
+      }
+      case 'searchFiles': {
+        const p = await parse(req, contextWorkspaceInputs.searchFiles);
+        data = await searchWorkspaceFiles(ws, p.query, p.limit);
+        break;
+      }
+      case 'searchSymbols': {
+        const p = await parse(req, contextWorkspaceInputs.searchSymbols);
+        data = await searchWorkspaceSymbols(ws, p.query, p.limit);
+        break;
+      }
+      case 'gitContext': {
+        const p = await parse(req, contextWorkspaceInputs.gitContext);
+        data = { workspaceId: id, ...(await bus.git.contextDiff(p.target)) };
         break;
       }
       default:

@@ -84,6 +84,7 @@ export interface CreateTurnRequest {
   engine?: "porta-native" | "codex-app-server";
   billingFingerprint?: string;
   selections?: import("./workspace-files.js").WorkspaceSelection[];
+  gitContexts?: import("./context-engine.js").GitContextTarget[];
   /** 客户端生成的幂等键（UUID），网络抖动重发时必须复用同一键 */
   clientTurnId: string;
   text: string;

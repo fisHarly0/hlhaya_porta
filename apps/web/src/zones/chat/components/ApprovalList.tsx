@@ -14,6 +14,7 @@ interface ApprovalListProps {
 
 const KIND_LABELS: Record<ApprovalRequest["kind"], string> = {
   "file-diff": "文件补丁提案",
+  changeset: "多文件原子变更集",
   "shell-exec": "受控命令执行",
   "media-paid": "付费媒体调用",
   "mcp-action": "外部工具动作",
@@ -148,6 +149,41 @@ export function ApprovalList({ approvals, root, decidingId, onDecide }: Approval
                     );
                   })}
                 </pre>
+              )}
+
+              {item.kind === "changeset" && Array.isArray(item.payload.files) && (
+                <div className="chat-changeset-files" data-changeset-approval={item.id}>
+                  {(item.payload.files as Array<{ file?: string; diff?: string }>).map((entry, fIdx) => (
+                    <div key={entry.file ?? fIdx} className="chat-changeset-item" data-changeset-file={entry.file}>
+                      <div className="chat-changeset-head">
+                        <code className="mono">{entry.file}</code>
+                        {ws && entry.file && (
+                          <Button size="sm" variant="quiet" onClick={() => panel.show(root, entry.file!)}>
+                            打开文件
+                          </Button>
+                        )}
+                      </div>
+                      {entry.diff && (
+                        <pre className="chat-diff-preview mono">
+                          {entry.diff.split("\n").map((line, idx) => {
+                            const cls = line.startsWith("+")
+                              ? "chat-diff-line--add"
+                              : line.startsWith("-")
+                                ? "chat-diff-line--del"
+                                : line.startsWith("@@")
+                                  ? "chat-diff-line--hunk"
+                                  : "";
+                            return (
+                              <div key={idx} className={`chat-diff-line ${cls}`}>
+                                {line}
+                              </div>
+                            );
+                          })}
+                        </pre>
+                      )}
+                    </div>
+                  ))}
+                </div>
               )}
 
               {item.kind === "mcp-action" && (

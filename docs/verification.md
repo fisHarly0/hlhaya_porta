@@ -1,5 +1,12 @@
 # 验证记录（Verification Log）
 
+## 017 · 工作区智能上下文引擎与多文件原子变更集
+
+最终八包根 `build`、`typecheck`、`test` 均退出 0。总计 **251/251** 通过（`contracts` 2、`relay-gateway` 36、`media-channels` 12、`capability-bus` 42、`core` 99、`desktop` 25、`web` 28、`cli` 7），失败、取消与跳过均为 0；其中桌面包 18 项运行正式 Windows Electron 窗口。全仓源码单文件均小于 500 行，`impeccable` 对 `apps/web/src` 返回 `[]`，L2 门禁 `PASS=9, WARN=0, FAIL=0`。全仓日志跟踪进程核查后测试进程残留为 0。证据见 `F:\dev\cache\hlhaya_porta\v2-017-sealed-{test,L2}.log`。
+
+- Core 专项 `context-and-changeset.test.mjs` 验证 `searchSymbols` 精确行区间与字节 `sha256`、`@git:unstaged` 自动排除受保护 `.env` 且经 `redactSecrets` 脱敏注入、三文件原子变更集在单文件被外部篡改时整批零写入回滚（第 1 个既有文件原字节保留且第 3 个新建文件零残留）、三文件正常批准后一次性落盘并记入 `file_changes`、以及节点 Rewind 在外部手改时拒绝强覆与正常一键撤回全部三处文件（新建文件安全移除）并派生新分支会话。
+- 桌面正式窗口 `phase4-context-changeset.test.mjs` 实测行首 `/review` 指令模板展开、`@computeScore` 符号选区芯片与 `@git:unstaged` 脱敏上下文芯片注入第一轮请求、第二轮三文件原子变更集审批落盘、以及点击第 2 条消息「回溯」弹窗一键分叉并撤回三处受控文件修改（回环上游实收 3 次，窗口 5 个进程全部退出）。
+
 ## 016 · 对话工作台深水区
 
 最终八包根 `build`、`typecheck`、`test` 均退出 0。总计 **249/249** 通过（`contracts` 2、`relay-gateway` 36、`media-channels` 12、`capability-bus` 42、`core` 98、`desktop` 24、`web` 28、`cli` 7），失败、取消与跳过均为 0；其中桌面包 17 项运行正式 Windows Electron 窗口。全仓源码单文件最长不超过 495 行，`impeccable` 对 `apps/web/src` 返回 `[]`，L2 门禁 `PASS=9, WARN=0, FAIL=0`。全仓日志提取的 148 个测试进程 PID 核查后存活测试进程为 0。证据见 `F:\dev\cache\hlhaya_porta\v2-016-sealed-{test,L2}.log`。

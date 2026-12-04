@@ -66,7 +66,7 @@ export interface ApprovalRequest {
   id: string;
   sessionId: string;
   runId: string;
-  kind: "file-diff" | "shell-exec" | "media-paid" | "mcp-action";
+  kind: "file-diff" | "changeset" | "shell-exec" | "media-paid" | "mcp-action";
   title: string;
   summary: string;
   payload: Record<string, unknown>;

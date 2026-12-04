@@ -6,15 +6,18 @@ import { CollaborationOverview } from "./collaboration/CollaborationOverview";
 import { CollaborationCard } from "./collaboration/CollaborationCard";
 import { useFilePanel } from "../../shared/file-panel";
 import { portaClient, type DaemonConnectionConfig } from "../../shared/daemon-client";
+import { sameRoot } from "../../workspace-dock/useWorkspaceDock";
 import { WorkspaceChoice } from "./components/WorkspaceChoice";
 import { dispatchZoneAction } from "../../shared/zone-bus";
 import { Button, Icon, InlineNotice, Tag } from "../../ui";
 import { ApprovalList } from "./components/ApprovalList";
 import { BranchComparePane } from "./components/BranchComparePane";
+import { ChatComposer } from "./components/ChatComposer";
 import { ChatLaunchpad } from "./components/ChatLaunchpad";
+import { PromptTemplatesModal } from "./components/ComposerContextPopover";
 import { MessageStream } from "./components/MessageStream";
 import { QueueBar } from "./components/QueueBar";
-import { EngineChoice } from "./components/EngineChoice";
+import { RewindModal } from "./components/RewindModal";
 import { SessionGraphPane } from "./components/SessionGraphPane";
 import {
   CompactSessionModal,
@@ -23,10 +26,12 @@ import {
 } from "./components/SessionModals";
 import { useAvailableModels } from "./hooks/useAvailableModels";
 import { useChatWorkspace } from "./hooks/useChatWorkspace";
+import { useComposerContext } from "./hooks/useComposerContext";
 import { useSessionPro } from "./hooks/useSessionPro";
 import "./chat.css";
 import "./chat-composer.css";
 import "./chat-workbench.css";
+import "./chat-context.css";
 
 interface ChatZoneProps {
   conn: DaemonConnectionConfig;
@@ -47,6 +52,7 @@ export function ChatZone({
 }: ChatZoneProps) {
   const ws = useChatWorkspace(conn, initialSessionId, onActiveSessionChange);
   const pro = useSessionPro(conn, ws);
+  const panel = useFilePanel();
   const modelChoices = useAvailableModels(conn, ws.selectedModel, ws.setSelectedModel);
   const [collaborationSession, setCollaborationSession] = useState("");
   const [overview, setOverview] = useState(false);
@@ -54,18 +60,35 @@ export function ChatZone({
   const [target, setTarget] = useState<{ kind: "single" | "team"; id?: string }>();
   const composerRef = useRef<HTMLTextAreaElement>(null);
 
+  const { current, isRunning, isBusy } = ws;
+  const activeWorkspaceId =
+    current?.workspaceId ??
+    panel.workspaces.find((w) => sameRoot(current?.workspacePath || ws.workspacePath, w.rootPath))
+      ?.workspaceId;
+
+  const ctx = useComposerContext({
+    conn,
+    activeWorkspaceId,
+    current,
+    input: ws.input,
+    setInput: ws.setInput,
+    addQuote: (q) => {
+      if (!current) return;
+      panel.setQuotes((all) => ({
+        ...all,
+        [current.id]: [...(all[current.id] ?? []), q].slice(0, 8),
+      }));
+    },
+    setSessions: ws.setSessions,
+    setActiveId: ws.setActiveId,
+    setStatusNotice: ws.setStatusNotice,
+  });
+
   useEffect(() => {
     const onOpenArchive = () => setArchiveOpen(true);
     window.addEventListener("porta:open-session-archive", onOpenArchive);
     return () => window.removeEventListener("porta:open-session-archive", onOpenArchive);
   }, []);
-
-  useEffect(() => {
-    const el = composerRef.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(180, Math.max(52, el.scrollHeight))}px`;
-  }, [ws.input]);
 
   function openTask(row: CollaborationOverviewRow) {
     setTarget({ kind: row.kind, id: row.id });
@@ -89,13 +112,17 @@ export function ChatZone({
     }
   }
 
-  const { current, isRunning, isBusy } = ws;
-  const panel = useFilePanel();
   const quotes = panel.quotes[current?.id ?? ""] ?? [];
   const committedCount = current
     ? current.messages.filter((m) => m.commitState === "committed").length
     : 0;
   const effectiveHighlight = pro.jumpMessageId ?? highlightMessage;
+
+  const handleSend = () => {
+    const gitToSend = ctx.activeGitContexts;
+    if (gitToSend.length > 0) ctx.clearGitContexts();
+    void ws.sendTurn(gitToSend.length ? gitToSend : undefined);
+  };
 
   return (
     <div className="zone-chat">
@@ -132,6 +159,22 @@ export function ChatZone({
           busy={pro.busyAction}
           onClose={() => pro.setCompactOpen(false)}
           onSubmit={(req) => void pro.submitCompact(req)}
+        />
+      )}
+      {ctx.templateModalOpen && (
+        <PromptTemplatesModal
+          initialItems={ctx.templates}
+          onClose={() => ctx.setTemplateModalOpen(false)}
+          onSave={(items) => void ctx.saveTemplates(items)}
+        />
+      )}
+      {ctx.rewindTarget && (
+        <RewindModal
+          targetMessage={ctx.rewindTarget}
+          preview={ctx.rewindPreview}
+          busy={ctx.rewindBusy}
+          onClose={() => ctx.setRewindTarget(null)}
+          onExecute={(revertFiles) => void ctx.executeRewind(revertFiles)}
         />
       )}
 
@@ -317,6 +360,7 @@ export function ChatZone({
               }
               isRunning={isRunning}
               onForkFromMessage={ws.forkFromMessage}
+              onRewindFromMessage={(msg) => void ctx.openRewind(msg)}
             />
 
             <ApprovalList
@@ -334,160 +378,41 @@ export function ChatZone({
           </>
         )}
 
-        <footer className="chat-composer">
-          {quotes.length > 0 && current && (
-            <div className="chat-quotes-bar" aria-label="发送选区">
-              {quotes.map((q, i) => (
-                <span key={i} className="chat-quote-chip" data-selection={q.relativePath} title={q.sha256}>
-                  {q.relativePath}:L{q.startLine}–L{q.endLine} · {q.sha256.slice(0, 12)}
-                  <Button
-                    size="sm"
-                    variant="quiet"
-                    aria-label="移除引用"
-                    onClick={() =>
-                      panel.setQuotes((all) => ({
-                        ...all,
-                        [current.id]: (all[current.id] ?? []).filter((_, index) => index !== i),
-                      }))
-                    }
-                  >
-                    ×
-                  </Button>
-                </span>
-              ))}
-              {isBusy && <span className="chat-quote-hint">带选区的消息须在当前回合结束后发送。</span>}
-            </div>
-          )}
-
-          <div className="chat-composer-box">
-            <textarea
-              ref={composerRef}
-              id="porta-chat-input"
-              className="ui-textarea chat-composer-input"
-              rows={2}
-              placeholder={
-                isBusy
-                  ? "补充说明（Enter 加入队列，或点击右侧立即插话）…"
-                  : "输入问题或任务指令（Enter 发送，Shift+Enter 换行）…"
-              }
-              value={ws.input}
-              onChange={(e) => ws.setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.nativeEvent.isComposing) return;
-                const isDirectSend = e.key === "Enter" && !e.shiftKey && !e.altKey;
-                const isModSend = e.key === "Enter" && (e.ctrlKey || e.metaKey);
-                if (isDirectSend || isModSend) {
-                  e.preventDefault();
-                  if (isBusy) {
-                    void ws.enqueueInput(false);
-                  } else {
-                    void ws.sendTurn();
-                  }
-                }
-              }}
-            />
-
-            <div className="chat-composer-bar">
-              <div className="chat-composer-tools">
-                {!ws.engineChoice.codex && (
-                  <label className="chat-composer-pill">
-                    <span>模型</span>
-                    <select
-                      aria-label="选择请求模型"
-                      className="ui-select chat-inline-select mono"
-                      value={ws.selectedModel}
-                      onChange={(e) => ws.setSelectedModel(e.target.value)}
-                    >
-                      {modelChoices.groups.length > 0 && (
-                        <optgroup label="路由组">
-                          {modelChoices.groups.map((gid) => (
-                            <option key={gid} value={gid}>
-                              {gid}
-                            </option>
-                          ))}
-                        </optgroup>
-                      )}
-                      <optgroup label="可用模型">
-                        {modelChoices.models.map((m) => (
-                          <option key={m.id} value={m.id}>
-                            {m.label}
-                          </option>
-                        ))}
-                      </optgroup>
-                    </select>
-                  </label>
-                )}
-                {conn.mode !== "mock" && (
-                  <EngineChoice model={ws.engineChoice} busy={isBusy || !!ws.submission.pending} />
-                )}
-                {current && committedCount > 0 && !isBusy && (
-                  <span className="chat-composer-pill mono" title="当前生效上下文体量估算">
-                    <span>~{pro.estimatedTokens} tok</span>
-                    <Button
-                      size="sm"
-                      variant="quiet"
-                      onClick={() => pro.setCompactOpen(true)}
-                    >
-                      压缩上下文
-                    </Button>
-                  </span>
-                )}
-              </div>
-
-              <div className="chat-composer-btns">
-                {isBusy ? (
-                  <>
-                    <Button
-                      size="sm"
-                      disabled={
-                        !ws.input.trim() ||
-                        Boolean(ws.submission.pending) ||
-                        (isBusy && quotes.length > 0)
-                      }
-                      onClick={() => ws.enqueueInput(false)}
-                    >
-                      <Icon name="layers" size={13} />
-                      加入队列
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="primary"
-                      disabled={
-                        !ws.input.trim() ||
-                        Boolean(ws.submission.pending) ||
-                        (isBusy && quotes.length > 0)
-                      }
-                      onClick={() => ws.enqueueInput(true)}
-                    >
-                      <Icon name="bolt" size={13} />
-                      {ws.engineChoice.codex ? "实时引导当前回合 (Codex Steer)" : "立即插话"}
-                    </Button>
-                    <Button size="sm" variant="danger" onClick={ws.stopExplicit}>
-                      <Icon name="stop" size={13} />
-                      停止生成
-                    </Button>
-                  </>
-                ) : (
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    disabled={
-                      ws.startingFirstTurn ||
-                      !ws.engineChoice.ready ||
-                      !ws.input.trim() ||
-                      Boolean(ws.submission.pending) ||
-                      (isBusy && quotes.length > 0)
-                    }
-                    onClick={ws.sendTurn}
-                  >
-                    <Icon name="send" size={13} />
-                    发送回合
-                  </Button>
-                )}
-              </div>
-            </div>
-          </div>
-        </footer>
+        <ChatComposer
+          conn={conn}
+          composerRef={composerRef}
+          hasCurrentSession={Boolean(current)}
+          committedCount={committedCount}
+          isBusy={isBusy}
+          startingFirstTurn={ws.startingFirstTurn}
+          pendingSubmission={Boolean(ws.submission.pending)}
+          input={ws.input}
+          setInput={ws.setInput}
+          selectedModel={ws.selectedModel}
+          setSelectedModel={ws.setSelectedModel}
+          modelChoices={modelChoices}
+          engineChoice={ws.engineChoice}
+          quotes={quotes}
+          onRemoveQuote={(index) => {
+            if (!current) return;
+            panel.setQuotes((all) => ({
+              ...all,
+              [current.id]: (all[current.id] ?? []).filter((_, idx) => idx !== index),
+            }));
+          }}
+          gitContexts={ctx.activeGitContexts}
+          onRemoveGitContext={ctx.removeGitContext}
+          estimatedTokens={pro.estimatedTokens}
+          onOpenCompact={() => pro.setCompactOpen(true)}
+          ctxOptions={ctx.options}
+          ctxActiveIndex={ctx.activeIndex}
+          onCtxHover={ctx.setActiveIndex}
+          onCtxSelect={ctx.applyOption}
+          onCtxKeyDown={ctx.handleComposerKeyDown}
+          onSendTurn={handleSend}
+          onEnqueue={(sendNow) => void ws.enqueueInput(sendNow)}
+          onStop={ws.stopExplicit}
+        />
       </section>
     </div>
   );

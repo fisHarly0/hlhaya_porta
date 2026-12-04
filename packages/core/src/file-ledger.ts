@@ -96,23 +96,40 @@ export class FileLedger {
     return JSON.parse(String(row.record));
   }
   pending(bus: CapabilityBus, file: string) {
-    const row = this.db
+    const rows = this.db
       .prepare(
         `SELECT public_json FROM approvals WHERE status='pending' AND
-      json_extract(public_json,'$.kind')='file-diff' AND json_extract(public_json,'$.fileSnapshots[0].worktreeRoot')=? AND
-      json_extract(public_json,'$.payload.file')=? ORDER BY rowid DESC LIMIT 1`,
+      json_extract(public_json,'$.kind') IN ('file-diff','changeset') ORDER BY rowid DESC`,
       )
-      .get(bus.workspace.root, file);
-    if (!row) return;
-    const a = JSON.parse(String(row.public_json));
-    return {
-      approvalId: a.id,
-      runId: a.runId,
-      summary: a.summary,
-      targetBaseSha256: a.fileSnapshots[0].beforeSha256 ?? '',
-      proposedText: String(a.payload.proposedText ?? ''),
-      diffPreview: String(a.payload.diff),
-    };
+      .all();
+    for (const row of rows) {
+      const a = JSON.parse(String(row.public_json));
+      if (a.kind === 'file-diff' && a.fileSnapshots?.[0]?.worktreeRoot === bus.workspace.root && a.payload?.file === file) {
+        return {
+          approvalId: a.id,
+          runId: a.runId,
+          summary: a.summary,
+          targetBaseSha256: a.fileSnapshots[0].beforeSha256 ?? '',
+          proposedText: String(a.payload.proposedText ?? ''),
+          diffPreview: String(a.payload.diff),
+        };
+      }
+      if (a.kind === 'changeset' && Array.isArray(a.fileSnapshots) && Array.isArray(a.payload?.files)) {
+        const idx = a.fileSnapshots.findIndex(
+          (s: { worktreeRoot?: string; path?: string }) => s.worktreeRoot === bus.workspace.root && s.path === file,
+        );
+        if (idx >= 0 && a.payload.files[idx]) {
+          return {
+            approvalId: a.id,
+            runId: a.runId,
+            summary: a.summary,
+            targetBaseSha256: a.fileSnapshots[idx].beforeSha256 ?? '',
+            proposedText: String(a.payload.files[idx].proposedText ?? ''),
+            diffPreview: String(a.payload.files[idx].diff ?? ''),
+          };
+        }
+      }
+    }
   }
 
   async mutate(

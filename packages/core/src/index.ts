@@ -49,9 +49,10 @@ export { configBundleInput } from './bundle-input.js';
 export { Store } from './store.js';
 export {gatewayTemplate} from '@hlhaya-porta/contracts';
 export {previewProviderImport,groupSchema as switchboardGroupInput} from '@hlhaya-porta/relay-gateway';
-export { workspaceKey, workspaceInputs, selectionsInput } from './file-inputs.js';
+export { workspaceKey, workspaceInputs, contextWorkspaceInputs, gitContextsInput, selectionsInput } from './file-inputs.js';
 export { lifecycleInput, compactInput } from './session-workbench.js';
-import { selectionsInput } from './file-inputs.js';
+export { promptTemplateSchema, rewindExecuteInput } from './context-service.js';
+import { gitContextsInput, selectionsInput } from './file-inputs.js';
 import { WorkspaceFiles, workspaceId } from './workspace-files.js';
 const version: string = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 const label = z.string().trim().min(1).max(300);
@@ -67,6 +68,7 @@ const turnInput = z.strictObject({
   preferredChannelId: label.optional(),
   enableReasoning: z.boolean().optional(),
   selections: selectionsInput.optional(),
+  gitContexts: gitContextsInput.optional(),
   engine:z.enum(['porta-native','codex-app-server']).optional(),
   billingFingerprint:z.string().regex(/^[a-f0-9]{64}$/).optional(),
 }) satisfies z.ZodType<CreateTurnRequest>;
@@ -214,6 +216,7 @@ export async function startDaemon(options: DaemonOptions) {
   }
   let switchboard:Awaited<ReturnType<Store['openSwitchboard']>>|undefined;
   const schedules=store.schedules(busFor,options.gateway,aociProgram);
+  const contextSvc=store.context(busFor);
   const mcp=new McpService({store,gateway:options.gateway,memory,schedules,authorized,
     switchboard:()=>switchboard,program:aociProgram,token});
   const diagnostics=store.diagnostics(options.gateway,version,busFor,aociProgram);
@@ -321,6 +324,16 @@ export async function startDaemon(options: DaemonOptions) {
       }
       const wb = await store.workbench.route(req, url, parse);
       if (wb) return ok(wb.status, wb.data);
+      if (p === '/api/templates' || p.endsWith('/rewind')) {
+        const task = contextSvc.route(req, url, parse);
+        activeFileRequests.add(task);
+        try {
+          const ctxRes = await task;
+          if (ctxRes) return ok(ctxRes.status, ctxRes.data);
+        } finally {
+          activeFileRequests.delete(task);
+        }
+      }
       if (p === '/api/sessions') {
         if (method === 'GET') return ok(200, store.sessions());
         if (method === 'POST') {
@@ -352,12 +365,13 @@ export async function startDaemon(options: DaemonOptions) {
             if (replay) return ok(200, replay);
             let program: EngineProgram | undefined;
             if(input.engine==='codex-app-server') {
-              if(input.selections?.length || input.preferredChannelId) throw new ApiFault(400,'ENGINE_OPTION_CONFLICT');
+              if(input.selections?.length || input.gitContexts?.length || input.preferredChannelId) throw new ApiFault(400,'ENGINE_OPTION_CONFLICT');
               program = await engines.preflight(id,input);
             } else if(input.billingFingerprint) throw new ApiFault(400,'ENGINE_OPTION_CONFLICT');
-            const evidence = input.selections
-              ? await files.selected(busFor(id), input.selections)
-              : undefined;
+            const evParts: string[] = [];
+            if (input.selections?.length) evParts.push(await files.selected(busFor(id), input.selections));
+            if (input.gitContexts?.length) evParts.push(await files.gitContextEvidence(busFor(id), input.gitContexts));
+            const evidence = evParts.length ? evParts.join('\n\n') : undefined;
             const result = store.accept(id, input, false, evidence);
             if (!result.deduplicated) runs.start(result.run, input, program);
             return ok(result.deduplicated ? 200 : 201, result);
