@@ -2,6 +2,7 @@ export type * from "./desktop.js";
 export type * from "./session-pro.js";
 export type * from "./context-engine.js";
 export type * from "./check-runner.js";
+export type * from "./multimodal.js";
 export * from "./mcp-config.js";
 export * from "./redact.js";
 export type * from "./budgets.js";

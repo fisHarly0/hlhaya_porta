@@ -1,5 +1,13 @@
 # 工程交接
 
+## 019 · 多模态视觉/文档输入与右侧受控 Artifact 预览舱
+
+对话输入舱新增 `Ctrl+V` 截图粘贴、拖拽及低调附件挂载（`PNG / JPEG / WebP` 图像与 `.md / .txt / .json / .csv / .log` 文本参考文档）；`relay-gateway` 四大协议完整打通多模态图像出入站序列化；消息流与右侧 `WorkspaceDock` 新增严格隔离的 `产物预览` 沙盒。
+
+- `AttachmentService` 复用 `inspectStudioAsset` 校验真实图像文件头签名与块 CRC（单图 ≤ 10 MiB、单轮 ≤ 4 张），去重存入 `StudioCas`，SQLite 仅保存轻量哈希引用并在模型调用前按需装填 Base64；文档附件拒绝含 `NUL` 的二进制内容，经 `redactSecrets` 脱敏后按 400 行 / 32 KiB 边界安全截断。
+- `makeRequest` 与 `clientInput` 在 `openai-chat`、`openai-responses`、`anthropic-messages`、`gemini-native` 间无损映射多模态图像分片，纯文本消息保持原有线格式零回归。
+- `ArtifactViewerPane` 对 HTML 原型、SVG、离线 Mermaid 矢量图及 Markdown 报告统一采用零脚本、无 `allow-same-origin` 的 `<iframe sandbox="">` 并前置注入 `default-src 'none'; script-src 'none'; connect-src 'none'` 严苛 CSP，在不放宽工作台宿主 `script-src 'self'` 的前提下 100% 阻断内嵌脚本运行、外网请求、`window.top.porta` 与本地存储读取。
+
 ## 018 · 工作区受控验证台与报错直达修复闭环
 
 右侧按需展开的 `WorkspaceDock` 顶栏新增分段切换（`文件浏览 | 验证台`），允许在当前授权工作区内登记并运行显式批准的受控检查命令、实时流式查看脱敏干净输出、点击编译器报错定位芯片直跳源码行，并将失败摘要及受控源码选区一键送入对话完成修复闭环。

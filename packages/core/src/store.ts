@@ -363,6 +363,8 @@ export class Store {
         input.selections.map((s) => [s.workspaceId, s.relativePath, s.startLine, s.endLine, s.sha256]),
       );
     if (input.gitContexts?.length) identity.push(input.gitContexts);
+    if (input.images?.length) identity.push(input.images.map((i) => i.sha256));
+    if (input.documents?.length) identity.push(input.documents.map((d) => d.sha256));
     return createHash('sha256').update(JSON.stringify(identity)).digest('hex');
   }
   replay(id: string, input: CreateTurnRequest): TurnAcceptedResponse | undefined {
@@ -380,7 +382,7 @@ export class Store {
         model = input.model ?? s.model;
       const previous = this.replay(id, input);
       if (previous) return previous;
-      if ((input.selections?.length || input.gitContexts?.length) && !evidence)
+      if ((input.selections?.length || input.gitContexts?.length || input.documents?.length) && !evidence)
         throw new ApiFault(400, 'SELECTION_NOT_VERIFIED');
       const hash = this.turnHash(input, model);
       if (
@@ -402,6 +404,15 @@ export class Store {
       const insert = this.db.prepare('INSERT INTO messages VALUES(?,?,?,?,?,?)');
       insert.run(user, id, seq, 'user', 'committed', at);
       this.append(user, { type: 'text', text: input.text });
+      for (const img of input.images ?? []) {
+        this.append(user, {
+          type: 'image',
+          sha256: img.sha256,
+          mimeType: img.mimeType,
+          byteLength: img.byteLength,
+          ...(img.fileName ? { fileName: img.fileName } : {}),
+        });
+      }
       if (evidence) this.append(user, { type: 'text', text: '\n工作区选区引用\n' + evidence });
       this.workbench.fts.indexMessage(id, user);
       insert.run(assistant, id, seq + 1, 'assistant', 'interrupted_partial', at);

@@ -14,6 +14,32 @@ const invalid = (): never => {
 const word = (v: unknown): string => (typeof v === 'string' && v.length > 0 ? v : invalid());
 const array = (v: unknown): unknown[] => (Array.isArray(v) && v.length <= 4096 ? v : invalid());
 const map = (v: unknown): Wire => (v && typeof v === 'object' && !Array.isArray(v) ? record(v) : invalid());
+const ALLOWED_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+
+function imagePartFromBase64(mime: unknown, b64: unknown): ChatMessagePart {
+  const mimeType = typeof mime === 'string' ? mime.trim().toLowerCase() : '';
+  if (!ALLOWED_MIMES.has(mimeType) || typeof b64 !== 'string' || !b64.length) return invalid();
+  const cleanB64 = b64.replace(/\s+/g, '');
+  if (!/^[A-Za-z0-9+/=]+$/.test(cleanB64)) return invalid();
+  const bytes = Buffer.from(cleanB64, 'base64');
+  if (!bytes.length || bytes.length > MAX_IMAGE_BYTES) return invalid();
+  return {
+    type: 'image',
+    sha256: createHash('sha256').update(bytes).digest('hex'),
+    mimeType: mimeType as 'image/png' | 'image/jpeg' | 'image/webp',
+    bytesBase64: bytes.toString('base64'),
+    byteLength: bytes.length,
+  };
+}
+
+function imagePartFromDataUrl(urlVal: unknown): ChatMessagePart {
+  if (typeof urlVal !== 'string') return invalid();
+  const m = /^data:(image\/(?:png|jpeg|webp));base64,(.+)$/is.exec(urlVal.trim());
+  if (!m) return invalid();
+  return imagePartFromBase64(m[1], m[2]);
+}
+
 function parts(v: unknown): ChatMessagePart[] {
   if (typeof v === 'string') return [{ type: 'text', text: v }];
   return array(v).map((raw) => {
@@ -23,6 +49,23 @@ function parts(v: unknown): ChatMessagePart[] {
       [undefined, 'text', 'input_text', 'output_text', 'summary_text'].includes(b.type as string)
     )
       return { type: b.thought === true ? 'reasoning' : 'text', text: b.text };
+    if (b.type === 'image_url') {
+      const u = typeof b.image_url === 'string' ? b.image_url : map(b.image_url).url;
+      return imagePartFromDataUrl(u);
+    }
+    if (b.type === 'input_image') {
+      const u = typeof b.image_url === 'string' ? b.image_url : map(b.image_url).url;
+      return imagePartFromDataUrl(u);
+    }
+    if (b.type === 'image') {
+      const src = map(b.source);
+      if (src.type !== 'base64') return invalid();
+      return imagePartFromBase64(src.media_type, src.data);
+    }
+    if (b.inlineData || b.inline_data) {
+      const inl = map(b.inlineData ?? b.inline_data);
+      return imagePartFromBase64(inl.mimeType ?? inl.mime_type, inl.data);
+    }
     if (b.type === 'thinking') return { type: 'reasoning', text: word(b.thinking) };
     if (b.type === 'tool_use') return call(b.id, b.name, b.input);
     if (b.type === 'tool_result')

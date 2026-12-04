@@ -1,5 +1,13 @@
 # 验证记录（Verification Log）
 
+## 019 · 多模态视觉/文档输入与右侧受控 Artifact 预览舱
+
+最终八包根 `build`、`typecheck`、`test` 均退出 0。总计 **256/256** 通过（`contracts` 2、`relay-gateway` 37、`media-channels` 12、`capability-bus` 42、`core` 101、`desktop` 27、`web` 28、`cli` 7），失败、取消与跳过均为 0；其中桌面包 20 项运行正式 Windows Electron 窗口。全仓源码单文件均不超过 500 行，`impeccable` 对 `apps/web/src` 返回 `[]`，L2 门禁 `PASS=9, WARN=0, FAIL=0`。全仓日志跟踪进程核查后测试进程残留为 0。证据见 `F:\dev\cache\hlhaya_porta\v2-019-sealed-{test,L2}.log`。
+
+- 网关专项 `multimodal-four-protocols.test.mjs` 逐协议核验 `openai-chat`、`openai-responses`、`anthropic-messages`、`gemini-native` 的图像出站序列化与 `clientInput` 入站解析，解码还原的原始 PNG 字节 `sha256` 100% 一致。
+- Core 专项 `multimodal-attachments.test.mjs` 验证伪造 PNG 魔数拒绝、真实 PNG 上传与 CAS 去重、二进制及非法后缀文档拦截、450 行日志自动脱敏并截断至前 400 行、以及回合出站实收图像 `sha256` 一致性。
+- 桌面正式窗口 `phase4-multimodal-artifacts.test.mjs` 实测剪贴板粘贴 PNG 截图与拖拽 420 行日志挂载芯片、上游实收原始图像 `sha256` 一致、以及在右侧沙盒预览舱检视含内联探测脚本的 HTML 与 SVG 产物：确认不透明源隔离生效，内联脚本读取 `localStorage`、`window.top.porta` 及请求回环探针端口均被 100% 拦截（探针命中数 `0`）。
+
 ## 018 · 工作区受控验证台与报错直达修复闭环
 
 最终八包根 `build`、`typecheck`、`test` 均退出 0。总计 **253/253** 通过（`contracts` 2、`relay-gateway` 36、`media-channels` 12、`capability-bus` 42、`core` 100、`desktop` 26、`web` 28、`cli` 7），失败、取消与跳过均为 0；其中桌面包 19 项运行正式 Windows Electron 窗口。全仓源码单文件均小于 500 行，`impeccable` 对 `apps/web/src` 返回 `[]`，L2 门禁 `PASS=9, WARN=0, FAIL=0`。全仓日志跟踪进程核查后测试进程残留为 0。证据见 `F:\dev\cache\hlhaya_porta\v2-018-sealed-{test,L2}.log`。

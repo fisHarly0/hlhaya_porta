@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { ChatMessage, GitContextTarget, SessionDetail } from "@hlhaya-porta/contracts";
+import type { ChatDocAttachment, ChatImageAttachment, ChatMessage, GitContextTarget, SessionDetail } from "@hlhaya-porta/contracts";
 import {
   normalizeQueueItem,
   portaClient,
@@ -241,7 +241,7 @@ export function useChatWorkspace(
   }, refreshRemoteSession, setStatusNotice, text => setInput(prev => prev || text));
 
   const firstSend = useFirstSend();
-  const sendTurn = (gitContexts?: GitContextTarget[]) => firstSend.submit(!current, async () => {
+  const sendTurn = (extra?: { gitContexts?: GitContextTarget[]; images?: ChatImageAttachment[]; documents?: ChatDocAttachment[] }) => firstSend.submit(!current, async () => {
     const promptText = input.trim();
     if (!promptText || isBusy || !engineChoice.ready || submission.pending) return;
     let targetSession = current;
@@ -272,7 +272,7 @@ export function useChatWorkspace(
         ? {engine: "codex-app-server" as const, billingFingerprint:engineChoice.info?.billingFingerprint}
         : {model:selectedModel,enableReasoning:true};
       if (engineChoice.codex) engineChoice.confirm(false);
-      await submission.submit({ kind: "turn", payload: { text: promptText, ...options, ...(quotes.length ? { selections: quotes } : {}), ...(gitContexts?.length ? { gitContexts } : {}) } }, sid);
+      await submission.submit({ kind: "turn", payload: { text: promptText, ...options, ...(quotes.length ? { selections: quotes } : {}), ...(extra?.gitContexts?.length ? { gitContexts: extra.gitContexts } : {}), ...(extra?.images?.length ? { images: extra.images } : {}), ...(extra?.documents?.length ? { documents: extra.documents } : {}) } }, sid);
       return;
     }
 

@@ -1,11 +1,15 @@
 import { z } from 'zod';
 import {
+  chatDocsInput,
+  chatImagesInput,
   compactInput,
   gitContextsInput,
   lifecycleInput,
+  prepareChatDocInput,
   promptTemplateSchema,
   rewindExecuteInput,
   selectionsInput,
+  uploadChatImageInput,
   workspaceKey,
 } from '@hlhaya-porta/core';
 import type { startHost } from './host.js';
@@ -48,6 +52,8 @@ export function installSessionBridge(
           enableReasoning: z.boolean().optional(),
           selections: selectionsInput.optional(),
           gitContexts: gitContextsInput.optional(),
+          images: chatImagesInput.optional(),
+          documents: chatDocsInput.optional(),
           engine: z.enum(['porta-native', 'codex-app-server']).optional(),
           billingFingerprint: z.string().min(1).max(256).optional(),
         })
@@ -103,6 +109,15 @@ export function installSessionBridge(
     'savePromptTemplates',
     z.tuple([z.array(promptTemplateSchema).min(1).max(40)]),
     (items) => host.api('/api/templates', { items }),
+  );
+  bind('uploadChatImage', z.tuple([uploadChatImageInput]), (payload) =>
+    host.api('/api/attachments/image', payload),
+  );
+  bind('readChatImage', z.tuple([z.string().regex(/^[a-f0-9]{64}$/)]), (sha) =>
+    host.api('/api/attachments/image/' + sha),
+  );
+  bind('prepareChatDocument', z.tuple([prepareChatDocInput]), (payload) =>
+    host.api('/api/attachments/document', payload),
   );
   bind('previewRewind', z.tuple([id, id]), (s, fromMessageId) => {
     const q = new URLSearchParams({ fromMessageId });

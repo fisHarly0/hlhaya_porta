@@ -143,6 +143,8 @@ export const portaClient = {
         enableReasoning: payload.enableReasoning,
         ...(payload.selections?.length ? { selections: payload.selections } : {}),
         ...(payload.gitContexts?.length ? { gitContexts: payload.gitContexts } : {}),
+        ...(payload.images?.length ? { images: payload.images } : {}),
+        ...(payload.documents?.length ? { documents: payload.documents } : {}),
       });
     }
     return requestEnvelope<TurnAcceptedResponse>(

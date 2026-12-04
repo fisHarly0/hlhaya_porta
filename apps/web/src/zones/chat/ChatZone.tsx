@@ -25,6 +25,7 @@ import {
   SessionTrashModal,
 } from "./components/SessionModals";
 import { useAvailableModels } from "./hooks/useAvailableModels";
+import { useChatAttachments } from "./hooks/useChatAttachments";
 import { useChatWorkspace } from "./hooks/useChatWorkspace";
 import { useComposerContext } from "./hooks/useComposerContext";
 import { useSessionPro } from "./hooks/useSessionPro";
@@ -55,6 +56,7 @@ export function ChatZone({
   onConsumeCheckHandoff,
 }: ChatZoneProps) {
   const ws = useChatWorkspace(conn, initialSessionId, onActiveSessionChange);
+  const att = useChatAttachments(conn, ws.setStatusNotice);
   const pro = useSessionPro(conn, ws);
   const panel = useFilePanel();
   const modelChoices = useAvailableModels(conn, ws.selectedModel, ws.setSelectedModel);
@@ -163,8 +165,15 @@ export function ChatZone({
 
   const handleSend = () => {
     const gitToSend = ctx.activeGitContexts;
+    const imgsToSend = att.images;
+    const docsToSend = att.documents;
     if (gitToSend.length > 0) ctx.clearGitContexts();
-    void ws.sendTurn(gitToSend.length ? gitToSend : undefined);
+    if (imgsToSend.length > 0 || docsToSend.length > 0) att.clearAttachments();
+    void ws.sendTurn({
+      ...(gitToSend.length ? { gitContexts: gitToSend } : {}),
+      ...(imgsToSend.length ? { images: imgsToSend } : {}),
+      ...(docsToSend.length ? { documents: docsToSend } : {}),
+    });
   };
 
   return (
@@ -402,6 +411,9 @@ export function ChatZone({
                   : undefined
               }
               isRunning={isRunning}
+              onPreviewArtifact={
+                conn.mode !== "mock" ? (artifact) => panel.openArtifact(artifact) : undefined
+              }
               onForkFromMessage={ws.forkFromMessage}
               onRewindFromMessage={(msg) => void ctx.openRewind(msg)}
             />
@@ -445,6 +457,14 @@ export function ChatZone({
           }}
           gitContexts={ctx.activeGitContexts}
           onRemoveGitContext={ctx.removeGitContext}
+          images={att.images}
+          onRemoveImage={att.removeImage}
+          documents={att.documents}
+          onRemoveDocument={att.removeDocument}
+          uploadingAttachment={att.uploading}
+          onAttachFiles={(files) => void att.attachFiles(files)}
+          onPaste={att.handlePaste}
+          onDrop={att.handleDrop}
           estimatedTokens={pro.estimatedTokens}
           onOpenCompact={() => pro.setCompactOpen(true)}
           ctxOptions={ctx.options}

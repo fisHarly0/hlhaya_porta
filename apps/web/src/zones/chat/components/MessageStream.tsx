@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useState } from "react";
-import type { ChatMessage, CompactionRecord } from "@hlhaya-porta/contracts";
+import type { ChatArtifactItem, ChatMessage, ChatMessagePart, CompactionRecord } from "@hlhaya-porta/contracts";
+import { parseMessageSegments } from "../../../shared/artifacts";
 import { findFileLocations, toolResultText } from "../../../shared/file-locations";
 import { Button, Icon, RichText, Tag } from "../../../ui";
 
@@ -10,8 +11,22 @@ interface MessageStreamProps {
   highlightMessage?: string;
   root?: string;
   onLocation?: (path: string, line: number) => void;
+  onPreviewArtifact?: (artifact: ChatArtifactItem) => void;
   onForkFromMessage: (msg: ChatMessage) => void;
   onRewindFromMessage?: (msg: ChatMessage) => void;
+}
+
+function coalesceDisplayParts(parts: ChatMessagePart[]): ChatMessagePart[] {
+  const out: ChatMessagePart[] = [];
+  for (const p of parts) {
+    const prev = out.at(-1);
+    if (p.type === "text" && prev?.type === "text") {
+      out[out.length - 1] = { ...prev, text: prev.text + p.text };
+    } else {
+      out.push(p);
+    }
+  }
+  return out;
 }
 
 export function MessageStream({
@@ -21,6 +36,7 @@ export function MessageStream({
   highlightMessage,
   root,
   onLocation,
+  onPreviewArtifact,
   onForkFromMessage,
   onRewindFromMessage,
 }: MessageStreamProps) {
@@ -50,12 +66,17 @@ export function MessageStream({
   return (
     <div className="chat-stream">
       {messages.map((msg) => {
+        const displayParts = coalesceDisplayParts(msg.parts);
         const toolParts = msg.parts.filter(
           (p) => p.type === "tool_call" || p.type === "tool_result",
+        );
+        const imageParts = msg.parts.filter(
+          (p): p is Extract<ChatMessagePart, { type: "image" }> => p.type === "image",
         );
         const toolsOpen = expandedTools[msg.id] ?? false;
         const isInterrupted = msg.commitState === "interrupted_partial";
         const isCompactionBoundary = latestCompaction?.compactedUpToMessageId === msg.id;
+        const isStreamingTail = isRunning && msg === messages[messages.length - 1];
 
         return (
           <Fragment key={msg.id}>
@@ -101,7 +122,23 @@ export function MessageStream({
                 )}
               </header>
 
-              {msg.parts.map((part, idx) => {
+              {imageParts.length > 0 && (
+                <div className="chat-msg-images" aria-label="附带的视觉输入">
+                  {imageParts.map((img) => (
+                    <span
+                      key={img.sha256}
+                      className="chat-msg-image-badge mono"
+                      data-msg-image={img.sha256}
+                    >
+                      <Icon name="image" size={12} />
+                      <span>{img.fileName ?? img.mimeType}</span>
+                      <span>sha256:{img.sha256.slice(0, 12)}</span>
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {displayParts.map((part, idx) => {
                 if (part.type === "reasoning") {
                   return (
                     <details key={idx} className="chat-reasoning-fold">
@@ -113,13 +150,63 @@ export function MessageStream({
                   );
                 }
                 if (part.type === "text") {
+                  if (msg.role === "assistant" && onPreviewArtifact && part.text.includes("```")) {
+                    const segs = parseMessageSegments(msg.id, part.text);
+                    return (
+                      <Fragment key={idx}>
+                        {segs.map((seg, sIdx) => {
+                          if (seg.kind === "artifact") {
+                            return (
+                              <div
+                                key={seg.artifact.id}
+                                className="chat-artifact-card"
+                                data-artifact-card={seg.artifact.kind}
+                              >
+                                <div className="chat-artifact-info">
+                                  <Tag tone="info">{seg.artifact.kind.toUpperCase()}</Tag>
+                                  <strong>{seg.artifact.title}</strong>
+                                  <span className="chat-artifact-sub mono">
+                                    {seg.artifact.lineCount} 行 · {seg.artifact.byteLength} B
+                                  </span>
+                                </div>
+                                <Button
+                                  size="sm"
+                                  variant="primary"
+                                  onClick={() => onPreviewArtifact(seg.artifact)}
+                                >
+                                  <Icon name="layers" size={12} />
+                                  预览产物
+                                </Button>
+                              </div>
+                            );
+                          }
+                          if (seg.kind === "code") {
+                            return (
+                              <pre key={sIdx} className="ui-code-block mono">
+                                {seg.code}
+                              </pre>
+                            );
+                          }
+                          return (
+                            <RichText
+                              key={sIdx}
+                              text={seg.text}
+                              root={root}
+                              onLocation={onLocation}
+                              streamingCursor={isStreamingTail && sIdx === segs.length - 1}
+                            />
+                          );
+                        })}
+                      </Fragment>
+                    );
+                  }
                   return (
                     <RichText
                       key={idx}
                       text={part.text}
                       root={root}
                       onLocation={onLocation}
-                      streamingCursor={isRunning && msg === messages[messages.length - 1]}
+                      streamingCursor={isStreamingTail}
                     />
                   );
                 }

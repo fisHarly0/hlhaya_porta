@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ApprovalRequest, RestorePreview, WorkspaceDescriptor, WorkspaceFileChange, WorkspaceSelection, WorkspaceTextDocument } from "@hlhaya-porta/contracts";
+import type { ApprovalRequest, ChatArtifactItem, RestorePreview, WorkspaceDescriptor, WorkspaceFileChange, WorkspaceSelection, WorkspaceTextDocument } from "@hlhaya-porta/contracts";
 import { type DaemonConnectionConfig } from "../shared/daemon-client";
 import { workspaceClient } from "../shared/workspace-client";
 import { makeWorkspaceFileKey, DetachedDraftPool, isTabDirty, type WorkspaceTabRecord } from "./tab-draft-store";
@@ -18,12 +18,13 @@ export function fileError(cause: unknown) {
   return code ? labels[code] + " · " + error : error;
 }
 
-export type WorkspaceDockMode = "files" | "checks";
+export type WorkspaceDockMode = "files" | "checks" | "artifact";
 
 export function useWorkspaceDock(conn: DaemonConnectionConfig, roots: string[]) {
   const api = useMemo(() => workspaceClient(conn), [conn]);
   const [open, setOpen] = useState(false);
   const [dockMode, setDockMode] = useState<WorkspaceDockMode>("files");
+  const [activeArtifact, setActiveArtifact] = useState<ChatArtifactItem | null>(null);
   const [workspaces, setWorkspaces] = useState<WorkspaceDescriptor[]>([]);
   const [workspaceId, setWorkspaceId] = useState("");
   const [tabs, setTabs] = useState<WorkspaceTabRecord[]>([]);
@@ -48,7 +49,7 @@ export function useWorkspaceDock(conn: DaemonConnectionConfig, roots: string[]) 
   useEffect(() => {
     ++target.current; reviewTickets.current.clear(); readTickets.current.clear(); operationIds.current.clear();
     setReviews({});
-    setOpen(false); setDockMode("files"); setTabs([]); setWorkspaceId(""); setTabKey(""); setWorkspaces([]); setQuotes({});
+    setOpen(false); setDockMode("files"); setActiveArtifact(null); setTabs([]); setWorkspaceId(""); setTabKey(""); setWorkspaces([]); setQuotes({});
     setRestore(undefined); setNotice(""); setBinding(undefined);
   }, [api]);
 
@@ -104,6 +105,13 @@ export function useWorkspaceDock(conn: DaemonConnectionConfig, roots: string[]) 
       if (!path) { select(found.workspaceId); return; }
       await openFile(found.workspaceId, path, line, commitSha);
     } catch (e) { if (ticket === target.current) setNotice(fileError(e)); }
+  }
+
+  function openArtifact(item: ChatArtifactItem) {
+    setActiveArtifact(item);
+    setDockMode("artifact");
+    setOpen(true);
+    setNotice("");
   }
 
   async function openChecks(root?: string) {
@@ -225,7 +233,7 @@ export function useWorkspaceDock(conn: DaemonConnectionConfig, roots: string[]) 
     });
     return true;
   }
-  return { conn, api, available:conn.mode !== "mock", open, setOpen, dockMode, setDockMode, openChecks, show, select, openFile, modify, read, loadReview, busy, mutate, close, closeKey, setCloseKey, active,
+  return { conn, api, available:conn.mode !== "mock", open, setOpen, dockMode, setDockMode, activeArtifact, openArtifact, openChecks, show, select, openFile, modify, read, loadReview, busy, mutate, close, closeKey, setCloseKey, active,
     workspaceId, workspaces, descriptor, tabs, binding, setBinding, quote, quotes, setQuotes, restore, setRestore,
     review: reviews[tabKey], notice, setNotice };
 }

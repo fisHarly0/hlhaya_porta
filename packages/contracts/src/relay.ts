@@ -112,6 +112,14 @@ export type ChatMessagePart =
       toolResult: unknown;
       isError?: boolean;
     }
+  | {
+      type: "image";
+      sha256: string;
+      mimeType: "image/png" | "image/jpeg" | "image/webp";
+      bytesBase64?: string;
+      byteLength?: number;
+      fileName?: string;
+    }
   | { type: "media_ref"; mediaAssetId: string; caption?: string };
 
 export type MessageCommitState = "committed" | "interrupted_partial";

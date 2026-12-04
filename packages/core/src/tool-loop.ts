@@ -1,4 +1,5 @@
 import type {
+  ChatMessage,
   ChatMessagePart,
   RunRecord,
   CreateTurnRequest,
@@ -33,6 +34,7 @@ export class ToolLoop {
     private gateway: RelayGateway,
     private busFor: (id: string) => CapabilityBus | undefined,
     private memoryPrefix?: (id: string) => Promise<string | undefined>,
+    private hydrateMessages?: (messages: ChatMessage[]) => Promise<ChatMessage[]>,
   ) {}
   decision(id: string, approve: boolean) {
     const result = this.store.workflow.decide(id, approve);
@@ -170,13 +172,15 @@ export class ToolLoop {
       let finishReason: ModelFinishReason | undefined,
         failed = false;
       const requestId = step === 1 ? r.runId : r.runId + '/' + step;
+      const rawMessages = this.store.workbench.modelMessages(r.sessionId);
+      const modelMessages = this.hydrateMessages ? await this.hydrateMessages(rawMessages) : rawMessages;
       await this.gateway.invoke(
         {
           requestId,
           sessionId: r.sessionId,
           runId: r.runId,
           model: r.model,
-          messages: this.store.workbench.modelMessages(r.sessionId),
+          messages: modelMessages,
           staticSystemPrefix: await this.memoryPrefix?.(r.sessionId),
           preferredChannelId: input.preferredChannelId,
           enableReasoning: input.enableReasoning,

@@ -1,5 +1,10 @@
-import { useEffect, type RefObject } from "react";
-import type { GitContextTarget, WorkspaceSelection } from "@hlhaya-porta/contracts";
+import { useEffect, useRef, type ClipboardEvent, type DragEvent, type RefObject } from "react";
+import type {
+  ChatDocAttachment,
+  ChatImageAttachment,
+  GitContextTarget,
+  WorkspaceSelection,
+} from "@hlhaya-porta/contracts";
 import type { DaemonConnectionConfig } from "../../../shared/daemon-client";
 import { Button, Icon } from "../../../ui";
 import { ComposerContextPopover } from "./ComposerContextPopover";
@@ -24,6 +29,14 @@ export function ChatComposer({
   onRemoveQuote,
   gitContexts,
   onRemoveGitContext,
+  images = [],
+  onRemoveImage,
+  documents = [],
+  onRemoveDocument,
+  uploadingAttachment = false,
+  onAttachFiles,
+  onPaste,
+  onDrop,
   estimatedTokens,
   onOpenCompact,
   ctxOptions,
@@ -52,6 +65,14 @@ export function ChatComposer({
   onRemoveQuote: (index: number) => void;
   gitContexts: GitContextTarget[];
   onRemoveGitContext: (target: GitContextTarget) => void;
+  images?: ChatImageAttachment[];
+  onRemoveImage?: (sha256: string) => void;
+  documents?: ChatDocAttachment[];
+  onRemoveDocument?: (fileName: string) => void;
+  uploadingAttachment?: boolean;
+  onAttachFiles?: (files: File[]) => void;
+  onPaste?: (e: ClipboardEvent<HTMLTextAreaElement>) => void;
+  onDrop?: (e: DragEvent<HTMLDivElement>) => void;
   estimatedTokens: number;
   onOpenCompact: () => void;
   ctxOptions: ContextMenuOption[];
@@ -63,6 +84,8 @@ export function ChatComposer({
   onEnqueue: (sendNow: boolean) => void;
   onStop: () => void;
 }) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   useEffect(() => {
     const el = composerRef.current;
     if (!el) return;
@@ -70,7 +93,8 @@ export function ChatComposer({
     el.style.height = `${Math.min(180, Math.max(52, el.scrollHeight))}px`;
   }, [composerRef, input]);
 
-  const hasContextChips = quotes.length > 0 || gitContexts.length > 0;
+  const hasContextChips =
+    quotes.length > 0 || gitContexts.length > 0 || images.length > 0 || documents.length > 0;
 
   return (
     <footer className="chat-composer">
@@ -97,11 +121,55 @@ export function ChatComposer({
               </Button>
             </span>
           ))}
-          {isBusy && <span className="chat-quote-hint">带工作区引用的消息须在当前回合结束后发送。</span>}
+          {images.map((img) => (
+            <span
+              key={`img-${img.sha256}`}
+              className="chat-quote-chip mono"
+              data-image-attachment={img.sha256}
+              title={img.sha256}
+            >
+              <Icon name="image" size={11} />
+              {img.fileName ?? img.mimeType} · {img.sha256.slice(0, 10)}
+              <Button
+                size="sm"
+                variant="quiet"
+                aria-label="移除图像附件"
+                onClick={() => onRemoveImage?.(img.sha256)}
+              >
+                ×
+              </Button>
+            </span>
+          ))}
+          {documents.map((doc) => (
+            <span
+              key={`doc-${doc.fileName}`}
+              className="chat-quote-chip mono"
+              data-doc-attachment={doc.fileName}
+              title={doc.sha256}
+            >
+              <Icon name="file" size={11} />
+              {doc.fileName} ({doc.truncated ? `前${doc.includedLines}/${doc.totalLines}行` : `${doc.includedLines}行`})
+              <Button
+                size="sm"
+                variant="quiet"
+                aria-label={`移除文档 ${doc.fileName}`}
+                onClick={() => onRemoveDocument?.(doc.fileName)}
+              >
+                ×
+              </Button>
+            </span>
+          ))}
+          {isBusy && <span className="chat-quote-hint">带工作区引用或附件的消息须在当前回合结束后发送。</span>}
         </div>
       )}
 
-      <div className="chat-composer-box">
+      <div
+        className="chat-composer-box"
+        onDragOver={(e) => {
+          if (e.dataTransfer?.types?.includes("Files")) e.preventDefault();
+        }}
+        onDrop={onDrop}
+      >
         <ComposerContextPopover
           options={ctxOptions}
           activeIndex={ctxActiveIndex}
@@ -116,10 +184,11 @@ export function ChatComposer({
           placeholder={
             isBusy
               ? "补充说明（Enter 加入队列，或点击右侧立即插话）…"
-              : "输入指令（@ 速引文件/符号/Git，行首 / 套用模板，Enter 发送，Shift+Enter 换行）…"
+              : "输入指令（@ 速引文件/符号/Git，行首 / 套用模板，Ctrl+V 粘贴截图，Enter 发送）…"
           }
           value={input}
           onChange={(e) => setInput(e.target.value)}
+          onPaste={onPaste}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return;
             if (onCtxKeyDown(e)) return;
@@ -169,6 +238,33 @@ export function ChatComposer({
             {conn.mode !== "mock" && (
               <EngineChoice model={engineChoice} busy={isBusy || pendingSubmission} />
             )}
+            {conn.mode !== "mock" && !engineChoice.codex && onAttachFiles && (
+              <>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,.md,.txt,.json,.csv,.log"
+                  multiple
+                  hidden
+                  aria-label="选择图像或文档附件"
+                  onChange={(e) => {
+                    const list = Array.from(e.target.files ?? []);
+                    e.target.value = "";
+                    if (list.length) onAttachFiles(list);
+                  }}
+                />
+                <Button
+                  size="sm"
+                  variant="quiet"
+                  disabled={isBusy || uploadingAttachment}
+                  title="附加图像（PNG/JPEG/WebP ≤10MiB）或本地文本参考文档（.md/.txt/.json/.csv/.log）"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <Icon name="plus" size={12} />
+                  {uploadingAttachment ? "读取中…" : "附件"}
+                </Button>
+              </>
+            )}
             {hasCurrentSession && committedCount > 0 && !isBusy && (
               <span className="chat-composer-pill mono" title="当前生效上下文体量估算">
                 <span>~{estimatedTokens} tok</span>
@@ -210,6 +306,7 @@ export function ChatComposer({
                 variant="primary"
                 disabled={
                   startingFirstTurn ||
+                  uploadingAttachment ||
                   !engineChoice.ready ||
                   !input.trim() ||
                   pendingSubmission

@@ -1,5 +1,6 @@
 import type { ServerResponse } from 'node:http';
 import type {
+  ChatMessage,
   ChatMessagePart,
   CreateTurnRequest,
   DaemonEvent,
@@ -43,8 +44,9 @@ export class Runs {
     busFor: (id: string) => CapabilityBus | undefined,
     memoryPrefix?: (id: string) => Promise<string | undefined>,
     readonly engines?: Engines,
+    hydrateMessages?: (messages: ChatMessage[]) => Promise<ChatMessage[]>,
   ) {
-    this.loop = new ToolLoop(store, gateway, busFor, memoryPrefix);
+    this.loop = new ToolLoop(store, gateway, busFor, memoryPrefix, hydrateMessages);
   }
   private send(res: ServerResponse, e: LiveEvent) {
     if (res.destroyed) return;

@@ -47,10 +47,26 @@ function needsJson(schema: Wire): boolean {
   const children = [...Object.values((schema.properties ?? {}) as Wire), schema.items].filter(Boolean);
   return children.some((v) => typeof v === 'object' && needsJson(v as Wire));
 }
+function validImage(p: Extract<Part, { type: 'image' }>) {
+  if (
+    !['image/png', 'image/jpeg', 'image/webp'].includes(p.mimeType) ||
+    typeof p.bytesBase64 !== 'string' ||
+    !p.bytesBase64.length
+  ) {
+    throw new RelayFault('INVALID_IMAGE_INPUT');
+  }
+  return p;
+}
+
 function asMessages(r: RelayInvokeRequest) {
   const messages = r.messages.filter((m) => m.commitState === 'committed');
   if (messages.some((m) => m.parts.some((p) => p.type === 'media_ref')))
     throw new RelayFault('MEDIA_INPUT_UNSUPPORTED');
+  for (const m of messages) {
+    for (const p of m.parts) {
+      if (p.type === 'image') validImage(p);
+    }
+  }
   return messages;
 }
 
@@ -99,16 +115,27 @@ export function makeRequest(
         .filter((p) => p.type === 'text')
         .map((p) => p.text)
         .join('');
+      const images = m.parts.filter((p): p is Extract<Part, { type: 'image' }> => p.type === 'image');
       const reasoning = m.parts
         .flatMap((p) => (p.type === 'reasoning' && meta(p, c) ? [p.text] : []))
         .join('');
-      if (content || calls.length || reasoning)
+      if (content || images.length || calls.length || reasoning) {
+        const wireContent = images.length
+          ? [
+              ...(content ? [{ type: 'text', text: content }] : []),
+              ...images.map((img) => ({
+                type: 'image_url',
+                image_url: { url: `data:${img.mimeType};base64,${img.bytesBase64}` },
+              })),
+            ]
+          : content || null;
         rows.push({
           role: m.role,
-          content: content || null,
+          content: wireContent,
           reasoning_content: reasoning || undefined,
           tool_calls: calls.length ? calls : undefined,
         });
+      }
       for (const p of m.parts)
         if (p.type === 'tool_result')
           rows.push({ role: 'tool', tool_call_id: p.toolCallId, content: json(p.toolResult) });
@@ -125,7 +152,52 @@ export function makeRequest(
     if(key) headers.set('authorization', 'Bearer ' + key);
     route = '/responses';
     const input: Wire[] = [];
-    for (const m of messages)
+    for (const m of messages) {
+      const hasImages = m.parts.some((p) => p.type === 'image');
+      if (hasImages) {
+        const multimodalItems: Wire[] = [];
+        const flushMultimodal = () => {
+          if (multimodalItems.length) {
+            input.push({ role: m.role, content: [...multimodalItems] });
+            multimodalItems.length = 0;
+          }
+        };
+        for (const p of m.parts) {
+          const privateState = meta(p, c);
+          if (p.type === 'text') {
+            multimodalItems.push({
+              type: m.role === 'assistant' ? 'output_text' : 'input_text',
+              text: p.text,
+            });
+          } else if (p.type === 'image') {
+            multimodalItems.push({
+              type: 'input_image',
+              image_url: `data:${p.mimeType};base64,${p.bytesBase64}`,
+            });
+          } else {
+            flushMultimodal();
+            if (p.type === 'reasoning' && privateState?.encryptedContent)
+              input.push({
+                type: 'reasoning',
+                id: privateState.itemId,
+                encrypted_content: privateState.encryptedContent,
+                summary: p.text ? [{ type: 'summary_text', text: p.text }] : [],
+              });
+            if (p.type === 'tool_call')
+              input.push({
+                type: 'function_call',
+                id: privateState?.itemId,
+                call_id: p.toolCallId,
+                name: p.toolName,
+                arguments: p.toolArgsJson,
+              });
+            if (p.type === 'tool_result')
+              input.push({ type: 'function_call_output', call_id: p.toolCallId, output: json(p.toolResult) });
+          }
+        }
+        flushMultimodal();
+        continue;
+      }
       for (const p of m.parts) {
         const privateState = meta(p, c);
         if (p.type === 'text') input.push({ role: m.role, content: p.text });
@@ -147,6 +219,7 @@ export function makeRequest(
         if (p.type === 'tool_result')
           input.push({ type: 'function_call_output', call_id: p.toolCallId, output: json(p.toolResult) });
       }
+    }
     body = {
       ...common,
       instructions: system || undefined,
@@ -168,6 +241,11 @@ export function makeRequest(
         if (p.type === 'reasoning' && privateState?.signature)
           content.push({ type: 'thinking', thinking: p.text, signature: privateState.signature });
         if (p.type === 'text') content.push({ type: 'text', text: p.text });
+        if (p.type === 'image')
+          content.push({
+            type: 'image',
+            source: { type: 'base64', media_type: p.mimeType, data: p.bytesBase64 },
+          });
         if (p.type === 'tool_call')
           content.push({
             type: 'tool_use',
@@ -203,6 +281,8 @@ export function makeRequest(
       for (const p of m.parts) {
         const privateState = meta(p, c);
         if (p.type === 'text') parts.push({ text: p.text, thoughtSignature: privateState?.signature });
+        if (p.type === 'image')
+          parts.push({ inlineData: { mimeType: p.mimeType, data: p.bytesBase64 } });
         if (p.type === 'reasoning' && privateState?.signature)
           parts.push({ text: p.text, thought: true, thoughtSignature: privateState.signature });
         if (p.type === 'tool_call')

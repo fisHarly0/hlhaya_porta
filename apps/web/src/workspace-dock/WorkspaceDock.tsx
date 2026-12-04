@@ -1,10 +1,12 @@
 import { InlineNotice, Button } from "../ui";
 import { useFilePanel } from "../shared/file-panel";
+import { ArtifactViewerPane } from "./components/ArtifactViewerPane";
 import { CheckRunnerPane } from "./components/CheckRunnerPane";
 import { FileTreePane } from "./components/FileTreePane";
 import { PreviewEditorPane } from "./components/PreviewEditorPane";
 import "./workspace-dock.css";
 import "./workspace-checks.css";
+import "./workspace-artifacts.css";
 
 export function WorkspaceDock() {
   const dock = useFilePanel();
@@ -33,6 +35,15 @@ export function WorkspaceDock() {
             >
               验证台
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={dock.dockMode === "artifact"}
+              className={"wd-mode-tab" + (dock.dockMode === "artifact" ? " is-active" : "")}
+              onClick={() => dock.setDockMode("artifact")}
+            >
+              产物预览
+            </button>
           </div>
         </div>
         <Button size="sm" onClick={() => dock.setOpen(false)}>
@@ -42,7 +53,9 @@ export function WorkspaceDock() {
       {dock.notice && (
         <InlineNotice onDismiss={() => dock.setNotice("")}>{dock.notice}</InlineNotice>
       )}
-      {!dock.workspaces.length ? (
+      {dock.dockMode === "artifact" ? (
+        <ArtifactViewerPane artifact={dock.activeArtifact} />
+      ) : !dock.workspaces.length ? (
         <p>没有已授权的工作区。</p>
       ) : dock.dockMode === "checks" ? (
         <CheckRunnerPane />

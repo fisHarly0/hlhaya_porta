@@ -53,6 +53,8 @@ export { workspaceKey, workspaceInputs, contextWorkspaceInputs, gitContextsInput
 export { lifecycleInput, compactInput } from './session-workbench.js';
 export { promptTemplateSchema, rewindExecuteInput } from './context-service.js';
 export { registerCheckProfileInput } from './check-service.js';
+export { AttachmentService, uploadChatImageInput, prepareChatDocInput, chatImagesInput, chatDocsInput } from './attachment-service.js';
+import { AttachmentService, chatImagesInput, chatDocsInput } from './attachment-service.js';
 import { gitContextsInput, selectionsInput } from './file-inputs.js';
 import { WorkspaceFiles, workspaceId } from './workspace-files.js';
 const version: string = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
@@ -70,6 +72,8 @@ const turnInput = z.strictObject({
   enableReasoning: z.boolean().optional(),
   selections: selectionsInput.optional(),
   gitContexts: gitContextsInput.optional(),
+  images: chatImagesInput.optional(),
+  documents: chatDocsInput.optional(),
   engine:z.enum(['porta-native','codex-app-server']).optional(),
   billingFingerprint:z.string().regex(/^[a-f0-9]{64}$/).optional(),
 }) satisfies z.ZodType<CreateTurnRequest>;
@@ -158,6 +162,7 @@ export async function startDaemon(options: DaemonOptions) {
     options.mediaCredential ?? (async () => undefined),
   );
   const cas = await StudioCas.open(options.mediaDirectory ?? join(dirname(options.databaseFile), 'media'));
+  const attachments = new AttachmentService(cas);
   const store = new Store(options.databaseFile, options.busyTimeoutMs);
   options.gateway.budget = store.budgets;
   files = new WorkspaceFiles(store);
@@ -197,7 +202,7 @@ export async function startDaemon(options: DaemonOptions) {
   const insights = insightRoutes(memory, store.usage, options.gateway);
   const engineSettings = new EngineSettings(engineConfig.optional().parse(options.codexEngine), store, () => buses.keys());
   const engines = new Engines(engineSettings, store, busFor, options.engineFixture);
-  const runs = new Runs(store, options.gateway, busFor, (id) => memory.prefix(id),engines);
+  const runs = new Runs(store, options.gateway, busFor, (id) => memory.prefix(id), engines, (m) => attachments.hydrateMessages(m));
   const studio = new StudioService(
     store.studio,
     cas,
@@ -325,6 +330,10 @@ export async function startDaemon(options: DaemonOptions) {
       }
       const wb = await store.workbench.route(req, url, parse);
       if (wb) return ok(wb.status, wb.data);
+      if (p.startsWith('/api/attachments/')) {
+        const attRes = await attachments.route(req, url);
+        if (attRes) return ok(attRes.status, attRes.data);
+      }
       if (p === '/api/templates' || p.endsWith('/rewind')) {
         const task = contextSvc.route(req, url, parse);
         activeFileRequests.add(task);
@@ -366,12 +375,14 @@ export async function startDaemon(options: DaemonOptions) {
             if (replay) return ok(200, replay);
             let program: EngineProgram | undefined;
             if(input.engine==='codex-app-server') {
-              if(input.selections?.length || input.gitContexts?.length || input.preferredChannelId) throw new ApiFault(400,'ENGINE_OPTION_CONFLICT');
+              if(input.selections?.length || input.gitContexts?.length || input.images?.length || input.documents?.length || input.preferredChannelId) throw new ApiFault(400,'ENGINE_OPTION_CONFLICT');
               program = await engines.preflight(id,input);
             } else if(input.billingFingerprint) throw new ApiFault(400,'ENGINE_OPTION_CONFLICT');
             const evParts: string[] = [];
             if (input.selections?.length) evParts.push(await files.selected(busFor(id), input.selections));
             if (input.gitContexts?.length) evParts.push(await files.gitContextEvidence(busFor(id), input.gitContexts));
+            const docEv = await attachments.verifyAndBuildDocEvidence(input.images, input.documents);
+            if (docEv) evParts.push(docEv);
             const evidence = evParts.length ? evParts.join('\n\n') : undefined;
             const result = store.accept(id, input, false, evidence);
             if (!result.deduplicated) runs.start(result.run, input, program);

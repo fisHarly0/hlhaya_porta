@@ -1,0 +1,101 @@
+/*
+ * 受控 Artifact 预览舱与对话多模态附件芯片样式（019）
+ */
+
+.wd-artifact-pane {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--term-bg);
+}
+
+.wd-artifact-empty {
+  padding: 28px 16px;
+  font-size: var(--fs-xs);
+  color: var(--term-dim);
+}
+
+.wd-artifact-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--term-line);
+  background: var(--term-panel);
+}
+
+.wd-artifact-meta,
+.wd-artifact-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: var(--fs-xs);
+}
+
+.wd-artifact-iframe {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: none;
+  background: #ffffff;
+}
+
+.wd-artifact-source {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--term-text);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.chat-artifact-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 6px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--term-line);
+  background: var(--term-surface-1);
+}
+
+.chat-artifact-info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: var(--fs-xs);
+}
+
+.chat-artifact-sub {
+  font-size: var(--fs-2xs);
+  color: var(--term-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-msg-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 0;
+}
+
+.chat-msg-image-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 1px solid var(--term-line);
+  background: var(--term-surface-1);
+  font-size: var(--fs-2xs);
+  color: var(--term-dim);
+}

@@ -64,6 +64,9 @@ import type {ExtensionState,ExtensionTool,WorkspaceAociStatus} from './extension
 import type { SwitchboardDesktopBridge } from './switchboard-desktop.js';
 import type {
   BranchCompareView,
+  ChatDocAttachment,
+  ChatImageAttachment,
+  ChatImageBytes,
   CheckFailureHandoff,
   CheckProfileSummary,
   CheckRunSnapshot,
@@ -71,6 +74,7 @@ import type {
   CompactionRecord,
   GitContextPreview,
   GitContextTarget,
+  PrepareChatDocInput,
   PromptTemplateItem,
   RegisterCheckProfileInput,
   RewindExecuteRequest,
@@ -78,6 +82,7 @@ import type {
   RewindPreviewResponse,
   SessionLifecycleCommand,
   SessionSearchHit,
+  UploadChatImageInput,
   WorkspaceChecksState,
   WorkspaceFileMatch,
   WorkspaceSymbolMatch,
@@ -85,6 +90,9 @@ import type {
 import type { FinanceBridge } from './budgets.js';
 import type { McpClient, McpLaunch } from './mcp-config.js';
 export interface PortaDesktopBridge extends WorkspaceFileBridge, InsightsBridge, SwitchboardDesktopBridge, FinanceBridge {
+  uploadChatImage(input: UploadChatImageInput): Promise<ChatImageAttachment>;
+  readChatImage(sha256: string): Promise<ChatImageBytes>;
+  prepareChatDocument(input: PrepareChatDocInput): Promise<ChatDocAttachment>;
   workspaceChecks(workspaceId: string): Promise<WorkspaceChecksState>;
   saveWorkspaceCheckProfile(workspaceId: string, input: RegisterCheckProfileInput): Promise<CheckProfileSummary[]>;
   deleteWorkspaceCheckProfile(workspaceId: string, profileId: string): Promise<CheckProfileSummary[]>;
