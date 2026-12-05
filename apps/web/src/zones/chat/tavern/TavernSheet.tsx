@@ -1,10 +1,10 @@
 import { useRef, useState } from "react";
 import { Button, Icon } from "../../../ui";
+import { LorebookEditorPanel } from "../LorebookEditorPanel";
 import { extractPngCharaJson, parseTavernJsonObject } from "./stAdapter";
 import { buildTavernCardV2Export } from "./tavernSessionBridge";
 import {
   DEFAULT_TAVERN_PRESETS,
-  type LorebookEntry,
   type PromptBlockSlot,
   type TavernCardPreset,
   type TavernStudioState,
@@ -14,6 +14,7 @@ import "./tavern.css";
 interface TavernSheetProps {
   open: boolean;
   state: TavernStudioState;
+  matchedLoreIds?: string[];
   onChange: (next: TavernStudioState) => void;
   onStartGreetingSession: (preset: TavernCardPreset) => void;
   onClose: () => void;
@@ -22,6 +23,7 @@ interface TavernSheetProps {
 export function TavernSheet({
   open,
   state,
+  matchedLoreIds = [],
   onChange,
   onStartGreetingSession,
   onClose,
@@ -105,24 +107,6 @@ export function TavernSheet({
       promptBlocks: [],
     };
     onChange({ ...state, activePresetId: id, presets: [...state.presets, fresh] });
-  };
-
-  const addLoreEntry = () => {
-    const item: LorebookEntry = {
-      id: `lore-${Date.now().toString(36)}`,
-      title: "新设定词条",
-      keywords: "",
-      content: "",
-      constant: false,
-      enabled: true,
-    };
-    updateActive({ lorebook: [...active.lorebook, item] });
-  };
-
-  const updateLore = (id: string, patch: Partial<LorebookEntry>) => {
-    updateActive({
-      lorebook: active.lorebook.map((l) => (l.id === id ? { ...l, ...patch } : l)),
-    });
   };
 
   const updateSlot = (id: string, patch: Partial<PromptBlockSlot>) => {
@@ -310,63 +294,14 @@ export function TavernSheet({
 
           {tab === "lorebook" && (
             <div className="tavern-form-stack">
-              <div className="tavern-lore-toolbar">
-                <span className="tavern-hint">
-                  支持直接点击顶部「导入酒馆文件」并入标准 World Info `.json` 词条库。
-                </span>
-                <Button size="sm" onClick={addLoreEntry}>
-                  <Icon name="plus" size={12} /> 新增词条
-                </Button>
-              </div>
-
-              {active.lorebook.length === 0 ? (
-                <div className="tavern-empty">当前卡片暂无世界书词条，可手动添加或导入 JSON。</div>
-              ) : (
-                active.lorebook.map((entry) => (
-                  <div key={entry.id} className="tavern-lore-card">
-                    <div className="tavern-lore-head">
-                      <input
-                        className="ui-input tavern-lore-title"
-                        value={entry.title}
-                        onChange={(e) => updateLore(entry.id, { title: e.target.value })}
-                      />
-                      <label className="tavern-check-inline">
-                        <input
-                          type="checkbox"
-                          checked={entry.constant}
-                          onChange={(e) => updateLore(entry.id, { constant: e.target.checked })}
-                        />
-                        <span>常驻</span>
-                      </label>
-                      <Button
-                        size="sm"
-                        variant="quiet"
-                        onClick={() =>
-                          updateActive({
-                            lorebook: active.lorebook.filter((l) => l.id !== entry.id),
-                          })
-                        }
-                      >
-                        <Icon name="trash" size={12} />
-                      </Button>
-                    </div>
-                    {!entry.constant && (
-                      <input
-                        className="ui-input"
-                        value={entry.keywords}
-                        onChange={(e) => updateLore(entry.id, { keywords: e.target.value })}
-                        placeholder="触发关键词（逗号分隔）"
-                      />
-                    )}
-                    <textarea
-                      className="ui-textarea"
-                      rows={3}
-                      value={entry.content}
-                      onChange={(e) => updateLore(entry.id, { content: e.target.value })}
-                    />
-                  </div>
-                ))
-              )}
+              <span className="tavern-hint">
+                支持直接点击顶部「导入酒馆文件」并入标准 World Info `.json` 词条库。
+              </span>
+              <LorebookEditorPanel
+                entries={active.lorebook}
+                matchedEntryIds={matchedLoreIds}
+                onChange={(next) => updateActive({ lorebook: next })}
+              />
             </div>
           )}
 

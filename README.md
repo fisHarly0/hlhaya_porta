@@ -1,48 +1,51 @@
 # hlhaya_porta
 
-直连个人中转站、一体化但高度模块化的个人全能桌面 AI 工作台（**Windows 2.0.0 旗舰版**）。
+直连个人中转站、一体化但高度模块化的个人全能桌面 AI 原生创作与工程工作台（**Windows 3.0.0 旗舰版**）。
 
-## Windows 2.0.0 快速开始
+## Windows 3.0.0 快速开始
 
-- **安装包与便携版**：运行 `hlhaya-porta-2.0.0-setup-x64.exe` 完成单用户离线安装，或直接启动 `portable\Porta.exe`。安装包内含 Electron 45.6.0、Node 运行时、MinGit 与 `porta.cmd` 命令行工具。
-- **零配置即开即用**：默认采用暖白纸张色（`day`）与 `#06 Penrose Hex Gate` 品牌徽标（支持一键切换夜间磷光 `night` 及 `Ctrl+K` 全局命令面板）；自动探测本机 Codex / Ollama / 本地网关，支持 `Enter` 直接发送（`Shift+Enter` 换行）。
+- **安装包与便携版**：运行 `hlhaya-porta-3.0.0-setup-x64.exe` 完成单用户离线安装，或直接启动 `portable\Porta.exe`。安装包内含 Electron 45.6.0、Node 运行时、MinGit、LGPL-2.1+ FFmpeg/FFprobe 与 `porta.cmd` 命令行工具。
+- **三态极简主题与零配置即用**：日间「温润书页」与夜间「现代云白」默认跟随系统，「终端黑夜」仅在手动开启时激活；支持 `Ctrl+K` 全局命令面板、自动探测本机 Codex / Ollama / 本地网关与 `Enter` 直接发送。
 - **命令行工具（`porta` CLI）**：
   - `porta status` / `porta doctor`：查看本机守护进程活动态、版本、渠道与 Profile 摘要；
   - `porta switch [<client> <model|native> | profile <name> --yes]`：跨 Codex / Claude Code / Gemini CLI / OpenCode / Continue / Aider 六大客户端原子切换路由与命名快照；
-  - `porta mcp-serve [--workspace <绝对路径>]`：向外部 Agent 客户端按授权工作区暴露受控 MCP 服务。
+  - `porta mcp-serve [--workspace <绝对路径>]`：向外部 Agent 客户端按授权工作区暴露受控 MCP 服务（含 `porta_canvas_read / apply` 无限画布协同）。
 
-本机重新构建、安装、卸载与实机复验步骤见 [012 Windows 发布任务单](docs/specs/012-windows-release.md) 与 [024 旗舰 2.0 发布规格](docs/specs/024-perf-polish-and-v2-release.md)。
+本机重新构建、安装、卸载与实机复验步骤见 [012 Windows 发布任务单](docs/specs/012-windows-release.md) 与 [031 旗舰 3.0 封版规格](docs/specs/031-multi-model-arena-lorebook-pro-and-v3-release.md)。
 
-## 2.0.0 六大分区与旗舰能力矩阵
+## 3.0.0 五大主工作区与原生融合能力矩阵
 
-1. **对话与谱系工作台（`chat`）**：
-   - 全文 FTS5 脱敏检索、会话置顶/重命名/两段式回收站、上下文压缩检查点、双栏分叉谱系对照；
-   - `@file / @symbol / @git` 上下文速引、`/` 提示词模板、`propose_changeset` 多文件原子变更集与时间点回溯（Rewind）；
-   - 四协议多模态识图（`Ctrl+V` 粘贴截图 / 拖拽 PNG·JPEG·WebP + 受控文档挂载）与零脚本 `<iframe sandbox="">` 产物预览舱；
-   - 五阶段受控研发流水线（`规划拆解 → 工程改码 → 018 检查门禁 → 独立只读审查 → 汇总锁定 SHA`），以及 600+ 长会话窗口化渲染。
-2. **Git 存档可视化（`git-vault`）与共享工作区（`WorkspaceDock`）**：
-   - 分支版本树、单文件恢复预览、受控验证台（流式 ANSI 清洗、报错行芯片直跳源码、一键将失败摘要与源码选区送回对话修复）。
-3. **图像与视频画室 2.0（`image-studio` / `video-studio`）**：
-   - 云端与 ComfyUI 异步幂等任务、内置 Canvas 局部重绘蒙版画板、A/B 叠映对比检视、有序分镜故事板（文稿行漂移检测、首帧流转视频、血缘归档导出）。
+1. **对话与谱系工作台（`chat` · 工程 & 纯聊故事双模）**：
+   - 一问多模同屏竞技场（`2–3` 路模型并行流式竞速、择优采纳主线回复、候选平行分支归档与分叉）；
+   - 纯聊故事模式与高阶世界书（`maxDepth=3` 防环递归、防 ReDoS 安全正则、`@Depth N` 楼层注入、优先级预算裁剪、气泡仅显示正则，原生兼容 Character Card V2/V3）；
+   - 工作区 `DESIGN.md` 品牌契约自动注入、HTML/SVG `Tweaks` 零 Token 实时滑杆微调固化、断网离屏 `HyperFrames` 合成 `MP4-as-chip` 动效芯片；
+   - 全文 FTS5 脱敏检索、上下文压缩、双栏分叉对比、`@file / @symbol / @git` 速引、多文件原子变更集与五阶段研发流水线。
+2. **统一创作工坊（`studio` · 快创画廊 / 无限画布 / 分镜时间线）**：
+   - 云端与 ComfyUI 公开协议引擎（PNG 工作流反解、`/object_info` 预检、8 字节潜空间实时预览、视频模型参数合法吸附）；
+   - 全局跨区弹簧拖放与系统原生文件拖出、`@图N` 内联提及、涂鸦引导批注、四角连通域抠图与宫格切图；
+   - 原生无限画布（13 类前后端与 MCP 共享语义操作、拉线松手径向派生节点、100 步撤销重做）；
+   - 跨区单真源角色/场景库、`@角色` 全能多图参考编译、视频 `-sseof` 尾帧续接下一镜及内置 LGPL FFmpeg 三轨离线合片导出 MP4/SRT。
+3. **Git 存档可视化（`git-vault`）与共享工作区（`WorkspaceDock`）**：
+   - 分支版本树、工作区文件逐块（Per-Hunk）差异审阅与带上下文漂移保护的单 Hunk 精确退回、受控验证台及报错芯片一键送回对话修复。
 4. **中转路由总控台（`relay-hub`）**：
-   - 四协议（OpenAI Chat/Responses、Anthropic Messages、Gemini Native）主备故障转移与智能路由组、内置费率日预算硬熔断、配置包脱敏迁移、6 大外部 CLI 无损切换及双候选模型批量回归对比沙盒。
-5. **扩展、记忆与本地混合知识库（`extensions`）**：
-   - 5 类外部客户端一键复制挂载 `porta mcp-serve`、三层记忆与客户项目硬隔离（`clientProjectIsolated`）、基于文件 `sha256` 增量的 SQLite FTS5 BM25 + 可选向量混合检索知识库（RAG Vault）、定时只读巡检及零入站端口 DPAPI 受控远程通知审批桥。
-6. **Windows 桌面超壳（`apps/desktop`）**：
-   - 系统托盘实时状态、二级菜单秒切 CLI Profile、一键解除全部上游冷却、以及可一键展开至主工作台的轻量速问悬浮小窗（Quick Ask）。
+   - 顶部 90 天调用与 Prompt 缓存省钱热力看板（`CacheSavingsHeatmap`）、四协议主备故障转移与智能路由组、日预算硬熔断、6 大外部 CLI 无损切换及批量回归对比。
+5. **扩展、记忆、本地混合知识库与桌面超壳（`extensions` & `apps/desktop`）**：
+   - 5 类外部客户端一键复制挂载 `porta mcp-serve`、客户项目记忆硬隔离、SQLite FTS5 BM25 + 向量混合检索知识库、托盘秒切 Profile、速问悬浮小窗与零入站端口 DPAPI 远程审批桥。
 
 ## 仓库结构
 
 ```text
 hlhaya_porta/
 ├── AGENTS.md                   # 工程规范与模块边界
-├── VERSION                     # 当前发行版本号（2.0.0）
+├── VERSION                     # 当前发行版本号（3.0.0）
+├── THIRD_PARTY_NOTICES.md      # 开源许可证全文与净室启发声明
 ├── docs/
+│   ├── ACKNOWLEDGMENTS.md      # 分层开源致谢与设计灵感名录
 │   ├── design.md               # 产品与架构总设计
 │   ├── handoff.md              # 逐阶段工程交接记录
 │   ├── verification.md         # 逐阶段实机与密封回归证据
 │   ├── reuse-registry.md       # 自有与开源资产许可证台账
-│   └── specs/                  # 001–024 编号规格说明
+│   └── specs/                  # 001–031 编号规格说明
 ├── packages/
 │   ├── contracts/              # 共享 TypeScript 契约与脱敏工具
 │   ├── relay-gateway/          # 四协议多模态网关、路由组、熔断与 Embedding

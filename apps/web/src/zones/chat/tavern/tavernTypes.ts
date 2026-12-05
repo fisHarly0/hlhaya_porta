@@ -4,6 +4,8 @@
  * 与用户自定义前置/预填模板槽位，纯本地持久化并按轮组装请求。
  */
 
+import { evaluateLorebook, type LorebookEvaluationResult } from "@hlhaya-porta/contracts";
+
 export type ChatExperienceMode = "agent" | "tavern";
 
 export interface LorebookEntry {
@@ -13,6 +15,10 @@ export interface LorebookEntry {
   content: string;
   constant: boolean;
   enabled: boolean;
+  recursive?: boolean;
+  position?: "before_char" | "after_char" | "at_depth";
+  depth?: number;
+  priorityOrder?: number;
 }
 
 export interface PromptBlockSlot {
@@ -35,11 +41,19 @@ export interface TavernCardPreset {
   greeting: string;
   alternateGreetings?: string[];
   authorsNote: string;
+  authorsNoteDepth?: number;
+  tokenBudget?: number;
   systemFraming: string;
   assistantPrefill: string;
   proseSerif: boolean;
   temperature?: number;
   topP?: number;
+  displayRegexRules?: Array<{
+    id: string;
+    pattern: string;
+    replacement: string;
+    enabled: boolean;
+  }>;
   lorebook: LorebookEntry[];
   promptBlocks?: PromptBlockSlot[];
 }
@@ -174,17 +188,49 @@ export function saveTavernState(state: TavernStudioState): void {
   }
 }
 
-export function findMatchedLore(preset: TavernCardPreset, input: string): LorebookEntry[] {
-  const lower = input.toLowerCase();
-  return preset.lorebook.filter((entry) => {
-    if (!entry.enabled) return false;
-    if (entry.constant) return true;
-    const keys = entry.keywords
-      .split(/[,，\s]+/)
-      .map((k) => k.trim().toLowerCase())
-      .filter(Boolean);
-    return keys.some((k) => lower.includes(k));
+export function evaluatePresetLorebook(
+  preset: TavernCardPreset,
+  input: string,
+  historyTexts: string[] = [],
+): LorebookEvaluationResult {
+  const messages = [
+    ...historyTexts.map((t) => ({ role: "assistant", text: t })),
+    ...(input.trim() ? [{ role: "user", text: input }] : []),
+  ];
+  return evaluateLorebook({
+    messages,
+    entries: preset.lorebook,
+    authorsNote: preset.authorsNote,
+    authorsNoteDepth: preset.authorsNoteDepth ?? 2,
+    tokenBudget: preset.tokenBudget ?? 2048,
   });
+}
+
+export function extractRecentSessionTexts(
+  messages?: Array<{ commitState?: string; parts: Array<{ type: string; text?: string }> }>,
+): string[] {
+  if (!messages || messages.length === 0) return [];
+  return messages
+    .filter((m) => !m.commitState || m.commitState === "committed")
+    .slice(-12)
+    .map((m) =>
+      m.parts
+        .filter((p) => p.type === "text" && typeof p.text === "string")
+        .map((p) => p.text!)
+        .join("\n")
+        .trim(),
+    )
+    .filter(Boolean);
+}
+
+export function findMatchedLore(
+  preset: TavernCardPreset,
+  input: string,
+  historyTexts: string[] = [],
+): LorebookEntry[] {
+  const res = evaluatePresetLorebook(preset, input, historyTexts);
+  const hitSet = new Set(res.matchedEntryIds);
+  return preset.lorebook.filter((e) => hitSet.has(e.id));
 }
 
 export function expandTavernMacros(
@@ -200,10 +246,12 @@ export function composeTavernPrompt(
   preset: TavernCardPreset,
   rawInput: string,
   openingGreeting?: string,
+  historyTexts: string[] = [],
 ): string {
   const blocks: string[] = [];
   const enabledSlots = (preset.promptBlocks ?? []).filter((b) => b.enabled && b.content.trim());
   const replaceMacros = (s: string) => expandTavernMacros(s, preset);
+  const loreRes = evaluatePresetLorebook(preset, rawInput, historyTexts);
 
   for (const slot of enabledSlots.filter((b) => b.position === "before_input")) {
     blocks.push(`[预设条目 · ${slot.name}]\n${replaceMacros(slot.content.trim())}`);
@@ -211,8 +259,20 @@ export function composeTavernPrompt(
   if (preset.systemFraming.trim()) {
     blocks.push(`[全局创作框架]\n${replaceMacros(preset.systemFraming.trim())}`);
   }
+  if (loreRes.beforeCharBlocks.length > 0) {
+    blocks.push(
+      `[世界书设定 · 前置]\n` +
+        loreRes.beforeCharBlocks.map((l) => `- ${l.title}：${replaceMacros(l.content)}`).join("\n"),
+    );
+  }
   if (preset.characterPersona.trim()) {
     blocks.push(`[角色与叙事设定 · ${preset.characterName || "AI"}]\n${replaceMacros(preset.characterPersona.trim())}`);
+  }
+  if (loreRes.afterCharBlocks.length > 0) {
+    blocks.push(
+      `[世界书设定 · 补充]\n` +
+        loreRes.afterCharBlocks.map((l) => `- ${l.title}：${replaceMacros(l.content)}`).join("\n"),
+    );
   }
   if (preset.userPersona.trim()) {
     blocks.push(`[对话对象设定 · ${preset.userName || "用户"}]\n${replaceMacros(preset.userPersona.trim())}`);
@@ -220,19 +280,22 @@ export function composeTavernPrompt(
   if (openingGreeting?.trim()) {
     blocks.push(`[开场白前情 · ${preset.characterName || "AI"}]\n${openingGreeting.trim()}`);
   }
-  const matchedLore = findMatchedLore(preset, rawInput);
-  if (matchedLore.length > 0) {
+  if (loreRes.depthBlocks.length > 0) {
     blocks.push(
-      `[世界书设定]\n` +
-        matchedLore.map((l) => `- ${l.title}：${replaceMacros(l.content.trim())}`).join("\n"),
+      `[楼层深度注入世界书]\n` +
+        loreRes.depthBlocks
+          .map((l) => `- [@Depth ${l.depth}] ${l.title}：${replaceMacros(l.content)}`)
+          .join("\n"),
     );
   }
   blocks.push(`[本轮输入]\n${rawInput.trim()}\n[/本轮输入]`);
   for (const slot of enabledSlots.filter((b) => b.position === "after_input")) {
     blocks.push(`[后置条目 · ${slot.name}]\n${replaceMacros(slot.content.trim())}`);
   }
-  if (preset.authorsNote.trim()) {
-    blocks.push(`[文风与演进锚点]\n${replaceMacros(preset.authorsNote.trim())}`);
+  if (loreRes.authorsNoteBlock) {
+    blocks.push(
+      `[文风与演进锚点 · @Depth ${loreRes.authorsNoteBlock.depth}]\n${replaceMacros(loreRes.authorsNoteBlock.content)}`,
+    );
   }
   if (preset.assistantPrefill.trim()) {
     blocks.push(`[回复起始引导]\n请自然承接以下开头展开：${replaceMacros(preset.assistantPrefill.trim())}`);

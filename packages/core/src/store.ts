@@ -305,34 +305,26 @@ export class Store {
     return this.write(() => {
       const parent = this.workbench.assertNotDeleted(id);
       const target = this.one<{ ordinal: number }>(
-        "SELECT ordinal FROM messages WHERE id=? AND session_id=? AND commit_state='committed'",
-        [req.fromMessageId, id],
-        'INVALID_FORK_POINT',
+        "SELECT ordinal FROM messages WHERE id=? AND session_id=? AND commit_state IN ('committed','arena_archived')",
+        [req.fromMessageId, id], 'INVALID_FORK_POINT',
       );
+      const skip = new Set<string>();
+      try {
+        const g = this.db.prepare('SELECT arena_group_id FROM arena_candidates WHERE assistant_message_id=? AND session_id=?').get(req.fromMessageId, id) as { arena_group_id?: string } | undefined;
+        if (g?.arena_group_id) for (const s of this.db.prepare('SELECT assistant_message_id FROM arena_candidates WHERE arena_group_id=? AND assistant_message_id<>?').all(g.arena_group_id, req.fromMessageId)) skip.add(String(s.assistant_message_id));
+      } catch {}
       const childTitle = req.title ?? parent.title;
-      const child = this.addSession(
-        childTitle,
-        parent.model,
-        parent.workspacePath,
-        id,
-        req.fromMessageId,
-      );
+      const child = this.addSession(childTitle, parent.model, parent.workspacePath, id, req.fromMessageId);
       this.workbench.fts.indexTitle(child, childTitle);
       if (parent.workspaceId) this.bindWorkspace(child, parent.workspaceId);
       for (const m of this.all<{ id: string; ordinal: number; role: string; at: string }>(
-        "SELECT id,ordinal,role,created_at AS at FROM messages WHERE session_id=? AND ordinal<=? AND commit_state='committed' ORDER BY ordinal",
-        id,
-        target.ordinal,
+        "SELECT id,ordinal,role,created_at AS at FROM messages WHERE session_id=? AND ordinal<=? AND (commit_state='committed' OR id=?) ORDER BY ordinal",
+        id, target.ordinal, req.fromMessageId,
       )) {
+        if (skip.has(m.id)) continue;
         const copy = randomUUID();
-        this.db
-          .prepare("INSERT INTO messages VALUES(?,?,?,?,'committed',?)")
-          .run(copy, child, m.ordinal, m.role, m.at);
-        this.db
-          .prepare(
-            'INSERT INTO message_parts(message_id,payload) SELECT ?,payload FROM message_parts WHERE message_id=? ORDER BY n',
-          )
-          .run(copy, m.id);
+        this.db.prepare("INSERT INTO messages VALUES(?,?,?,?,'committed',?)").run(copy, child, m.ordinal, m.role, m.at);
+        this.db.prepare('INSERT INTO message_parts(message_id,payload) SELECT ?,payload FROM message_parts WHERE message_id=? ORDER BY n').run(copy, m.id);
         if (m.role === 'user' || m.role === 'assistant') this.workbench.fts.indexMessage(child, copy);
       }
       return this.detail(child);
@@ -381,14 +373,28 @@ export class Store {
       if ((input.selections?.length || input.gitContexts?.length || input.documents?.length) && !evidence)
         throw new ApiFault(400, 'SELECTION_NOT_VERIFIED');
       const hash = this.turnHash(input, model);
+      const hasArena = Boolean(
+        this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='arena_groups'").get(),
+      );
       if (
-        !fromQueue &&
-        this.db
-          .prepare('SELECT 1 FROM queued_inputs WHERE session_id=? AND client_id=?')
-          .get(id, input.clientTurnId)
+        (!fromQueue &&
+          this.db
+            .prepare('SELECT 1 FROM queued_inputs WHERE session_id=? AND client_id=?')
+            .get(id, input.clientTurnId)) ||
+        (hasArena &&
+          this.db
+            .prepare('SELECT 1 FROM arena_groups WHERE session_id=? AND client_turn_id=?')
+            .get(id, input.clientTurnId))
       )
         throw new ApiFault(409, 'TURN_ID_RESERVED');
-      if (s.activeRunId) throw new ApiFault(409, 'SESSION_BUSY');
+      if (
+        s.activeRunId ||
+        (hasArena &&
+          this.db
+            .prepare("SELECT 1 FROM arena_candidates WHERE session_id=? AND status='running' LIMIT 1")
+            .get(id))
+      )
+        throw new ApiFault(409, 'SESSION_BUSY');
       const run = randomUUID(),
         user = randomUUID(),
         assistant = randomUUID(),

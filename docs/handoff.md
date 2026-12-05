@@ -1,5 +1,12 @@
 # 工程交接
 
+## 031 · 对话多模同屏竞技场、高阶世界书、逐块 Diff 审阅、网关缓存热力看板与 `3.0.0` 正式封版
+
+完成 Porta 3.0 最后一阶段旗舰能力收口、高负载规模性能基准压测与 Windows x64 `3.0.0` 安装器/便携版净室封版。
+
+- `arena-service.ts`、`turn-routes.ts`、`useArenaSession.ts` 与 `ArenaComparisonRow.tsx` 复用会话谱系树（`commit_state` 扩展 `arena_candidate / arena_archived`），在共享 `Switchboard` 预算保护下支持 `2–3` 路模型并行流式竞速、单列故障互不拖垮、一键「采纳为主线回复」写入正史上下文及落选平行分支折叠回看与分叉（`Store.fork` 自动剔除同组其余候选列）。
+- `lorebook-engine.ts` 与 `LorebookEditorPanel.tsx` 纯 TypeScript 独立实现分组栈防 ReDoS 安全正则校验（风险表达式自动降级字面量子串）、`visitedIds` + `maxDepth = 3` 防环递归唤醒、`before_char / after_char / @Depth N` + `Author's Note` 精确插入、`priorityOrder` Token 预算裁剪与气泡纯前端 `applyDisplayRegexRules` 显示替换；`diff-hunks.ts` 与 `DiffHunkViewer.tsx` 支持从 `GitPatch` 反演前像并对未暂存改动执行带上下文漂移（`HUNK_CONTEXT_DRIFT`）及 SHA-256 前像双重校验的单 Hunk 精确退回并记入 `file-ledger`；`usage-ledger.ts` 与 `CacheSavingsHeatmap.tsx` 聚合 90 天调用与 Prompt 缓存命中省钱热力日历，全仓升级至 `3.0.0` 并同步四端致谢（`cherry-studio` Apache-2.0、`sub2api-cost-console` MIT、`CodexBar` MIT）。
+
 ## 030 · `DESIGN.md` 品牌设计契约、`HyperFrames` 确定性动效与 `Tweaks` 免重跑微调
 
 打通工作区品牌设计契约自动注入、对话视觉工件零 Token 实时滑杆热微调与代码确定性逐帧合成 `MP4-as-chip` 动效芯片闭环。

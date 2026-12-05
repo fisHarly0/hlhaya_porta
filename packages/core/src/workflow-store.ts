@@ -69,7 +69,11 @@ export class WorkflowStore {
           throw new ApiFault(409, 'IDEMPOTENCY_CONFLICT');
         return item(existing);
       }
+      const inArena =
+        this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='arena_groups'").get() &&
+        this.db.prepare('SELECT 1 FROM arena_groups WHERE session_id=? AND client_turn_id=?').get(session, clientId);
       if (
+        inArena ||
         this.db.prepare('SELECT 1 FROM runs WHERE session_id=? AND client_turn_id=?').get(session, clientId)
       )
         throw new ApiFault(409, 'TURN_ID_RESERVED');
@@ -104,6 +108,10 @@ export class WorkflowStore {
   next(session: string) {
     return this.store.write(() => {
       if (this.store.session(session).activeRunId) return;
+      const arenaBusy =
+        this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='arena_candidates'").get() &&
+        this.db.prepare("SELECT 1 FROM arena_candidates WHERE session_id=? AND status='running' LIMIT 1").get(session);
+      if (arenaBusy) return;
       const row = this.db
         .prepare(
           "SELECT * FROM queued_inputs WHERE session_id=? AND state='queued' AND held=0 ORDER BY send_now DESC,rowid LIMIT 1",

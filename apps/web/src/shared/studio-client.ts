@@ -1,4 +1,7 @@
 import type {
+  ArenaGroupSummary,
+  ArenaTurnRequest,
+  CacheSavingsSummary,
   CanvasApplyRequest,
   CanvasApplyResponse,
   CanvasDocument,
@@ -263,6 +266,58 @@ export function studioClient(cfg: DaemonConnectionConfig) {
             method: 'POST',
             body: JSON.stringify(input),
           }),
+    arenaList: (sessionId: string): Promise<ArenaGroupSummary[]> =>
+      cfg.mode === 'desktop'
+        ? requireBridge().arenaList(sessionId)
+        : requestEnvelope<ArenaGroupSummary[]>(
+            cfg,
+            '/api/sessions/' + encodeURIComponent(sessionId) + '/arena',
+          ),
+    arenaStart: (input: ArenaTurnRequest): Promise<ArenaGroupSummary> => {
+      const { sessionId, ...body } = input;
+      return cfg.mode === 'desktop'
+        ? requireBridge().arenaStart(input)
+        : requestEnvelope<ArenaGroupSummary>(
+            cfg,
+            '/api/sessions/' + encodeURIComponent(sessionId) + '/arena',
+            { method: 'POST', body: JSON.stringify(body) },
+          );
+    },
+    arenaWait: (sessionId: string, arenaGroupId: string): Promise<ArenaGroupSummary> =>
+      cfg.mode === 'desktop'
+        ? requireBridge().arenaWait(sessionId, arenaGroupId)
+        : requestEnvelope<ArenaGroupSummary>(
+            cfg,
+            '/api/sessions/' +
+              encodeURIComponent(sessionId) +
+              '/arena/' +
+              encodeURIComponent(arenaGroupId) +
+              '/wait',
+            { method: 'POST', body: '{}' },
+          ),
+    arenaSelectWinner: (input: {
+      sessionId: string;
+      arenaGroupId: string;
+      winnerMessageId: string;
+    }): Promise<ArenaGroupSummary> =>
+      cfg.mode === 'desktop'
+        ? requireBridge().arenaSelectWinner(input)
+        : requestEnvelope<ArenaGroupSummary>(
+            cfg,
+            '/api/sessions/' +
+              encodeURIComponent(input.sessionId) +
+              '/arena/' +
+              encodeURIComponent(input.arenaGroupId) +
+              '/select',
+            { method: 'POST', body: JSON.stringify({ winnerMessageId: input.winnerMessageId }) },
+          ),
+    relayCacheSavings: (days = 90): Promise<CacheSavingsSummary> =>
+      cfg.mode === 'desktop'
+        ? requireBridge().relayCacheSavings(days)
+        : requestEnvelope<CacheSavingsSummary>(
+            cfg,
+            '/api/insights/cache-savings?days=' + encodeURIComponent(String(days)),
+          ),
     async subscribeCanvas(
       sessionId: string,
       onEvent: (ev: CanvasStreamEvent) => void,

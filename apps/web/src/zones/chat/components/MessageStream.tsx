@@ -1,14 +1,26 @@
 import { Fragment, useEffect, useState } from "react";
-import type { ChatArtifactItem, ChatMessage, ChatMessagePart, CompactionRecord } from "@hlhaya-porta/contracts";
+import {
+  applyDisplayRegexRules,
+  type ArenaGroupSummary,
+  type ChatArtifactItem,
+  type ChatMessage,
+  type ChatMessagePart,
+  type CompactionRecord,
+} from "@hlhaya-porta/contracts";
 import { parseMessageSegments } from "../../../shared/artifacts";
 import { writePortaDragData } from "../../../shared/drag-bus";
 import { findFileLocations, toolResultText } from "../../../shared/file-locations";
 import { Button, Icon, RichText, Tag } from "../../../ui";
+import { ArenaComparisonRow } from "../ArenaComparisonRow";
 import { stripTavernEnvelope } from "../tavern/tavernSessionBridge";
 
 interface MessageStreamProps {
   messages: ChatMessage[];
   compactions?: CompactionRecord[];
+  arenaGroups?: ArenaGroupSummary[];
+  selectingArenaId?: string | null;
+  onSelectArenaWinner?: (arenaGroupId: string, assistantMessageId: string) => void;
+  displayRegexRules?: Array<{ id: string; pattern: string; replacement: string; enabled: boolean }>;
   isRunning: boolean;
   highlightMessage?: string;
   root?: string;
@@ -22,7 +34,11 @@ interface MessageStreamProps {
   onEditMessage?: (msgId: string, nextText: string) => void;
 }
 
-function coalesceDisplayParts(parts: ChatMessagePart[], role: ChatMessage["role"]): ChatMessagePart[] {
+function coalesceDisplayParts(
+  parts: ChatMessagePart[],
+  role: ChatMessage["role"],
+  displayRegexRules?: Array<{ id: string; pattern: string; replacement: string; enabled: boolean }>,
+): ChatMessagePart[] {
   const out: ChatMessagePart[] = [];
   for (const p of parts) {
     const prev = out.at(-1);
@@ -35,6 +51,11 @@ function coalesceDisplayParts(parts: ChatMessagePart[], role: ChatMessage["role"
   if (role === "user") {
     return out.map((p) => (p.type === "text" ? { ...p, text: stripTavernEnvelope(p.text) } : p));
   }
+  if (role === "assistant" && displayRegexRules?.length) {
+    return out.map((p) =>
+      p.type === "text" ? { ...p, text: applyDisplayRegexRules(p.text, displayRegexRules) } : p,
+    );
+  }
   return out;
 }
 
@@ -43,6 +64,10 @@ const WINDOW_PAGE_SIZE = 120;
 export function MessageStream({
   messages,
   compactions = [],
+  arenaGroups = [],
+  selectingArenaId = null,
+  onSelectArenaWinner,
+  displayRegexRules,
   isRunning,
   highlightMessage,
   root,
@@ -92,8 +117,18 @@ export function MessageStream({
     );
   }
 
-  const hiddenCount = Math.max(0, messages.length - visibleCount);
-  const renderedMessages = hiddenCount > 0 ? messages.slice(hiddenCount) : messages;
+  const arenaCandidateIdSet = new Set(
+    arenaGroups.flatMap((g) => g.candidates.map((c) => c.assistantMessageId)),
+  );
+  const arenaByUserMsg = new Map(arenaGroups.map((g) => [g.userMessageId, g]));
+  const streamMessages = messages.filter(
+    (m) =>
+      !arenaCandidateIdSet.has(m.id) &&
+      m.commitState !== "arena_candidate" &&
+      m.commitState !== "arena_archived",
+  );
+  const hiddenCount = Math.max(0, streamMessages.length - visibleCount);
+  const renderedMessages = hiddenCount > 0 ? streamMessages.slice(hiddenCount) : streamMessages;
 
   return (
     <div className="chat-stream">
@@ -104,19 +139,24 @@ export function MessageStream({
             <Button
               size="sm"
               onClick={() =>
-                setVisibleCount((prev) => Math.min(messages.length, prev + WINDOW_PAGE_SIZE))
+                setVisibleCount((prev) => Math.min(streamMessages.length, prev + WINDOW_PAGE_SIZE))
               }
             >
               加载更早 {Math.min(WINDOW_PAGE_SIZE, hiddenCount)} 条
             </Button>
-            <Button size="sm" variant="quiet" onClick={() => setVisibleCount(messages.length)}>
-              展开全部 ({messages.length})
+            <Button size="sm" variant="quiet" onClick={() => setVisibleCount(streamMessages.length)}>
+              展开全部 ({streamMessages.length})
             </Button>
           </div>
         </div>
       )}
       {renderedMessages.map((msg) => {
-        const displayParts = coalesceDisplayParts(msg.parts, msg.role);
+        const displayParts = coalesceDisplayParts(
+          msg.parts,
+          msg.role,
+          isTavernMode ? displayRegexRules : undefined,
+        );
+        const attachedArena = arenaByUserMsg.get(msg.id);
         const toolParts = msg.parts.filter(
           (p) => p.type === "tool_call" || p.type === "tool_result",
         );
@@ -397,6 +437,18 @@ export function MessageStream({
                 </details>
               )}
             </article>
+
+            {attachedArena && onSelectArenaWinner && (
+              <ArenaComparisonRow
+                group={attachedArena}
+                selectingId={selectingArenaId}
+                onSelectWinner={onSelectArenaWinner}
+                onForkCandidate={(candMsgId) => {
+                  const candMsg = messages.find((m) => m.id === candMsgId);
+                  if (candMsg) onForkFromMessage(candMsg);
+                }}
+              />
+            )}
 
             {isCompactionBoundary && latestCompaction && (
               <div

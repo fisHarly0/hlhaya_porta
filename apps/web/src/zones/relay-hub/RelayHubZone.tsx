@@ -1,6 +1,7 @@
 import { Switchboard } from "./switchboard/Switchboard";
+import { CacheSavingsHeatmap } from "./CacheSavingsHeatmap";
 import { useState } from "react";
-import type { RoutingMode } from "@hlhaya-porta/contracts";
+import type { CacheSavingsSummary, RoutingMode } from "@hlhaya-porta/contracts";
 import { portaClient, type DaemonConnectionConfig } from "../../shared/daemon-client";
 import {
   INITIAL_RELAY_CHANNELS,
@@ -88,6 +89,24 @@ function RelayPreview({conn,desktopRefs=[]}:RelayHubZoneProps){
 
   return (
     <div className="zone-relay-hub">
+      <CacheSavingsHeatmap
+        summary={{
+          days: 90,
+          totalCalls: INITIAL_TELEMETRY.length,
+          totalActualCostUsd: 0.42,
+          totalSavedUsd: 1.18,
+          overallCacheHitRatio: 0.64,
+          points: Array.from({ length: 90 }, (_, idx) => ({
+            date: new Date(Date.now() - (89 - idx) * 86_400_000).toISOString().slice(0, 10),
+            calls: idx % 3 === 0 ? 4 : 1,
+            totalInputTokens: 4000,
+            cachedInputTokens: 2560,
+            cacheHitRatio: 0.64,
+            actualCostUsd: 0.005,
+            savedUsd: 0.013,
+          })),
+        }}
+      />
       <header className="rh-topbar">
         <div className="rh-mode-group" role="group" aria-label="路由模式切换">
           <Button

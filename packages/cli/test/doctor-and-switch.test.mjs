@@ -18,7 +18,7 @@ test('024 CLI：porta doctor 与 porta switch 别名对接本机守护进程且�
 
   const doc = await run(['doctor']);
   assert.equal(doc.ok, true);
-  assert.equal(doc.version, '2.0.0');
+  assert.equal(doc.version, '3.0.0');
   assert.equal(doc.state, 'idle');
   assert.equal(doc.mcpReady, true);
   assert.equal(JSON.stringify(doc).includes(f.token), false, 'doctor 输出零令牌泄露');

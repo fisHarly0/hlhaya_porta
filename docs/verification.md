@@ -1,5 +1,23 @@
 # 验证记录（Verification Log）
 
+## 031 · 对话多模同屏竞技场、高阶世界书、逐块 Diff 审阅、网关缓存热力看板与 `3.0.0` 正式封版
+
+最终八包根 `build`、`typecheck`、`test` 均退出 0。总计 **287/287** 通过（`contracts` 2、`relay-gateway` 37、`media-channels` 16、`capability-bus` 42、`core` 112、`desktop` 39、`web` 31、`cli` 8），失败、取消与跳过均为 0；其中桌面包 31 项运行正式 Windows Electron 窗口。全仓源码与测试脚本单文件均严格 ≤ 500 行，`impeccable` 对 `apps/web/src` 返回 `[]`（0 告警），L2 门禁 `PASS=9, WARN=0, FAIL=0`，三轮独立对抗式代码审查收敛至 `0` 阻塞项，跟踪测试进程残留为 0。证据见 `F:\dev\cache\hlhaya_porta\v3-031-sealed-test.log` 与 `v3-031-r3-final.log`。
+
+- Core 专项 `packages/core/test/lorebook-arena-and-hunks.test.mjs` 与规模压测 `packages/core/test/v3-scale-benchmark.test.mjs` 验证：
+  - 世界书 A↔B 互引环（`maxDepth = 3`）防死循环、`@Depth N` 与 `Author's Note` 插入、`priorityOrder` Token 预算裁剪，以及嵌套分组/交替/可选量词/未锚定重叠双重复量词防 ReDoS 自动降级字面量子串；
+  - 逐块 Diff 尾部换行无损反演（含 `\ No newline at end of file`）、单 Hunk 精确还原、并发篡改与整文件清空漂移拒写（`HUNK_CONTEXT_DRIFT`）；
+  - 多模竞技场 `2–3` 路并行流式竞速、跨表事务级 `TURN_ID_RESERVED` / `SESSION_BUSY` 互斥、择优采纳后下一轮上下文纯净度及改选赢家时旧候选 FTS5 索引自动清除；
+  - 高负载规模基准实测：**1.2 万条消息** FTS5 检索 `1.67ms`（阈值 `< 50ms`）、**800 节点**无限画布事务写入 `0.20ms`（阈值 `< 16ms`）、**5,200 条遥测** 90 天缓存省钱聚合 `17.62ms`（阈值 `< 80ms`）、**120 词条**递归世界书求值 `0.46ms`（阈值 `< 10ms`）。
+- 桌面正式窗口 `apps/desktop/test/e2e-031-arena-lorebook-v3.test.mjs` 实测开启「多模同屏」双路并发竞速并点击「采纳为主线回复」折叠平行分支、在故事模式角色抽屉渲染高阶世界书面板、在右侧文件审阅面板点击第 2 块「退回此块」验证磁盘文本精确保留第 1 块并还原第 2 块，以及在中转路由渲染 90 天缓存命中省钱热力日历（本次窗口 5 个 PID 全部退出）。
+- **Windows `3.0.0` 旗舰安装器与净室实机验收**（`F:\dev\build\hlhaya_porta\release-v3\hlhaya-porta-3.0.0-win-x64`，证据 `F:\dev\cache\hlhaya_porta\release-benchmarks\report-d95cd8244fa640c8b7f0d2cfbe0a35df\verification.json`）：
+  - `hlhaya-porta-3.0.0-setup-x64.exe`（233,726,441 字节，SHA-256 `1b065345289057ec03aa65c4eba30907a267d022124f6331cfcdb9c539612bc7`）；
+  - `portable\Porta.exe`（便携目录总计 707,673,700 字节，覆盖 **1,776** 个逐文件哈希校验载荷、0 符号链接/硬链接，主程序 SHA-256 `f3d12a68fec25c30fa9edc7967b3cd05070303dcb79e6871e8e9e168f70c943f`，清单 `release-files.json` SHA-256 `b0eca265a1ba396372358a01d8e31481d814078093e810e5c7ce8d98c032e0bb`）；
+  - 随包工具与许可证合规：`git version 2.56.1.windows.2` 离线建仓校验通过；内置 `ffmpeg version n9.1-7-gb19b76de55-20261130` 与 `ffprobe` 经实机核验零 `--enable-gpl` / `--enable-nonfree` 标志、随包携带对应源码归档 `sources\ffmpeg-source-b19b76de55.tar.gz`，离线合成 1s MP4 并经 `ffprobe` 时长核验通过；
+  - 非空目录安装拒绝（退出码 3）、重解析点联接安装拒绝（退出码 4）、重复覆盖安装拒绝（退出码 3）均通过；
+  - 三次全新隔离 Profile 冷启动首屏可操作时间分别为 **6.241s、4.795s、5.687s**，后台驻留进程树中位内存工作集分别为 **591.0 MiB、590.8 MiB、594.2 MiB**（隔离桌面下核验托盘宿主并通过 `--quit` 单实例优雅退出，三次主程序退出码均为 `0` 且进程残留均为 `0`）；
+  - 三次冷启动均实机调用已安装 `porta.cmd` 的 `--help`、`status`、`doctor`、`switch` 与 `mcp-serve`（stdio JSON-RPC `initialize` 返回 `porta@3.0.0`、未绑仓可见 3 项工具、EOF 退出码 `0`、凭据回显 `false`），首轮端口核验 `127.0.0.1` 隔离、跨端口 401/403 拒绝与诊断 `3.0.0` 脱敏通过；NSIS 静默卸载完整保留非自有文件与三份 `core.sqlite` 用户数据库。
+
 ## 030 · `DESIGN.md` 品牌设计契约、`HyperFrames` 确定性动效与 `Tweaks` 免重跑微调
 
 最终八包根 `build`、`typecheck`、`test` 均退出 0。总计 **284/284** 通过（`contracts` 2、`relay-gateway` 37、`media-channels` 16、`capability-bus` 42、`core` 110、`desktop` 38、`web` 31、`cli` 8），失败、取消与跳过均为 0；其中桌面包 30 项运行正式 Windows Electron 窗口（含 `019` 静态 HTML `sandbox=""` 回归全绿）。全仓源码与测试脚本单文件均不超过 500 行，`impeccable` 对 `apps/web/src` 返回 `[]`（0 告警），L2 门禁 `PASS=9, WARN=0, FAIL=0`，跟踪测试进程残留为 0。证据见 `F:\dev\cache\hlhaya_porta\v3-030-sealed-{test,L2}.log`。

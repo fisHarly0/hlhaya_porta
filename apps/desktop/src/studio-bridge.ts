@@ -2,6 +2,8 @@ import type { WebContents } from 'electron';
 import { z } from 'zod';
 import { extractAndInstrumentTweaksHtml } from '@hlhaya-porta/contracts';
 import {
+  arenaSelectInputSchema,
+  arenaStartInputSchema,
   canvasApplyInputSchema,
   hyperFramesRenderInputSchema,
   savePersonaInputSchema,
@@ -281,4 +283,29 @@ export function installStudioBridge(
       blockedRequests,
     });
   });
+  bind('arenaList', z.tuple([id]), (sessionId) =>
+    host.api('/api/sessions/' + sessionId + '/arena'),
+  );
+  bind(
+    'arenaStart',
+    z.tuple([arenaStartInputSchema.extend({ sessionId: id })]),
+    ({ sessionId, ...body }) => host.api('/api/sessions/' + sessionId + '/arena', body),
+  );
+  bind('arenaWait', z.tuple([id, id]), (sessionId, arenaGroupId) =>
+    host.api('/api/sessions/' + sessionId + '/arena/' + arenaGroupId + '/wait', {}),
+  );
+  bind(
+    'arenaSelectWinner',
+    z.tuple([arenaSelectInputSchema.extend({ sessionId: id, arenaGroupId: id })]),
+    ({ sessionId, arenaGroupId, winnerMessageId }) =>
+      host.api('/api/sessions/' + sessionId + '/arena/' + arenaGroupId + '/select', {
+        winnerMessageId,
+      }),
+  );
+  bind(
+    'relayCacheSavings',
+    z.tuple([z.number().int().min(1).max(365).optional()]),
+    (days?: number) =>
+      host.api('/api/insights/cache-savings' + (days ? '?days=' + days : '')),
+  );
 }

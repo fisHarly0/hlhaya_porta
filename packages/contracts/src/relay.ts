@@ -122,7 +122,11 @@ export type ChatMessagePart =
     }
   | { type: "media_ref"; mediaAssetId: string; caption?: string };
 
-export type MessageCommitState = "committed" | "interrupted_partial";
+export type MessageCommitState =
+  | "committed"
+  | "interrupted_partial"
+  | "arena_candidate"
+  | "arena_archived";
 
 export interface ChatMessage {
   id: string;

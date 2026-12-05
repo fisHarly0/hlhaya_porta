@@ -50,7 +50,7 @@ try {
   $session = Management '/api/sessions' @{title=$sentinel}
   $diag = Management ("/api/diagnostics?sessionId="+$session.id+'&limit=2')
   $flat = $diag | ConvertTo-Json -Depth 10 -Compress
-  if ($diag.format -ne 'porta-diagnostics-v1' -or $diag.version -ne '2.0.0' -or
+  if ($diag.format -ne 'porta-diagnostics-v1' -or $diag.version -ne '3.0.0' -or
       $diag.sqliteSchema -le 0 -or !$diag.snapshots.Count -or !$diag.cooldownCounts -or !$diag.aoci.status -or
       $flat.Contains($infer) -or $flat.Contains($admin) -or $flat.Contains($sentinel) -or
       $flat -match 'porta-gw-|X-Porta-Token|DPAPI|Authorization|bootToken') { throw 'Packaged diagnostics acceptance failed' }

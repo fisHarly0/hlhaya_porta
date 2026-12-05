@@ -204,6 +204,17 @@ const CREDIT_ITEMS: CreditEntry[] = [
     essence: "工作区 DESIGN.md 品牌令牌自动注入、Tweaks 零 Token 滑杆微调固化与确定性逐帧寻位合成 MP4-as-chip 动效芯片。",
     discarded: "严禁使用非自由商业视频渲染引擎或 allow-same-origin 同源沙盒，离屏渲染分区强制拦截全部外部网络请求。",
   },
+  {
+    id: "arena-cache-savings-v3",
+    name: "cherry-studio, sub2api-cost-console & CodexBar",
+    author: "CherryHQ / Sub2API / CodexBar Contributors",
+    license: "Apache-2.0 / MIT",
+    relation: "思路与设计启发",
+    relationTone: "info",
+    category: "gateway",
+    essence: "一问多模同屏竞速择优采纳主线回复（平行候选折叠归档可分叉），以及 90 天 Prompt 缓存命中省钱热力看板。",
+    discarded: "摒弃重型多栏嵌套边框与外发遥测，直接复用本地会话谱系树与 SQLite 账本纯函数计算。",
+  },
 ];
 
 const TABS: Array<{ id: "all" | CreditCategory; label: string }> = [

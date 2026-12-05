@@ -9,7 +9,9 @@ import type { DaemonConnectionConfig } from "../../../shared/daemon-client";
 import { Button, Icon } from "../../../ui";
 import { ComposerContextPopover } from "./ComposerContextPopover";
 import { EngineChoice, type useEngineChoice } from "./EngineChoice";
+import type { useArenaSession } from "../hooks/useArenaSession";
 import type { ContextMenuOption } from "../hooks/useComposerContext";
+import "../../../shared/v3-arena-lore-diff.css";
 
 export function ChatComposer({
   conn,
@@ -27,6 +29,7 @@ export function ChatComposer({
   setSelectedModel,
   modelChoices,
   engineChoice,
+  arena,
   quotes,
   onRemoveQuote,
   gitContexts,
@@ -67,6 +70,7 @@ export function ChatComposer({
   setSelectedModel: (m: string) => void;
   modelChoices: { groups: string[]; models: Array<{ id: string; label: string }> };
   engineChoice: ReturnType<typeof useEngineChoice>;
+  arena?: ReturnType<typeof useArenaSession>;
   quotes: WorkspaceSelection[];
   onRemoveQuote: (index: number) => void;
   gitContexts: GitContextTarget[];
@@ -202,6 +206,24 @@ export function ChatComposer({
             onSelect={onCtxSelect}
           />
         )}
+        {arena?.arenaMode && !engineChoice.codex && (
+          <div className="arena-selector-strip" data-arena-selector="true" role="group" aria-label="多模同屏竞速候选模型">
+            <span>同屏竞速（选 2–3 个）：</span>
+            {modelChoices.models.map((m) => {
+              const checked = arena.arenaModels.includes(m.id);
+              return (
+                <label key={m.id} className={`arena-selector-pill mono ${checked ? "is-checked" : ""}`}>
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => arena.toggleModel(m.id)}
+                  />
+                  {m.label}
+                </label>
+              );
+            })}
+          </div>
+        )}
         <textarea
           ref={composerRef}
           id="porta-chat-input"
@@ -236,29 +258,44 @@ export function ChatComposer({
         <div className="chat-composer-bar">
           <div className="chat-composer-tools">
             {!engineChoice.codex && (
-              <select
-                aria-label="选择请求模型"
-                className="ui-select chat-inline-select mono"
-                value={selectedModel}
-                onChange={(e) => setSelectedModel(e.target.value)}
-              >
-                {modelChoices.groups.length > 0 && (
-                  <optgroup label="路由组">
-                    {modelChoices.groups.map((gid) => (
-                      <option key={gid} value={gid}>
-                        {gid}
+              <>
+                <select
+                  aria-label="选择请求模型"
+                  className="ui-select chat-inline-select mono"
+                  value={selectedModel}
+                  onChange={(e) => setSelectedModel(e.target.value)}
+                >
+                  {modelChoices.groups.length > 0 && (
+                    <optgroup label="路由组">
+                      {modelChoices.groups.map((gid) => (
+                        <option key={gid} value={gid}>
+                          {gid}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  <optgroup label="可用模型">
+                    {modelChoices.models.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.label}
                       </option>
                     ))}
                   </optgroup>
+                </select>
+                {conn.mode !== "mock" && arena && (
+                  <Button
+                    size="sm"
+                    variant={arena.arenaMode ? "primary" : "quiet"}
+                    aria-pressed={arena.arenaMode}
+                    disabled={isBusy || arena.hasRunning}
+                    title="同时勾选 2–3 个模型并行流式竞速对比"
+                    onClick={arena.toggleArenaMode}
+                  >
+                    <Icon name="plus" size={11} />
+                    并排对比
+                  </Button>
                 )}
-                <optgroup label="可用模型">
-                  {modelChoices.models.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.label}
-                    </option>
-                  ))}
-                </optgroup>
-              </select>
+              </>
             )}
 
             {!isTavernMode && conn.mode !== "mock" && (
@@ -342,6 +379,25 @@ export function ChatComposer({
                   停止生成
                 </Button>
               </>
+            ) : arena?.arenaMode && !engineChoice.codex ? (
+              <Button
+                size="sm"
+                variant="primary"
+                className="chat-send-btn"
+                disabled={
+                  arena.submitting ||
+                  arena.hasRunning ||
+                  arena.arenaModels.length < 2 ||
+                  startingFirstTurn ||
+                  uploadingAttachment ||
+                  !input.trim() ||
+                  pendingSubmission
+                }
+                onClick={onSendTurn}
+              >
+                <Icon name="send" size={12} />
+                并发竞速发送
+              </Button>
             ) : (
               <Button
                 size="sm"

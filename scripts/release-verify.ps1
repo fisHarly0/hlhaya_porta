@@ -35,7 +35,7 @@ foreach ($key in 'HOME','USERPROFILE','APPDATA','LOCALAPPDATA','CODEX_HOME','XDG
 $portable = Join-Path $ReleaseDir 'portable'
 $manifestFile = Join-Path $portable 'release-files.json'
 $manifest = Get-Content -LiteralPath $manifestFile -Raw | ConvertFrom-Json
-if ($manifest.version -ne '2.0.0') { throw 'The 024 acceptance gate requires the 2.0.0 package' }
+if ($manifest.version -ne '3.0.0') { throw 'The 031 acceptance gate requires the 3.0.0 package' }
 $setup = Join-Path $ReleaseDir "hlhaya-porta-$($manifest.version)-setup-x64.exe"
 $shellSnapshot = Join-Path $PSScriptRoot '..\apps\desktop\test\release-registration.ps1'
 $registrationBefore = & $shellSnapshot -Version $manifest.version
@@ -100,6 +100,22 @@ try {
   if ($LASTEXITCODE -ne 0) { throw 'Bundled Git failed to initialize an offline repository' }
   $status = & $git -C $emptyRepo status --porcelain
   if ($LASTEXITCODE -ne 0 -or $status) { throw 'Bundled Git did not return the clean state' }
+  $ffmpeg = Join-Path $dest 'resources\portable-ffmpeg\bin\ffmpeg.exe'
+  $ffprobe = Join-Path $dest 'resources\portable-ffmpeg\bin\ffprobe.exe'
+  $ffmpegVerLines = @(& $ffmpeg -version 2>&1)
+  if ($LASTEXITCODE -ne 0 -or ($ffmpegVerLines[0] -notmatch '^ffmpeg version ')) { throw 'Bundled FFmpeg failed to run' }
+  if (($ffmpegVerLines -join "`n") -match '--enable-gpl\b|--enable-nonfree\b') { throw 'Bundled FFmpeg contains forbidden GPL or nonfree flags' }
+  $ffprobeVerLines = @(& $ffprobe -version 2>&1)
+  if ($LASTEXITCODE -ne 0 -or ($ffprobeVerLines[0] -notmatch '^ffprobe version ')) { throw 'Bundled FFprobe failed to run' }
+  if (!(Test-Path -LiteralPath (Join-Path $dest 'sources\ffmpeg-source-b19b76de55.tar.gz'))) { throw 'Bundled LGPL FFmpeg source archive missing' }
+  $testMp4 = Join-Path $work 'offline-ffmpeg-smoke.mp4'
+  & $ffmpeg -y -f lavfi -i 'color=c=#1f4e3d:s=320x240:r=24:d=1' -c:v libopenh264 -pix_fmt yuv420p $testMp4 2>$null
+  if ($LASTEXITCODE -ne 0) {
+    & $ffmpeg -y -f lavfi -i 'color=c=#1f4e3d:s=320x240:r=24:d=1' -c:v mpeg4 -pix_fmt yuv420p $testMp4 2>$null
+    if ($LASTEXITCODE -ne 0) { throw 'Bundled FFmpeg failed offline 1s video synthesis' }
+  }
+  $probeJson = (& $ffprobe -v error -show_entries format=duration -of json $testMp4) | ConvertFrom-Json
+  if ($LASTEXITCODE -ne 0 -or [double]$probeJson.format.duration -lt 0.8) { throw 'Bundled FFprobe failed to verify synthesized MP4' }
   $runs = @()
   if (!$InstallOnly) {
     $main = Join-Path $dest 'resources\app\node_modules\@hlhaya-porta\desktop\dist\main.js'
@@ -130,7 +146,7 @@ try {
   $portableBytes = (Get-Item -LiteralPath $manifestFile).Length + ($manifest.files | Measure-Object -Property bytes -Sum).Sum
   $result = [ordered]@{ version=$manifest.version; installer=(Split-Path -Leaf $setup); installerSha256=(Get-FileHash -LiteralPath $setup).Hash
     portableBytes=$portableBytes; manifestSha256=(Get-FileHash -LiteralPath $manifestFile).Hash; authenticode=$signatures
-    payloadFiles=$manifest.files.Count; packageLinks=0; verifiedPeIconSizes=$icons; bundledGit=$gitVersion; occupiedRejected=$true; reparseRejected=$true
+    payloadFiles=$manifest.files.Count; packageLinks=0; verifiedPeIconSizes=$icons; bundledGit=$gitVersion; bundledFfmpeg=$ffmpegVerLines[0]; bundledFfmpegLgplVerified=$true; occupiedRejected=$true; reparseRejected=$true
     existingInstallRejected=$true; unownedFilePreserved=$true; isolatedShellPathsUntouched=$true; productUninstallRegistrationUntouched=$true
     installerBytes=(Get-Item -LiteralPath $setup).Length; coldRuns=$runs }
   $result | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $evidence 'verification.json') -Encoding UTF8

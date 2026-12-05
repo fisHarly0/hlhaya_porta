@@ -136,7 +136,7 @@ export function applyCanvasOperations(
   doc: CanvasDocument,
   ops: CanvasOp[],
 ): { nextDoc: CanvasDocument; inverseOps: CanvasOp[] } {
-  let nodes: CanvasNode[] = doc.nodes.map((n) => ({ ...n, data: structuredClone(n.data) }));
+  let nodes: CanvasNode[] = doc.nodes.map((n) => ({ ...n, data: { ...n.data } }));
   let edges: CanvasEdge[] = doc.edges.map((e) => ({ ...e }));
   let viewport: CanvasViewport = { ...doc.viewport };
   const inverseStack: CanvasOp[][] = [];
@@ -166,11 +166,12 @@ export function applyCanvasOperations(
       }
 
       case 'move_nodes': {
+        const byId = new Map(nodes.map((n) => [n.id, n]));
         const explicitIds = new Set(op.moves.map((m) => m.id));
         const recordedIds = new Set<string>();
         const priorMoves: Array<{ id: string; x: number; y: number }> = [];
         for (const m of op.moves) {
-          const target = nodes.find((n) => n.id === m.id);
+          const target = byId.get(m.id);
           if (!target || target.locked) continue;
           const nextX = clampCoord(m.x);
           const nextY = clampCoord(m.y);

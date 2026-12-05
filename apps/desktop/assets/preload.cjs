@@ -159,6 +159,11 @@ const bindings = {
   sessionDesignContract: 'sessionDesignContract',
   toggleSessionDesignContract: 'toggleSessionDesignContract',
   studioRenderHyperFrames: 'studioRenderHyperFrames',
+  arenaList: 'arenaList',
+  arenaStart: 'arenaStart',
+  arenaWait: 'arenaWait',
+  arenaSelectWinner: 'arenaSelectWinner',
+  relayCacheSavings: 'relayCacheSavings',
 };
 const api = Object.fromEntries(
   Object.entries(bindings).map(([name, topic]) => [

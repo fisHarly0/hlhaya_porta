@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { CacheSavingsSummary } from '@hlhaya-porta/contracts';
 import { switchboardClient, type BoardState, type BoardClient } from '../../../shared/switchboard-client';
 import type { DaemonConnectionConfig } from '../../../shared/daemon-client';
+import { studioClient } from '../../../shared/studio-client';
 import { Button } from '../../../ui';
+import { CacheSavingsHeatmap } from '../CacheSavingsHeatmap';
 import { CredentialPanel } from '../CredentialPanel';
 import { LiveRelay } from '../LiveRelay';
 import { ChannelInventory } from './ChannelInventory';
@@ -23,8 +26,10 @@ const tabs = [
 ] as const;
 export function Switchboard({ conn, refs }: { conn: DaemonConnectionConfig; refs: string[] }) {
   const api = useMemo(() => switchboardClient(conn), [conn]);
+  const studioApi = useMemo(() => studioClient(conn), [conn]);
   const [tab, setTab] = useState<(typeof tabs)[number][0]>('channels'),
-    [state, setState] = useState<BoardState>();
+    [state, setState] = useState<BoardState>(),
+    [cacheSummary, setCacheSummary] = useState<CacheSavingsSummary | null>(null);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [evalOpen, setEvalOpen] = useState(false),
@@ -57,11 +62,17 @@ export function Switchboard({ conn, refs }: { conn: DaemonConnectionConfig; refs
       .catch((e) => {
         if (active && gen === generation.current) setError(String(e));
       });
+    studioApi
+      .relayCacheSavings(90)
+      .then((s) => {
+        if (active && gen === generation.current) setCacheSummary(s);
+      })
+      .catch(() => {});
     return () => {
       active = false;
       live.current = false;
     };
-  }, [api, load]);
+  }, [api, studioApi, load]);
   async function perform<T>(work: () => Promise<T>, ack?: (value: T) => void, refresh = true) {
     if (lock.current) return;
     lock.current = true;
@@ -126,6 +137,7 @@ export function Switchboard({ conn, refs }: { conn: DaemonConnectionConfig; refs
       )}
       {error && <p role="alert">{error}</p>}
       <div className="switchboard-scroll">
+        <CacheSavingsHeatmap summary={cacheSummary} />
         {tab === 'channels' && (
           <>
             <CredentialPanel conn={conn} refs={availableRefs} />

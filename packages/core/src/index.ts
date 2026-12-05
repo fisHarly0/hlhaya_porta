@@ -56,21 +56,14 @@ export { registerCheckProfileInput } from './check-service.js';
 export { storyboardExportInput, storyboardSaveInput, studioMaskUploadInput } from './studio-v2-service.js';
 export { StudioCas } from './studio-cas.js';
 export { StudioStore } from './studio-store.js';
-export { CanvasStore, canvasApplyInputSchema, canvasOpSchema } from './canvas-store.js';
+export * from './v3-exports.js';
 import { CanvasStore } from './canvas-store.js';
-export { PersonaStore, savePersonaInputSchema } from './persona-store.js';
 import { PersonaStore } from './persona-store.js';
-export { compileOmniPrompt } from './omni-compiler.js';
-export { FfmpegService, probeMediaFile, resolveBundledFfmpeg, resolveFfmpegScratchRoot } from './ffmpeg-service.js';
 import { FfmpegService } from './ffmpeg-service.js';
-export { timelineRenderInputSchema } from './timeline-routes.js';
 import { dispatchPersonaAndTimelineRoutes } from './timeline-routes.js';
-export { loadWorkspaceDesignContract } from './design-contract.js';
-export * from './tweaks-html.js';
-export { HyperFramesService } from './hyperframes-service.js';
 import { HyperFramesService } from './hyperframes-service.js';
-export { DesignContractSettings, hyperFramesRenderInputSchema } from './hyperframes-routes.js';
 import { DesignContractSettings } from './hyperframes-routes.js';
+import { ArenaService } from './arena-service.js';
 export { queryKnowledgeInput, saveKnowledgeConfigInput, syncKnowledgeInput } from './knowledge-vault.js';
 export { createPipelineInput, PipelineService } from './pipeline-service.js';
 export { runEvalInput, EvalService } from './eval-service.js';
@@ -236,6 +229,7 @@ export async function startDaemon(options: DaemonOptions) {
     return parts.length ? parts.join('\n\n') : undefined;
   };
   const runs = new Runs(store, options.gateway, busFor, systemPrefixFor, engines, (m) => attachments.hydrateMessages(m));
+  const arena = new ArenaService(store.rawDb(), store, options.gateway, systemPrefixFor, (m) => attachments.hydrateMessages(m), (sid) => runs.pump(sid));
   const studio = new StudioService(
     store.studio,
     cas,
@@ -404,7 +398,7 @@ export async function startDaemon(options: DaemonOptions) {
         }
       }
       if (method === 'GET' && p === '/api/sessions/tree') return ok(200, store.tree());
-      if (await handleSessionAndRunRoutes({ req, res, pathname: p, parse, turnInput, forkInput, store, runs, engines, files, attachments, knowledge, busFor, ok })) return;
+      if (await handleSessionAndRunRoutes({ req, res, pathname: p, parse, turnInput, forkInput, store, runs, arena, engines, files, attachments, knowledge, busFor, ok })) return;
       if (p === '/api/workspaces' || p.startsWith('/api/workspaces/')) {
         const task = files.route(req, url, parse);
         activeFileRequests.add(task);
@@ -470,7 +464,7 @@ export async function startDaemon(options: DaemonOptions) {
         diagnostics.close();
         const stopped = new Promise<void>((resolve) => server.close(() => resolve()));
         try {
-          await Promise.all([files.close(),schedules.close(),switchboard?.close(),native.close(),pipelines.close(),remoteBridge.close(), runs.close(), studio.close(), extensions.close()]);
+          await Promise.all([files.close(),schedules.close(),switchboard?.close(),native.close(),pipelines.close(),remoteBridge.close(), runs.close(), arena.close(), studio.close(), extensions.close()]);
         } finally {
           server.closeAllConnections();
           await stopped;
@@ -490,7 +484,7 @@ export async function startDaemon(options: DaemonOptions) {
     diagnostics.close();
     server.closeAllConnections();
     server.close();
-    await Promise.all([files.close(),schedules.close(),switchboard?.close(),studio.close(), extensions.close(), native.close(), pipelines.close(), remoteBridge.close(), runs.close()]);
+    await Promise.all([files.close(),schedules.close(),switchboard?.close(),studio.close(), extensions.close(), native.close(), pipelines.close(), remoteBridge.close(), runs.close(), arena.close()]);
     store.close();
     throw e;
   }

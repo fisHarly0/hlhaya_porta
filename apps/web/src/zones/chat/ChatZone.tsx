@@ -19,6 +19,7 @@ import { QueueBar } from "./components/QueueBar";
 import { SessionGraphPane } from "./components/SessionGraphPane";
 import {
   composeTavernPrompt,
+  extractRecentSessionTexts,
   findMatchedLore,
   type TavernCardPreset,
 } from "./tavern/tavernTypes";
@@ -28,6 +29,7 @@ import {
   loadSessionGreetingText,
   saveSessionGreeting,
 } from "./tavern/tavernSessionBridge";
+import { useArenaSession } from "./hooks/useArenaSession";
 import { useAvailableModels } from "./hooks/useAvailableModels";
 import { useChatAttachments } from "./hooks/useChatAttachments";
 import { useChatWorkspace } from "./hooks/useChatWorkspace";
@@ -67,6 +69,7 @@ export function ChatZone({
   const modelChoices = useAvailableModels(conn, ws.selectedModel, ws.setSelectedModel);
 
   const { current, isRunning, isBusy } = ws;
+  const arena = useArenaSession({ conn, sessionId: current?.id, availableModels: modelChoices.models, refreshSession: ws.refreshRemoteSession, setStatusNotice: ws.setStatusNotice });
   const [tavern, setTavern] = useTavernPersonaSync(conn, current?.id);
   const [tavernSheetOpen, setTavernSheetOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -180,7 +183,7 @@ export function ChatZone({
 
   async function startTavernGreetingSession(preset: TavernCardPreset) {
     const created = await ws.createRootSession(preset.name, "");
-    if (!created) return;
+    if (!created) return undefined;
     const saved = saveSessionGreeting(created.id, preset);
     if (saved) {
       ws.setSessions((prev) => {
@@ -202,6 +205,7 @@ export function ChatZone({
       });
     }
     setTimeout(() => composerRef.current?.focus(), 0);
+    return created;
   }
 
   const quotes = panel.quotes[current?.id ?? ""] ?? [];
@@ -209,10 +213,10 @@ export function ChatZone({
     ? current.messages.filter((m) => m.commitState === "committed" && !m.id.startsWith("msg-greet-")).length
     : 0;
   const effectiveHighlight = pro.jumpMessageId ?? highlightMessage;
-  const matchedLoreTitles =
-    isTavern && ws.input.trim()
-      ? findMatchedLore(activePreset, ws.input).map((l) => l.title)
-      : [];
+  const recentLoreHistory = isTavern ? extractRecentSessionTexts(current?.messages) : [];
+  const matchedLoreEntries = isTavern && ws.input.trim() ? findMatchedLore(activePreset, ws.input, recentLoreHistory) : [];
+  const matchedLoreTitles = matchedLoreEntries.map((l) => l.title);
+  const matchedLoreIds = matchedLoreEntries.map((l) => l.id);
 
   const handleSend = () => {
     const gitToSend = isTavern ? [] : ctx.activeGitContexts;
@@ -222,8 +226,12 @@ export function ChatZone({
       isTavern && current && committedCount === 0 ? loadSessionGreetingText(current.id) : undefined;
     const textOverride =
       isTavern && ws.input.trim()
-        ? composeTavernPrompt(activePreset, ws.input, openingGreeting)
+        ? composeTavernPrompt(activePreset, ws.input, openingGreeting, recentLoreHistory)
         : undefined;
+    if (arena.arenaMode && !ws.engineChoice.codex && conn.mode !== "mock") {
+      void arena.sendArenaTurn(textOverride ?? ws.input, async () => (await (isTavern ? startTavernGreetingSession(activePreset) : ws.createRootSession()))?.id, () => ws.setInput(""));
+      return;
+    }
     if (gitToSend.length > 0) ctx.clearGitContexts();
     if (imgsToSend.length > 0 || docsToSend.length > 0) att.clearAttachments();
     void ws.sendTurn({
@@ -253,6 +261,7 @@ export function ChatZone({
         archiveOpen={archiveOpen}
         tavernSheetOpen={tavernSheetOpen}
         tavern={tavern}
+        matchedLoreIds={matchedLoreIds}
         pro={pro}
         ctx={ctx}
         onCloseOverview={() => setOverview(false)}
@@ -399,6 +408,8 @@ export function ChatZone({
           <>
             <MessageStream
               messages={hydrateSessionMessagesWithGreeting(current)} compactions={current.compactions}
+              arenaGroups={arena.groups} selectingArenaId={arena.selectingId} onSelectArenaWinner={(gid, mid) => void arena.selectWinner(gid, mid)}
+              displayRegexRules={isTavern ? activePreset.displayRegexRules : undefined}
               root={isTavern ? undefined : current.workspacePath} isTavernMode={isTavern}
               assistantLabel={isTavern ? activePreset.characterName || "伴谈者" : "Porta"}
               userLabel={isTavern ? activePreset.userName || "你" : "你"}
@@ -449,6 +460,7 @@ export function ChatZone({
           setSelectedModel={ws.setSelectedModel}
           modelChoices={modelChoices}
           engineChoice={ws.engineChoice}
+          arena={arena}
           quotes={quotes}
           onRemoveQuote={(index) => {
             if (!current) return;

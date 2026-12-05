@@ -9,6 +9,11 @@ import type {
   HyperFramesRenderResult,
 } from "./tweaks.js";
 import type {
+  ArenaGroupSummary,
+  ArenaTurnRequest,
+  CacheSavingsSummary,
+} from "./arena.js";
+import type {
   ApprovalRequest,
   ConversationTreeNode,
   CreateTurnRequest,
@@ -189,6 +194,11 @@ export interface PortaDesktopBridge extends WorkspaceFileBridge, InsightsBridge,
   sessionDesignContract(sessionId:string):Promise<{enabled:boolean;contract:DesignContractSummary|null}>;
   toggleSessionDesignContract(sessionId:string,enabled:boolean):Promise<{enabled:boolean;contract:DesignContractSummary|null}>;
   studioRenderHyperFrames(input:HyperFramesRenderRequest):Promise<HyperFramesRenderResult>;
+  arenaList(sessionId:string):Promise<ArenaGroupSummary[]>;
+  arenaStart(input:ArenaTurnRequest):Promise<ArenaGroupSummary>;
+  arenaWait(sessionId:string,arenaGroupId:string):Promise<ArenaGroupSummary>;
+  arenaSelectWinner(input:{sessionId:string;arenaGroupId:string;winnerMessageId:string}):Promise<ArenaGroupSummary>;
+  relayCacheSavings(days?:number):Promise<CacheSavingsSummary>;
   collaborationOverview(query?: OverviewQuery): Promise<CollaborationOverviewRow[]>;
   teamCreate(spec: TeamSpec): Promise<TeamCard>;
   teamDetail(id: string): Promise<TeamCard>;

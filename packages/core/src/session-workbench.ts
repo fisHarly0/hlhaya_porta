@@ -82,7 +82,15 @@ export class SessionWorkbench {
     const pending = this.db
       .prepare("SELECT 1 FROM approvals WHERE session_id = ? AND status IN ('pending', 'approved') LIMIT 1")
       .get(sessionId);
-    return Boolean(pending);
+    if (pending) return true;
+    try {
+      const arenaRunning = this.db
+        .prepare("SELECT 1 FROM arena_candidates WHERE session_id = ? AND status = 'running' LIMIT 1")
+        .get(sessionId);
+      return Boolean(arenaRunning);
+    } catch {
+      return false;
+    }
   }
 
   trashedSessions(): SessionSummary[] {
@@ -147,6 +155,10 @@ export class SessionWorkbench {
           this.db.prepare('DELETE FROM queued_inputs WHERE session_id = ?').run(sessionId);
           this.db.prepare('DELETE FROM compactions WHERE session_id = ?').run(sessionId);
           this.db.prepare('DELETE FROM runs WHERE session_id = ?').run(sessionId);
+          try {
+            this.db.prepare('DELETE FROM arena_candidates WHERE session_id = ?').run(sessionId);
+            this.db.prepare('DELETE FROM arena_groups WHERE session_id = ?').run(sessionId);
+          } catch {}
           this.db
             .prepare('DELETE FROM message_parts WHERE message_id IN (SELECT id FROM messages WHERE session_id = ?)')
             .run(sessionId);

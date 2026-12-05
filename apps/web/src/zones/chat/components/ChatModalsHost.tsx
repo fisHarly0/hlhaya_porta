@@ -21,6 +21,7 @@ export function ChatModalsHost({
   archiveOpen,
   tavernSheetOpen,
   tavern,
+  matchedLoreIds = [],
   pro,
   ctx,
   onCloseOverview,
@@ -37,6 +38,7 @@ export function ChatModalsHost({
   archiveOpen: boolean;
   tavernSheetOpen: boolean;
   tavern: TavernStudioState;
+  matchedLoreIds?: string[];
   pro: ReturnType<typeof useSessionPro>;
   ctx: ReturnType<typeof useComposerContext>;
   onCloseOverview: () => void;
@@ -103,6 +105,7 @@ export function ChatModalsHost({
       <TavernSheet
         open={tavernSheetOpen}
         state={tavern}
+        matchedLoreIds={matchedLoreIds}
         onChange={onTavernChange}
         onStartGreetingSession={onStartTavernGreeting}
         onClose={onCloseTavernSheet}

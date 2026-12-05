@@ -73,6 +73,11 @@ export function insightRoutes(memory: MemoryService, usage: UsageLedger, gateway
       if (!q.success) throw new ApiFault(400, 'INVALID_REQUEST');
       return usage.report(q.data);
     }
+    if (p === 'cache-savings' && get) {
+      const q = z.strictObject({ days: z.coerce.number().int().min(1).max(365).optional() }).safeParse(query);
+      if (!q.success) throw new ApiFault(400, 'INVALID_REQUEST');
+      return usage.cacheSavings(q.data.days ?? 90);
+    }
     if (p === 'balance' && post) {
       const v = await parse(req, z.strictObject({ channelId: z.string().min(1).max(300) }));
       try {
