@@ -8,7 +8,10 @@ import type {
   ComfyExposedField,
   ComfyWorkflowPreflight,
   CompiledOmniBundle,
+  DesignContractSummary,
   ExportStoryboardInput,
+  HyperFramesRenderRequest,
+  HyperFramesRenderResult,
   PortaDesktopBridge,
   SavePersonaInput,
   SaveStoryboardInput,
@@ -230,6 +233,36 @@ export function studioClient(cfg: DaemonConnectionConfig) {
               body: JSON.stringify(input),
             },
           ),
+    sessionDesignContract: (
+      sessionId: string,
+    ): Promise<{ enabled: boolean; contract: DesignContractSummary | null }> =>
+      cfg.mode === 'desktop'
+        ? requireBridge().sessionDesignContract(sessionId)
+        : requestEnvelope<{ enabled: boolean; contract: DesignContractSummary | null }>(
+            cfg,
+            '/api/sessions/' + encodeURIComponent(sessionId) + '/design-contract',
+          ),
+    toggleSessionDesignContract: (
+      sessionId: string,
+      enabled: boolean,
+    ): Promise<{ enabled: boolean; contract: DesignContractSummary | null }> =>
+      cfg.mode === 'desktop'
+        ? requireBridge().toggleSessionDesignContract(sessionId, enabled)
+        : requestEnvelope<{ enabled: boolean; contract: DesignContractSummary | null }>(
+            cfg,
+            '/api/sessions/' + encodeURIComponent(sessionId) + '/design-contract/toggle',
+            {
+              method: 'POST',
+              body: JSON.stringify({ enabled }),
+            },
+          ),
+    renderHyperFrames: (input: HyperFramesRenderRequest): Promise<HyperFramesRenderResult> =>
+      cfg.mode === 'desktop'
+        ? requireBridge().studioRenderHyperFrames(input)
+        : requestEnvelope<HyperFramesRenderResult>(cfg, '/api/studio/hyperframes/render', {
+            method: 'POST',
+            body: JSON.stringify(input),
+          }),
     async subscribeCanvas(
       sessionId: string,
       onEvent: (ev: CanvasStreamEvent) => void,

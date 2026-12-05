@@ -8,6 +8,8 @@ export type * from "./comfy.js";
 export type * from "./canvas.js";
 export type * from "./persona.js";
 export type * from "./timeline.js";
+export type * from "./tweaks.js";
+export * from "./tweaks-html.js";
 export type * from "./knowledge.js";
 export type * from "./pipelines.js";
 export type * from "./remote-bridge.js";

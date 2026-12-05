@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   CanvasDocument,
   CanvasNode,
@@ -156,6 +156,16 @@ export function useInfiniteCanvasState({
     return () => clearInterval(timer);
   }, [api, conn.mode, setViewport, sid]);
 
+  const objectUrlsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    const urls = objectUrlsRef.current;
+    return () => {
+      for (const u of urls) URL.revokeObjectURL(u);
+      urls.clear();
+    };
+  }, [sid]);
+
   useEffect(() => {
     if (!api || !sid) return;
     const byId = new Map(assets.map((a) => [a.id, a]));
@@ -167,9 +177,20 @@ export function useInfiniteCanvasState({
       if (!found) continue;
       void api
         .bytes(sid, found, ctl.signal)
-        .then((b) => blobToDataUrl(b))
+        .then(async (b) => {
+          if (found.kind === "video" || found.kind === "audio") {
+            const objUrl = URL.createObjectURL(b);
+            if (ctl.signal.aborted) {
+              URL.revokeObjectURL(objUrl);
+              return "";
+            }
+            objectUrlsRef.current.add(objUrl);
+            return objUrl;
+          }
+          return blobToDataUrl(b);
+        })
         .then((url) => {
-          if (!ctl.signal.aborted) setMediaUrls((prev) => ({ ...prev, [assetId]: url }));
+          if (url && !ctl.signal.aborted) setMediaUrls((prev) => ({ ...prev, [assetId]: url }));
         })
         .catch(() => {});
     }

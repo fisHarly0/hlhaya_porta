@@ -4,6 +4,11 @@ import type { WorkspaceFileBridge } from "./workspace-files.js";
 import type {StudioAsset,StudioBytes,StudioChannel,StudioImport,StudioJob,StudioJobAction,StudioPreview,StudioQuery,StudioRequest} from "./studio.js";
 import type { CanvasApplyRequest, CanvasApplyResponse, CanvasDocument, CanvasNodeGenerateResponse } from "./canvas.js";
 import type {
+  DesignContractSummary,
+  HyperFramesRenderRequest,
+  HyperFramesRenderResult,
+} from "./tweaks.js";
+import type {
   ApprovalRequest,
   ConversationTreeNode,
   CreateTurnRequest,
@@ -181,6 +186,9 @@ export interface PortaDesktopBridge extends WorkspaceFileBridge, InsightsBridge,
   studioExtractTailFrame(input:TailFrameLinkRequest):Promise<TailFrameLinkResult & {asset:StudioAsset}>;
   studioIngestAudio(input:{sessionId:string;mimeType:string;bytesBase64:string;label?:string}):Promise<StudioAsset>;
   studioRenderTimeline(input:TimelineRenderRequest):Promise<TimelineRenderResult & {asset:StudioAsset}>;
+  sessionDesignContract(sessionId:string):Promise<{enabled:boolean;contract:DesignContractSummary|null}>;
+  toggleSessionDesignContract(sessionId:string,enabled:boolean):Promise<{enabled:boolean;contract:DesignContractSummary|null}>;
+  studioRenderHyperFrames(input:HyperFramesRenderRequest):Promise<HyperFramesRenderResult>;
   collaborationOverview(query?: OverviewQuery): Promise<CollaborationOverviewRow[]>;
   teamCreate(spec: TeamSpec): Promise<TeamCard>;
   teamDetail(id: string): Promise<TeamCard>;

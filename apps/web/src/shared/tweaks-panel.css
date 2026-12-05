@@ -1,0 +1,181 @@
+/* 030 · 免重跑 Tweaks 实时滑杆侧栏与 MP4-as-chip 圆角动效卡片样式 */
+
+.wd-artifact-split {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.wd-artifact-split .wd-artifact-iframe {
+  flex: 1;
+  min-width: 0;
+}
+
+.tweaks-side-panel {
+  width: 248px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-left: 1px solid var(--border-subtle, rgba(128, 128, 128, 0.14));
+  background: var(--surface-elevated, rgba(128, 128, 128, 0.03));
+  overflow-y: auto;
+}
+
+.tweaks-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.tweaks-title {
+  display: block;
+  font-size: 12.5px;
+  color: var(--text-primary);
+}
+
+.tweaks-sub {
+  display: block;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.tweaks-controls-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+}
+
+.tweaks-control-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--surface-card, rgba(128, 128, 128, 0.05));
+  border: 1px solid var(--border-subtle, rgba(128, 128, 128, 0.12));
+}
+
+.tweaks-label-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.tweaks-val-badge {
+  font-size: 10.5px;
+  color: var(--text-primary);
+}
+
+.tweaks-range-input {
+  width: 100%;
+  cursor: ew-resize;
+}
+
+.tweaks-color-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+}
+
+.tweaks-color-picker {
+  width: 28px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.tweaks-seg-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.tweaks-seg-pills .is-active {
+  border-color: var(--accent-primary, #3b6ef5);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.tweaks-bool-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.tweaks-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle, rgba(128, 128, 128, 0.12));
+}
+
+.mp4-chip-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px 6px 6px;
+  border-radius: 12px;
+  background: var(--surface-card, rgba(128, 128, 128, 0.06));
+  border: 1px solid var(--border-subtle, rgba(128, 128, 128, 0.16));
+  cursor: grab;
+  max-width: 420px;
+}
+
+.mp4-chip-preview {
+  width: 64px;
+  height: 40px;
+  border-radius: 8px;
+  overflow: hidden;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-input, rgba(128, 128, 128, 0.12));
+}
+
+.mp4-chip-preview video,
+.mp4-chip-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.mp4-chip-badge {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.mp4-chip-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.mp4-chip-title {
+  font-size: 12px;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mp4-chip-meta {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}

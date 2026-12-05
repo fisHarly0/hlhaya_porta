@@ -60,3 +60,5 @@
 025 的酒馆角色卡与世界书导入导出模块（`apps/web/src/zones/chat/tavern/stAdapter.ts`）仅对接社区公开的 Character Card V1/V2/V3 JSON 与 PNG `tEXt`（`chara` / `ccv3`）开放文件格式规范，由本仓纯 TypeScript 净室独立编写，未拷贝任何上游 AGPL-3.0 源代码，且已在 [docs/ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md) 与应用内开源致谢面板透明登记协议与交互灵感来源。
 
 029 在打包工具锁表引入 Windows x64 LGPL-2.1+（`LGPL-2.1-or-later`）动态链接版 `FFmpeg n9.1-7-gb19b76de55`（连同 `ffmpeg-source-b19b76de55.tar.gz` 源码包随安装器分发，严禁含 `--enable-gpl`），仅经 `execFile` 独立子进程调用；`@角色` 多参考图槽位编译与尾帧提取续接思路参考 `LocalMiniDrama`（MIT），配音与字幕合片思路参考 `Pixelle-Video`（Apache-2.0），极简三轨时间线参考 `OpenCut`（MIT）与 `comfystudio`（MIT）。
+
+030 的工作区 `DESIGN.md` 品牌设计契约感知（`packages/core/src/design-contract.ts`）与 `Tweaks` 免重跑实时滑杆微调面板（`packages/contracts/src/tweaks-html.ts`、`apps/web/src/shared/TweaksSidePanel.tsx`）参考 `nexu-io/open-design`（Apache-2.0）；确定性 HTML 逐帧捕获直通内置 LGPL FFmpeg `image2pipe` 合成 `MP4-as-chip` 动效卡片（`packages/core/src/hyperframes-service.ts`、`apps/desktop/src/offscreen-hyperframes.ts`）参考 `heygen-com/hyperframes`（Apache-2.0），均由本仓独立编写且零新增外部运行时依赖。

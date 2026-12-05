@@ -193,6 +193,17 @@ const CREDIT_ITEMS: CreditEntry[] = [
     essence: "内置 LGPL-2.1+ FFmpeg 离线合片、-sseof 尾帧提取续接下一镜、@角色 多图参考编译、配音字幕合成与极简三轨漫剧时间线。",
     discarded: "严禁启用 GPL/nonfree 编译标志，全程通过独立子进程数组参数调用，不做几十轨臃肿剪辑台。",
   },
+  {
+    id: "opendesign-hyperframes",
+    name: "open-design & HyperFrames",
+    author: "nexu-io / HeyGen",
+    license: "Apache-2.0",
+    relation: "思路与设计启发",
+    relationTone: "info",
+    category: "creative",
+    essence: "工作区 DESIGN.md 品牌令牌自动注入、Tweaks 零 Token 滑杆微调固化与确定性逐帧寻位合成 MP4-as-chip 动效芯片。",
+    discarded: "严禁使用非自由商业视频渲染引擎或 allow-same-origin 同源沙盒，离屏渲染分区强制拦截全部外部网络请求。",
+  },
 ];
 
 const TABS: Array<{ id: "all" | CreditCategory; label: string }> = [

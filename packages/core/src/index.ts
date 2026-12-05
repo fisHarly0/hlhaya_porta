@@ -65,6 +65,12 @@ export { FfmpegService, probeMediaFile, resolveBundledFfmpeg, resolveFfmpegScrat
 import { FfmpegService } from './ffmpeg-service.js';
 export { timelineRenderInputSchema } from './timeline-routes.js';
 import { dispatchPersonaAndTimelineRoutes } from './timeline-routes.js';
+export { loadWorkspaceDesignContract } from './design-contract.js';
+export * from './tweaks-html.js';
+export { HyperFramesService } from './hyperframes-service.js';
+import { HyperFramesService } from './hyperframes-service.js';
+export { DesignContractSettings, hyperFramesRenderInputSchema } from './hyperframes-routes.js';
+import { DesignContractSettings } from './hyperframes-routes.js';
 export { queryKnowledgeInput, saveKnowledgeConfigInput, syncKnowledgeInput } from './knowledge-vault.js';
 export { createPipelineInput, PipelineService } from './pipeline-service.js';
 export { runEvalInput, EvalService } from './eval-service.js';
@@ -224,7 +230,12 @@ export async function startDaemon(options: DaemonOptions) {
   const insights = insightRoutes(memory, store.usage, options.gateway);
   const engineSettings = new EngineSettings(engineConfig.optional().parse(options.codexEngine), store, () => buses.keys());
   const engines = new Engines(engineSettings, store, busFor, options.engineFixture);
-  const runs = new Runs(store, options.gateway, busFor, (id) => memory.prefix(id), engines, (m) => attachments.hydrateMessages(m));
+  const designSettings = new DesignContractSettings(store.rawDb());
+  const systemPrefixFor = async (id: string) => {
+    const parts = (await Promise.all([memory.prefix(id), designSettings.resolvePromptPrefix(busFor(id))])).filter(Boolean);
+    return parts.length ? parts.join('\n\n') : undefined;
+  };
+  const runs = new Runs(store, options.gateway, busFor, systemPrefixFor, engines, (m) => attachments.hydrateMessages(m));
   const studio = new StudioService(
     store.studio,
     cas,
@@ -253,6 +264,7 @@ export async function startDaemon(options: DaemonOptions) {
   const canvasStore = new CanvasStore(store.rawDb());
   const personas = new PersonaStore(store.rawDb(), store.studio);
   const ffmpeg = new FfmpegService(store.studio, cas);
+  const hyperframes = new HyperFramesService(store.studio, cas);
   const mcp=new McpService({store,gateway:options.gateway,memory,schedules,authorized,
     canvas:canvasStore,switchboard:()=>switchboard,program:aociProgram,token});
   const diagnostics=store.diagnostics(options.gateway,version,busFor,aociProgram);
@@ -320,12 +332,12 @@ export async function startDaemon(options: DaemonOptions) {
         }
         throw new ApiFault(404,'NOT_FOUND');
       }
-      if (p === '/api/personas' || p.startsWith('/api/personas/') || p.startsWith('/api/studio/')) {
+      if (p === '/api/personas' || p.startsWith('/api/personas/') || p.startsWith('/api/studio/') || p.includes('/design-contract')) {
         const ctl029 = new AbortController();
         const abort029 = () => ctl029.abort();
         res.once('close', abort029);
         const task029 = dispatchPersonaAndTimelineRoutes(
-          req, res, url, parse, { personas, ffmpeg, studio, memory, busFor }, ctl029.signal,
+          req, res, url, parse, { personas, ffmpeg, studio, memory, busFor, designSettings, hyperframes }, ctl029.signal,
         );
         activeFileRequests.add(task029);
         const p029 = await task029.finally(() => { res.off('close', abort029); activeFileRequests.delete(task029); });

@@ -312,25 +312,17 @@ export function TimelineWorkspace({
     <div
       className="timeline-workspace"
       data-studio-timeline="true"
-      onDragOver={(e) => {
-        if (hasPortaDragPayload(e.dataTransfer)) {
-          e.preventDefault();
-          e.stopPropagation();
-        }
-      }}
+      onDragOver={(e) => { if (hasPortaDragPayload(e.dataTransfer)) { e.preventDefault(); e.stopPropagation(); } }}
       onDrop={(e) => {
         if (!hasPortaDragPayload(e.dataTransfer)) return;
-        e.preventDefault();
-        e.stopPropagation();
+        e.preventDefault(); e.stopPropagation();
         const f = e.dataTransfer.files?.[0];
-        if (f && (f.type.startsWith("audio/") || /\.(wav|mp3|ogg)$/i.test(f.name))) {
-          void handleAudioFileUpload(f);
-          return;
-        }
+        if (f && (f.type.startsWith("audio/") || /\.(wav|mp3|ogg)$/i.test(f.name))) { void handleAudioFileUpload(f); return; }
         const ent = readPortaDragData(e.dataTransfer);
         if (ent?.kind === "studio-asset") {
           const hit = assets.find((a) => a.id === ent.assetId);
           if (hit) pushAssetToTimeline(hit, ent.label);
+          else if (api && sid) void api.asset(sid, ent.assetId).then((a) => { void onRefreshAssets(); pushAssetToTimeline(a, ent.label); }).catch(() => {});
         }
       }}
     >

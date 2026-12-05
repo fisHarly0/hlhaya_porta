@@ -6,6 +6,11 @@ import type { StudioAsset, TimelineRenderResult } from '@hlhaya-porta/contracts'
 import { buildSrtText, FfmpegService, resolveBundledFfmpeg } from './ffmpeg-service.js';
 import type { MemoryService } from './memory-service.js';
 import { compileOmniPrompt } from './omni-compiler.js';
+import {
+  DesignContractSettings,
+  dispatchHyperFramesAndDesignRoutes,
+} from './hyperframes-routes.js';
+import type { HyperFramesService } from './hyperframes-service.js';
 import { PersonaStore, savePersonaInputSchema } from './persona-store.js';
 import { ApiFault } from './store.js';
 import type { StudioService } from './studio-service.js';
@@ -97,6 +102,8 @@ export interface PersonaAndTimelineDeps {
   studio: StudioService;
   memory: MemoryService;
   busFor: (sessionId: string) => CapabilityBus | undefined;
+  designSettings?: DesignContractSettings;
+  hyperframes?: HyperFramesService;
 }
 
 async function resolvePersonaScope(
@@ -124,6 +131,16 @@ export async function dispatchPersonaAndTimelineRoutes(
 ): Promise<{ status: number; data: unknown } | 'handled' | undefined> {
   const pathname = url.pathname;
   const method = req.method ?? 'GET';
+
+  if (deps.designSettings && deps.hyperframes) {
+    const hf = await dispatchHyperFramesAndDesignRoutes(req, url, parse, {
+      designSettings: deps.designSettings,
+      hyperframes: deps.hyperframes,
+      studio: deps.studio,
+      busFor: deps.busFor,
+    });
+    if (hf) return hf;
+  }
 
   if (pathname === '/api/personas' || pathname.startsWith('/api/personas/')) {
     const rawSeg = pathname.slice('/api/personas/'.length).trim();

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { StudioAsset, StudioChannel } from "@hlhaya-porta/contracts";
 import type { DaemonConnectionConfig } from "../../../shared/daemon-client";
+import { readPortaDragData } from "../../../shared/drag-bus";
 import type { StudioClient } from "../../../shared/studio-client";
 import { ensurePngDataUrl } from "../studioIngestHelpers";
 import { blobToDataUrl } from "../tools/pixelCutTools";
@@ -277,8 +278,15 @@ export function InfiniteCanvasView({
           e.preventDefault();
           e.stopPropagation();
           const rect = stageRef.current?.getBoundingClientRect();
-          if (!rect || !e.dataTransfer.files?.length) return;
+          if (!rect) return;
           const pt = screenToWorldPoint(e.clientX, e.clientY, rect, viewport);
+          const ent = readPortaDragData(e.dataTransfer);
+          if (ent?.kind === "studio-asset" && (ent.mediaKind === "video" || ent.mediaKind === "image")) {
+            void onRefreshAssets();
+            void dispatchOps([{ type: "add_node", node: { id: makeCanvasId(ent.mediaKind === "video" ? "vid" : "img"), kind: ent.mediaKind === "video" ? "video-card" : "image-card", x: pt.x, y: pt.y, width: 320, height: 220, zIndex: doc.nodes.length + 1, label: ent.label, data: { assetId: ent.assetId, sha256: ent.sha256, mediaKind: ent.mediaKind } } }]);
+            return;
+          }
+          if (!e.dataTransfer.files?.length) return;
           const file = e.dataTransfer.files[0]!;
           void blobToDataUrl(file).then(async (rawUrl) => {
             const pngUrl = await ensurePngDataUrl(rawUrl).catch(() => rawUrl);

@@ -156,6 +156,9 @@ const bindings = {
   decideApproval: 'decideApproval',
   gitHistory: 'gitHistory',
   gitCommit: 'gitCommit',
+  sessionDesignContract: 'sessionDesignContract',
+  toggleSessionDesignContract: 'toggleSessionDesignContract',
+  studioRenderHyperFrames: 'studioRenderHyperFrames',
 };
 const api = Object.fromEntries(
   Object.entries(bindings).map(([name, topic]) => [

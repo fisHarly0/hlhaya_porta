@@ -325,6 +325,8 @@ export function ChatZone({
 
       <section className="chat-main" onClick={() => moreMenuOpen && setMoreMenuOpen(false)}>
         <ChatHeaderBar
+          conn={conn}
+          activeSessionId={current?.id}
           title={current ? current.title : isTavern ? activePreset.name : "新对话"}
           workspacePath={current?.workspacePath}
           runStatus={current?.runStatus}

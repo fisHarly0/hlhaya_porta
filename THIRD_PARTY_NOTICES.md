@@ -183,3 +183,8 @@ SOFTWARE.
 
 - **FFmpeg Project（LGPL-2.1+ / LGPL-2.1-or-later）**：桌面安装包在 `resources/portable-ffmpeg/bin` 附带经 SHA-256 校验锁定的 Windows x64 动态链接版 `ffmpeg.exe`、`ffprobe.exe` 及共享 DLL（`n9.1-7-gb19b76de55`，零 `--enable-gpl` / `--enable-nonfree` 编译项），由 `packages/core/src/ffmpeg-service.ts` 仅通过 `node:child_process.execFile` 独立子进程调用；上游 LGPL 许可证位于 `resources/portable-ffmpeg/LICENSE.txt`，对应精确提交源码包随附于 `sources/ffmpeg-source-b19b76de55.tar.gz`。
 - **LocalMiniDrama、OpenCut、Pixelle-Video & comfystudio（MIT / Apache-2.0 思路致谢）**：`packages/core/src/omni-compiler.ts` 的 `@角色 / @场景` 多参考图槽位编译与首尾帧分流思路、`ffmpeg-service.ts` 的 `-sseof` 尾帧提取续接思路参考 `LocalMiniDrama`（MIT）；分镜配音与字幕自动化合片工作流思路参考 `Pixelle-Video`（Apache-2.0）；`apps/web/src/zones/studio/timeline/` 极简三轨时间线交互参考 `OpenCut`（MIT）与 `comfystudio`（MIT），全部模块由本仓以 TypeScript 独立编写。
+
+## 030 DESIGN.md 品牌设计契约、Tweaks 免重跑微调与 HyperFrames 确定性动效致谢声明
+
+- **nexu-io/open-design（Apache-2.0 思路与协议致谢）**：`packages/core/src/design-contract.ts` 的工作区 `DESIGN.md` 品牌设计令牌自动感知注入思路，以及 `packages/contracts/src/tweaks-html.ts` / `apps/web/src/shared/TweaksSidePanel.tsx` 的零 Token 声明式 `postMessage` 实时滑杆微调与参数原地固化设计，参考 `nexu-io/open-design`（Apache-2.0，上游完整许可证全文见上方章节），全部实现由本仓以 TypeScript 独立编写并在 `<iframe sandbox="allow-scripts">` 不透明 `null` 源沙盒内隔离执行。
+- **heygen-com/hyperframes（Apache-2.0 思路致谢）**：`packages/core/src/hyperframes-service.ts`、`apps/desktop/src/offscreen-hyperframes.ts` 与 `apps/web/src/zones/chat/Mp4ChipCard.tsx` 的确定性逐帧寻位（`window.__portaSeekFrame(frame, fps)` + Web Animations API 时间轴暂停步进）结合内置 LGPL FFmpeg `image2pipe` 合成 `MP4-as-chip` 动效视频芯片理念，参考 `heygen-com/hyperframes`（Apache-2.0），由本仓在断网隔离的 Electron 离屏渲染分区中独立实现。

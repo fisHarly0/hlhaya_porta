@@ -1,7 +1,9 @@
 import type { WebContents } from 'electron';
 import { z } from 'zod';
+import { extractAndInstrumentTweaksHtml } from '@hlhaya-porta/contracts';
 import {
   canvasApplyInputSchema,
+  hyperFramesRenderInputSchema,
   savePersonaInputSchema,
   storyboardExportInput,
   storyboardSaveInput,
@@ -13,6 +15,7 @@ import {
 } from '@hlhaya-porta/core';
 import type { startHost } from './host.js';
 import { handleNativeAssetDrag } from './native-drag.js';
+import { renderHtmlFramesOffscreen } from './offscreen-hyperframes.js';
 
 type Bind = <T extends unknown[]>(
   name: string,
@@ -246,4 +249,36 @@ export function installStudioBridge(
   bind('studioRenderTimeline', z.tuple([timelineRenderInputSchema]), (payload) =>
     host.api(studioApi + 'timeline/render', payload),
   );
+  bind('sessionDesignContract', z.tuple([id]), (sessionId) =>
+    host.api('/api/sessions/' + sessionId + '/design-contract'),
+  );
+  bind('toggleSessionDesignContract', z.tuple([id, z.boolean()]), (sessionId, enabled) =>
+    host.api('/api/sessions/' + sessionId + '/design-contract/toggle', { enabled }),
+  );
+  bind('studioRenderHyperFrames', z.tuple([hyperFramesRenderInputSchema]), async (payload) => {
+    const width = Math.max(160, Math.min(1920, Math.floor((payload.width ?? 640) / 2) * 2));
+    const height = Math.max(120, Math.min(1080, Math.floor((payload.height ?? 360) / 2) * 2));
+    const fps = payload.fps ?? 30;
+    const durationSec = Math.max(0.2, Math.min(15, payload.durationSec ?? 1));
+    const totalFrames = Math.max(1, Math.min(900, Math.round(fps * durationSec)));
+    const { sandboxedHtml } = extractAndInstrumentTweaksHtml(payload.html, { includeCspMeta: false });
+    const framesBase64: string[] = [];
+    const { blockedRequests } = await renderHtmlFramesOffscreen(
+      { html: sandboxedHtml, width, height, fps, totalFrames },
+      async (_idx, pngBytes) => {
+        framesBase64.push(pngBytes.toString('base64'));
+      },
+    );
+    return host.api(studioApi + 'hyperframes/encode', {
+      sessionId: payload.sessionId,
+      html: payload.html,
+      ...(payload.title ? { title: payload.title } : {}),
+      width,
+      height,
+      fps,
+      durationSec,
+      framesBase64,
+      blockedRequests,
+    });
+  });
 }

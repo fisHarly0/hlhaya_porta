@@ -1,7 +1,13 @@
+import { useEffect, useRef, useState } from "react";
+import type { DesignContractSummary } from "@hlhaya-porta/contracts";
+import type { DaemonConnectionConfig } from "../../../shared/daemon-client";
+import { studioClient } from "../../../shared/studio-client";
 import { Button, Icon, Tag } from "../../../ui";
 import { dispatchZoneAction } from "../../../shared/zone-bus";
 
 interface ChatHeaderBarProps {
+  conn?: DaemonConnectionConfig;
+  activeSessionId?: string;
   title: string;
   workspacePath?: string;
   runStatus?: string;
@@ -27,6 +33,8 @@ interface ChatHeaderBarProps {
 }
 
 export function ChatHeaderBar({
+  conn,
+  activeSessionId,
   title,
   workspacePath,
   runStatus,
@@ -50,6 +58,49 @@ export function ChatHeaderBar({
   onOpenCompact,
   onOpenArchive,
 }: ChatHeaderBarProps) {
+  const [designState, setDesignState] = useState<{
+    enabled: boolean;
+    contract: DesignContractSummary | null;
+  } | null>(null);
+  const [designOpen, setDesignOpen] = useState(false);
+
+  useEffect(() => {
+    setDesignOpen(false);
+    if (!conn || conn.mode === "mock" || !activeSessionId || !workspacePath) {
+      setDesignState(null);
+      return;
+    }
+    let cancelled = false;
+    void studioClient(conn)
+      .sessionDesignContract(activeSessionId)
+      .then((res) => {
+        if (!cancelled) setDesignState(res);
+      })
+      .catch(() => {
+        if (!cancelled) setDesignState(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeSessionId, conn, workspacePath]);
+
+  const activeSessionRef = useRef(activeSessionId);
+  activeSessionRef.current = activeSessionId;
+
+  const handleToggleDesign = async () => {
+    const reqSid = activeSessionId;
+    if (!conn || !reqSid || !designState) return;
+    try {
+      const next = await studioClient(conn).toggleSessionDesignContract(
+        reqSid,
+        !designState.enabled,
+      );
+      if (activeSessionRef.current === reqSid) setDesignState(next);
+    } catch {
+      // ignore
+    }
+  };
+
   return (
     <header className="chat-header">
       <div className="chat-header-left">
@@ -118,6 +169,38 @@ export function ChatHeaderBar({
                 <Icon name="folder" size={13} />
                 工作区文件
               </Button>
+            )}
+            {designState?.contract && (
+              <div className="chat-more-wrap">
+                <button
+                  type="button"
+                  className="canvas-mini-btn"
+                  data-design-contract-pill={designState.enabled ? "enabled" : "paused"}
+                  data-design-colors={designState.contract.colors.join(",")}
+                  onClick={() => setDesignOpen((v) => !v)}
+                >
+                  {designState.enabled ? "设计契约已生效" : "设计契约已暂停"}
+                </button>
+                {designOpen && (
+                  <div className="chat-more-popover" role="dialog" aria-label="品牌设计契约摘要" style={{ minWidth: 260, padding: 10 }}>
+                    <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
+                      {designState.contract.sourcePath}
+                    </div>
+                    {designState.contract.colors.length > 0 && (
+                      <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginBottom: 6 }}>
+                        {designState.contract.colors.map((c) => (
+                          <code key={c} style={{ fontSize: 10.5 }}>
+                            {c}
+                          </code>
+                        ))}
+                      </div>
+                    )}
+                    <Button size="sm" variant="quiet" onClick={() => void handleToggleDesign()}>
+                      {designState.enabled ? "临时关闭注入" : "恢复契约注入"}
+                    </Button>
+                  </div>
+                )}
+              </div>
             )}
             {hasCurrent && isDesktopOrLive && workspacePath && (
               <Button size="sm" variant="quiet" onClick={onToggleCollab}>

@@ -1,5 +1,12 @@
 # 验证记录（Verification Log）
 
+## 030 · `DESIGN.md` 品牌设计契约、`HyperFrames` 确定性动效与 `Tweaks` 免重跑微调
+
+最终八包根 `build`、`typecheck`、`test` 均退出 0。总计 **284/284** 通过（`contracts` 2、`relay-gateway` 37、`media-channels` 16、`capability-bus` 42、`core` 110、`desktop` 38、`web` 31、`cli` 8），失败、取消与跳过均为 0；其中桌面包 30 项运行正式 Windows Electron 窗口（含 `019` 静态 HTML `sandbox=""` 回归全绿）。全仓源码与测试脚本单文件均不超过 500 行，`impeccable` 对 `apps/web/src` 返回 `[]`（0 告警），L2 门禁 `PASS=9, WARN=0, FAIL=0`，跟踪测试进程残留为 0。证据见 `F:\dev\cache\hlhaya_porta\v3-030-sealed-{test,L2}.log`。
+
+- Core 专项 `packages/core/test/design-contract-and-tweaks.test.mjs` 验证 `loadWorkspaceDesignContract` 品牌色板与字体令牌提取、NTFS Junction 重解析点越界拒绝、`extractAndInstrumentTweaksHtml` 与 `bakeTweaksValuesIntoHtml` 非法数值钳制与无损回写，以及 `HyperFramesService` 经内置 LGPL `ffmpeg.exe` `image2pipe` 将 24 帧 PNG 流合成为精确 `24fps / 1.0s` 的 CAS MP4 资产。
+- 桌面正式窗口 `apps/desktop/test/e2e-030-hyperframes-and-tweaks.test.mjs` 实测工作区 `DESIGN.md` 主色 `#1f4e3d` 顶栏胶囊识别与系统提示词自动注入、拖动 `Tweaks` 滑杆零额外大模型请求实时驱动 `null` 源沙盒并原地固化参数、点击「导出动效 MP4 芯片」真实走隔离离屏窗口 + 内置 FFmpeg 合成 `MP4-as-chip`、100% 拦截恶意 `http://127.0.0.1:9999/leak.png` 外联探测，以及将生成的 MP4 芯片直接拖入无限画布生成视频节点。
+
 ## 029 · 跨区统一角色卡、漫剧分镜三轨时间线与内置 LGPL FFmpeg
 
 最终八包根 `build`、`typecheck`、`test` 均退出 0。总计 **282/282** 通过（`contracts` 2、`relay-gateway` 37、`media-channels` 16、`capability-bus` 42、`core` 109、`desktop` 37、`web` 31、`cli` 8），失败、取消与跳过均为 0；其中桌面包 29 项运行正式 Windows Electron 窗口。全仓源码与测试脚本单文件均不超过 500 行，`impeccable` 对 `apps/web/src` 返回 `[]`（0 告警），L2 门禁 `PASS=9, WARN=0, FAIL=0`，跟踪测试进程残留为 0。证据见 `F:\dev\cache\hlhaya_porta\v3-029-sealed-{test,L2}.log`。

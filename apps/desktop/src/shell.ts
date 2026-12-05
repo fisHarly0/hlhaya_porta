@@ -117,6 +117,18 @@ export async function startShell(dataDir: string, configFile?: string, visible =
       { urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] },
       (_details, done) => done({ cancel: true }),
     );
+    if (!window.webContents.session.protocol.isProtocolHandled('porta-sandbox')) {
+      window.webContents.session.protocol.handle('porta-sandbox', (req) => {
+        const doc = new URL(req.url).searchParams.get('doc') ?? '';
+        return new Response(doc, {
+          headers: {
+            'Content-Type': 'text/html; charset=utf-8',
+            'Content-Security-Policy':
+              "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none';",
+          },
+        });
+      });
+    }
     hardenWindow(window);
     window.webContents.session.setPermissionRequestHandler((_w, _p, cb) => cb(false));
     window.webContents.session.setPermissionCheckHandler(() => false);

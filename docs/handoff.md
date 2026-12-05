@@ -1,5 +1,12 @@
 # 工程交接
 
+## 030 · `DESIGN.md` 品牌设计契约、`HyperFrames` 确定性动效与 `Tweaks` 免重跑微调
+
+打通工作区品牌设计契约自动注入、对话视觉工件零 Token 实时滑杆热微调与代码确定性逐帧合成 `MP4-as-chip` 动效芯片闭环。
+
+- `design-contract.ts` 与 `hyperframes-routes.ts` 通过 `lstat + realpath` 安全核验授权工作区内的常规文件 `DESIGN.md` / `.porta/DESIGN.md`（拦截符号链接与目录越界，上限 `128KB`），提取品牌色板、字体栈、圆角与动效准则摘要（上限 `1,200` 字符）并自动注入会话系统提示词前缀；顶栏 `ChatHeaderBar.tsx` 显示「设计契约已生效」胶囊并支持一键预览色板或临时暂停注入。
+- `tweaks-html.ts`、`ArtifactViewerPane.tsx` 与 `TweaksSidePanel.tsx` 对含 `porta-tweaks-manifest` 的动态 HTML 工件自动展开右侧五类微调控件，在严格保持不透明 `null` 源（`sandbox="allow-scripts"`，绝不含 `allow-same-origin`；普通静态 HTML 工件继续保持 `sandbox=""` 零脚本沙盒）下经 `requestAnimationFrame` 合批 `postMessage` 实时驱动 CSS 变量并支持原地固化回写；`offscreen-hyperframes.ts` 与 `hyperframes-service.ts` 在独立断网的 Electron 离屏渲染分区逐帧捕获 PNG 流直通内置 LGPL `ffmpeg.exe` `image2pipe` 产出 CAS `MP4-as-chip`，并同步更新四端致谢（`nexu-io/open-design` Apache-2.0、`heygen-com/hyperframes` Apache-2.0）。
+
 ## 029 · 跨区统一角色卡、漫剧分镜三轨时间线与内置 LGPL FFmpeg
 
 打通「对话 · 故事模式」与「创作工坊」单真源角色与场景设定库（`personas` + `lorebook_entries`）、`@角色 / @场景` 全能多参考编译器，以及内置 Windows x64 LGPL-2.1 `ffmpeg.exe / ffprobe.exe` 尾帧续接与三轨时间线合片导出。
