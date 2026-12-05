@@ -121,7 +121,7 @@ limitations under the License.
 
 ## CookSleep/gpt_image_playground
 
-Revision bbddad706145f05e0b84946e1474b66707959747. Declarative dot-path HTTP image provider mapping (`packages/media-channels/src/custom-http-image.ts`) is inspired by and adapted from `src/types.ts` (`CustomProviderDefinition`).
+Revision bbddad706145f05e0b84946e1474b66707959747. Declarative dot-path HTTP image provider mapping (`packages/media-channels/src/custom-http-image.ts`), `@图N` inline prompt image mentions (`apps/web/src/zones/studio/gallery/promptImageMentions.ts`), and sketch arrow/pin annotation geometry (`apps/web/src/zones/studio/tools/SketchAnnotateModal.tsx`) are inspired by and adapted from `src/types.ts`, `src/lib/promptImageMentions.ts`, and `src/lib/sketch.ts`.
 
 MIT License
 
@@ -148,3 +148,33 @@ SOFTWARE.
 ## 026 ComfyUI 公开协议与工作流预检致谢声明
 
 `packages/media-channels/src/comfy-inspector.ts` 与 `comfy-ws.ts` 按 ComfyUI 公开 HTTP/WebSocket 协议格式（`/object_info`、`/upload/image`、`/upload/mask`、`/interrupt`、`/free` 与 `/ws` 8 字节二进制预览头）由本仓以 TypeScript 净室独立编写，未拷贝任何上游 GPL-3.0 源代码；工作流缺失节点与缺失模型预检思路参考 `joaofernandes/comfystudio`（MIT，Revision `e137eefc0c04f460daf5cbe2cf972a392709398d`）。
+
+## basketikun/infinite-canvas
+
+Revision a848b4694c81409992bff6950a188a8c97ec6e1b. Creative workbench progressive disclosure, unified studio sub-view layout, and media node aspect-fit sizing math are inspired by and adapted from `basketikun/infinite-canvas`.
+
+MIT License
+
+Copyright (c) 2026 basketikun
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+## 027 跨区拖拽、画廊交互与像素工具净室致谢声明
+
+`apps/web/src/shared/drag-bus.ts`、`apps/desktop/src/native-drag.ts` 与 `apps/web/src/zones/studio/tools/pixelCutTools.ts` 由本仓以 TypeScript 净室独立编写，零拷贝外部源码：跨区拖放与空间卡片引用交互思路致敬 `Canvas-Chat`（MIT）与 `FreeCanvas`（Apache-2.0），四角连通域去背景与均匀宫格切图交互思路致敬 `systemchester/FrameRonin`。

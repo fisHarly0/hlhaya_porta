@@ -28,6 +28,7 @@ export const studioInput = z.strictObject({
   model: name,
   prompt: z.string().trim().min(1).max(16000),
   negativePrompt: z.string().max(8000).optional(),
+  aspectRatio: z.string().regex(/^[1-9][0-9]?:[1-9][0-9]?$/).optional(),
   seed: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
   batchCount: z.number().int().min(1).max(8).optional(),
   workflowTemplateId: name.optional(),

@@ -148,7 +148,11 @@ export async function startHost(dataDir: string, configFile?: string) {
       ? 120000
       : p.startsWith('/api/pipelines') || p.startsWith('/api/eval/')
         ? 60000
-        : p.startsWith('/api/attachments/') || p.startsWith('/api/media/') || p.startsWith('/api/knowledge/') || p.startsWith('/api/remote-bridge/')
+        : p.startsWith('/api/attachments/') ||
+            p.startsWith('/api/media/') ||
+            p.startsWith('/api/studio/') ||
+            p.startsWith('/api/knowledge/') ||
+            p.startsWith('/api/remote-bridge/')
           ? 30000
           : slowRead
             ? 75000
@@ -181,8 +185,14 @@ export async function startHost(dataDir: string, configFile?: string) {
       }
     })());
   }
+  const casRoot = process.env.HLHAYA_PORTA_MEDIA_DIR
+    ? path.resolve(process.env.HLHAYA_PORTA_MEDIA_DIR)
+    : path.join(dataDir, 'media');
+  const dragStagingRoot = path.join(dataDir, 'drag-exports');
   return {
     origin,
+    casRoot,
+    dragStagingRoot,
     get trustedRoots() {
       return [...grants.roots];
     },

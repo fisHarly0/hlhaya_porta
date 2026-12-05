@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState } from "react";
 import type { ChatArtifactItem, ChatMessage, ChatMessagePart, CompactionRecord } from "@hlhaya-porta/contracts";
 import { parseMessageSegments } from "../../../shared/artifacts";
+import { writePortaDragData } from "../../../shared/drag-bus";
 import { findFileLocations, toolResultText } from "../../../shared/file-locations";
 import { Button, Icon, RichText, Tag } from "../../../ui";
 import { stripTavernEnvelope } from "../tavern/tavernSessionBridge";
@@ -240,6 +241,16 @@ export function MessageStream({
                       key={img.sha256}
                       className="chat-msg-image-badge mono"
                       data-msg-image={img.sha256}
+                      draggable
+                      title="按住拖至左轨「创作工坊」可自动切页并挂载为参考图"
+                      onDragStart={(e) =>
+                        writePortaDragData(e.dataTransfer, {
+                          kind: "chat-image",
+                          sha256: img.sha256,
+                          mimeType: img.mimeType,
+                          label: img.fileName ?? img.mimeType,
+                        })
+                      }
                     >
                       <Icon name="image" size={12} />
                       <span>{img.fileName ?? img.mimeType}</span>

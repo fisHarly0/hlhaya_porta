@@ -155,6 +155,13 @@ export interface PortaDesktopBridge extends WorkspaceFileBridge, InsightsBridge,
   studioStoryboard(sessionId:string):Promise<StoryboardProject>;
   studioSaveStoryboard(input:SaveStoryboardInput):Promise<StoryboardProject>;
   studioExportStoryboard(input:ExportStoryboardInput):Promise<ExportStoryboardResult>;
+  startAssetDrag(input:{sessionId:string;assetId:string}):Promise<{started:boolean;filePath?:string}>;
+  studioComfyInspect(input:{sessionId:string;pngBase64?:string;workflow?:Record<string,unknown>}):Promise<unknown>;
+  studioComfyPreflight(input:{sessionId:string;channelId?:string;workflow:Record<string,unknown>}):Promise<unknown>;
+  studioComfyFree(input:{sessionId:string;channelId:string;unloadModels?:boolean;freeMemory?:boolean}):Promise<{ok:boolean}>;
+  studioComfyInterrupt(input:{sessionId:string;channelId:string;promptId?:string}):Promise<{ok:boolean}>;
+  studioComfyRecipes(sessionId:string):Promise<unknown[]>;
+  studioComfySaveRecipe(input:{sessionId:string;id?:string;name:string;channelId?:string;workflow:Record<string,unknown>;outputNodes?:string[]}):Promise<unknown>;
   collaborationOverview(query?: OverviewQuery): Promise<CollaborationOverviewRow[]>;
   teamCreate(spec: TeamSpec): Promise<TeamCard>;
   teamDetail(id: string): Promise<TeamCard>;

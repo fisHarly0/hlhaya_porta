@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import type { CheckFailureHandoff, ZoneId } from "@hlhaya-porta/contracts";
+import type { CheckFailureHandoff, StudioSubView, ZoneId } from "@hlhaya-porta/contracts";
+import { ShellRail } from "./ShellRail";
 import {
   hasDesktopBridge,
   loadConnectionConfig,
@@ -7,10 +8,11 @@ import {
   saveConnectionConfig,
   type DaemonConnectionConfig,
 } from "./shared/daemon-client";
+import { FilePanelContext } from "./shared/file-panel";
 import { subscribeZoneActions } from "./shared/zone-bus";
 import { AcknowledgmentsModal } from "./theme/AcknowledgmentsModal";
-import { ThemeDrawer, ThemeModeSwitch } from "./theme/ThemeDrawer";
 import { IconPickerModal } from "./theme/IconPickerModal";
+import { ThemeDrawer, ThemeModeSwitch } from "./theme/ThemeDrawer";
 import {
   applyThemeToDocument,
   loadThemeState,
@@ -20,33 +22,25 @@ import {
   type ThemeState,
 } from "./theme/tokens";
 import {
-  BrandMark,
   Button,
   HEX_GATE_PALETTES,
-  Icon,
   loadBrandMarkVariant,
   loadHexGatePalette,
   saveBrandMarkVariant,
   saveHexGatePalette,
-  Tag,
   type BrandMarkVariant,
   type HexGatePalette,
 } from "./ui";
-import { FilePanelContext } from "./shared/file-panel";
 import { QuickAskBar } from "./quick-ask/QuickAskBar";
-import { LiveStudio } from "./zones/studios/LiveStudio";
-import { LiveExtensions } from "./zones/extensions/LiveExtensions";
 import { WorkspaceDock } from "./workspace-dock";
 import { useWorkspaceDock } from "./workspace-dock/useWorkspaceDock";
 import { ChatZone } from "./zones/chat";
+import { LiveExtensions } from "./zones/extensions/LiveExtensions";
 import { GitVaultZone } from "./zones/git-vault";
-import { ZONE_MANIFESTS } from "./zones/registry";
+import { ZONE_MANIFESTS, normalizeZoneId } from "./zones/registry";
 import { RelayHubZone } from "./zones/relay-hub";
-import {
-  ExtensionsPreviewZone,
-  ImageStudioPreviewZone,
-  VideoStudioPreviewZone,
-} from "./zones/studios/PlaceholderZones";
+import { StudioZone } from "./zones/studio";
+import { ExtensionsPreviewZone } from "./zones/studios/PlaceholderZones";
 
 export function App() {
   const [theme, setTheme] = useState<ThemeState>(() => loadThemeState());
@@ -68,6 +62,8 @@ export function App() {
     return new URLSearchParams(window.location.search).get("icon-picker") === "1";
   });
   const [activeZone, setActiveZone] = useState<ZoneId>("chat");
+  const [studioSubView, setStudioSubView] = useState<StudioSubView>("gallery");
+  const [studioKind, setStudioKind] = useState<"image" | "video">("image");
   const [conn, setConn] = useState<DaemonConnectionConfig>(() => loadConnectionConfig());
   const [connBarOpen, setConnBarOpen] = useState(false);
   const [daemonStatus, setDaemonStatus] = useState<string>("连接中");
@@ -82,12 +78,29 @@ export function App() {
   const [videoFirstFrame, setVideoFirstFrame] = useState<{ assetId: string; prompt?: string }>();
   const [pendingCheckHandoff, setPendingCheckHandoff] = useState<CheckFailureHandoff | null>(null);
 
+  const selectZone = (target: ZoneId, view?: StudioSubView, kind?: "image" | "video") => {
+    if (target === "image-studio") {
+      setStudioKind("image");
+      setActiveZone("studio");
+      if (view) setStudioSubView(view);
+      return;
+    }
+    if (target === "video-studio") {
+      setStudioKind("video");
+      setActiveZone("studio");
+      if (view) setStudioSubView(view);
+      return;
+    }
+    if (kind) setStudioKind(kind);
+    if (view) setStudioSubView(view);
+    setActiveZone(normalizeZoneId(target));
+  };
+
   useEffect(() => {
     applyThemeToDocument(theme);
     saveThemeState(theme);
   }, [theme]);
 
-  // 监听操作系统日夜切换：仅在 mode === "system" 时自动刷新（绝不自动切入 terminal-night）
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
     const mql = window.matchMedia("(prefers-color-scheme: dark)");
@@ -127,7 +140,7 @@ export function App() {
   useEffect(() => {
     return subscribeZoneActions((action) => {
       if (action.type === "switch_zone") {
-        setActiveZone(action.target);
+        selectZone(action.target, action.studioView, action.studioKind);
       } else if (action.type === "open_session_in_chat") {
         setActiveSessionId(action.sessionId);
         setHighlightMessage(action.highlightMessageId ?? "");
@@ -137,7 +150,8 @@ export function App() {
         setActiveZone("git-vault");
       } else if (action.type === "send_image_to_video_first_frame") {
         setVideoFirstFrame({ assetId: action.assetId, prompt: action.prompt });
-        setActiveZone("video-studio");
+        setStudioKind("video");
+        setActiveZone("studio");
       } else if (action.type === "send_check_failure_to_chat") {
         setPendingCheckHandoff(action.handoff);
         setActiveZone("chat");
@@ -190,11 +204,11 @@ export function App() {
         setConnBarOpen(false);
         return;
       }
-      if (e.altKey && !e.ctrlKey && !e.metaKey && /^[1-6]$/.test(e.key)) {
+      if (e.altKey && !e.ctrlKey && !e.metaKey && /^[1-5]$/.test(e.key)) {
         const targetZone = ZONE_MANIFESTS[Number(e.key) - 1];
         if (targetZone) {
           e.preventDefault();
-          setActiveZone(targetZone.id);
+          selectZone(targetZone.id);
         }
       }
     };
@@ -218,7 +232,6 @@ export function App() {
     }));
   };
 
-  // 左轨快捷切换仅在「跟随系统 -> 温润书页·日 -> 现代云白·夜」间轮转；终端黑夜仅限手动在面板开启
   const cycleDailyMode = () => {
     if (theme.mode === "system") applySelectMode("day");
     else if (theme.mode === "day") applySelectMode("night");
@@ -253,6 +266,8 @@ export function App() {
             ? "自定义主题"
             : "现代云白 · 夜";
 
+  const resolvedZone = normalizeZoneId(activeZone);
+
   return (
     <FilePanelContext.Provider value={panel}>
       <div className="porta-shell">
@@ -263,95 +278,22 @@ export function App() {
             (panel.open && conn.mode !== "mock" ? " has-file-panel" : "")
           }
         >
-          <nav className="porta-rail" aria-label="功能区导航">
-            <div className="porta-rail-top">
-              <button
-                type="button"
-                className="porta-rail-brand"
-                onClick={() => setRailCollapsed((v) => !v)}
-                aria-label={railCollapsed ? "展开功能导航" : "收起功能导航"}
-                title={railCollapsed ? "Porta · 点击展开导航文字" : "收起为极简图标栏"}
-              >
-                <BrandMark variant={brandMark} hexPalette={effectiveHexPalette} size={18} />
-                <span className="porta-rail-brand-text">Porta</span>
-              </button>
-
-              <div className="porta-rail-nav">
-                {ZONE_MANIFESTS.map((z, idx) => (
-                  <button
-                    key={z.id}
-                    type="button"
-                    className={`rail-item ${activeZone === z.id ? "is-active" : ""}`}
-                    onClick={() => setActiveZone(z.id)}
-                    title={`${z.shortLabel} (Alt+${idx + 1})`}
-                  >
-                    <span className="rail-item-label">
-                      <Icon name={z.icon} size={15} />
-                      <span className="rail-item-text">{z.shortLabel}</span>
-                    </span>
-                    {z.id === "video-studio" && videoFirstFrame && <Tag tone="warn">首帧</Tag>}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="porta-rail-foot">
-              <button
-                type="button"
-                className="rail-util-btn"
-                title="搜索与命令面板 (Ctrl+K)"
-                aria-label="打开命令面板"
-                onClick={() => window.dispatchEvent(new CustomEvent("porta:open-cmdk"))}
-              >
-                <Icon name="search" size={14} />
-                <span className="rail-util-text">命令面板</span>
-              </button>
-
-              <button
-                type="button"
-                className="rail-util-btn"
-                title={`当前：${modeLabel}（点击轮换 跟随系统 / 日 / 夜）`}
-                aria-label={`主题模式：${modeLabel}`}
-                onClick={cycleDailyMode}
-              >
-                <Icon name={modeIcon} size={14} />
-                <span className="rail-util-text">{modeLabel}</span>
-              </button>
-
-              <button
-                type="button"
-                className="rail-util-btn"
-                title="外观设置与手动终端黑夜模式"
-                aria-label="外观与主题"
-                onClick={() => setDrawerOpen(true)}
-              >
-                <Icon name="sliders" size={14} />
-                <span className="rail-util-text">外观与主题</span>
-              </button>
-
-              <button
-                type="button"
-                className="rail-util-btn"
-                title="查看开源项目与设计灵感致谢名录"
-                aria-label="开源致谢"
-                onClick={() => setCreditsOpen(true)}
-              >
-                <Icon name="heart" size={14} />
-                <span className="rail-util-text">开源致谢</span>
-              </button>
-
-              <button
-                type="button"
-                className="rail-util-btn"
-                title={`${daemonStatus} · 点击配置连接`}
-                aria-label="切换连接通道"
-                onClick={() => setConnBarOpen((v) => !v)}
-              >
-                <span className="porta-status-dot" aria-hidden="true" />
-                <span className="rail-util-text">{daemonStatus}</span>
-              </button>
-            </div>
-          </nav>
+          <ShellRail
+            activeZone={resolvedZone}
+            railCollapsed={railCollapsed}
+            brandMark={brandMark}
+            hexPalette={effectiveHexPalette}
+            hasPendingFirstFrame={Boolean(videoFirstFrame)}
+            modeIcon={modeIcon}
+            modeLabel={modeLabel}
+            daemonStatus={daemonStatus}
+            onToggleCollapse={() => setRailCollapsed((v) => !v)}
+            onSelectZone={(z) => selectZone(z)}
+            onCycleDailyMode={cycleDailyMode}
+            onOpenThemeDrawer={() => setDrawerOpen(true)}
+            onOpenCredits={() => setCreditsOpen(true)}
+            onToggleConnBar={() => setConnBarOpen((v) => !v)}
+          />
 
           <main className="porta-main">
             {connBarOpen && (
@@ -407,8 +349,8 @@ export function App() {
               </div>
             )}
 
-            <div key={activeZone} className="porta-zone-stage">
-              {activeZone === "chat" && (
+            <div key={resolvedZone} className="porta-zone-stage">
+              {resolvedZone === "chat" && (
                 <ChatZone
                   key={conn.mode + conn.baseUrl}
                   roots={roots}
@@ -421,7 +363,7 @@ export function App() {
                   onConsumeCheckHandoff={() => setPendingCheckHandoff(null)}
                 />
               )}
-              {activeZone === "git-vault" && (
+              {resolvedZone === "git-vault" && (
                 <GitVaultZone
                   key={conn.mode + activeSessionId + conn.baseUrl}
                   conn={conn}
@@ -429,27 +371,22 @@ export function App() {
                   focusSha={gitFocusSha}
                 />
               )}
-              {activeZone === "relay-hub" && <RelayHubZone conn={conn} desktopRefs={desktopRefs} />}
-              {(activeZone === "image-studio" || activeZone === "video-studio") &&
-                (conn.mode !== "mock" ? (
-                  <LiveStudio
-                    key={conn.mode + conn.baseUrl + activeZone}
-                    kind={activeZone === "image-studio" ? "image" : "video"}
-                    conn={conn}
-                    activeSessionId={activeSessionId}
-                    selectSession={setActiveSessionId}
-                    firstFrame={activeZone === "video-studio" ? videoFirstFrame?.assetId : undefined}
-                    presetPrompt={activeZone === "video-studio" ? videoFirstFrame?.prompt : undefined}
-                  />
-                ) : activeZone === "image-studio" ? (
-                  <ImageStudioPreviewZone />
-                ) : (
-                  <VideoStudioPreviewZone
-                    firstFrameAssetId={videoFirstFrame?.assetId}
-                    presetPrompt={videoFirstFrame?.prompt}
-                  />
-                ))}
-              {activeZone === "extensions" &&
+              {resolvedZone === "studio" && (
+                <StudioZone
+                  key={conn.mode + conn.baseUrl}
+                  conn={conn}
+                  activeSessionId={activeSessionId}
+                  selectSession={setActiveSessionId}
+                  initialSubView={studioSubView}
+                  initialMediaKind={studioKind}
+                  firstFrameAssetId={videoFirstFrame?.assetId}
+                  presetPrompt={videoFirstFrame?.prompt}
+                />
+              )}
+              {resolvedZone === "relay-hub" && (
+                <RelayHubZone conn={conn} desktopRefs={desktopRefs} />
+              )}
+              {resolvedZone === "extensions" &&
                 (conn.mode === "mock" ? (
                   <ExtensionsPreviewZone />
                 ) : (

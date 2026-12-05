@@ -25,6 +25,11 @@ export function studioPage(page, sid) {
     await fill(s, v);
   }
   async function zone(kind) {
+    await click('创作工坊');
+    if (!(await js('Boolean(document.querySelector("[data-studio-reconcile]"))'))) {
+      await click('任务队列与对账');
+      await wait('Boolean(document.querySelector("[data-studio-reconcile]"))');
+    }
     await click(kind === 'image' ? '图像工作台' : '视频工作台');
     await wait('Boolean(document.querySelector(' + q('[data-studio-kind="' + kind + '"]') + '))');
     await choose('工作台会话', sid);

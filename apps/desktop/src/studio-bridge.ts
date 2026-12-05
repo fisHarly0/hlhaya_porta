@@ -1,3 +1,4 @@
+import type { WebContents } from 'electron';
 import { z } from 'zod';
 import {
   storyboardExportInput,
@@ -8,6 +9,7 @@ import {
   studioMaskUploadInput,
 } from '@hlhaya-porta/core';
 import type { startHost } from './host.js';
+import { handleNativeAssetDrag } from './native-drag.js';
 
 type Bind = <T extends unknown[]>(
   name: string,
@@ -17,11 +19,18 @@ type Bind = <T extends unknown[]>(
 
 const id = z.uuid();
 const media = '/api/media/';
+const studioApi = '/api/studio/';
 const mediaQuery = z.strictObject({ sessionId: id, kind: z.enum(['image', 'video']).optional() });
+const comfyNodeSchema = z.strictObject({
+  class_type: z.string().min(1).max(180),
+  inputs: z.record(z.string(), z.unknown()),
+  _meta: z.record(z.string(), z.unknown()).optional(),
+});
 
 export function installStudioBridge(
   bind: Bind,
   host: Awaited<ReturnType<typeof startHost>>,
+  getSender?: () => WebContents,
 ) {
   bind('studioCatalog', z.tuple([]), () => host.api(media + 'catalog'));
   bind('studioPreview', z.tuple([studioInput]), (payload) => host.api(media + 'preview', payload));
@@ -64,5 +73,79 @@ export function installStudioBridge(
   );
   bind('studioExportStoryboard', z.tuple([storyboardExportInput]), (payload) =>
     host.api(media + 'storyboards/export', payload),
+  );
+  bind(
+    'startAssetDrag',
+    z.tuple([z.strictObject({ sessionId: id, assetId: id })]),
+    async ({ sessionId, assetId }) => {
+      const sender = getSender?.();
+      if (!sender || sender.isDestroyed()) return { started: false };
+      const asset = z
+        .object({ id, sha256: z.string().regex(/^[a-f0-9]{64}$/), mimeType: z.string() })
+        .parse(await host.api(media + 'assets/' + assetId + '?sessionId=' + sessionId));
+      return handleNativeAssetDrag(sender, host.casRoot, host.dragStagingRoot, asset);
+    },
+  );
+  bind(
+    'studioComfyInspect',
+    z.tuple([
+      z.strictObject({
+        sessionId: id,
+        pngBase64: z.string().min(16).max(32 * 1024 * 1024).optional(),
+        workflow: z.record(z.string().min(1).max(80), comfyNodeSchema).optional(),
+      }),
+    ]),
+    (payload) => host.api(studioApi + 'comfy/inspect', payload),
+  );
+  bind(
+    'studioComfyPreflight',
+    z.tuple([
+      z.strictObject({
+        sessionId: id,
+        channelId: z.string().min(1).max(160).optional(),
+        workflow: z.record(z.string().min(1).max(80), comfyNodeSchema),
+      }),
+    ]),
+    (payload) => host.api(studioApi + 'comfy/preflight', payload),
+  );
+  bind(
+    'studioComfyFree',
+    z.tuple([
+      z.strictObject({
+        sessionId: id,
+        channelId: z.string().min(1).max(160),
+        unloadModels: z.boolean().optional(),
+        freeMemory: z.boolean().optional(),
+      }),
+    ]),
+    (payload) => host.api(studioApi + 'comfy/free', payload),
+  );
+  bind(
+    'studioComfyInterrupt',
+    z.tuple([
+      z.strictObject({
+        sessionId: id,
+        channelId: z.string().min(1).max(160),
+        promptId: z.string().min(1).max(192).optional(),
+      }),
+    ]),
+    (payload) => host.api(studioApi + 'comfy/interrupt', payload),
+  );
+  bind('studioComfyRecipes', z.tuple([id]), (sessionId) =>
+    host.api(studioApi + 'comfy/recipes?sessionId=' + sessionId),
+  );
+  bind(
+    'studioComfySaveRecipe',
+    z.tuple([
+      z.strictObject({
+        sessionId: id,
+        id: id.optional(),
+        name: z.string().trim().min(1).max(160),
+        channelId: z.string().min(1).max(160).optional(),
+        workflow: z.record(z.string().min(1).max(80), comfyNodeSchema),
+        outputNodes: z.array(z.string().min(1).max(80)).max(32).optional(),
+      }),
+    ]),
+    (payload) => host.api(studioApi + 'comfy/recipes', payload),
   );
 }

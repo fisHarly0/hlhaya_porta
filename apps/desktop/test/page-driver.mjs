@@ -40,7 +40,7 @@ export function driver(window) {
   }
   async function ready() {
     await text('桌面窄桥 v');
-    assert.equal(await js('document.querySelectorAll(".porta-rail-nav button").length'), 6);
+    assert.equal(await js('document.querySelectorAll(".porta-rail-nav button").length'), 5);
     assert.match(window.webContents.getURL(), /\/(?:packages|node_modules\/@hlhaya-porta)\/web\/dist\/index\.html$/);
   }
   return { js, wait, click, input, text, send, ready };

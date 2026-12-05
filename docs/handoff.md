@@ -1,5 +1,12 @@
 # 工程交接
 
+## 027 · 左轨五栏合一创作工坊、全域弹簧拖拽总线与快创画廊 3.0
+
+左轨顶层导航精简合流为五项（`对话与谱系 Alt+1`、`Git 存档树 Alt+2`、`创作工坊 Alt+3`、`中转路由 Alt+4`、`扩展与记忆 Alt+5`），同时无损保留 `image-studio / video-studio` 向后兼容别名与 `LiveStudio` 确定性对账子页；打通跨区 380ms 弹簧拖放、Electron 原生文件拖出、快创画廊与像素工具链。
+
+- `drag-bus.ts` 与 `ShellRail.tsx` 实现 `application/x-porta-entity` 全域拖拽数据总线与 380ms 弹簧进度环自动切页；`native-drag.ts` 在通过 `lstat + realpath` 严格核验目标位于 `StudioCas` 根目录且零符号链接越界后，安全暂存并调用 `webContents.startDrag` 拖出至外部桌面或剪辑软件；拖入 PNG 文件时自动嗅探 `tEXt` 块并分流 ComfyUI 动态参数表单、SillyTavern 角色卡立绘与普通参考图。
+- `StudioZone.tsx`、`GalleryMasonry.tsx` 与 `StudioFloatingComposer.tsx` 落地三态快创画廊（默认视图，并预留 028 无限画布与 029 分镜时间线分段）：支持 `@图1..@图16` 自然语言提及与删图/置首自动重排、非 PNG 参考图自动转码入库 CAS、ComfyUI `.json` 配方解析、`SketchAnnotateModal` 引导箭头/框选/自由涂鸦 + 百分比坐标批注钉入库、`pixelCutTools.ts` 四邻域 BFS 连通域透明去底、`2×2 / 3×3` 宫格切分及按 `parentRefs` 血缘折叠的版本胶片条，并同步更新四端开源致谢（`basketikun/infinite-canvas` MIT、`Canvas-Chat` MIT、`FreeCanvas` Apache-2.0 与 `FrameRonin` 净室交互启发）。
+
 ## 026 · 统一媒体脊柱升级、ComfyUI 全血引擎与防呆参数吸附器
 
 解除 `packages/media-channels` 单图与零参考图限制，打通 ComfyUI 动态工作流内省与实时潜空间预览、五大家族视频参数防呆吸附，以及声明式自定义 HTTP 生图接入，并同步更新四端开源致谢名录。

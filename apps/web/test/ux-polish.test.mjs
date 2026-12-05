@@ -189,6 +189,18 @@ test("8 套品牌徽标实时切换、Alt+数字跨区跳转与 TaskEditor 模�
       fn({ key: "3", altKey: true, ctrlKey: false, metaKey: false, preventDefault() {} });
     }
   });
+  const activeStudioNav = collect(
+    host,
+    (n) => n.tagName === "BUTTON" && String(propsOf(n)?.className ?? "").includes("rail-item is-active"),
+  )[0];
+  assert.ok(activeStudioNav);
+  assert.match(activeStudioNav.textContent, /创作工坊/);
+
+  await act(async () => {
+    for (const fn of winListeners.keydown ?? []) {
+      fn({ key: "4", altKey: true, ctrlKey: false, metaKey: false, preventDefault() {} });
+    }
+  });
   const activeNav = collect(
     host,
     (n) => n.tagName === "BUTTON" && String(propsOf(n)?.className ?? "").includes("rail-item is-active"),

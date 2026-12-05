@@ -1,4 +1,7 @@
 import type {
+  ComfyApiNode,
+  ComfyExposedField,
+  ComfyWorkflowPreflight,
   ExportStoryboardInput,
   PortaDesktopBridge,
   SaveStoryboardInput,
@@ -7,6 +10,7 @@ import type {
   StudioJobAction,
   StudioMaskUploadInput,
   StudioQuery,
+  StudioRecipeRecord,
   StudioRequest,
 } from '@hlhaya-porta/contracts';
 import { requestEnvelope, requireBridge, type DaemonConnectionConfig } from './daemon-client';
@@ -56,6 +60,57 @@ export function studioClient(cfg: DaemonConnectionConfig) {
       invoke((b) => b.studioSaveStoryboard(input), 'storyboards', input),
     exportStoryboard: (input: ExportStoryboardInput) =>
       invoke((b) => b.studioExportStoryboard(input), 'storyboards/export', input),
+    startAssetDrag: (sessionId: string, assetId: string) =>
+      cfg.mode === 'desktop'
+        ? requireBridge().startAssetDrag({ sessionId, assetId })
+        : Promise.resolve({ started: false }),
+    comfyInspect: (input: {
+      sessionId: string;
+      pngBase64?: string;
+      workflow?: Record<string, ComfyApiNode>;
+    }) =>
+      invoke<{
+        apiPrompt: Record<string, ComfyApiNode>;
+        uiWorkflow?: unknown;
+        exposedFields: ComfyExposedField[];
+        outputNodeIds: string[];
+      }>((b) => b.studioComfyInspect(input) as Promise<never>, 'comfy/inspect', input),
+    comfyPreflight: (input: {
+      sessionId: string;
+      channelId?: string;
+      workflow: Record<string, ComfyApiNode>;
+    }) =>
+      invoke<ComfyWorkflowPreflight>(
+        (b) => b.studioComfyPreflight(input) as Promise<never>,
+        'comfy/preflight',
+        input,
+      ),
+    comfyFree: (input: {
+      sessionId: string;
+      channelId: string;
+      unloadModels?: boolean;
+      freeMemory?: boolean;
+    }) => invoke((b) => b.studioComfyFree(input), 'comfy/free', input),
+    comfyInterrupt: (input: { sessionId: string; channelId: string; promptId?: string }) =>
+      invoke((b) => b.studioComfyInterrupt(input), 'comfy/interrupt', input),
+    comfyRecipes: (sessionId: string) =>
+      invoke<StudioRecipeRecord[]>(
+        (b) => b.studioComfyRecipes(sessionId) as Promise<never>,
+        'comfy/recipes?' + q({ sessionId }),
+      ),
+    comfySaveRecipe: (input: {
+      sessionId: string;
+      id?: string;
+      name: string;
+      channelId?: string;
+      workflow: Record<string, ComfyApiNode>;
+      outputNodes?: string[];
+    }) =>
+      invoke<StudioRecipeRecord>(
+        (b) => b.studioComfySaveRecipe(input) as Promise<never>,
+        'comfy/recipes',
+        input,
+      ),
     async bytes(sessionId: string, asset: StudioAsset, signal: AbortSignal): Promise<Blob> {
       if (!asset.byteLength || asset.byteLength > limit) throw Error('MEDIA_BYTES_LIMIT');
       let data: Uint8Array<ArrayBuffer>;

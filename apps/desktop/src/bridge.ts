@@ -95,7 +95,7 @@ export function installBridge(
   installPipelineBridge(bind, host);
   installRemoteBridge(bind, host, controls ?? { openQuickAsk() {}, expandQuickAskSession() {} });
   installSessionBridge(bind, host);
-  installStudioBridge(bind, host);
+  installStudioBridge(bind, host, () => activeSender);
   const confirmReceipt = z.object({
     channelId: channel,
     credentialRef: label.optional(),

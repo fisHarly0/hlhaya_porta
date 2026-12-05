@@ -22,7 +22,12 @@ export async function exerciseStudioV2(page, dir) {
   await click('新建');
   await wait('document.querySelector(".chat-header-title")?.innerText === "新会话 #1"');
 
-  // 2. Open Image Studio (default single mode) & import base image
+  // 2. Open unified Studio -> Reconcile view (default single mode) & import base image
+  await click('创作工坊');
+  if (!(await js('Boolean(document.querySelector("[data-studio-reconcile]"))'))) {
+    await click('任务队列与对账');
+    await wait('Boolean(document.querySelector("[data-studio-reconcile]"))');
+  }
   await click('图像工作台');
   await wait('Boolean(document.querySelector(\'[data-studio-kind="image"]\'))');
   await input('[aria-label="导入文件相对路径"]', 'base.png');

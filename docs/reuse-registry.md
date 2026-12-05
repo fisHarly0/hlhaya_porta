@@ -25,8 +25,11 @@
 | **hermes-agent** | `D:\AAA PROJECT\别人的项目\hermes-agent` | MIT | 显式记忆分层（`USER.md` 用户偏好 + `MEMORY.md` 项目/环境工作笔记）与可纠错记忆工具（`tools/memory_tool.py`） | 保留 MIT 归属声明；仅借鉴数据组织与更正语义，不引入 Python 网关运行时 |
 | **Rice-dog/code-codex** | `D:\AAA PROJECT\别人的项目\code-codex`，`37dae6105b397eb789abb976f1c897a5f6bc0def` | MIT，© 2026 Code-Codex contributors | `packages/explorer-ui/src/` 的 tree-model、file-filter、preview/tab-store、draft-store、directory-jobs 和 preview-editing 规则用于 `apps/web/src/workspace-dock/` | 原创模块与移植文件详见[目录声明](../apps/web/src/workspace-dock/NOTICE-CODE-CODEX.md)及[许可证全文](../THIRD_PARTY_NOTICES.md)。 |
 | **nexu-io/open-design** | `D:\AAA PROJECT\别人的项目\open-design`，`de4359c6ee6b4f36f9585b7d6c146e26ccb7f2bf` | Apache-2.0，© 2026 Open Design contributors | 移植并增强 `apps/daemon/src/media-adapters/video.ts` 的视频家族参数吸附纯函数至 `packages/media-channels/src/video-snap.ts` | 保留 Apache-2.0 许可证全文于根 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)。 |
-| **CookSleep/gpt_image_playground** | `D:\AAA PROJECT\别人的项目\gpt_image_playground`，`bbddad706145f05e0b84946e1474b66707959747` | MIT，© 2026 CookSleep | 借鉴 `src/types.ts` 中 `CustomProviderDefinition` 声明式点路径映射模型，净室实现 `packages/media-channels/src/custom-http-image.ts` | 保留 MIT 许可证全文并叠加私网 SSRF 阻断与 CAS 魔数核验。 |
+| **CookSleep/gpt_image_playground** | `D:\AAA PROJECT\别人的项目\gpt_image_playground`，`bbddad706145f05e0b84946e1474b66707959747` | MIT，© 2026 CookSleep | 借鉴 `src/types.ts` 声明式点路径映射实现 `custom-http-image.ts`，并移植适配 `promptImageMentions.ts`（`@图N` 提及）与涂鸦坐标批注画板至 `apps/web/src/zones/studio/` | 保留 MIT 许可证全文并叠加私网 SSRF 阻断与 CAS 魔数核验。 |
+| **FrameRonin** | `D:\AAA PROJECT\别人的项目\FrameRonin` | 净室交互参考（零源码复制） | 参考连通域背景透明化与均匀宫格切帧交互思路，纯 TypeScript 净室独立编写 `apps/web/src/zones/studio/tools/pixelCutTools.ts` | 纯 RGBA 数组与 HTML5 Canvas 原生实现，零外部源码拷贝与零新增运行时依赖。 |
 | **joaofernandes/comfystudio** | `D:\AAA PROJECT\别人的项目\comfystudio`，`e137eefc0c04f460daf5cbe2cf972a392709398d` | MIT | 参考工作流缺失自定义节点与缺失模型文件预检思路，独立编写 `packages/media-channels/src/comfy-inspector.ts` | ComfyUI 本身仅核对公开 HTTP/WS 协议线格式，零 GPL 源码复制。 |
+| **basketikun/infinite-canvas** | `D:\AAA PROJECT\别人的项目\infinite-canvas`，`a848b4694c81409992bff6950a188a8c97ec6e1b` | MIT，© 2026 basketikun | 借鉴统一创作工坊三态渐进式披露、媒体资产等比缩放数学与无限画布编排设计 | 保留 MIT 许可证全文于根 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)。 |
+| **Canvas-Chat & FreeCanvas** | 社区公开仓库设计调研 | MIT / Apache-2.0（净室交互参考） | 借鉴跨区实体拖放挂载与空间化卡片引用思路，本仓净室独立编写 `drag-bus.ts` 与 `native-drag.ts` | 零源码复制，结合 `StudioCas` `lstat + realpath` 严格包含校验。 |
 
 ## 3. 成熟开源依赖选型（直接 npm 安装，不自研底层）
 

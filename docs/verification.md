@@ -1,5 +1,12 @@
 # 验证记录（Verification Log）
 
+## 027 · 左轨五栏合一创作工坊、全域弹簧拖拽总线与快创画廊 3.0
+
+最终八包根 `build`、`typecheck`、`test` 均退出 0。总计 **278/278** 通过（`contracts` 2、`relay-gateway` 37、`media-channels` 16、`capability-bus` 42、`core` 107、`desktop` 35、`web` 31、`cli` 8），失败、取消与跳过均为 0；其中桌面包 27 项运行正式 Windows Electron 窗口（含 `007` 与 `020` 旧工作台兼容回归）。全仓源码与测试脚本单文件均不超过 500 行，`impeccable` 对 `apps/web/src` 返回 `[]`（0 告警），L2 门禁 `PASS=9, WARN=0, FAIL=0`，跟踪测试进程残留为 0。证据见 `F:\dev\cache\hlhaya_porta\v3-027-sealed-{test,L2}.log`。
+
+- Web 专项 `apps/web/test/studio-v3-gallery.test.mjs` 与 Desktop 专项 `apps/desktop/test/native-drag.test.mjs` 验证五栏 `normalizeZoneId` 向后兼容、`@图N` 光标提及插入与删图序号自动重排、四邻域 BFS 连通域透明去底保留内部白色瞳孔、宫格切分尺寸精度，以及原生文件拖出的 CAS `realpath` 包含核验与越界/符号链接拒绝（`UNSAFE_DRAG_PATH`）。
+- 桌面正式窗口 `apps/desktop/test/e2e-027-studio-drag-and-gallery.test.mjs` 实测左轨五项标签与 `Alt+3` 切页、按住对话区图片悬停左轨 380ms 弹簧自动切入创作工坊并落入 `@图1`、打开涂鸦批注画板绘制引导箭头与百分比坐标批注钉入库、`@图1` 提及快创生成瀑布流卡片、一键抠图与 `2x2` 宫格切图自动折叠入版本胶片条、`window.porta.startAssetDrag` 导出回执，以及拖入内嵌 ComfyUI `tEXt` 工作流 PNG 自动展开动态参数面板与释放显存。
+
 ## 026 · 统一媒体脊柱升级、ComfyUI 全血引擎与防呆参数吸附器
 
 最终八包根 `build`、`typecheck`、`test` 均退出 0。总计 **275/275** 通过（`contracts` 2、`relay-gateway` 37、`media-channels` 16、`capability-bus` 42、`core` 107、`desktop` 33、`web` 30、`cli` 8），失败、取消与跳过均为 0；其中桌面包 26 项运行正式 Windows Electron 窗口。全仓源码与测试脚本单文件均不超过 500 行，`impeccable` 对 `apps/web/src` 返回 `[]`（0 告警），L2 门禁 `PASS=9, WARN=0, FAIL=0`，跟踪测试进程残留为 0。证据见 `F:\dev\cache\hlhaya_porta\v3-026-sealed-{test,L2}.log`。
