@@ -1,10 +1,11 @@
 /*
  * 图像工作台、视频工作台与扩展工作区中心共享样式（.zone-studio / .zone-extensions-hub）
+ * 羽量级去框布局：柔和分栏与圆润卡片。
  */
 
 .zone-studio {
   display: grid;
-  grid-template-columns: 340px 1fr;
+  grid-template-columns: 336px 1fr;
   height: 100%;
   min-height: 0;
 }
@@ -22,9 +23,9 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--sp-2);
-  padding: 8px var(--sp-4);
-  border-bottom: 1px solid var(--term-line);
-  background: var(--term-panel);
+  padding: 10px var(--sp-5);
+  border-bottom: 1px solid var(--term-line-soft);
+  background: var(--term-bg);
 }
 
 .ext-dock-host {
@@ -33,9 +34,8 @@
 }
 
 .studio-form-pane {
-  border-right: 1px solid var(--term-line);
   background: var(--term-panel);
-  padding: var(--sp-3) var(--sp-4);
+  padding: var(--sp-4);
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -43,11 +43,12 @@
 }
 
 .studio-content-pane {
-  padding: var(--sp-3) var(--sp-4);
+  padding: var(--sp-4) var(--sp-5);
   overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);
+  background: var(--term-bg);
 }
 
 .studio-grid-2 {
@@ -82,12 +83,14 @@
 
 .studio-compact-copy {
   margin: 6px 0 0;
-  line-height: 1.55;
-  color: var(--term-text);
+  line-height: 1.62;
+  color: var(--term-prose);
 }
 
 .studio-table-wrap {
-  border: 1px solid var(--term-line-soft);
+  border-radius: var(--r-md);
+  background: var(--term-panel);
+  padding: 4px 8px;
   overflow-x: auto;
 }
 
@@ -99,20 +102,23 @@
 
 .studio-table th,
 .studio-table td {
-  padding: 8px 10px;
+  padding: 9px 10px;
   text-align: left;
   border-bottom: 1px solid var(--term-line-soft);
   vertical-align: top;
 }
 
+.studio-table tr:last-child td {
+  border-bottom: none;
+}
+
 .studio-table th {
-  background: var(--term-panel);
   color: var(--term-dim);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .studio-row-selected {
-  background: var(--term-wash-strong);
+  background: var(--term-wash);
 }
 
 .studio-row-muted {
@@ -121,9 +127,9 @@
 
 .studio-slot-box,
 .studio-inspector-card {
-  padding: var(--sp-2) var(--sp-3);
-  border: 1px solid var(--term-line);
-  background: var(--term-bg);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-md);
+  background: var(--term-panel);
   font-size: var(--fs-xs);
 }
 
@@ -131,10 +137,5 @@
   .zone-studio,
   .studio-grid-2 {
     grid-template-columns: 1fr;
-  }
-
-  .studio-form-pane {
-    border-right: none;
-    border-bottom: 1px solid var(--term-line);
   }
 }

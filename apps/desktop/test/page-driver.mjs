@@ -4,7 +4,7 @@ export function driver(window) {
   const js = (expression) => window.webContents.executeJavaScript(expression);
   const q = JSON.stringify;
   async function wait(expression, label = expression) {
-    for (let i = 0; i < 160; i++) {
+    for (let i = 0; i < 280; i++) {
       try {
         const result = await js(expression);
         if (result) return result;

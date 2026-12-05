@@ -99,36 +99,71 @@ export function CommandPalette({
 
     const themeItems: CommandItem[] = [
       {
-        id: "theme:night",
-        group: "终端主题",
-        title: "切换至：夜间磷光模式",
-        hint: mode === "night" ? "当前已启用" : "黑底细绿框 + CRT 扫描线",
-        keywords: "night dark green 夜间 黑底 终端",
+        id: "theme:system",
+        group: "界面外观",
+        title: "切换至：跟随系统自动日夜（默认）",
+        hint: mode === "system" ? "当前已启用" : "白天自动温润书页，夜晚自动现代云白",
+        keywords: "system auto 跟随系统 自动 日夜 默认",
         run: () => {
-          onSelectMode("night");
+          onSelectMode("system");
           onClose();
         },
       },
       {
         id: "theme:day",
-        group: "终端主题",
-        title: "切换至：白天纸墨模式",
-        hint: mode === "day" ? "当前已启用" : "暖米白纸底 + 墨绿字",
-        keywords: "day light paper 白天 纸墨 护眼",
+        group: "界面外观",
+        title: "锁定日间：温润书页 · 日",
+        hint: mode === "day" ? "当前已启用" : "暖棉纸底 + 静谧松墨",
+        keywords: "day light paper 白天 温润书页 浅色 护眼",
         run: () => {
           onSelectMode("day");
           onClose();
         },
       },
       {
+        id: "theme:night",
+        group: "界面外观",
+        title: "锁定夜间：现代云白 · 夜",
+        hint: mode === "night" ? "当前已启用" : "柔雾深灰 + 呼吸感暗色",
+        keywords: "night dark modern 夜间 现代云白 深色",
+        run: () => {
+          onSelectMode("night");
+          onClose();
+        },
+      },
+      {
+        id: "theme:terminal-night",
+        group: "界面外观",
+        title: "手动开启：终端黑夜模式（仅限手动触发）",
+        hint: mode === "terminal-night" ? "当前已启用" : "深邃碳黑底 + 低眩光翡翠磷光（不随系统自动切入）",
+        keywords: "terminal night phosphor 终端黑夜 终端 磷光 暗黑",
+        run: () => {
+          onSelectMode("terminal-night");
+          onClose();
+        },
+      },
+      {
         id: "theme:drawer",
-        group: "终端主题",
-        title: "打开终端主题与调色台",
-        hint: "切换 P3 琥珀 / 深海冰蓝预设或微调十六进制色板",
-        keywords: "custom palette color 调色 自定义 琥珀",
+        group: "界面外观",
+        title: "打开外观与主题设置抽屉",
+        hint: "管理日夜节律、手动终端黑夜与自定义色值",
+        keywords: "custom palette color 调色 自定义 风格 书页 云白",
         run: () => {
           onClose();
           onOpenCustomizer();
+        },
+      },
+      {
+        id: "workflow:credits",
+        group: "关于与致谢",
+        title: "查看开源项目与设计灵感致谢名录",
+        hint: "浏览 Porta 复用代码、兼容开放协议与吸收交互灵感的全部致谢来源",
+        keywords: "credits acknowledgments thanks open source 开源致谢 致谢 感谢 开源 来源 灵感",
+        run: () => {
+          onClose();
+          window.setTimeout(() => {
+            window.dispatchEvent(new CustomEvent("porta:open-credits"));
+          }, 0);
         },
       },
     ];
@@ -247,17 +282,19 @@ export function CommandPalette({
       className="cmdk-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label="终端命令面板"
+      aria-label="全局命令面板"
       onClick={onClose}
     >
       <div className="cmdk-dialog" onClick={(e) => e.stopPropagation()}>
         <div className="cmdk-input-bar">
-          <span className="cmdk-prompt mono">&gt;</span>
+          <span className="cmdk-prompt">
+            <Icon name="search" size={14} />
+          </span>
           <input
             ref={inputRef}
             aria-label="输入命令名称筛选"
             className="cmdk-input"
-            placeholder="输入分区、文件面板或主题指令（上下键选择，回车执行）…"
+            placeholder="搜索分区、会话、工作区或外观设置…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
@@ -282,13 +319,13 @@ export function CommandPalette({
           />
           <Button size="sm" variant="quiet" onClick={onClose}>
             <Icon name="close" size={12} />
-            ESC
+            Esc
           </Button>
         </div>
 
         <div className="cmdk-list" role="listbox" aria-label="匹配命令列表">
           {filtered.length === 0 ? (
-            <div className="cmdk-empty mono">// 未匹配到对应终端指令</div>
+            <div className="cmdk-empty">未找到匹配的命令</div>
           ) : (
             filtered.map((item, idx) => {
               const selected = idx === activeIndex;

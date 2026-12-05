@@ -1,45 +1,96 @@
 /*
  * 全局设计令牌表（Design Tokens）
- * 后续审计调整字号、间距、栏宽、密度时只改此文件，业务分区零侵入。
+ * 空气感极简排版、宽松呼吸间距与丝滑指数衰减过渡曲线
  */
 
 :root {
-  /* 字体分工：中文说明与长正文用清晰无衬线，代码/SHA/指标/终端标签用等宽 */
-  --font-sans: "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+  --font-sans: "Segoe UI Variable Text", "Inter", -apple-system, "PingFang SC", "Microsoft YaHei UI", sans-serif;
+  --font-serif: "Source Han Serif SC", "Noto Serif SC", "Songti SC", Georgia, serif;
   --font-mono: "Cascadia Mono", "JetBrains Mono", Consolas, "Microsoft YaHei UI", monospace;
 
-  /* 固定产品级字号阶梯（Operate 模式，不用飘忽的 clamp） */
-  --fs-2xs: 0.6875rem; /* 11px */
-  --fs-xs: 0.75rem;    /* 12px */
-  --fs-sm: 0.8125rem;  /* 13px */
-  --fs-md: 0.875rem;   /* 14px */
-  --fs-lg: 1rem;       /* 16px */
-  --fs-xl: 1.125rem;   /* 18px */
+  /* 柔和舒适字号阶梯 */
+  --fs-2xs: 0.73rem;   /* 11.7px */
+  --fs-xs: 0.8rem;     /* 12.8px */
+  --fs-sm: 0.885rem;   /* 14.2px */
+  --fs-md: 0.96rem;    /* 15.4px */
+  --fs-lg: 1.08rem;    /* 17.3px */
+  --fs-xl: 1.32rem;    /* 21px */
 
-  /* 紧凑而有呼吸感的间距阶梯 */
+  /* 空气感呼吸间距 */
   --sp-1: 4px;
   --sp-2: 8px;
-  --sp-3: 12px;
-  --sp-4: 16px;
-  --sp-5: 20px;
-  --sp-6: 28px;
+  --sp-3: 14px;
+  --sp-4: 20px;
+  --sp-5: 28px;
+  --sp-6: 40px;
 
-  /* 工作台骨架尺寸 */
-  --topbar-min-h: 44px;
-  --statusbar-min-h: 28px;
-  --rail-w: 184px;
-  --subpane-w: 276px;
-  --inspector-w: 364px;
+  /* 圆角由三套极简风格动态注入 */
+  --r-xs: 4px;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 18px;
+  --r-pill: 999px;
 
-  /* 动效（IBM Carbon Productive，响应操作而非装饰） */
-  --dur-fast: 110ms;
-  --dur-normal: 170ms;
-  --ease-out: cubic-bezier(0.2, 0, 0.38, 0.9);
+  /* 骨架宽度 */
+  --topbar-min-h: 48px;
+  --statusbar-min-h: 0px;
+  --rail-collapsed-w: 52px;
+  --rail-w: 172px;
+  --subpane-w: 236px;
+  --inspector-w: 360px;
 
-  /* 层级 */
+  /* 丝滑流体阻尼曲线（指数衰减、零弹跳炫技） */
+  --dur-fast: 150ms;
+  --dur-base: 180ms;
+  --dur-normal: 220ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --term-composer-shadow: var(--term-float-shadow);
+
   --z-sticky: 20;
   --z-drawer: 70;
   --z-scanlines: 90;
+}
+
+@keyframes porta-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes porta-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes porta-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.975) translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes porta-scrim-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

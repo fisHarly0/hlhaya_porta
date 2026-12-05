@@ -3,6 +3,7 @@ import type { ChatArtifactItem, ChatMessage, ChatMessagePart, CompactionRecord }
 import { parseMessageSegments } from "../../../shared/artifacts";
 import { findFileLocations, toolResultText } from "../../../shared/file-locations";
 import { Button, Icon, RichText, Tag } from "../../../ui";
+import { stripTavernEnvelope } from "../tavern/tavernSessionBridge";
 
 interface MessageStreamProps {
   messages: ChatMessage[];
@@ -10,13 +11,17 @@ interface MessageStreamProps {
   isRunning: boolean;
   highlightMessage?: string;
   root?: string;
+  isTavernMode?: boolean;
+  assistantLabel?: string;
+  userLabel?: string;
   onLocation?: (path: string, line: number) => void;
   onPreviewArtifact?: (artifact: ChatArtifactItem) => void;
   onForkFromMessage: (msg: ChatMessage) => void;
   onRewindFromMessage?: (msg: ChatMessage) => void;
+  onEditMessage?: (msgId: string, nextText: string) => void;
 }
 
-function coalesceDisplayParts(parts: ChatMessagePart[]): ChatMessagePart[] {
+function coalesceDisplayParts(parts: ChatMessagePart[], role: ChatMessage["role"]): ChatMessagePart[] {
   const out: ChatMessagePart[] = [];
   for (const p of parts) {
     const prev = out.at(-1);
@@ -25,6 +30,9 @@ function coalesceDisplayParts(parts: ChatMessagePart[]): ChatMessagePart[] {
     } else {
       out.push(p);
     }
+  }
+  if (role === "user") {
+    return out.map((p) => (p.type === "text" ? { ...p, text: stripTavernEnvelope(p.text) } : p));
   }
   return out;
 }
@@ -37,12 +45,19 @@ export function MessageStream({
   isRunning,
   highlightMessage,
   root,
+  isTavernMode = false,
+  assistantLabel = "Porta",
+  userLabel = "你",
   onLocation,
   onPreviewArtifact,
   onForkFromMessage,
   onRewindFromMessage,
+  onEditMessage,
 }: MessageStreamProps) {
   const [expandedTools, setExpandedTools] = useState<Record<string, boolean>>({});
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState("");
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [visibleCount, setVisibleCount] = useState(WINDOW_PAGE_SIZE);
   const latestCompaction = compactions.at(-1);
   const firstMessageId = messages[0]?.id ?? "";
@@ -65,10 +80,11 @@ export function MessageStream({
     return (
       <div className="chat-empty-wrap">
         <div className="chat-empty-box">
-          <Icon name="chat" size={22} />
-          <h3>开始新的工作区会话</h3>
+          <h3>{isTavernMode ? `${assistantLabel} 已就绪` : "开始新的工作区会话"}</h3>
           <p>
-            在下方输入需求后按 <code>Enter</code> 即可发送。对话中任意回复节点均可随时分叉出独立试验分支，不影响主线。
+            {isTavernMode
+              ? "在下方输入第一句对白、动作描写或章节引子即可展开。"
+              : "直接输入需求按 Enter 发送；任意节点均可随时分叉试验。"}
           </p>
         </div>
       </div>
@@ -99,7 +115,7 @@ export function MessageStream({
         </div>
       )}
       {renderedMessages.map((msg) => {
-        const displayParts = coalesceDisplayParts(msg.parts);
+        const displayParts = coalesceDisplayParts(msg.parts, msg.role);
         const toolParts = msg.parts.filter(
           (p) => p.type === "tool_call" || p.type === "tool_result",
         );
@@ -127,16 +143,49 @@ export function MessageStream({
               <header className="chat-turn-head">
                 <div className="chat-turn-ident">
                   <span className="chat-turn-role">
-                    {msg.role === "user" ? "你" : "Porta"}
+                    {msg.role === "user" ? userLabel : assistantLabel}
                   </span>
                   {isInterrupted && (
-                    <Tag tone="warn">已中断 · 后续上下文已排除</Tag>
+                    <Tag tone="warn">已中断</Tag>
                   )}
                 </div>
 
                 {msg.commitState === "committed" && (
                   <div className="chat-turn-actions">
-                    {onRewindFromMessage && (
+                    <Button
+                      size="sm"
+                      variant="quiet"
+                      onClick={() => {
+                        const plain = displayParts
+                          .map((p) => (p.type === "text" ? p.text : ""))
+                          .filter(Boolean)
+                          .join("\n");
+                        void navigator.clipboard?.writeText(plain).catch(() => {});
+                        setCopiedId(msg.id);
+                        setTimeout(() => setCopiedId((cur) => (cur === msg.id ? null : cur)), 1400);
+                      }}
+                    >
+                      <Icon name={copiedId === msg.id ? "check" : "copy"} size={12} />
+                      {copiedId === msg.id ? "已复制" : "复制"}
+                    </Button>
+                    {onEditMessage && (
+                      <Button
+                        size="sm"
+                        variant="quiet"
+                        onClick={() => {
+                          const plain = displayParts
+                            .map((p) => (p.type === "text" ? p.text : ""))
+                            .filter(Boolean)
+                            .join("\n");
+                          setEditingId(msg.id);
+                          setEditDraft(plain);
+                        }}
+                      >
+                        <Icon name="edit" size={12} />
+                        编辑
+                      </Button>
+                    )}
+                    {onRewindFromMessage && !isTavernMode && (
                       <Button
                         size="sm"
                         variant="quiet"
@@ -147,13 +196,42 @@ export function MessageStream({
                         回溯
                       </Button>
                     )}
-                    <Button size="sm" variant="quiet" className="chat-fork-btn" onClick={() => onForkFromMessage(msg)}>
-                      <Icon name="fork" size={12} />
-                      从此处分叉
-                    </Button>
+                    {!msg.id.startsWith("msg-greet-") && (
+                      <Button size="sm" variant="quiet" className="chat-fork-btn" onClick={() => onForkFromMessage(msg)}>
+                        <Icon name="fork" size={12} />
+                        {isTavernMode ? "分支重写" : "从此处分叉"}
+                      </Button>
+                    )}
                   </div>
                 )}
               </header>
+
+              {editingId === msg.id ? (
+                <div className="chat-inline-editor">
+                  <textarea
+                    className="ui-textarea"
+                    rows={4}
+                    aria-label="编辑消息正文"
+                    value={editDraft}
+                    onChange={(e) => setEditDraft(e.target.value)}
+                  />
+                  <div className="chat-inline-editor-foot">
+                    <Button size="sm" variant="quiet" onClick={() => setEditingId(null)}>
+                      取消
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      onClick={() => {
+                        onEditMessage?.(msg.id, editDraft);
+                        setEditingId(null);
+                      }}
+                    >
+                      保存修改
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
 
               {imageParts.length > 0 && (
                 <div className="chat-msg-images" aria-label="附带的视觉输入">
@@ -171,7 +249,7 @@ export function MessageStream({
                 </div>
               )}
 
-              {displayParts.map((part, idx) => {
+              {editingId !== msg.id && displayParts.map((part, idx) => {
                 if (part.type === "reasoning") {
                   return (
                     <details key={idx} className="chat-reasoning-fold">

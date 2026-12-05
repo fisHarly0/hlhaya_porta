@@ -1,0 +1,229 @@
+/*
+ * 纯聊 · 酒馆故事设定抽屉与沉浸文学阅读流样式
+ */
+
+.tavern-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-drawer);
+  background: var(--term-scrim);
+  backdrop-filter: blur(6px);
+  display: flex;
+  justify-content: flex-end;
+  animation: porta-scrim-in var(--dur-fast) var(--ease-out);
+}
+
+.tavern-sheet {
+  width: min(512px, 94vw);
+  height: 100%;
+  background: var(--term-bg);
+  box-shadow: var(--term-cmdk-shadow);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: porta-sheet-in var(--dur-normal) var(--ease-out);
+}
+
+.tavern-sheet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: 18px 22px 12px;
+}
+
+.tavern-sheet-title {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--term-bright);
+}
+
+.tavern-sheet-sub {
+  margin: 4px 0 0;
+  font-size: var(--fs-2xs);
+  color: var(--term-dim);
+}
+
+.tavern-import-banner {
+  margin: 0 22px 10px;
+  padding: 7px 12px;
+  border-radius: var(--r-sm);
+  background: var(--term-wash-strong);
+  color: var(--term-fg);
+  font-size: var(--fs-2xs);
+}
+
+.tavern-preset-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 22px 12px;
+}
+
+.tavern-preset-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border: 1px solid var(--term-line-soft);
+  border-radius: var(--r-pill);
+  background: var(--term-panel);
+  color: var(--term-dim);
+  font-family: var(--font-sans);
+  font-size: var(--fs-2xs);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+.tavern-preset-chip:hover {
+  color: var(--term-bright);
+  background: var(--term-wash);
+}
+
+.tavern-preset-chip.is-active {
+  border-color: transparent;
+  background: var(--term-btn-primary-bg);
+  color: var(--term-btn-primary-fg, var(--term-bright));
+  font-weight: 500;
+}
+
+html[data-style-family="swiss"] .tavern-preset-chip.is-active,
+html[data-style-family="paper"] .tavern-preset-chip.is-active {
+  border-color: var(--term-fg);
+}
+
+.tavern-subtabs {
+  display: flex;
+  gap: 18px;
+  padding: 0 22px;
+  border-bottom: 1px solid var(--term-line-soft);
+}
+
+.tavern-subtab {
+  padding: 8px 0;
+  border: none;
+  border-bottom: 1.5px solid transparent;
+  background: transparent;
+  color: var(--term-dim);
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+
+.tavern-subtab.is-active {
+  color: var(--term-bright);
+  border-bottom-color: var(--term-fg);
+  font-weight: 600;
+}
+
+.tavern-sheet-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 22px;
+}
+
+.tavern-form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tavern-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  align-items: end;
+}
+
+.tavern-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--fs-2xs);
+  color: var(--term-dim);
+}
+
+.tavern-field .ui-input,
+.tavern-field .ui-textarea {
+  width: 100%;
+}
+
+.tavern-check-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--fs-xs);
+  color: var(--term-text);
+  cursor: pointer;
+  padding-bottom: 6px;
+}
+
+.tavern-lore-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tavern-hint {
+  font-size: var(--fs-2xs);
+  color: var(--term-dim);
+  line-height: 1.45;
+}
+
+.tavern-empty {
+  padding: 28px 16px;
+  text-align: center;
+  font-size: var(--fs-xs);
+  color: var(--term-dim);
+  background: var(--term-panel);
+  border-radius: var(--r-md);
+}
+
+.tavern-lore-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: var(--term-panel);
+  border-radius: var(--r-md);
+}
+
+.tavern-lore-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tavern-lore-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.tavern-sheet-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 22px;
+  border-top: 1px solid var(--term-line-soft);
+  background: var(--term-bg);
+}
+
+/* ============ 纯聊·故事模式文学排版增强 ============ */
+.zone-chat.is-tavern-serif .chat-turn .ui-rich-text {
+  font-family: var(--font-serif);
+  font-size: 0.95rem;
+  line-height: 1.88;
+  letter-spacing: 0.01em;
+}
+
+.zone-chat.is-tavern-mode .chat-turn {
+  max-width: 68ch;
+}

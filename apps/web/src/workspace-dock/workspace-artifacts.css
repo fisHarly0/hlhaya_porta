@@ -23,7 +23,7 @@
   flex-wrap: wrap;
   gap: 8px;
   padding: 8px 12px;
-  border-bottom: 1px solid var(--term-line);
+  border-bottom: 1px solid var(--term-line-soft);
   background: var(--term-panel);
 }
 
@@ -51,7 +51,7 @@
   padding: 12px;
   overflow: auto;
   font-size: var(--fs-xs);
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--term-text);
   white-space: pre-wrap;
   word-break: break-word;
@@ -63,9 +63,9 @@
   justify-content: space-between;
   gap: 10px;
   margin: 6px 0;
-  padding: 8px 12px;
-  border: 1px solid var(--term-line);
-  background: var(--term-surface-1);
+  padding: 9px 14px;
+  border-radius: var(--r-md);
+  background: var(--term-panel);
 }
 
 .chat-artifact-info {
@@ -93,9 +93,9 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 8px;
-  border: 1px solid var(--term-line);
-  background: var(--term-surface-1);
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  background: var(--term-panel);
   font-size: var(--fs-2xs);
   color: var(--term-dim);
 }

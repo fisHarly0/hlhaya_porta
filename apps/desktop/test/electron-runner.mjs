@@ -98,7 +98,11 @@ async function run() {
   win.webContents.on('did-finish-load', () => {
     for (const metric of app.getAppMetrics()) processes.add(metric.pid);
   });
-  if (process.env.PORTA_INTEGRATION === 'phase4-024') {
+  if (process.env.PORTA_INTEGRATION === 'phase5-025') {
+    const { exerciseMinimalistThemeAndTavern } = await import('./phase5-025-scenarios.mjs');
+    await exerciseMinimalistThemeAndTavern(page);
+    console.log('MINIMALIST_TAVERN_WINDOW_PASS');
+  } else if (process.env.PORTA_INTEGRATION === 'phase4-024') {
     const { exercisePerfAndPolish } = await import('./phase4-perf-polish-scenarios.mjs');
     await exercisePerfAndPolish(page);
     console.log('PERF_POLISH_WINDOW_PASS');

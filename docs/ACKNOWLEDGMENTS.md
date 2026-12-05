@@ -1,0 +1,53 @@
+# 开源致谢与设计灵感名录（Acknowledgments & Inspirations）
+
+`hlhaya_porta`（Porta）秉持 **“不重复造低价值轮子，取成熟开源之精华、去繁冗耦合之糟粕，并诚实透明致谢每一份来源”** 的工程理念。
+
+凡在本项目中直接移植源码、兼容开放数据格式，或借鉴交互范式与架构思路的项目，均按下列三类层级在本文档与应用内「开源致谢与设计灵感名录」面板中永久署名。源码级移植的完整版权声明与许可证原文同步维护于仓库根目录 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) 及 [docs/reuse-registry.md](reuse-registry.md)。
+
+---
+
+## 一、自有前置项目资产（直接分层移植）
+
+| 项目 | 作者 / 许可证 | 吸收精华 | 去芜存菁改造 |
+| :--- | :--- | :--- | :--- |
+| **gitviz** | Harly · MIT | 存档树式提交 DAG 布局投影、连续线性节点折叠与画布视口平移缩放 | 剥离旧版紧耦合数据结构，适配六分区只读优先与 Worktree 隔离操作流 |
+| **local-agent-workbench** | Harly · MIT | Windows 逐段 `lstat/realpath` 路径核验、文件前像 SHA-256 审批门、Electron `safeStorage` (DPAPI) 窄桥隔离 | 解耦单包脚本与主进程强绑定，抽离 `CredentialResolver` 支持 Core Daemon 独立运行 |
+
+---
+
+## 二、源码移植与开放协议底座（严格保留许可证声明）
+
+| 项目 | 作者 / 许可证 | 吸收精华 | 去芜存菁改造 |
+| :--- | :--- | :--- | :--- |
+| **yetone/magpie** | yetone · MIT | 供应商预设库、前缀缓存会话亲和、四类冷却退避，以及多款本机 CLI 配置文件（JSON/JSONC/TOML/ENV）局部无损改写与备份恢复 | 仅对接合规官方 API 与自建公开协议网关，不纳入非授权逆向接口 |
+| **cc-switch** | farion1231 & Contributors · MIT | 首字前（`output_started` 前）主备切站、半开探测名额精确归还、内联 `<think>` 流式拆包、跨站私有密文剥离与外部 CLI 会话导入 | 将一刀切拒绝浏览器请求的守卫改为显式 `allowedOrigins` 白名单 + 预检校验，打通桌面与本地 Web 体验 |
+| **Rice-dog/code-codex** | Code-Codex Contributors · MIT | 文件树模型、模糊筛选、多页签预览与未保存草稿状态管理（用于右侧 `workspace-dock`） | 裁剪重型编辑器外壳，收敛为按需展开的轻量编码侧舱 |
+| **ModelContextProtocol SDK** | Anthropic & Contributors · MIT | 官方 MCP stdio / HTTP 握手、工具发现与结构化调用底座 | 结合 Porta 工作区授权边界，按绑定态动态收放可见工具集并支持 `deferred` 按需装载省 Token |
+| **Vercel AI SDK (`ai`)** | Vercel · Apache-2.0 | OpenAI Responses / Chat、Anthropic Messages、Gemini Native 四协议流式底座 | 强制设置底层 `maxRetries: 0`，杜绝与网关外层故障转移重试叠加造成双倍计费 |
+
+---
+
+## 三、产品能力对标、开放格式兼容与思路启发（零强传染源码拷贝）
+
+> [!IMPORTANT]
+> 对于采用 `AGPL` / `GPL` 等传染性许可证的优秀社区项目，Porta **严禁拷贝其任何源代码**，仅兼容公开用户数据文件规范（如角色卡 JSON/PNG `tEXt`）或在完全独立实现的前提下致敬其优秀交互思路。
+
+| 项目 / 社区 | 许可证与边界 | 吸收精华（取其精华） | 规避包袱（去其糟粕） |
+| :--- | :--- | :--- | :--- |
+| **cccodroid** | Apache-2.0（思路启发） | 同会话串行锁、客户端幂等提交号、生成中途排队插话（`Send Now` / `Held` 挂起保护）与按消息序号确定性分叉 | 不依赖特定 CLI 子进程标准输入强注入，基于通用模型调用边界与本仓快照账本原生实现 |
+| **SillyTavern 社区规范** | 仅兼容开放数据规范（零源码拷贝） | 原生读写 Character Card V2/V3（`.png` `chara`/`ccv3` 块与 `.json`）、World Info 关键词世界书、多开场白切换与预设槽位顺序组装 | 摒弃数百项堆叠开关的复杂旧式面板，化繁为简为右侧极简设定抽屉；严守安全红线，绝不内置或抓取越狱破甲提示词 |
+| **Cherry Studio & AnythingLLM** | Apache-2.0 / MIT（交互与产品形态启发） | 多助手/多模型对比评测、项目级隔离本地知识库（RAG）一键挂载、全局托盘速问小窗（Quick Ask）与制品沙盒预览 | 拒绝臃肿嵌套设置菜单与遥测外发，坚持纯本地 SQLite FTS5 + Float32 轻量混合检索 |
+| **hermes-agent & claude-mem** | MIT（数据分层启发） | 用户长期偏好、项目工作笔记与跨会话压缩锚点三层显式记忆模型，支持人工审阅与纠错 | 零 Python 旁路进程依赖，严格执行接单/客户工作区记忆零串仓物理隔离 |
+| **One-API / New-API / Sub2API** | MIT（可观测性启发） | 逐尝试请求耗时/TTFT 流水、前缀缓存命中 Token 计价台账与日/月预算预警熔断 | 剥离多租户商业化后台、充值商城等服务端重资产，聚焦个人与小团队桌面高频观测 |
+| **GitNexus / repowise** | 开源代码图谱思路启发 | 变更影响面定位、源码符号/路径一键跳转与结构化架构上下文注入 | 结合本机 `AOCI` 索引按需查询，不在渲染进程常驻高内存全量 AST 图数据库 |
+| **NovelAIPromptStudio** | 开源创作工具启发 | 生图/视频配方血缘记录、局部重绘蒙版、AB 滑块对照与分镜故事板串联 | 不耦合单一闭源生图后端，统一抽象云端 API 与本地参数化工作流通道 |
+| **Impeccable & cool-retro-term** | MIT / 视觉致敬 | Impeccable 反 AI 模板化极简设计准则（日间「温润书页」与夜间「现代云白」跟随系统），以及手动「终端黑夜」模式的柔和磷光致敬 | 日常默认跟随系统温润护眼，绝不把高眩光扫描线强加给普通阅读；「终端黑夜」仅在用户显式手动开启时激活 |
+
+---
+
+## 四、后续吸收登记准则
+
+每当后续阶段继续吸收市面成熟开源产品的新能力时，同步执行三步：
+1. **先判别精华与糟粕**：明确解决什么真实痛点、复用了什么协议或思路、主动舍弃了哪些臃肿设计；
+2. **严守许可证与安全边界**：源码移植必核对 `MIT / Apache-2.0 / BSD` 兼容性并写入 `THIRD_PARTY_NOTICES.md`；`GPL / AGPL` 项目仅限阅读公开协议文档或数据 Schema 独立重写；
+3. **双端同步致谢**：同时更新本文件与 `apps/web/src/theme/AcknowledgmentsModal.tsx`，让每一份开源智慧都得到清晰体面的署名。

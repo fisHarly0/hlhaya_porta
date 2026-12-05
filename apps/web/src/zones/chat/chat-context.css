@@ -1,5 +1,5 @@
 /*
- * ChatZone 017 上下文速引浮层、模板编辑器、多文件变更集与 Rewind 弹窗样式
+ * ChatZone 上下文速引毛玻璃浮层、变更集与引用证言样式
  */
 
 .chat-composer-box {
@@ -10,22 +10,26 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: calc(100% + 6px);
+  bottom: calc(100% + 8px);
   z-index: 20;
   max-height: 260px;
   overflow-y: auto;
-  border: 1px solid var(--term-line);
-  background: var(--term-panel);
+  border-radius: var(--r-md);
+  background: var(--term-glass);
+  backdrop-filter: blur(20px);
+  box-shadow: var(--term-cmdk-shadow);
   display: flex;
   flex-direction: column;
-  padding: 4px;
+  padding: 5px;
   gap: 2px;
+  animation: porta-pop-in var(--dur-fast) var(--ease-out);
 }
 
 .chat-ctx-item {
   width: 100%;
-  padding: 6px 10px;
+  padding: 7px 10px;
   border: none;
+  border-radius: var(--r-sm);
   background: transparent;
   color: var(--term-text);
   font-family: var(--font-sans);
@@ -35,6 +39,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  transition: background-color var(--dur-fast) var(--ease-out);
 }
 
 .chat-ctx-item:hover,
@@ -53,26 +58,10 @@
 
 .chat-ctx-sub {
   font-size: var(--fs-2xs);
-  color: var(--term-dim);
+  color: var(--term-faint);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.chat-turn-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.chat-rewind-btn {
-  opacity: 0.45;
-  transition: opacity var(--dur-fast) var(--ease-out);
-}
-
-.chat-turn:hover .chat-rewind-btn,
-.chat-turn:focus-within .chat-rewind-btn {
-  opacity: 1;
 }
 
 .chat-tpl-add {
@@ -90,12 +79,12 @@
 }
 
 .chat-rewind-alert {
-  padding: 8px 10px;
-  border: 1px solid var(--term-danger);
-  background: var(--term-panel);
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  background: rgba(200, 55, 55, 0.08);
   color: var(--term-danger);
   font-size: var(--fs-xs);
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
 .chat-changeset-files {
@@ -105,9 +94,9 @@
 }
 
 .chat-changeset-item {
-  border: 1px solid var(--term-line-soft);
+  border-radius: var(--r-sm);
   background: var(--term-panel);
-  padding: 6px 8px;
+  padding: 8px 10px;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -122,9 +111,8 @@
 }
 
 .chat-rag-citations {
-  margin-top: 8px;
+  margin-top: 10px;
   padding-top: 6px;
-  border-top: 1px dashed var(--term-line-soft);
   font-size: var(--fs-xs);
   color: var(--term-dim);
 }
@@ -141,8 +129,8 @@
 }
 
 .chat-rag-item {
-  padding: 6px 8px;
-  border: 1px solid var(--term-line-soft);
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
   background: var(--term-panel);
 }
 

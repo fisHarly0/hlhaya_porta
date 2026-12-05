@@ -104,9 +104,9 @@ function RelayPreview({conn,desktopRefs=[]}:RelayHubZoneProps){
           </Button>
         </div>
 
-        <span className="rh-policy-note mono">
-          maxAttempts={INITIAL_RELAY_POLICY.maxAttempts} (SDK 重试=0) · 连续失败{" "}
-          {INITIAL_RELAY_POLICY.circuitBreaker.failureThreshold} 次熔断冷却 60s
+        <span className="rh-policy-note">
+          最多尝试 {INITIAL_RELAY_POLICY.maxAttempts} 次 · 连续失败{" "}
+          {INITIAL_RELAY_POLICY.circuitBreaker.failureThreshold} 次自动冷却 60 秒
         </span>
       </header>
 

@@ -3,14 +3,15 @@ import assert from 'node:assert/strict';
 export async function exercisePerfAndPolish(page) {
   const { js, click, wait, input } = page;
 
-  // 1. 验证默认暖白纸张色（day）与夜间磷光色（night）真实计算样式对比
-  const dayBg = await js('getComputedStyle(document.body).backgroundColor');
-  assert.equal(dayBg, 'rgb(245, 242, 233)', '默认启动为暖白纸张色');
-
-  await click('夜间');
-  await wait('getComputedStyle(document.body).backgroundColor === "rgb(0, 0, 0)"');
-  await click('白天');
-  await wait('getComputedStyle(document.body).backgroundColor === "rgb(245, 242, 233)"');
+  // 1. 验证默认跟随系统（温润书页·日 / 现代云白·夜）以及左轨日常轮换与手动终端黑夜真实计算样式
+  const initialMode = await js('document.documentElement.dataset.termMode');
+  assert.equal(initialMode, 'system', '默认启动为跟随系统自动日夜模式');
+  await js('document.querySelector(\'button[aria-label^="主题模式："]\')?.click()');
+  await wait('document.documentElement.dataset.termMode === "day" && getComputedStyle(document.body).backgroundColor === "rgb(248, 246, 240)"');
+  await js('document.querySelector(\'button[aria-label^="主题模式："]\')?.click()');
+  await wait('document.documentElement.dataset.termMode === "night" && getComputedStyle(document.body).backgroundColor === "rgb(19, 20, 23)"');
+  await js('document.querySelector(\'button[aria-label^="主题模式："]\')?.click()');
+  await wait('document.documentElement.dataset.termMode === "system"');
 
   // 2. 验证 620 条历史消息会话按需窗口化渲染（首屏仅挂载最新 120 条，避免 620 条 DOM 一次性阻塞）
   await wait('document.querySelector("[data-windowed-hidden]")?.getAttribute("data-windowed-hidden") === "500"');
@@ -23,7 +24,7 @@ export async function exercisePerfAndPolish(page) {
   // 3. 验证 Ctrl+K 全局命令面板收录全部新增工作流与 Escape 逐层关闭栈
   async function runPaletteCommand(filterKeyword, expectedDialogOrSelector, closeWithEscape = false) {
     await js('window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true }))');
-    await wait('Boolean(document.querySelector(\'[aria-label="终端命令面板"]\'))');
+    await wait('Boolean(document.querySelector(\'[aria-label="全局命令面板"]\'))');
     await input('[aria-label="输入命令名称筛选"]', filterKeyword);
     await js('document.querySelector(".cmdk-item.is-active")?.click()');
     await wait(`Boolean(document.querySelector(${JSON.stringify(expectedDialogOrSelector)}))`);
@@ -37,9 +38,9 @@ export async function exercisePerfAndPolish(page) {
     }
   }
 
-  await runPaletteCommand('验证台', '[role="tab"][aria-selected="true"]');
+  await runPaletteCommand('验证台', '.porta-workspace-dock [role="tab"][aria-selected="true"]');
   assert.equal(
-    await js('document.querySelector(\'[role="tab"][aria-selected="true"]\')?.textContent?.trim()'),
+    await js('document.querySelector(\'.porta-workspace-dock [role="tab"][aria-selected="true"]\')?.textContent?.trim()'),
     '验证台',
   );
 

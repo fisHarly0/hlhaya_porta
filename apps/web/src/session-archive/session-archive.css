@@ -2,21 +2,26 @@
   position: fixed;
   inset: 0;
   background: var(--term-scrim);
+  backdrop-filter: blur(6px);
   z-index: var(--z-drawer);
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: 8vh var(--sp-4) var(--sp-4);
+  padding: 9vh var(--sp-4) var(--sp-4);
+  animation: porta-scrim-in var(--dur-fast) var(--ease-out);
 }
 
 .sa-dialog {
-  width: 680px;
+  width: 660px;
   max-width: 100%;
-  border: 1px solid var(--term-fg);
-  background: var(--term-bg);
-  box-shadow: var(--term-cmdk-shadow, 0 0 0 1px var(--term-line));
+  border: none;
+  border-radius: var(--r-lg);
+  background: var(--term-raised);
+  box-shadow: var(--term-cmdk-shadow);
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  animation: porta-pop-in var(--dur-fast) var(--ease-out);
 }
 
 .sa-head {
@@ -24,9 +29,8 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-2);
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--term-line);
-  background: var(--term-panel);
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--term-line-soft);
 }
 
 .sa-tabs {
@@ -36,10 +40,10 @@
 }
 
 .sa-body {
-  padding: var(--sp-3) var(--sp-4);
+  padding: 18px 20px;
   display: flex;
   flex-direction: column;
-  gap: var(--sp-2);
+  gap: var(--sp-3);
 }
 
 .sa-file-bar,
@@ -62,12 +66,12 @@
   width: 100%;
   min-height: 180px;
   resize: vertical;
-  line-height: 1.5;
+  line-height: 1.58;
 }
 
 .sa-preview-box {
-  padding: 8px 10px;
-  border: 1px solid var(--term-line);
+  padding: 10px 14px;
+  border-radius: var(--r-md);
   background: var(--term-panel);
   display: flex;
   flex-direction: column;

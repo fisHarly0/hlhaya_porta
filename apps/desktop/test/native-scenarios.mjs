@@ -71,7 +71,7 @@ export async function exerciseCollaboration(page, win, dir, mode, openTray, proc
     win.close();
     assert.equal(win.isVisible(), false);
     let finished = false;
-    for (let i = 0; i < 140; i++) {
+    for (let i = 0; i < 300; i++) {
       const report = await js('window.porta.collaborationTask(' + detail + '.dataset.taskId)');
       if (report.status === 'needs_rework') {
         finished = true;

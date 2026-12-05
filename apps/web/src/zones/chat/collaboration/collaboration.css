@@ -2,58 +2,83 @@
   overflow: auto;
   min-height: 13rem;
   max-height: 68%;
-  padding: 12px 18px;
-  border-bottom: 1px solid var(--term-line);
+  padding: 14px 18px;
+  margin: 8px 18px;
+  border-radius: var(--r-lg);
   background: var(--term-panel);
   overflow-wrap: anywhere;
+  animation: porta-fade-up var(--dur-base) var(--ease-out);
 }
+
 .native-card h3,
 .native-card h4 {
   margin: 4px 0;
+  font-weight: 600;
 }
+
 .native-card p {
   margin: 5px 0;
 }
+
 .native-card .native-inline {
   display: flex;
   align-items: end;
   flex-wrap: wrap;
   gap: 8px;
 }
+
 .native-card header {
   justify-content: space-between;
 }
+
 .native-card fieldset,
 .native-card .native-step {
   min-width: 0;
-  border: 1px solid var(--term-line-soft);
-  padding: 8px;
-  margin: 7px 0;
+  border: none;
+  border-radius: var(--r-md);
+  background: var(--term-bg);
+  padding: 10px 12px;
+  margin: 8px 0;
 }
+
 .native-card label {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   margin: 4px 8px 4px 0;
 }
+
 .native-card .native-editor textarea {
   min-height: 2rem;
 }
-.native-card input:not([type='checkbox']),
+
+.native-card input:not([type="checkbox"]),
 .native-card textarea,
 .native-card select {
   max-width: 100%;
-  padding: 4px 6px;
+  padding: 5px 8px;
+  border-radius: var(--r-sm);
   color: inherit;
   background: var(--term-bg);
-  border: 1px solid var(--term-line);
+  border: 1px solid transparent;
 }
-.native-card input[type='number'] {
+
+.native-card input:not([type="checkbox"]):focus,
+.native-card textarea:focus,
+.native-card select:focus {
+  outline: none;
+  background: var(--term-raised);
+  border-color: var(--term-line);
+}
+
+.native-card input[type="number"] {
   width: 5rem;
 }
+
 .native-card .native-step code {
   overflow-wrap: anywhere;
 }
+
 .native-card summary {
   cursor: pointer;
 }
@@ -61,15 +86,18 @@
 .pipeline-panel {
   font-variant-numeric: tabular-nums;
 }
+
 .pipeline-ws-meta {
   font-size: var(--fs-xs);
   color: var(--term-dim);
 }
+
 .pipeline-instruction-row {
   display: flex !important;
   flex-direction: column;
   align-items: stretch !important;
 }
+
 .pipeline-metrics {
   display: flex;
   flex-wrap: wrap;
@@ -78,6 +106,7 @@
   margin: 8px 0;
   font-size: var(--fs-xs);
 }
+
 .pipeline-stage-bar {
   list-style: none;
   margin: 8px 0;
@@ -86,12 +115,14 @@
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
 }
+
 .pipeline-stage-step {
-  border: 1px solid var(--term-line-soft);
+  border-radius: var(--r-sm);
   background: var(--term-bg);
-  padding: 6px 8px;
+  padding: 7px 9px;
   min-width: 0;
 }
+
 .pipeline-stage-head {
   display: flex;
   align-items: center;
@@ -99,6 +130,7 @@
   gap: 4px;
   font-size: var(--fs-xs);
 }
+
 .pipeline-stage-meta {
   margin-top: 4px;
   font-size: var(--fs-xs);
@@ -107,6 +139,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
 .pipeline-logs ul {
   margin: 6px 0 0;
   padding-left: 16px;

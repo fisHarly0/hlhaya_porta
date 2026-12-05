@@ -6,12 +6,16 @@ import {
   Button,
   Icon,
   SectionHeader,
+  Tag,
   type BrandMarkVariant,
 } from "../ui";
 import { CommandPalette } from "./CommandPalette";
 import {
   CUSTOM_PRESETS,
-  HLHAYA_NIGHT_PALETTE,
+  MODERN_NIGHT_PALETTE,
+  resolveEffectiveAppearance,
+  STYLE_FAMILY_OPTIONS,
+  type MinimalStyleFamily,
   type TerminalPalette,
   type TerminalThemeMode,
   type ThemeState,
@@ -24,16 +28,17 @@ interface ThemeDrawerProps {
   brandMark?: BrandMarkVariant;
   onBrandMarkChange?: (next: BrandMarkVariant) => void;
   onOpenIconPicker?: () => void;
+  onOpenCredits?: () => void;
   onChange: (next: ThemeState) => void;
   onClose: () => void;
 }
 
 const COLOR_FIELDS: Array<{ key: keyof TerminalPalette; label: string }> = [
-  { key: "bg", label: "背景底色 (--term-bg)" },
-  { key: "panel", label: "侧栏面板 (--term-panel)" },
-  { key: "raised", label: "浮起容器 (--term-raised)" },
-  { key: "line", label: "结构框线 (--term-line)" },
-  { key: "fg", label: "终端主色 (--term-fg)" },
+  { key: "bg", label: "画布底色 (--term-bg)" },
+  { key: "panel", label: "侧栏底色 (--term-panel)" },
+  { key: "raised", label: "悬浮表面 (--term-raised)" },
+  { key: "line", label: "结构细线 (--term-line)" },
+  { key: "fg", label: "主强调色 (--term-fg)" },
   { key: "text", label: "常规正文 (--term-text)" },
   { key: "dim", label: "次级说明 (--term-dim)" },
   { key: "bright", label: "重点标题 (--term-bright)" },
@@ -57,55 +62,23 @@ export function ThemeModeSwitch({
         setPaletteOpen((v) => !v);
       }
     };
+    const onOpenCmdk = () => setPaletteOpen(true);
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    window.addEventListener("porta:open-cmdk", onOpenCmdk);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("porta:open-cmdk", onOpenCmdk);
+    };
   }, []);
 
   return (
-    <>
-      <div className="theme-switch-bar" role="group" aria-label="终端命令与主题切换">
-        <Button
-          size="sm"
-          variant="quiet"
-          title="打开全局命令面板 (Ctrl+K)"
-          onClick={() => setPaletteOpen(true)}
-        >
-          <Icon name="search" size={12} />
-          <span className="mono">Ctrl+K</span>
-        </Button>
-        <Button
-          size="sm"
-          variant={mode === "day" ? "primary" : "default"}
-          onClick={() => onSelectMode("day")}
-        >
-          白天
-        </Button>
-        <Button
-          size="sm"
-          variant={mode === "night" ? "primary" : "default"}
-          onClick={() => onSelectMode("night")}
-        >
-          夜间
-        </Button>
-        <Button
-          size="sm"
-          variant={mode === "custom" ? "primary" : "quiet"}
-          title="打开主题调色与品牌徽标面板"
-          onClick={onOpenCustomizer}
-        >
-          <Icon name="sliders" size={13} />
-          调色台
-        </Button>
-      </div>
-
-      <CommandPalette
-        open={paletteOpen}
-        mode={mode}
-        onClose={() => setPaletteOpen(false)}
-        onSelectMode={onSelectMode}
-        onOpenCustomizer={onOpenCustomizer}
-      />
-    </>
+    <CommandPalette
+      open={paletteOpen}
+      mode={mode}
+      onClose={() => setPaletteOpen(false)}
+      onSelectMode={onSelectMode}
+      onOpenCustomizer={onOpenCustomizer}
+    />
   );
 }
 
@@ -115,6 +88,7 @@ export function ThemeDrawer({
   brandMark = DEFAULT_BRAND_MARK,
   onBrandMarkChange,
   onOpenIconPicker,
+  onOpenCredits,
   onChange,
   onClose,
 }: ThemeDrawerProps) {
@@ -132,17 +106,17 @@ export function ThemeDrawer({
     });
   };
 
-  const resetCustomToNight = () => {
+  const selectFamily = (family: MinimalStyleFamily) => {
+    const scheme = resolveEffectiveAppearance(theme).scheme;
     onChange({
       ...theme,
-      mode: "custom",
-      custom: {
-        presetId: "hlhaya-night-clone",
-        palette: { ...HLHAYA_NIGHT_PALETTE },
-        scanlines: true,
-        glow: true,
-        colorScheme: "dark",
-      },
+      mode:
+        theme.mode === "day" || theme.mode === "night"
+          ? theme.mode
+          : scheme === "dark"
+            ? "night"
+            : "day",
+      styleFamily: family,
     });
   };
 
@@ -150,55 +124,132 @@ export function ThemeDrawer({
     <div className="theme-backdrop" onClick={onClose}>
       <aside
         className="theme-sheet"
-        aria-label="终端主题调色台"
+        aria-label="外观与主题设置"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="theme-sheet-head">
-          <h2 className="theme-sheet-title">// 终端主题与调色台</h2>
-          <Button size="sm" onClick={onClose}>
+          <h2 className="theme-sheet-title">外观与主题体系</h2>
+          <Button size="sm" variant="quiet" onClick={onClose}>
             <Icon name="close" size={13} />
             关闭
           </Button>
         </div>
 
         <section>
-          <SectionHeader title="主题模式" />
-          <div className="theme-mode-grid">
+          <SectionHeader title="日夜节律（默认跟随系统）" />
+          <div className="theme-preset-list">
             <Button
-              variant={theme.mode === "night" ? "primary" : "default"}
-              onClick={() => onChange({ ...theme, mode: "night" })}
+              variant={theme.mode === "system" ? "primary" : "default"}
+              className="theme-preset-btn"
+              onClick={() => onChange({ ...theme, mode: "system" })}
             >
-              夜间磷光
+              <span className="rail-item-label">
+                <Icon name="monitor" size={14} />
+                <span>跟随系统自动切换（默认）</span>
+              </span>
+              <span className="theme-swatch-tag">日：温润书页 · 夜：现代云白</span>
             </Button>
             <Button
               variant={theme.mode === "day" ? "primary" : "default"}
-              onClick={() => onChange({ ...theme, mode: "day" })}
+              className="theme-preset-btn"
+              onClick={() => onChange({ ...theme, mode: "day", styleFamily: "paper" })}
             >
-              白天纸墨
+              <span className="rail-item-label">
+                <Icon name="sun" size={14} />
+                <span>锁定日间：温润书页</span>
+              </span>
+              <span className="theme-swatch-tag">暖棉纸底 · 松墨正文</span>
             </Button>
             <Button
-              variant={theme.mode === "custom" ? "primary" : "default"}
-              onClick={() => onChange({ ...theme, mode: "custom" })}
+              variant={theme.mode === "night" ? "primary" : "default"}
+              className="theme-preset-btn"
+              onClick={() => onChange({ ...theme, mode: "night", styleFamily: "modern" })}
             >
-              自定义
+              <span className="rail-item-label">
+                <Icon name="moon" size={14} />
+                <span>锁定夜间：现代云白 · 夜</span>
+              </span>
+              <span className="theme-swatch-tag">柔雾深灰 · 呼吸感暗色</span>
             </Button>
           </div>
-          {theme.mode === "night" && (
-            <div className="theme-toggle-row">
-              <label className="theme-checkbox-label">
-                <input
-                  type="checkbox"
-                  checked={theme.nightScanlines}
-                  onChange={(e) => onChange({ ...theme, nightScanlines: e.target.checked })}
-                />
-                <span>启用夜间扫描线质感</span>
-              </label>
-            </div>
+        </section>
+
+        <section>
+          <SectionHeader
+            title="专属模式（仅限手动开启）"
+            actions={<Tag tone="info">不随系统自动触发</Tag>}
+          />
+          <div className="theme-preset-list">
+            <Button
+              variant={theme.mode === "terminal-night" ? "primary" : "default"}
+              className="theme-preset-btn"
+              onClick={() => onChange({ ...theme, mode: "terminal-night" })}
+            >
+              <span className="rail-item-label">
+                <Icon name="terminal" size={14} />
+                <span>终端黑夜模式</span>
+              </span>
+              <span className="theme-swatch-tag">碳黑底 · 柔和磷光翡翠</span>
+            </Button>
+          </div>
+          {theme.mode === "terminal-night" && (
+            <label className="ext-check-row studio-top-gap">
+              <input
+                type="checkbox"
+                checked={theme.nightScanlines}
+                onChange={(e) => onChange({ ...theme, nightScanlines: e.target.checked })}
+              />
+              <span>叠加极淡 CRT 光栅纹理（仅终端黑夜生效）</span>
+            </label>
           )}
         </section>
 
         <section>
-          <SectionHeader title="自定义预设模板" />
+          <SectionHeader title="手动微调极简家族（可选）" />
+          <div className="theme-preset-list">
+            {STYLE_FAMILY_OPTIONS.map((opt) => (
+              <Button
+                key={opt.id}
+                variant={
+                  (theme.mode === "day" || theme.mode === "night") && theme.styleFamily === opt.id
+                    ? "primary"
+                    : "default"
+                }
+                className="theme-preset-btn"
+                onClick={() => selectFamily(opt.id)}
+              >
+                <span>{opt.label}</span>
+                <span className="theme-swatch-tag">{opt.subtitle}</span>
+              </Button>
+            ))}
+          </div>
+        </section>
+
+        <section>
+          <SectionHeader
+            title="自定义色板预设"
+            actions={
+              <Button
+                size="sm"
+                variant="quiet"
+                onClick={() =>
+                  onChange({
+                    ...theme,
+                    mode: "custom",
+                    custom: {
+                      presetId: "obsidian-soft",
+                      palette: { ...MODERN_NIGHT_PALETTE },
+                      scanlines: false,
+                      glow: false,
+                      colorScheme: "dark",
+                    },
+                  })
+                }
+              >
+                重置深色基线
+              </Button>
+            }
+          />
           <div className="theme-preset-list">
             {CUSTOM_PRESETS.map((preset) => (
               <Button
@@ -216,8 +267,8 @@ export function ThemeDrawer({
                     custom: {
                       presetId: preset.id,
                       palette: { ...preset.palette },
-                      scanlines: preset.scanlines,
-                      glow: preset.glow,
+                      scanlines: false,
+                      glow: false,
                       colorScheme: preset.colorScheme,
                     },
                   })
@@ -227,62 +278,6 @@ export function ThemeDrawer({
                 <span className="theme-swatch-tag">{preset.palette.fg}</span>
               </Button>
             ))}
-          </div>
-        </section>
-
-        <section>
-          <SectionHeader
-            title="色值令牌精调"
-            actions={
-              <Button size="sm" variant="quiet" onClick={resetCustomToNight}>
-                从主站夜间色克隆
-              </Button>
-            }
-          />
-          <div className="theme-toggle-row">
-            <label className="theme-checkbox-label">
-              <input
-                type="checkbox"
-                checked={theme.custom.scanlines}
-                onChange={(e) =>
-                  onChange({
-                    ...theme,
-                    mode: "custom",
-                    custom: { ...theme.custom, scanlines: e.target.checked },
-                  })
-                }
-              />
-              <span>扫描线</span>
-            </label>
-            <label className="theme-checkbox-label">
-              <input
-                type="checkbox"
-                checked={theme.custom.glow}
-                onChange={(e) =>
-                  onChange({
-                    ...theme,
-                    mode: "custom",
-                    custom: { ...theme.custom, glow: e.target.checked },
-                  })
-                }
-              />
-              <span>字符微光</span>
-            </label>
-            <Button
-              size="sm"
-              onClick={() =>
-                onChange({
-                  ...theme,
-                  mode: "custom",
-                  custom: {
-                    ...theme.custom,
-                    colorScheme: theme.custom.colorScheme === "dark" ? "light" : "dark",
-                  },
-                })
-              }
-            >
-              极性：{theme.custom.colorScheme === "dark" ? "深底" : "浅底"}
-            </Button>
           </div>
 
           <div className="theme-color-grid">
@@ -311,20 +306,35 @@ export function ThemeDrawer({
         {onBrandMarkChange && (
           <section>
             <SectionHeader
-              title="品牌徽标与配色"
+              title="品牌徽标与开源致谢"
               actions={
-                onOpenIconPicker ? (
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    onClick={() => {
-                      onClose();
-                      onOpenIconPicker();
-                    }}
-                  >
-                    打开图标配色台
-                  </Button>
-                ) : undefined
+                <div className="studio-row">
+                  {onOpenIconPicker && (
+                    <Button
+                      size="sm"
+                      variant="quiet"
+                      onClick={() => {
+                        onClose();
+                        onOpenIconPicker();
+                      }}
+                    >
+                      图标挑选台
+                    </Button>
+                  )}
+                  {onOpenCredits && (
+                    <Button
+                      size="sm"
+                      variant="quiet"
+                      onClick={() => {
+                        onClose();
+                        onOpenCredits();
+                      }}
+                    >
+                      <Icon name="heart" size={12} />
+                      致谢列表
+                    </Button>
+                  )}
+                </div>
               }
             />
             <div className="theme-preset-list">
@@ -338,9 +348,7 @@ export function ThemeDrawer({
                 >
                   <span className="rail-item-label">
                     <BrandMark variant={opt.code} size={16} />
-                    <span>
-                      #{opt.code} {opt.name}
-                    </span>
+                    <span>{opt.name}</span>
                   </span>
                   <span className="theme-swatch-tag">{opt.subtitle}</span>
                 </Button>

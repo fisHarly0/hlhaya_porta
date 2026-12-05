@@ -1,43 +1,41 @@
 /*
- * hlhaya_porta 终端工作台壳层与浏览器原生表面样式
- * 严格对齐 D:\AAA PROJECT\hlhaya-user-ui\src\theme\terminal.css：
- * - 外壳顶栏、左轨与主画布默认采用纯黑 var(--term-bg)，次级导航采用暗绿 var(--term-dim)
- * - 激活导航使用 2px 左描边 + 薄绿洗底，拒绝全框刺眼亮绿块
- * - 扫描线叠层对齐原版 rgba(0, 0, 0, 0.22)
+ * Porta 空气感流体无框外壳样式
  */
 
 :root {
   color-scheme: light;
-  --term-bg: #f5f2e9;
-  --term-panel: #ece8dc;
-  --term-raised: #e3decf;
-  --term-line: #b7c4b4;
-  --term-line-soft: #d6d9cc;
-  --term-fg: #00703f;
-  --term-text: #1c3a2b;
-  --term-prose: #1c3a2b;
-  --term-dim: #3d5e4d;
-  --term-faint: #4d6b5b;
-  --term-bright: #0b1f15;
-  --term-ok: #036b4d;
-  --term-warn: #8a5300;
-  --term-danger: #b3261e;
-  --term-info: #1f4fb8;
+  --term-bg: #fbfbfa;
+  --term-panel: #f4f4f2;
+  --term-raised: #ffffff;
+  --term-glass: rgba(255, 255, 255, 0.84);
+  --term-line: #e4e4e0;
+  --term-line-soft: #eeeeeb;
+  --term-fg: #2f323a;
+  --term-text: #26282e;
+  --term-prose: #26282e;
+  --term-dim: #686c77;
+  --term-faint: #8b909c;
+  --term-bright: #14161a;
+  --term-ok: #1d7a52;
+  --term-warn: #9c6208;
+  --term-danger: #c83737;
+  --term-info: #2f65d9;
   --term-glow: transparent;
-  --term-wash: rgba(0, 112, 63, 0.08);
-  --term-wash-strong: rgba(0, 112, 63, 0.14);
-  --term-btn-primary-bg: rgba(0, 112, 63, 0.09);
-  --term-btn-primary-hover: rgba(0, 112, 63, 0.16);
-  --term-scrollbar: #b7c4b4;
-  --term-cmdk-shadow: 0 0 0 1px var(--term-line);
-  --term-scrim: rgba(20, 30, 24, 0.35);
+  --term-wash: rgba(38, 40, 46, 0.042);
+  --term-wash-strong: rgba(38, 40, 46, 0.078);
+  --term-btn-primary-bg: #2b2e36;
+  --term-btn-primary-hover: #3b3f4a;
+  --term-btn-primary-fg: #ffffff;
+  --term-float-shadow: 0 10px 32px rgba(18, 20, 26, 0.06);
+  --term-scrollbar: rgba(104, 108, 119, 0.22);
+  --term-cmdk-shadow: 0 20px 54px rgba(15, 18, 24, 0.13);
+  --term-scrim: rgba(18, 20, 24, 0.2);
 }
 
 *,
 *::before,
 *::after {
   box-sizing: border-box;
-  border-radius: 0;
 }
 
 html,
@@ -49,8 +47,25 @@ body,
   color: var(--term-text);
   font-family: var(--font-sans);
   font-size: var(--fs-sm);
-  line-height: 1.55;
+  line-height: 1.62;
   -webkit-font-smoothing: antialiased;
+  transition:
+    background-color var(--dur-normal) var(--ease-out),
+    color var(--dur-normal) var(--ease-out);
+}
+
+html[data-scanlines="on"] body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 999;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 2px,
+    rgba(75, 227, 154, 0.024) 3px
+  );
 }
 
 code,
@@ -63,52 +78,41 @@ kbd,
 
 code {
   font-size: var(--fs-xs);
-  padding: 1px 5px;
-  background: var(--term-wash-strong);
-  border: 1px solid var(--term-line-soft);
+  padding: 2px 6px;
+  border-radius: var(--r-sm);
+  background: var(--term-wash);
   color: var(--term-fg);
 }
 
-html[data-scanlines="on"] body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  background: repeating-linear-gradient(
-    to bottom,
-    transparent 0,
-    transparent 2px,
-    rgba(0, 0, 0, 0.22) 3px,
-    rgba(0, 0, 0, 0.22) 4px
-  );
-  pointer-events: none;
-  z-index: var(--z-scanlines);
-}
-
 ::selection {
-  background: var(--term-fg);
-  color: var(--term-bg);
+  background: var(--term-wash-strong);
+  color: var(--term-bright);
 }
 
 :focus-visible {
-  outline: 1px solid var(--term-fg);
+  outline: 1.5px solid var(--term-line);
   outline-offset: 2px;
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: var(--term-scrollbar, var(--term-line)) transparent;
+  scrollbar-color: var(--term-scrollbar) transparent;
 }
 
 input[type="checkbox"] {
   appearance: none;
-  width: 14px;
-  height: 14px;
+  width: 15px;
+  height: 15px;
   margin: 0;
-  border: 1px solid var(--term-dim);
-  background: var(--term-bg);
+  border: 1px solid var(--term-line);
+  border-radius: 4px;
+  background: var(--term-raised);
   display: inline-grid;
   place-content: center;
   cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
 }
 
 input[type="checkbox"]:checked {
@@ -120,114 +124,112 @@ input[type="checkbox"]:checked::before {
   content: "";
   width: 7px;
   height: 4px;
-  border-left: 2px solid var(--term-bg);
-  border-bottom: 2px solid var(--term-bg);
+  border-left: 1.7px solid var(--term-bg);
+  border-bottom: 1.7px solid var(--term-bg);
   transform: translateY(-1px) rotate(-45deg);
 }
 
-/* ============ 工作台外框壳层 ============ */
+/* ============ 流体无框外壳 ============ */
 .porta-shell {
-  display: grid;
-  grid-template-rows: minmax(var(--topbar-min-h), auto) 1fr minmax(var(--statusbar-min-h), auto);
+  display: flex;
+  flex-direction: column;
   height: 100vh;
   overflow: hidden;
   background: var(--term-bg);
 }
 
-.porta-topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-2) var(--sp-4);
-  padding: 6px var(--sp-4);
-  flex-wrap: wrap;
-  border-bottom: 1px solid var(--term-line-soft);
-  background: var(--term-bg);
-}
-
-.porta-brand {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-}
-
-.porta-brand-name {
-  font-family: var(--font-mono);
-  font-size: var(--fs-md);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: var(--term-fg);
-  text-shadow: 0 0 6px var(--term-glow);
-}
-
-.porta-brand-sub {
-  font-size: var(--fs-xs);
-  color: var(--term-dim);
-}
-
-.porta-topbar-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  flex-wrap: wrap;
-}
-
-.porta-conn-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--sp-2);
-  padding: var(--sp-2) var(--sp-4);
-  border-bottom: 1px solid var(--term-line-soft);
-  background: var(--term-panel);
-}
-
-.porta-conn-controls {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--sp-2);
-}
-
 .porta-body {
+  flex: 1;
   display: grid;
-  grid-template-columns: var(--rail-w) 1fr;
+  grid-template-columns: var(--rail-w) minmax(0, 1fr);
   min-height: 0;
+  transition: grid-template-columns var(--dur-normal) var(--ease-out);
 }
 
 .porta-body.is-rail-collapsed {
-  grid-template-columns: 52px 1fr;
+  grid-template-columns: var(--rail-collapsed-w) minmax(0, 1fr);
 }
 
 .porta-body.has-file-panel {
-  grid-template-columns: var(--rail-w) minmax(0, 1fr) minmax(420px, 44vw);
+  grid-template-columns: var(--rail-w) minmax(0, 1fr) minmax(390px, 40vw);
 }
 
 .porta-body.is-rail-collapsed.has-file-panel {
-  grid-template-columns: 52px minmax(0, 1fr) minmax(420px, 44vw);
+  grid-template-columns: var(--rail-collapsed-w) minmax(0, 1fr) minmax(390px, 40vw);
 }
 
-/* 对齐原版 .sidebar：低噪侧栏 + 右侧细框 + 未选中项使用 --term-dim */
+/* ============ 轻盈无墙左轨导航 ============ */
 .porta-rail {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  border-right: 1px solid var(--term-line-soft);
-  background: var(--term-bg);
-  padding: var(--sp-2);
+  background: var(--term-panel);
+  padding: 12px 8px;
   overflow-y: auto;
   overflow-x: hidden;
+  user-select: none;
 }
 
 .porta-body.is-rail-collapsed .porta-rail {
-  padding: var(--sp-2) 6px;
+  padding: 12px 8px;
+  align-items: center;
+}
+
+.porta-rail-top {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+.porta-rail-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 7px 9px;
+  border: none;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--term-bright);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.porta-rail-brand:hover {
+  background: var(--term-wash);
+}
+
+.porta-body.is-rail-collapsed .porta-rail-brand {
+  justify-content: center;
+  padding: 7px 0;
+}
+
+.porta-body.is-rail-collapsed .porta-rail-brand-text,
+.porta-body.is-rail-collapsed .rail-item-text,
+.porta-body.is-rail-collapsed .rail-util-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .porta-rail-nav {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
+  width: 100%;
 }
 
 .rail-item {
@@ -236,19 +238,24 @@ input[type="checkbox"]:checked::before {
   justify-content: space-between;
   gap: var(--sp-2);
   width: 100%;
-  padding: 8px 10px 8px 12px;
+  padding: 8px 10px;
   border: none;
-  border-left: 2px solid transparent;
+  border-radius: var(--r-sm);
   background: transparent;
   color: var(--term-dim);
   font-family: inherit;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-xs);
+  font-weight: 450;
   text-align: left;
   cursor: pointer;
   transition:
     background-color var(--dur-fast) var(--ease-out),
     color var(--dur-fast) var(--ease-out),
-    border-color var(--dur-fast) var(--ease-out);
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.rail-item:active {
+  transform: scale(0.97);
 }
 
 .porta-body.is-rail-collapsed .rail-item {
@@ -256,7 +263,6 @@ input[type="checkbox"]:checked::before {
   padding: 9px 0;
 }
 
-.porta-body.is-rail-collapsed .rail-item-text,
 .porta-body.is-rail-collapsed .rail-item .ui-tag {
   display: none;
 }
@@ -264,7 +270,7 @@ input[type="checkbox"]:checked::before {
 .rail-item-label {
   display: inline-flex;
   align-items: center;
-  gap: var(--sp-2);
+  gap: 10px;
   min-width: 0;
 }
 
@@ -276,59 +282,83 @@ input[type="checkbox"]:checked::before {
 
 .rail-item:hover {
   background: var(--term-wash);
-  color: var(--term-fg);
+  color: var(--term-bright);
 }
 
 .rail-item.is-active {
-  border-left-color: var(--term-fg);
-  background: var(--term-wash-strong);
-  color: var(--term-fg);
-  text-shadow: 0 0 6px var(--term-glow);
-  font-weight: 600;
+  background: var(--term-raised);
+  color: var(--term-bright);
+  font-weight: 550;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
 }
 
 .porta-rail-foot {
-  padding-top: var(--sp-2);
-  border-top: 1px solid var(--term-line-soft);
   display: flex;
-  justify-content: flex-start;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  padding-top: 8px;
 }
 
 .porta-body.is-rail-collapsed .porta-rail-foot {
-  justify-content: center;
-}
-
-.porta-rail-toggle {
-  width: 100%;
-  justify-content: flex-start;
-}
-
-.porta-body.is-rail-collapsed .porta-rail-toggle {
-  padding: 5px;
-  justify-content: center;
-}
-
-.porta-status-conn {
-  border: none;
-  background: transparent;
-  padding: 0;
-  color: var(--term-dim);
-  font: inherit;
-  cursor: pointer;
-  display: inline-flex;
   align-items: center;
-  gap: 6px;
 }
 
-.porta-status-conn:hover {
-  color: var(--term-fg);
+.rail-util-btn {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 7px 10px;
+  border: none;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--term-faint);
+  font-family: inherit;
+  font-size: var(--fs-2xs);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.rail-util-btn:hover {
+  background: var(--term-wash);
+  color: var(--term-bright);
+}
+
+.porta-body.is-rail-collapsed .rail-util-btn {
+  justify-content: center;
+  padding: 8px 0;
 }
 
 .porta-status-dot {
   width: 6px;
   height: 6px;
+  border-radius: 50%;
   background: var(--term-ok);
   display: inline-block;
+  flex-shrink: 0;
+}
+
+.porta-conn-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin: 10px 20px 0;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  background: var(--term-panel);
+  animation: porta-fade-up var(--dur-fast) var(--ease-out);
+}
+
+.porta-conn-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
 }
 
 .porta-main {
@@ -340,53 +370,106 @@ input[type="checkbox"]:checked::before {
   background: var(--term-bg);
 }
 
-.porta-statusbar {
+.porta-zone-stage {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
   display: flex;
+  flex-direction: column;
+  animation: porta-fade-up var(--dur-fast) var(--ease-out);
+}
+
+/* ============ 半透明毛玻璃极简试衣胶囊（平时退隐，悬停显色） ============ */
+.porta-style-dock {
+  position: fixed;
+  right: 20px;
+  top: 52px;
+  z-index: 45;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-3);
-  padding: 4px var(--sp-4);
-  flex-wrap: wrap;
-  border-top: 1px solid var(--term-line-soft);
-  background: var(--term-bg);
-  font-family: var(--font-mono);
+  gap: 2px;
+  padding: 3px 5px;
+  border-radius: var(--r-pill);
+  background: var(--term-glass);
+  backdrop-filter: blur(16px);
+  box-shadow: var(--term-float-shadow);
   font-size: var(--fs-2xs);
-  color: var(--term-faint);
-  font-variant-numeric: tabular-nums;
+  opacity: 0.68;
+  transition:
+    opacity var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.porta-style-dock:hover {
+  opacity: 1;
+}
+
+.porta-style-dock--bottom {
+  top: auto;
+  bottom: 16px;
+  right: 20px;
+}
+
+.porta-style-dock--canvas-left {
+  top: auto;
+  right: auto;
+  bottom: 16px;
+  left: 66px;
+}
+
+.porta-style-pill {
+  border: none;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--term-dim);
+  font-family: var(--font-sans);
+  font-size: var(--fs-2xs);
+  padding: 4px 9px;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.porta-style-pill:hover {
+  color: var(--term-bright);
+  background: var(--term-wash);
+}
+
+.porta-style-pill.is-active {
+  background: var(--term-wash-strong);
+  color: var(--term-bright);
+  font-weight: 600;
+}
+
+.porta-style-sep {
+  width: 1px;
+  height: 11px;
+  background: var(--term-line);
+  margin: 0 3px;
 }
 
 @media (max-width: 900px) {
   .porta-body,
-  .porta-body.has-file-panel {
+  .porta-body.is-rail-collapsed,
+  .porta-body.has-file-panel,
+  .porta-body.is-rail-collapsed.has-file-panel {
     grid-template-columns: 1fr;
     grid-template-rows: auto 1fr;
   }
 
-  .porta-rail {
+  .porta-rail,
+  .porta-body.is-rail-collapsed .porta-rail {
     flex-direction: row;
-    border-right: none;
-    border-bottom: 1px solid var(--term-line-soft);
-    overflow-x: auto;
-    padding: 6px var(--sp-2);
+    padding: 6px 10px;
   }
 
-  .porta-rail-nav {
+  .porta-rail-top,
+  .porta-rail-nav,
+  .porta-rail-foot {
     flex-direction: row;
-    gap: 4px;
-  }
-
-  .rail-item {
     width: auto;
-    white-space: nowrap;
-    border-left: none;
-    border-bottom: 2px solid transparent;
-  }
-
-  .rail-item.is-active {
-    border-bottom-color: var(--term-fg);
-  }
-
-  .porta-rail-meta {
-    display: none;
+    padding-top: 0;
+    align-items: center;
   }
 }

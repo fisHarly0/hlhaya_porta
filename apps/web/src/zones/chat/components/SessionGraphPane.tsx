@@ -5,6 +5,7 @@ import { Button, Icon, Tag, type TagTone } from "../../../ui";
 interface SessionGraphPaneProps {
   nodes: ConversationTreeNode[];
   activeSessionId: string;
+  storySessionIds?: Set<string>;
   searchQuery?: string;
   searchHits?: SessionSearchHit[];
   searching?: boolean;
@@ -60,6 +61,7 @@ function statusTone(status: ConversationTreeNode["runStatus"]): TagTone {
 export function SessionGraphPane({
   nodes,
   activeSessionId,
+  storySessionIds,
   searchQuery = "",
   searchHits = [],
   searching = false,
@@ -72,29 +74,37 @@ export function SessionGraphPane({
   onTrashSession,
 }: SessionGraphPaneProps) {
   const [viewMode, setViewMode] = useState<"list" | "graph">("list");
+  const [scopeFilter, setScopeFilter] = useState<"all" | "agent" | "story">("all");
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
-  const positioned = layoutSessionTree(nodes);
+  const filteredNodes = nodes.filter((n) => {
+    if (scopeFilter === "all") return true;
+    const isStory = Boolean(storySessionIds?.has(n.sessionId));
+    return scopeFilter === "story" ? isStory : !isStory;
+  });
+  const positioned = layoutSessionTree(filteredNodes);
   const rowHeight = 58;
   const hasSearch = searchQuery.trim().length > 0;
 
   return (
     <aside className="chat-sidebar" aria-label="会话历史与分叉谱系">
       <div className="chat-sidebar-head">
-        <Button size="sm" variant="primary" onClick={() => onCreateRootSession()}>
-          <Icon name="plus" size={12} />
+        <button type="button" className="chat-new-btn" onClick={() => onCreateRootSession()}>
+          <Icon name="plus" size={13} />
           新建
-        </Button>
+        </button>
         <div className="chat-view-toggle" role="group" aria-label="会话视图切换">
           <Button
             size="sm"
-            variant={viewMode === "list" ? "primary" : "quiet"}
+            variant="quiet"
+            aria-pressed={viewMode === "list"}
             onClick={() => setViewMode("list")}
           >
             列表
           </Button>
           <Button
             size="sm"
-            variant={viewMode === "graph" ? "primary" : "quiet"}
+            variant="quiet"
+            aria-pressed={viewMode === "graph"}
             title="切换会话分叉谱系视图"
             onClick={() => setViewMode("graph")}
           >
@@ -103,6 +113,27 @@ export function SessionGraphPane({
           </Button>
         </div>
       </div>
+
+      {nodes.length > 0 && (
+        <div className="chat-scope-pills" role="group" aria-label="会话分组筛选">
+          {(
+            [
+              ["all", "全部"],
+              ["agent", "工程"],
+              ["story", "故事"],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              className={`chat-scope-pill ${scopeFilter === key ? "is-active" : ""}`}
+              onClick={() => setScopeFilter(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {onSearchQueryChange && (nodes.length > 0 || hasSearch) && (
         <div className="chat-sidebar-search">
@@ -246,8 +277,14 @@ export function SessionGraphPane({
                   </div>
                   <div className="chat-card-meta">
                     <span className="mono">{node.messageCount} 轮</span>
-                    {node.runStatus !== "idle" && (
-                      <Tag tone={statusTone(node.runStatus)}>{node.runStatus}</Tag>
+                    {node.runStatus !== "idle" && node.runStatus !== "completed" && (
+                      <Tag tone={statusTone(node.runStatus)}>
+                        {node.runStatus === "running"
+                          ? "生成中"
+                          : node.runStatus === "waiting_approval"
+                            ? "待确认"
+                            : "已中断"}
+                      </Tag>
                     )}
                   </div>
                 </button>

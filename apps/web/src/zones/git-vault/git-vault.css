@@ -1,6 +1,6 @@
 /*
  * GitVaultZone 作用域样式表（.zone-git-vault）
- * 全部采用设计令牌控制，零内联布局样式。
+ * 羽量级无框极简风格：柔和圆角提交节点、去框芯片与轻盈检查器。
  */
 
 .zone-git-vault {
@@ -16,9 +16,9 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--sp-2);
-  padding: 7px var(--sp-4);
-  border-bottom: 1px solid var(--term-line);
-  background: var(--term-panel);
+  padding: 10px var(--sp-5);
+  border-bottom: 1px solid var(--term-line-soft);
+  background: var(--term-bg);
 }
 
 .gv-branch-strip {
@@ -32,29 +32,37 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 9px;
-  border: 1px solid var(--term-line);
-  background: var(--term-bg);
+  padding: 5px 11px;
+  border: none;
+  border-radius: var(--r-pill);
+  background: var(--term-wash);
   color: var(--term-text);
   font-family: var(--font-mono);
   font-size: var(--fs-2xs);
   cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    transform 120ms var(--ease-out);
 }
 
 .gv-branch-chip:hover:not(:disabled) {
-  border-color: var(--term-fg);
-  color: var(--term-fg);
+  background: var(--term-wash-strong);
+  color: var(--term-bright);
+}
+
+.gv-branch-chip:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .gv-branch-chip.is-current {
-  border-color: var(--term-fg);
-  background: var(--term-wash-strong);
-  color: var(--term-bright);
-  font-weight: 600;
+  background: var(--term-btn-primary-bg);
+  color: var(--term-btn-primary-fg);
+  font-weight: 500;
 }
 
 .gv-branch-chip:disabled {
-  opacity: 0.45;
+  opacity: 0.42;
   cursor: not-allowed;
 }
 
@@ -64,8 +72,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--sp-2);
-  padding: 7px var(--sp-4);
-  border-bottom: 1px solid var(--term-line-soft);
+  padding: 8px var(--sp-5);
   background: var(--term-bg);
 }
 
@@ -80,9 +87,16 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 0 8px;
-  border: 1px solid var(--term-line);
+  padding: 2px 11px;
+  border-radius: var(--r-pill);
   background: var(--term-panel);
+  color: var(--term-dim);
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+.gv-search-box:focus-within {
+  background: var(--term-wash-strong);
+  color: var(--term-bright);
 }
 
 .gv-search-input {
@@ -119,9 +133,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-2);
-  padding: 6px var(--sp-3);
-  border-bottom: 1px solid var(--term-line-soft);
-  background: var(--term-panel);
+  padding: 6px var(--sp-5);
   font-size: var(--fs-2xs);
   color: var(--term-dim);
 }
@@ -160,10 +172,11 @@
 
 .gv-node {
   position: absolute;
-  width: 194px;
-  height: 74px;
-  padding: 7px 10px;
-  border: 1px solid var(--term-line);
+  width: 196px;
+  height: 76px;
+  padding: 9px 12px;
+  border: none;
+  border-radius: var(--r-md);
   background: var(--term-panel);
   color: var(--term-text);
   font-family: var(--font-sans);
@@ -174,26 +187,28 @@
   cursor: pointer;
   transition:
     background-color var(--dur-fast) var(--ease-out),
-    border-color var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out),
     opacity var(--dur-fast) var(--ease-out);
 }
 
 .gv-node:hover {
   background: var(--term-raised);
+  transform: translateY(-1px);
+  box-shadow: var(--term-composer-shadow);
 }
 
 .gv-node.is-selected {
   background: var(--term-raised);
-  box-shadow: inset 0 0 0 1px var(--term-fg);
+  box-shadow: var(--term-composer-shadow);
 }
 
 .gv-node--folded {
-  border-style: dashed;
-  background: var(--term-bg);
+  background: var(--term-wash);
 }
 
 .gv-node.is-muted {
-  opacity: 0.32;
+  opacity: 0.34;
 }
 
 .gv-node-top {
@@ -209,17 +224,17 @@
   gap: 4px;
   font-size: var(--fs-2xs);
   color: var(--term-fg);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .gv-node-badges {
   display: inline-flex;
-  gap: 2px;
+  gap: 3px;
 }
 
 .gv-node-subject {
   font-size: var(--fs-xs);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--term-bright);
   white-space: nowrap;
   overflow: hidden;
@@ -233,22 +248,21 @@
   color: var(--term-dim);
 }
 
-/* ============ 右侧检查器 ============ */
+/* ============ 右侧轻盈检查器 ============ */
 .gv-inspector {
-  border-left: 1px solid var(--term-line);
   background: var(--term-panel);
-  padding: var(--sp-3) var(--sp-4);
+  padding: var(--sp-4);
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: var(--sp-2);
+  gap: var(--sp-3);
 }
 
 .gv-summary-block {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding-bottom: var(--sp-2);
+  padding-bottom: var(--sp-3);
   border-bottom: 1px solid var(--term-line-soft);
 }
 
@@ -263,14 +277,15 @@
 .gv-commit-subject {
   margin: 2px 0;
   font-size: var(--fs-md);
+  font-weight: 600;
   color: var(--term-bright);
 }
 
 .gv-commit-body {
   margin: 4px 0;
   font-size: var(--fs-xs);
-  color: var(--term-text);
-  line-height: 1.55;
+  color: var(--term-prose);
+  line-height: 1.62;
 }
 
 .gv-muted-copy {
@@ -282,7 +297,7 @@
 .gv-action-stack {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .gv-action-row {
@@ -298,16 +313,19 @@
 }
 
 .gv-confirm-box {
-  border: 1px solid var(--term-fg);
+  border-radius: var(--r-md);
   background: var(--term-raised);
-  padding: var(--sp-2) var(--sp-3);
+  box-shadow: var(--term-composer-shadow);
+  padding: var(--sp-3);
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
+  animation: porta-fade-up var(--dur-base) var(--ease-out);
 }
 
 .gv-confirm-title {
   font-size: var(--fs-xs);
+  font-weight: 500;
   color: var(--term-bright);
 }
 
@@ -327,16 +345,15 @@
 .gv-file-list {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--term-line-soft);
+  gap: 2px;
+  padding: 4px;
+  border-radius: var(--r-md);
   background: var(--term-bg);
 }
 
 .gv-file-item {
-  border-bottom: 1px solid var(--term-line-soft);
-}
-
-.gv-file-item:last-child {
-  border-bottom: none;
+  border-radius: var(--r-sm);
+  overflow: hidden;
 }
 
 .gv-file-row {
@@ -345,13 +362,15 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-2);
-  padding: 7px 9px;
+  padding: 7px 10px;
   border: none;
+  border-radius: var(--r-sm);
   background: transparent;
   color: var(--term-text);
   font-size: var(--fs-2xs);
   cursor: pointer;
   text-align: left;
+  transition: background-color var(--dur-fast) var(--ease-out);
 }
 
 .gv-file-row:hover,
@@ -385,17 +404,17 @@
 }
 
 .gv-diff-patch {
-  margin: 0;
+  margin: 2px 0 4px;
   padding: 8px 10px;
-  border-top: 1px solid var(--term-line-soft);
-  background: var(--term-bg);
+  border-radius: var(--r-sm);
+  background: var(--term-panel);
   font-size: var(--fs-2xs);
   overflow-x: auto;
 }
 
 .gv-diff-line {
   white-space: pre;
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
 .gv-line-no {
@@ -421,7 +440,6 @@
 
 .gv-ledger {
   margin-top: var(--sp-2);
-  border-top: 1px solid var(--term-line-soft);
   padding-top: var(--sp-2);
 }
 
@@ -430,13 +448,19 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 8px;
-  border: 1px solid var(--term-line-soft);
+  padding: 7px 10px;
+  border: none;
+  border-radius: var(--r-sm);
   background: var(--term-bg);
   color: var(--term-text);
   font-family: var(--font-sans);
   font-size: var(--fs-xs);
   cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+.gv-ledger-toggle:hover {
+  background: var(--term-wash);
 }
 
 .gv-ledger-list {
@@ -447,8 +471,8 @@
 }
 
 .gv-ledger-row {
-  padding: 6px 8px;
-  border: 1px solid var(--term-line-soft);
+  padding: 7px 10px;
+  border-radius: var(--r-sm);
   background: var(--term-bg);
   font-size: var(--fs-2xs);
 }
@@ -465,10 +489,5 @@
   .gv-workbench {
     grid-template-columns: 1fr;
     grid-template-rows: minmax(280px, 1fr) auto;
-  }
-
-  .gv-inspector {
-    border-left: none;
-    border-top: 1px solid var(--term-line);
   }
 }

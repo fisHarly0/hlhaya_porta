@@ -176,27 +176,58 @@ test("夜间暗度对齐令牌、日夜模式切换与 Ctrl+K 终端命令面板
     root.render(React.createElement(React.StrictMode, null, React.createElement(App)));
   });
 
-  assert.equal(doc.documentElement.dataset.termMode, "day");
-  assert.equal(doc.documentElement.style["--term-bg"], "#f5f2e9");
+  assert.equal(doc.documentElement.dataset.termMode, "system");
+  assert.equal(doc.documentElement.dataset.styleFamily, "paper");
+  assert.equal(doc.documentElement.style["--term-bg"], "#f8f6f0");
 
-  const nightBtn = collectByTag(container, "BUTTON").find((b) => b.textContent.trim() === "夜间");
-  assert.ok(nightBtn);
+  // 左轨日常切换按钮仅在 system -> day -> night -> system 间轮转，绝不自动进入 terminal-night
+  const cycleBtn = () =>
+    collectByTag(container, "BUTTON").find((b) =>
+      String(b.attributes["aria-label"] ?? "").startsWith("主题模式："),
+    );
+  assert.ok(cycleBtn());
   await act(async () => {
-    reactProps(nightBtn).onClick({ stopPropagation() {}, preventDefault() {} });
+    reactProps(cycleBtn()).onClick({ stopPropagation() {}, preventDefault() {} });
+  });
+  assert.equal(doc.documentElement.dataset.termMode, "day");
+  assert.equal(doc.documentElement.style["--term-bg"], "#f8f6f0");
+
+  await act(async () => {
+    reactProps(cycleBtn()).onClick({ stopPropagation() {}, preventDefault() {} });
   });
   assert.equal(doc.documentElement.dataset.termMode, "night");
-  assert.equal(doc.documentElement.style["--term-bg"], "#000000");
-  assert.equal(doc.documentElement.style["--term-dim"], "#00a869");
-  assert.equal(doc.documentElement.style["--term-prose"], "#9fe3c2");
-  assert.equal(doc.documentElement.style["--term-btn-primary-bg"], "rgba(8, 26, 18, 0.58)");
+  assert.equal(doc.documentElement.dataset.styleFamily, "modern");
+  assert.equal(doc.documentElement.style["--term-bg"], "#131417");
 
-  const dayBtn = collectByTag(container, "BUTTON").find((b) => b.textContent.trim() === "白天");
-  assert.ok(dayBtn);
   await act(async () => {
-    reactProps(dayBtn).onClick({ stopPropagation() {}, preventDefault() {} });
+    reactProps(cycleBtn()).onClick({ stopPropagation() {}, preventDefault() {} });
   });
-  assert.equal(doc.documentElement.dataset.termMode, "day");
-  assert.equal(doc.documentElement.style["--term-bg"], "#f5f2e9");
+  assert.equal(doc.documentElement.dataset.termMode, "system");
+
+  // 手动在「外观与主题」抽屉开启「终端黑夜模式」
+  const drawerBtn = collectByTag(container, "BUTTON").find(
+    (b) => b.attributes["aria-label"] === "外观与主题",
+  );
+  assert.ok(drawerBtn);
+  await act(async () => {
+    reactProps(drawerBtn).onClick({ stopPropagation() {}, preventDefault() {} });
+  });
+  const termNightBtn = collectByTag(container, "BUTTON").find((b) =>
+    b.textContent.includes("终端黑夜模式"),
+  );
+  assert.ok(termNightBtn);
+  await act(async () => {
+    reactProps(termNightBtn).onClick({ stopPropagation() {}, preventDefault() {} });
+  });
+  assert.equal(doc.documentElement.dataset.termMode, "terminal-night");
+  assert.equal(doc.documentElement.dataset.siteTheme, "terminal");
+  assert.equal(doc.documentElement.style["--term-bg"], "#0a0e0c");
+
+  await act(async () => {
+    for (const fn of winListeners.keydown ?? []) {
+      fn({ key: "Escape", preventDefault() {} });
+    }
+  });
 
   await act(async () => {
     for (const fn of winListeners.keydown ?? []) {
@@ -215,7 +246,11 @@ test("夜间暗度对齐令牌、日夜模式切换与 Ctrl+K 终端命令面板
     reactProps(input).onKeyDown({ key: "Enter", preventDefault() {} });
   });
 
-  assert.match(container.textContent, /当前区域: 中转路由/);
+  const activeNav = collectByTag(container, "BUTTON").find((b) =>
+    String(reactProps(b)?.className ?? "").includes("rail-item is-active"),
+  );
+  assert.ok(activeNav);
+  assert.match(activeNav.textContent, /中转路由/);
   assert.equal(
     collectByTag(container, "INPUT").some(
       (el) => el.attributes["aria-label"] === "输入命令名称筛选",

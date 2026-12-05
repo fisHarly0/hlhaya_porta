@@ -96,3 +96,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## 025 开放角色卡与极简设计灵感声明
+
+`apps/web/src/zones/chat/tavern/` 下的 Character Card V1/V2/V3（JSON 与 PNG `tEXt` `chara`/`ccv3`）、World Info 关键词世界书及预设条目链解析器系依据社区公开数据格式规范由本仓以 TypeScript 净室独立编写，未复制任何上游 AGPL-3.0 源代码；完整开源与设计灵感致谢名录见 `docs/ACKNOWLEDGMENTS.md`。

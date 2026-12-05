@@ -243,8 +243,9 @@ export function useChatWorkspace(
   }, refreshRemoteSession, setStatusNotice, text => setInput(prev => prev || text));
 
   const firstSend = useFirstSend();
-  const sendTurn = (extra?: { gitContexts?: GitContextTarget[]; images?: ChatImageAttachment[]; documents?: ChatDocAttachment[]; useKnowledgeVault?: boolean }) => firstSend.submit(!current, async () => {
+  const sendTurn = (extra?: { textOverride?: string; gitContexts?: GitContextTarget[]; images?: ChatImageAttachment[]; documents?: ChatDocAttachment[]; useKnowledgeVault?: boolean }) => firstSend.submit(!current, async () => {
     const promptText = input.trim();
+    const wireText = extra?.textOverride?.trim() || promptText;
     if (!promptText || isBusy || !engineChoice.ready || submission.pending) return;
     let targetSession = current;
     if (!targetSession) {
@@ -274,11 +275,11 @@ export function useChatWorkspace(
         ? {engine: "codex-app-server" as const, billingFingerprint:engineChoice.info?.billingFingerprint}
         : {model:selectedModel,enableReasoning:true};
       if (engineChoice.codex) engineChoice.confirm(false);
-      await submission.submit({ kind: "turn", payload: { text: promptText, ...options, ...(quotes.length ? { selections: quotes } : {}), ...(extra?.gitContexts?.length ? { gitContexts: extra.gitContexts } : {}), ...(extra?.images?.length ? { images: extra.images } : {}), ...(extra?.documents?.length ? { documents: extra.documents } : {}), ...(extra?.useKnowledgeVault ? { useKnowledgeVault: true } : {}) } }, sid);
+      await submission.submit({ kind: "turn", payload: { text: wireText, ...options, ...(quotes.length ? { selections: quotes } : {}), ...(extra?.gitContexts?.length ? { gitContexts: extra.gitContexts } : {}), ...(extra?.images?.length ? { images: extra.images } : {}), ...(extra?.documents?.length ? { documents: extra.documents } : {}), ...(extra?.useKnowledgeVault ? { useKnowledgeVault: true } : {}) } }, sid);
       return;
     }
 
-    await triggerMockTurn(sid, promptText);
+    await triggerMockTurn(sid, wireText);
   });
 
   const enqueueInput = async (sendNow: boolean) => {

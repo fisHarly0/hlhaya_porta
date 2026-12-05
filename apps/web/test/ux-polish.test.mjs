@@ -125,18 +125,21 @@ test("8 套品牌徽标实时切换、Alt+数字跨区跳转与 TaskEditor 模�
     assert.ok(collect(host, (n) => n.tagName === "SVG").length === 1);
   }
 
-  // 2. 验证调色台内打开「图标配色台」弹窗选中 P03 / #14 持久化 + 侧栏折叠 + Alt+3 快捷键切区
+  // 2. 验证外观抽屉内打开「图标配色台」弹窗选中 P03 / #14 持久化 + 侧栏展开收起 + Alt+3 快捷键切区
   await act(async () => {
     root.render(React.createElement(App));
   });
-  const drawerBtn = collect(host, (n) => n.tagName === "BUTTON" && n.textContent.includes("调色台"))[0];
+  const drawerBtn = collect(
+    host,
+    (n) => n.tagName === "BUTTON" && n.attributes?.["aria-label"] === "外观与主题",
+  )[0];
   assert.ok(drawerBtn);
   await act(async () => {
     propsOf(drawerBtn).onClick({ preventDefault() {}, stopPropagation() {} });
   });
   const pickerBtn = collect(
     host,
-    (n) => n.tagName === "BUTTON" && n.textContent.includes("打开图标配色台"),
+    (n) => n.tagName === "BUTTON" && n.textContent.includes("图标挑选台"),
   )[0];
   assert.ok(pickerBtn);
   await act(async () => {
@@ -171,22 +174,27 @@ test("8 套品牌徽标实时切换、Alt+数字跨区跳转与 TaskEditor 模�
   });
   assert.equal(store.get("porta:brand-mark-variant"), "14");
 
-  const railToggle = collect(
+  const railExpand = collect(
     host,
-    (n) => n.tagName === "BUTTON" && n.attributes?.["aria-label"] === "收起功能导航",
+    (n) => n.tagName === "BUTTON" && n.attributes?.["aria-label"] === "展开功能导航",
   )[0];
-  assert.ok(railToggle);
+  assert.ok(railExpand);
   await act(async () => {
-    propsOf(railToggle).onClick({ preventDefault() {}, stopPropagation() {} });
+    propsOf(railExpand).onClick({ preventDefault() {}, stopPropagation() {} });
   });
-  assert.equal(store.get("porta:rail-collapsed"), "1");
+  assert.equal(store.get("porta:rail-collapsed-v2"), "0");
 
   await act(async () => {
     for (const fn of winListeners.keydown ?? []) {
       fn({ key: "3", altKey: true, ctrlKey: false, metaKey: false, preventDefault() {} });
     }
   });
-  assert.match(host.textContent, /当前区域: 中转路由/);
+  const activeNav = collect(
+    host,
+    (n) => n.tagName === "BUTTON" && String(propsOf(n)?.className ?? "").includes("rail-item is-active"),
+  )[0];
+  assert.ok(activeNav);
+  assert.match(activeNav.textContent, /中转路由/);
 
   // 3. 验证 TaskEditor 非法日期容错与模板切换重置 dirs/paths
   let submitted = null;

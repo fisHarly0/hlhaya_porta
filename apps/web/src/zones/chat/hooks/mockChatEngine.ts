@@ -1,4 +1,5 @@
 import type { ChatMessage, SessionDetail } from "@hlhaya-porta/contracts";
+import { stripTavernEnvelope } from "../tavern/tavernSessionBridge";
 import { normalizeQueueItem, type RuntimeDaemonEvent } from "../../../shared/daemon-client";
 
 export type SessionsMap = Record<string, SessionDetail>;
@@ -53,13 +54,15 @@ export async function runSimulatedTurn(
   const targetSess = getSession(sid);
   if (!targetSess) return;
   const nextOrdinal = (targetSess.messages.at(-1)?.ordinal ?? 0) + 1;
+  const isTavern = promptText.startsWith("[TAVERN_MODE]");
+  const cleanUserText = isTavern ? stripTavernEnvelope(promptText) : promptText;
   const userMsg: ChatMessage = {
     id: `msg-${Date.now()}-u`,
     ordinal: nextOrdinal,
     role: "user",
     commitState: "committed",
     createdAt: new Date().toISOString(),
-    parts: [{ type: "text", text: promptText }],
+    parts: [{ type: "text", text: cleanUserText }],
   };
   const asstId = `msg-${Date.now()}-a`;
   const runId = `run-${Date.now().toString(36)}`;
@@ -69,10 +72,12 @@ export async function runSimulatedTurn(
     role: "assistant",
     commitState: "interrupted_partial",
     createdAt: new Date().toISOString(),
-    parts: [
-      { type: "reasoning", text: "连接 ch-hlhaya-main，校验系统静态前缀缓存断点…" },
-      { type: "text", text: "" },
-    ],
+    parts: isTavern
+      ? [{ type: "text", text: "" }]
+      : [
+          { type: "reasoning", text: "连接 ch-hlhaya-main，校验系统静态前缀缓存断点…" },
+          { type: "text", text: "" },
+        ],
   };
 
   const ctrl = new AbortController();
@@ -88,14 +93,19 @@ export async function runSimulatedTurn(
     },
   }));
 
-  const chunks = [
-    "已通过 `ch-hlhaya-main` 发出流式响应。\n",
-    "运行期间新输入将进入持久化队列；若中途停止或失败，未消费队列自动标记为 `held` 挂起。\n",
-    "可点击 [packages/contracts/src/relay.ts:68](git-vault://c81c1c1) 直接跳转到对应存档补丁。",
-  ];
+  const chunks = isTavern
+    ? [
+        "雨点顺着旧港低矮的檐角滑落，吧台深处的暖黄壁灯在琥珀色酒液里折出一线微光。\n\n",
+        "她将擦干的酒杯轻轻推到你手边，指节在杯沿停顿半秒：「你要找的那份北城底片，半小时前有人留在第三格储物柜了。喝完这杯再拆，外头巡逻艇还没走远。」",
+      ]
+    : [
+        "已通过 `ch-hlhaya-main` 发出流式响应。\n",
+        "运行期间新输入将进入持久化队列；若中途停止或失败，未消费队列自动标记为 `held` 挂起。\n",
+        "可点击 [packages/contracts/src/relay.ts:68](git-vault://c81c1c1) 直接跳转到对应存档补丁。",
+      ];
 
   for (let i = 0; i < chunks.length; i++) {
-    await new Promise((r) => setTimeout(r, 420));
+    await new Promise((r) => setTimeout(r, 320));
     if (ctrl.signal.aborted) return;
     updateSessions((prev) => {
       const sess = prev[sid];
@@ -104,13 +114,15 @@ export async function runSimulatedTurn(
         const prevText = m.parts.find((p) => p.type === "text")?.text ?? "";
         return {
           ...m,
-          parts: [
-            {
-              type: "reasoning" as const,
-              text: "已触发 output_started (TTFT 380ms)，当前渠道已锁定禁止静默切站。",
-            },
-            { type: "text" as const, text: prevText + chunks[i] },
-          ],
+          parts: isTavern
+            ? [{ type: "text" as const, text: prevText + chunks[i] }]
+            : [
+                {
+                  type: "reasoning" as const,
+                  text: "已触发 output_started (TTFT 380ms)，当前渠道已锁定禁止静默切站。",
+                },
+                { type: "text" as const, text: prevText + chunks[i] },
+              ],
         };
       });
       return { ...prev, [sid]: { ...sess, messages: msgs } };

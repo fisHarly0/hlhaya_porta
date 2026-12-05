@@ -1,15 +1,18 @@
 .settings-dialog {
-  width: min(34rem, calc(100vw - 2rem));
+  width: min(35rem, calc(100vw - 2rem));
   max-height: calc(100dvh - 3rem);
   overflow: auto;
-  padding: var(--sp-4);
+  padding: 22px 24px;
   color: var(--term-text);
-  background: var(--term-panel);
-  border: 1px solid var(--term-fg);
+  background: var(--term-raised);
+  border: none;
+  border-radius: var(--r-lg);
   box-shadow: var(--term-cmdk-shadow);
+  animation: porta-pop-in var(--dur-fast) var(--ease-out);
 }
 .settings-dialog::backdrop {
   background: var(--term-scrim);
+  backdrop-filter: blur(6px);
 }
 .settings-dialog > header {
   display: flex;
@@ -19,16 +22,19 @@
   margin-bottom: var(--sp-3);
 }
 .settings-dialog h2 {
-  font-size: var(--fs-lg);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--term-bright);
   margin: 0;
 }
 .settings-dialog .settings-fields,
 .settings-dialog label {
   display: grid;
-  gap: 0.4rem;
+  gap: 0.45rem;
 }
 .settings-dialog .settings-fields {
-  gap: 0.85rem;
+  gap: 0.9rem;
 }
 .settings-dialog label,
 .settings-dialog dt {
@@ -43,12 +49,12 @@
 .settings-dialog .settings-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  gap: 0.7rem;
+  gap: 0.75rem;
 }
 .settings-dialog dl {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 0.4rem 0.75rem;
+  gap: 0.45rem 0.8rem;
   margin: 0;
 }
 .settings-dialog dd {

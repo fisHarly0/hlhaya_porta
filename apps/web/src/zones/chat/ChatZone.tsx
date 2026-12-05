@@ -1,36 +1,42 @@
 import { useEffect, useRef, useState } from "react";
 import type { CheckFailureHandoff, CollaborationOverviewRow } from "@hlhaya-porta/contracts";
-import { SessionArchiveModal } from "../../session-archive";
 import { TeamPanel } from "./collaboration/TeamPanel";
-import { CollaborationOverview } from "./collaboration/CollaborationOverview";
 import { CollaborationCard } from "./collaboration/CollaborationCard";
 import { PipelinePanel } from "./collaboration/PipelinePanel";
 import { useFilePanel } from "../../shared/file-panel";
 import { portaClient, type DaemonConnectionConfig } from "../../shared/daemon-client";
 import { sameRoot } from "../../workspace-dock/useWorkspaceDock";
 import { WorkspaceChoice } from "./components/WorkspaceChoice";
-import { dispatchZoneAction } from "../../shared/zone-bus";
-import { Button, Icon, InlineNotice, Tag } from "../../ui";
+import { Button, Icon, InlineNotice } from "../../ui";
 import { ApprovalList } from "./components/ApprovalList";
 import { BranchComparePane } from "./components/BranchComparePane";
 import { ChatComposer } from "./components/ChatComposer";
+import { ChatHeaderBar } from "./components/ChatHeaderBar";
 import { ChatLaunchpad } from "./components/ChatLaunchpad";
-import { PromptTemplatesModal } from "./components/ComposerContextPopover";
+import { ChatModalsHost } from "./components/ChatModalsHost";
 import { MessageStream } from "./components/MessageStream";
 import { QueueBar } from "./components/QueueBar";
-import { RewindModal } from "./components/RewindModal";
 import { SessionGraphPane } from "./components/SessionGraphPane";
 import {
-  CompactSessionModal,
-  RenameSessionModal,
-  SessionTrashModal,
-} from "./components/SessionModals";
+  composeTavernPrompt,
+  findMatchedLore,
+  loadTavernState,
+  saveTavernState,
+  type TavernCardPreset,
+  type TavernStudioState,
+} from "./tavern/tavernTypes";
+import {
+  hydrateSessionMessagesWithGreeting,
+  loadSessionGreetingText,
+  saveSessionGreeting,
+} from "./tavern/tavernSessionBridge";
 import { useAvailableModels } from "./hooks/useAvailableModels";
 import { useChatAttachments } from "./hooks/useChatAttachments";
 import { useChatWorkspace } from "./hooks/useChatWorkspace";
 import { useComposerContext } from "./hooks/useComposerContext";
 import { useSessionPro } from "./hooks/useSessionPro";
 import "./chat.css";
+import "./chat-header.css";
 import "./chat-composer.css";
 import "./chat-workbench.css";
 import "./chat-context.css";
@@ -47,14 +53,25 @@ interface ChatZoneProps {
 }
 
 export function ChatZone({
-  conn, roots, onRootsChange, initialSessionId, highlightMessage,
-  onActiveSessionChange, pendingCheckHandoff, onConsumeCheckHandoff,
+  conn,
+  roots,
+  onRootsChange,
+  initialSessionId,
+  highlightMessage,
+  onActiveSessionChange,
+  pendingCheckHandoff,
+  onConsumeCheckHandoff,
 }: ChatZoneProps) {
   const ws = useChatWorkspace(conn, initialSessionId, onActiveSessionChange);
   const att = useChatAttachments(conn, ws.setStatusNotice);
   const pro = useSessionPro(conn, ws);
   const panel = useFilePanel();
   const modelChoices = useAvailableModels(conn, ws.selectedModel, ws.setSelectedModel);
+
+  const [tavern, setTavern] = useState<TavernStudioState>(() => loadTavernState());
+  const [tavernSheetOpen, setTavernSheetOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [collaborationSession, setCollaborationSession] = useState("");
   const [overview, setOverview] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
@@ -63,6 +80,14 @@ export function ChatZone({
   const composerRef = useRef<HTMLTextAreaElement>(null);
 
   const { current, isRunning, isBusy } = ws;
+  const isTavern = tavern.mode === "tavern";
+  const activePreset =
+    tavern.presets.find((p) => p.id === tavern.activePresetId) ?? tavern.presets[0];
+
+  useEffect(() => {
+    saveTavernState(tavern);
+  }, [tavern]);
+
   const activeWorkspaceId =
     current?.workspaceId ??
     panel.workspaces.find((w) => sameRoot(current?.workspacePath || ws.workspacePath, w.rootPath))
@@ -89,9 +114,23 @@ export function ChatZone({
   useEffect(() => {
     const onOpenArchive = () => setArchiveOpen(true);
     const onOpenTrash = () => pro.setTrashOpen(true);
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        setSidebarCollapsed((v) => !v);
+      } else if (e.key === "Escape") {
+        setMoreMenuOpen(false);
+        setTavernSheetOpen(false);
+      }
+    };
     window.addEventListener("porta:open-session-archive", onOpenArchive);
     window.addEventListener("porta:open-session-trash", onOpenTrash);
-    return () => { window.removeEventListener("porta:open-session-archive", onOpenArchive); window.removeEventListener("porta:open-session-trash", onOpenTrash); };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("porta:open-session-archive", onOpenArchive);
+      window.removeEventListener("porta:open-session-trash", onOpenTrash);
+      window.removeEventListener("keydown", onKey);
+    };
   }, []);
 
   useEffect(() => {
@@ -99,32 +138,23 @@ export function ChatZone({
     const handoff = pendingCheckHandoff;
     onConsumeCheckHandoff?.();
     void (async () => {
-      let targetSessionId =
+      let sid =
         current && sameRoot(current.workspacePath, handoff.workspaceRoot)
           ? current.id
           : Object.values(ws.sessions).find(
               (s) => !s.deletedAt && sameRoot(s.workspacePath, handoff.workspaceRoot),
             )?.id;
-      if (!targetSessionId) {
+      if (!sid) {
         ws.setWorkspacePath(handoff.workspaceRoot);
-        const created = await ws.createRootSession(
-          `修复检查: ${handoff.profileLabel}`,
-          handoff.workspaceRoot,
-        );
-        targetSessionId = created?.id;
-      } else if (targetSessionId !== current?.id) {
-        ws.setActiveId(targetSessionId);
-      }
-      if (targetSessionId && handoff.selections.length > 0) {
+        sid = (await ws.createRootSession(`修复检查: ${handoff.profileLabel}`, handoff.workspaceRoot))?.id;
+      } else if (sid !== current?.id) ws.setActiveId(sid);
+      if (sid && handoff.selections.length > 0) {
         panel.setQuotes((all) => {
-          const existing = all[targetSessionId!] ?? [];
-          const merged = [...existing];
+          const merged = [...(all[sid!] ?? [])];
           for (const sel of handoff.selections) {
-            if (!merged.some((x) => JSON.stringify(x) === JSON.stringify(sel))) {
-              merged.push(sel);
-            }
+            if (!merged.some((x) => JSON.stringify(x) === JSON.stringify(sel))) merged.push(sel);
           }
-          return { ...all, [targetSessionId!]: merged.slice(0, 8) };
+          return { ...all, [sid!]: merged.slice(0, 8) };
         });
       }
       ws.setInput(handoff.promptText);
@@ -148,98 +178,118 @@ export function ChatZone({
       onRootsChange(trustedRoots);
       if (!trustedRoots.includes(chosen.path)) throw Error("宿主未确认该目录的授权");
       ws.setWorkspacePath(chosen.path);
-      const created = await ws.createRootSession(undefined, chosen.path);
-      if (created) composerRef.current?.focus();
+      if (await ws.createRootSession(undefined, chosen.path)) composerRef.current?.focus();
     } catch (e) {
       ws.setStatusNotice(e instanceof Error ? e.message : String(e));
     }
   }
 
+  async function startTavernGreetingSession(preset: TavernCardPreset) {
+    const created = await ws.createRootSession(preset.name, "");
+    if (!created) return;
+    const saved = saveSessionGreeting(created.id, preset);
+    if (saved) {
+      ws.setSessions((prev) => {
+        const s = prev[created.id];
+        return s ? {
+          ...prev,
+          [created.id]: {
+            ...s,
+            messages: [{
+              id: saved.id,
+              ordinal: 0,
+              role: "assistant",
+              commitState: "committed",
+              createdAt: saved.createdAt,
+              parts: [{ type: "text", text: saved.text }],
+            }],
+          },
+        } : prev;
+      });
+    }
+    setTimeout(() => composerRef.current?.focus(), 0);
+  }
+
   const quotes = panel.quotes[current?.id ?? ""] ?? [];
   const committedCount = current
-    ? current.messages.filter((m) => m.commitState === "committed").length
+    ? current.messages.filter((m) => m.commitState === "committed" && !m.id.startsWith("msg-greet-")).length
     : 0;
   const effectiveHighlight = pro.jumpMessageId ?? highlightMessage;
+  const matchedLoreTitles =
+    isTavern && ws.input.trim()
+      ? findMatchedLore(activePreset, ws.input).map((l) => l.title)
+      : [];
 
   const handleSend = () => {
-    const gitToSend = ctx.activeGitContexts;
+    const gitToSend = isTavern ? [] : ctx.activeGitContexts;
     const imgsToSend = att.images;
     const docsToSend = att.documents;
+    const openingGreeting =
+      isTavern && current && committedCount === 0 ? loadSessionGreetingText(current.id) : undefined;
+    const textOverride =
+      isTavern && ws.input.trim()
+        ? composeTavernPrompt(activePreset, ws.input, openingGreeting)
+        : undefined;
     if (gitToSend.length > 0) ctx.clearGitContexts();
     if (imgsToSend.length > 0 || docsToSend.length > 0) att.clearAttachments();
     void ws.sendTurn({
+      ...(textOverride ? { textOverride } : {}),
       ...(gitToSend.length ? { gitContexts: gitToSend } : {}),
       ...(imgsToSend.length ? { images: imgsToSend } : {}),
       ...(docsToSend.length ? { documents: docsToSend } : {}),
-      ...(useVault && current?.workspacePath ? { useKnowledgeVault: true } : {}),
+      ...(!isTavern && useVault && current?.workspacePath ? { useKnowledgeVault: true } : {}),
     });
   };
 
   return (
-    <div className="zone-chat">
-      {overview && (
-        <CollaborationOverview conn={conn} open={openTask} close={() => setOverview(false)} />
-      )}
-      <SessionArchiveModal
-        open={archiveOpen}
-        allowImport={conn.mode === "mock"}
-        currentSession={current}
-        onClose={() => setArchiveOpen(false)}
+    <div
+      className={[
+        "zone-chat",
+        sidebarCollapsed ? "is-sidebar-collapsed" : "",
+        isTavern ? "is-tavern-mode" : "",
+        isTavern && activePreset.proseSerif ? "is-tavern-serif" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+    >
+      <ChatModalsHost
+        conn={conn}
+        current={current}
+        overview={overview}
+        archiveOpen={archiveOpen}
+        tavernSheetOpen={tavernSheetOpen}
+        tavern={tavern}
+        pro={pro}
+        ctx={ctx}
+        onCloseOverview={() => setOverview(false)}
+        onOpenTask={openTask}
+        onCloseArchive={() => setArchiveOpen(false)}
         onImportSession={ws.importLocalSession}
+        onTavernChange={setTavern}
+        onStartTavernGreeting={(preset) => void startTavernGreetingSession(preset)}
+        onCloseTavernSheet={() => setTavernSheetOpen(false)}
       />
-      {pro.renameTarget && (
-        <RenameSessionModal
-          initialTitle={pro.renameTarget.title}
-          busy={pro.busyAction}
-          onClose={() => pro.setRenameTarget(null)}
-          onSubmit={(t) => void pro.submitRename(t)}
-        />
-      )}
-      {pro.trashOpen && (
-        <SessionTrashModal
-          items={pro.trashItems}
-          busy={pro.busyAction}
-          onClose={() => pro.setTrashOpen(false)}
-          onRestore={(sid) => void pro.restoreFromTrash(sid)}
-          onPurge={(sid) => void pro.purgeFromTrash(sid)}
-        />
-      )}
-      {pro.compactOpen && current && (
-        <CompactSessionModal
-          session={current}
-          busy={pro.busyAction}
-          onClose={() => pro.setCompactOpen(false)}
-          onSubmit={(req) => void pro.submitCompact(req)}
-        />
-      )}
-      {ctx.templateModalOpen && (
-        <PromptTemplatesModal
-          initialItems={ctx.templates}
-          onClose={() => ctx.setTemplateModalOpen(false)}
-          onSave={(items) => void ctx.saveTemplates(items)}
-        />
-      )}
-      {ctx.rewindTarget && (
-        <RewindModal
-          targetMessage={ctx.rewindTarget}
-          preview={ctx.rewindPreview}
-          busy={ctx.rewindBusy}
-          onClose={() => ctx.setRewindTarget(null)}
-          onExecute={(revertFiles) => void ctx.executeRewind(revertFiles)}
-        />
-      )}
 
-      <div className="chat-session-tools">
-        <WorkspaceChoice
-          conn={conn}
-          roots={roots}
-          value={ws.workspacePath}
-          onSelect={ws.setWorkspacePath}
-          onRootsChange={onRootsChange}
-        />
+      <div className="chat-session-tools" aria-hidden={sidebarCollapsed || undefined}>
+        {!isTavern && (
+          <WorkspaceChoice
+            conn={conn}
+            roots={roots}
+            value={ws.workspacePath}
+            onSelect={ws.setWorkspacePath}
+            onRootsChange={onRootsChange}
+          />
+        )}
         <SessionGraphPane
           nodes={ws.treeNodes}
           activeSessionId={current?.id ?? ""}
+          storySessionIds={
+            new Set(
+              Object.values(ws.sessions)
+                .filter((s) => !s.workspacePath)
+                .map((s) => s.id),
+            )
+          }
           searchQuery={pro.searchQuery}
           searchHits={pro.searchHits}
           searching={pro.searching}
@@ -249,7 +299,11 @@ export function ChatZone({
             pro.setJumpMessageId(undefined);
             ws.setActiveId(sid);
           }}
-          onCreateRootSession={() => void ws.createRootSession()}
+          onCreateRootSession={() =>
+            isTavern
+              ? void startTavernGreetingSession(activePreset)
+              : void ws.createRootSession()
+          }
           onRenameSession={(node) =>
             pro.setRenameTarget({ sessionId: node.sessionId, title: node.title })
           }
@@ -257,17 +311,17 @@ export function ChatZone({
           onTrashSession={(node) => void pro.moveToTrash(node.sessionId)}
         />
         <div className="chat-sidebar-foot">
-          {conn.mode !== "mock" ? (
+          {!isTavern && conn.mode !== "mock" ? (
             <Button size="sm" variant="quiet" onClick={() => setOverview(true)}>
               <Icon name="layers" size={12} />
               全局协作任务
             </Button>
-          ) : (
+          ) : conn.mode === "mock" ? (
             <Button size="sm" variant="quiet" onClick={() => setArchiveOpen(true)}>
               <Icon name="file" size={12} />
               导入外部日志
             </Button>
-          )}
+          ) : null}
           <Button size="sm" variant="quiet" onClick={() => void pro.openTrash()}>
             <Icon name="trash" size={12} />
             回收站
@@ -275,158 +329,97 @@ export function ChatZone({
         </div>
       </div>
 
-      <section className="chat-main">
-        {current && (
-          <header className="chat-header">
-            <div className="chat-header-info">
-              <h2 className="chat-header-title">{current.title}</h2>
-              <div className="chat-header-sub">
-                {current.workspacePath ?? "纯对话（未挂载本地目录）"}
-              </div>
-            </div>
-            <div className="chat-header-actions">
-              {pro.lineagePeers.length > 0 && (
-                <Button
-                  size="sm"
-                  variant={pro.compareOpen ? "primary" : "quiet"}
-                  aria-expanded={pro.compareOpen}
-                  onClick={() => pro.setCompareOpen(!pro.compareOpen)}
-                >
-                  <Icon name="compare" size={13} />
-                  对比分叉
-                </Button>
-              )}
-              {conn.mode !== "mock" && (
-                <Button
-                  size="sm"
-                  variant={collaborationSession === current.id ? "primary" : "quiet"}
-                  disabled={!current.workspacePath}
-                  aria-expanded={collaborationSession === current.id}
-                  onClick={() => {
-                    setTarget(undefined);
-                    setCollaborationSession(collaborationSession === current.id ? "" : current.id);
-                  }}
-                >
-                  协作任务
-                </Button>
-              )}
-              <Button
-                size="sm"
-                variant="quiet"
-                disabled={!current.workspacePath}
-                onClick={() =>
-                  dispatchZoneAction({
-                    type: "open_repo_in_git_vault",
-                    repoPath: current.workspacePath!,
-                  })
-                }
-              >
-                <Icon name="git" size={13} />
-                查看 Git 存档地图
-              </Button>
-              <Button size="sm" variant="quiet" onClick={() => setArchiveOpen(true)}>
-                <Icon name="file" size={13} />
-                导出复盘
-              </Button>
-              <Tag tone={isBusy ? "warn" : "neutral"}>{current.runStatus}</Tag>
-            </div>
-          </header>
-        )}
+      <section className="chat-main" onClick={() => moreMenuOpen && setMoreMenuOpen(false)}>
+        <ChatHeaderBar
+          title={current ? current.title : isTavern ? activePreset.name : "新对话"}
+          workspacePath={current?.workspacePath}
+          runStatus={current?.runStatus}
+          isBusy={isBusy}
+          isTavern={isTavern}
+          hasCurrent={Boolean(current)}
+          isDesktopOrLive={conn.mode !== "mock"}
+          characterName={activePreset.characterName || "伴谈者"}
+          sidebarCollapsed={sidebarCollapsed}
+          moreMenuOpen={moreMenuOpen}
+          hasLineagePeers={pro.lineagePeers.length > 0}
+          compareOpen={pro.compareOpen}
+          committedCount={committedCount}
+          onToggleSidebar={() => setSidebarCollapsed((v) => !v)}
+          onSetMode={(mode) => setTavern((s) => ({ ...s, mode }))}
+          onOpenTavernSheet={() => setTavernSheetOpen(true)}
+          onOpenWorkspaceFiles={() => panel.show(panel.binding?.path)}
+          onToggleMoreMenu={() => setMoreMenuOpen((v) => !v)}
+          onToggleCompare={() => { pro.setCompareOpen(!pro.compareOpen); setMoreMenuOpen(false); }}
+          onToggleCollab={() => {
+            if (!current) return;
+            setTarget(undefined);
+            setCollaborationSession(collaborationSession === current.id ? "" : current.id);
+            setMoreMenuOpen(false);
+          }}
+          onOpenCompact={() => { setMoreMenuOpen(false); pro.setCompactOpen(true); }}
+          onOpenArchive={() => { setMoreMenuOpen(false); setArchiveOpen(true); }}
+        />
 
-        {current && collaborationSession === current.id && current.workspacePath && (
+        {!isTavern && current && collaborationSession === current.id && current.workspacePath && (
           <div className="chat-collab-drawer">
             {target?.kind === "team" ? (
-              <TeamPanel
-                key={current.id + (target.id ?? "new")}
-                conn={conn}
-                sessionId={current.id}
-                initialId={target.id}
-                single={() => setTarget({ kind: "single" })}
-                close={() => setCollaborationSession("")}
-              />
+              <TeamPanel key={current.id + (target.id ?? "new")} conn={conn} sessionId={current.id}
+                initialId={target.id} single={() => setTarget({ kind: "single" })} close={() => setCollaborationSession("")} />
             ) : target?.kind === "pipeline" ? (
-              <PipelinePanel
-                key={current.id}
-                conn={conn}
-                sessionId={current.id}
-                workspaceId={activeWorkspaceId}
-                root={current.workspacePath}
-                onSingle={() => setTarget({ kind: "single" })}
-                onTeam={() => setTarget({ kind: "team" })}
-                onClose={() => setCollaborationSession("")}
-              />
+              <PipelinePanel key={current.id} conn={conn} sessionId={current.id} workspaceId={activeWorkspaceId}
+                root={current.workspacePath} onSingle={() => setTarget({ kind: "single" })}
+                onTeam={() => setTarget({ kind: "team" })} onClose={() => setCollaborationSession("")} />
             ) : (
-              <CollaborationCard
-                key={current.id}
-                conn={conn}
-                sessionId={current.id}
-                root={current.workspacePath}
-                initialId={target?.id}
-                onTeam={() => setTarget({ kind: "team" })}
-                onPipeline={() => setTarget({ kind: "pipeline" })}
-                onClose={() => setCollaborationSession("")}
-              />
+              <CollaborationCard key={current.id} conn={conn} sessionId={current.id} root={current.workspacePath}
+                initialId={target?.id} onTeam={() => setTarget({ kind: "team" })}
+                onPipeline={() => setTarget({ kind: "pipeline" })} onClose={() => setCollaborationSession("")} />
             )}
           </div>
         )}
 
-        {ws.statusNotice && (
-          <InlineNotice onDismiss={() => ws.setStatusNotice("")}>{ws.statusNotice}</InlineNotice>
-        )}
-
+        {ws.statusNotice && <InlineNotice onDismiss={() => ws.setStatusNotice("")}>{ws.statusNotice}</InlineNotice>}
         {ws.submission.pending && (
           <div className="chat-pending-banner" role="status">
-            <span>
-              {ws.submission.pending.sending ? "正在提交" : "等待确认"} ·{" "}
-              {ws.submission.pending.request.payload.text.slice(0, 80)}
-            </span>
-            {!ws.submission.pending.sending && (
-              <Button size="sm" onClick={() => ws.submission.submit()}>
-                重试原请求
-              </Button>
-            )}
+            <span>{ws.submission.pending.sending ? "正在提交" : "等待确认"} · {ws.submission.pending.request.payload.text.slice(0, 80)}</span>
+            {!ws.submission.pending.sending && <Button size="sm" onClick={() => ws.submission.submit()}>重试原请求</Button>}
           </div>
         )}
-        {ws.submission.canRefresh && (
-          <Button size="sm" onClick={ws.submission.refresh}>
-            重新读取会话
-          </Button>
-        )}
+        {ws.submission.canRefresh && <Button size="sm" onClick={ws.submission.refresh}>重新读取会话</Button>}
 
         {!current ? (
           <ChatLaunchpad
-            isDesktop={conn.mode === "desktop"}
-            starting={ws.startingFirstTurn}
+            isDesktop={conn.mode === "desktop"} starting={ws.startingFirstTurn}
+            isTavern={isTavern} activePreset={activePreset}
             onPickAndStart={() => void quickPickAndStart()}
             onStartPureChat={() => void ws.createRootSession(undefined, "")}
+            onOpenTavernSheet={() => setTavernSheetOpen(true)}
+            onStartTavernGreeting={() => void startTavernGreetingSession(activePreset)}
           />
         ) : pro.compareOpen ? (
-          <BranchComparePane
-            peers={pro.lineagePeers}
-            selectedPeerId={pro.comparePeerId}
-            view={pro.compareView}
-            onSelectPeer={pro.setComparePeerId}
-            onSwitchActive={(sid) => ws.setActiveId(sid)}
-            onClose={() => pro.setCompareOpen(false)}
-          />
+          <BranchComparePane peers={pro.lineagePeers} selectedPeerId={pro.comparePeerId} view={pro.compareView}
+            onSelectPeer={pro.setComparePeerId} onSwitchActive={(sid) => ws.setActiveId(sid)}
+            onClose={() => pro.setCompareOpen(false)} />
         ) : (
           <>
             <MessageStream
-              messages={current.messages}
-              compactions={current.compactions}
-              root={current.workspacePath}
-              highlightMessage={effectiveHighlight}
-              onLocation={
-                conn.mode !== "mock" && current.workspacePath
-                  ? (path, line) => panel.show(current.workspacePath, path, line)
-                  : undefined
-              }
-              isRunning={isRunning}
-              onPreviewArtifact={
-                conn.mode !== "mock" ? (artifact) => panel.openArtifact(artifact) : undefined
-              }
+              messages={hydrateSessionMessagesWithGreeting(current)} compactions={current.compactions}
+              root={isTavern ? undefined : current.workspacePath} isTavernMode={isTavern}
+              assistantLabel={isTavern ? activePreset.characterName || "伴谈者" : "Porta"}
+              userLabel={isTavern ? activePreset.userName || "你" : "你"}
+              highlightMessage={effectiveHighlight} isRunning={isRunning}
+              onLocation={!isTavern && conn.mode !== "mock" && current.workspacePath ? (path, line) => panel.show(current.workspacePath, path, line) : undefined}
+              onPreviewArtifact={conn.mode !== "mock" ? (artifact) => panel.openArtifact(artifact) : undefined}
               onForkFromMessage={ws.forkFromMessage}
-              onRewindFromMessage={(msg) => void ctx.openRewind(msg)}
+              onRewindFromMessage={isTavern ? undefined : (msg) => void ctx.openRewind(msg)}
+              onEditMessage={conn.mode === "mock" ? (msgId, nextText) => {
+                if (!current) return;
+                ws.setSessions((prev) => {
+                  const s = prev[current.id];
+                  if (!s) return prev;
+                  return { ...prev, [current.id]: { ...s, messages: s.messages.map((m) => m.id === msgId
+                    ? { ...m, parts: [...m.parts.filter((p) => p.type !== "text"), { type: "text" as const, text: nextText }] } : m) } };
+                });
+              } : undefined}
             />
 
             <ApprovalList
@@ -452,6 +445,8 @@ export function ChatZone({
           isBusy={isBusy}
           startingFirstTurn={ws.startingFirstTurn}
           pendingSubmission={Boolean(ws.submission.pending)}
+          isTavernMode={isTavern}
+          matchedLoreTitles={matchedLoreTitles}
           input={ws.input}
           setInput={ws.setInput}
           selectedModel={ws.selectedModel}

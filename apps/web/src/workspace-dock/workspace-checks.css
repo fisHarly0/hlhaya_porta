@@ -11,18 +11,24 @@
 .wd-mode-tabs {
   display: inline-flex;
   align-items: center;
-  border: 1px solid var(--term-line);
+  padding: 2px;
+  gap: 2px;
+  border-radius: var(--r-pill);
   background: var(--term-bg);
 }
 
 .wd-mode-tab {
   border: none;
+  border-radius: var(--r-pill);
   background: transparent;
   color: var(--term-dim);
   font-family: var(--font-sans);
-  font-size: var(--fs-xs);
-  padding: 3px 10px;
+  font-size: var(--fs-2xs);
+  padding: 4px 10px;
   cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
 }
 
 .wd-mode-tab:hover {
@@ -30,9 +36,10 @@
 }
 
 .wd-mode-tab.is-active {
-  background: var(--term-surface-2);
-  color: var(--term-text);
-  font-weight: 600;
+  background: var(--term-raised);
+  box-shadow: var(--term-composer-shadow);
+  color: var(--term-bright);
+  font-weight: 500;
 }
 
 .wd-check-pane {
@@ -45,7 +52,7 @@
 
 .wd-check-toolbar {
   padding: 10px 12px;
-  border-bottom: 1px solid var(--term-line);
+  border-bottom: 1px solid var(--term-line-soft);
   background: var(--term-panel);
   display: flex;
   flex-direction: column;
@@ -89,16 +96,19 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  border: 1px solid var(--term-line-soft);
+  border: none;
+  border-radius: var(--r-pill);
   background: var(--term-panel);
   color: var(--term-text);
   font-size: var(--fs-2xs);
-  padding: 3px 8px;
+  padding: 4px 10px;
   cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out);
 }
 
 .wd-check-history-chip.is-active {
-  border-color: var(--term-accent);
+  background: var(--term-raised);
+  box-shadow: var(--term-composer-shadow);
 }
 
 .wd-check-empty {
@@ -121,7 +131,7 @@
   gap: 8px;
   padding: 8px 12px;
   border-bottom: 1px solid var(--term-line-soft);
-  background: var(--term-surface-1);
+  background: var(--term-panel);
 }
 
 .wd-check-status-left {
@@ -157,17 +167,18 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  border: 1px solid var(--term-line);
+  border: none;
+  border-radius: var(--r-pill);
   background: var(--term-bg);
-  color: var(--term-accent);
+  color: var(--term-fg);
   font-size: var(--fs-2xs);
-  padding: 2px 8px;
+  padding: 3px 9px;
   cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out);
 }
 
 .wd-check-loc-chip:hover {
-  border-color: var(--term-accent);
-  background: var(--term-surface-2);
+  background: var(--term-wash-strong);
 }
 
 .wd-check-output {
@@ -177,7 +188,7 @@
   padding: 12px;
   overflow: auto;
   font-size: var(--fs-xs);
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--term-text);
   white-space: pre-wrap;
   word-break: break-word;

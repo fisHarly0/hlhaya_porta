@@ -2,22 +2,25 @@
   position: fixed;
   inset: 0;
   background: var(--term-scrim);
+  backdrop-filter: blur(6px);
   z-index: var(--z-drawer);
   display: flex;
   justify-content: flex-end;
+  animation: porta-scrim-in var(--dur-fast) var(--ease-out);
 }
 
 .theme-sheet {
-  width: 356px;
+  width: 368px;
   max-width: 100vw;
   height: 100%;
   overflow-y: auto;
-  border-left: 1px solid var(--term-fg);
-  background: var(--term-panel);
-  padding: var(--sp-4);
+  background: var(--term-bg);
+  box-shadow: var(--term-cmdk-shadow);
+  padding: 22px 24px;
   display: flex;
   flex-direction: column;
-  gap: var(--sp-4);
+  gap: 22px;
+  animation: porta-sheet-in var(--dur-normal) var(--ease-out);
 }
 
 .theme-sheet-head {
@@ -31,6 +34,7 @@
   margin: 0;
   font-size: var(--fs-md);
   font-weight: 600;
+  letter-spacing: -0.02em;
   color: var(--term-bright);
 }
 
@@ -55,13 +59,12 @@
 .theme-preset-btn {
   justify-content: space-between;
   width: 100%;
+  padding: 9px 12px;
 }
 
 .theme-swatch-tag {
-  font-family: var(--font-mono);
   font-size: var(--fs-2xs);
-  padding: 1px 6px;
-  border: 1px solid var(--term-line);
+  opacity: 0.78;
 }
 
 .theme-toggle-row {
@@ -82,13 +85,13 @@
 .theme-color-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: var(--sp-2);
+  gap: 10px;
 }
 
 .theme-color-field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
   font-size: var(--fs-2xs);
   color: var(--term-dim);
 }
@@ -103,7 +106,8 @@
   width: 28px;
   height: 28px;
   padding: 0;
-  border: 1px solid var(--term-line);
+  border: none;
+  border-radius: var(--r-sm);
   background: transparent;
   cursor: pointer;
   flex-shrink: 0;
@@ -111,5 +115,5 @@
 
 .theme-hex-input {
   width: 100%;
-  padding: 4px 6px;
+  padding: 5px 8px;
 }

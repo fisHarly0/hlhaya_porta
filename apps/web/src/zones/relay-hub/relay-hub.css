@@ -1,5 +1,6 @@
 /*
  * RelayHubZone 作用域样式表（.zone-relay-hub）
+ * 羽量级去框布局：卡片式渠道列表与柔和详情面。
  */
 
 .zone-relay-hub {
@@ -16,9 +17,9 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--sp-2);
-  padding: 8px var(--sp-4);
-  border-bottom: 1px solid var(--term-line);
-  background: var(--term-panel);
+  padding: 10px var(--sp-5);
+  border-bottom: 1px solid var(--term-line-soft);
+  background: var(--term-bg);
 }
 
 .rh-mode-group {
@@ -29,39 +30,43 @@
 }
 
 .rh-policy-note {
-  font-size: var(--fs-2xs);
+  font-size: var(--fs-xs);
   color: var(--term-dim);
 }
 
 .rh-split {
   display: grid;
-  grid-template-columns: 1.25fr 1fr;
-  border-bottom: 1px solid var(--term-line);
+  grid-template-columns: 1.15fr 1fr;
+  gap: var(--sp-4);
+  padding: var(--sp-4) var(--sp-5);
+  max-width: 1180px;
+  width: 100%;
+  margin: 0 auto;
 }
 
 .rh-channel-list {
-  border-right: 1px solid var(--term-line);
   display: flex;
   flex-direction: column;
+  gap: 8px;
 }
 
 .rh-channel-row {
   width: 100%;
-  padding: var(--sp-3) var(--sp-4);
+  padding: 12px 14px;
   border: none;
-  border-bottom: 1px solid var(--term-line-soft);
-  background: transparent;
+  border-radius: var(--r-md);
+  background: var(--term-panel);
   color: var(--term-text);
   font-family: var(--font-sans);
   text-align: left;
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-}
-
-.rh-channel-row:last-child {
-  border-bottom: none;
+  gap: 5px;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out),
+    transform 120ms var(--ease-out);
 }
 
 .rh-channel-row:hover {
@@ -70,7 +75,7 @@
 
 .rh-channel-row.is-selected {
   background: var(--term-raised);
-  box-shadow: inset 2px 0 0 var(--term-fg);
+  box-shadow: var(--term-composer-shadow);
 }
 
 .rh-channel-row.is-disabled {
@@ -88,7 +93,7 @@
 
 .rh-row-name {
   font-size: var(--fs-sm);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--term-bright);
 }
 
@@ -98,18 +103,19 @@
 }
 
 .rh-inspector {
-  padding: var(--sp-3) var(--sp-4);
+  padding: var(--sp-4);
+  border-radius: var(--r-lg);
   background: var(--term-panel);
   display: flex;
   flex-direction: column;
-  gap: var(--sp-2);
+  gap: var(--sp-3);
 }
 
 .rh-kv-list {
   margin: 0;
   display: grid;
-  grid-template-columns: 132px 1fr;
-  gap: 6px var(--sp-2);
+  grid-template-columns: 124px 1fr;
+  gap: 8px var(--sp-2);
   font-size: var(--fs-xs);
 }
 
@@ -123,12 +129,12 @@
 }
 
 .rh-vault-box {
-  padding: 8px 10px;
-  border: 1px solid var(--term-line-soft);
+  padding: 10px 12px;
+  border-radius: var(--r-md);
   background: var(--term-bg);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .rh-vault-head {
@@ -144,7 +150,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--term-bright);
 }
 
@@ -159,12 +165,17 @@
 }
 
 .rh-telemetry {
-  padding: var(--sp-3) var(--sp-4);
+  padding: var(--sp-2) var(--sp-5) var(--sp-5);
+  max-width: 1180px;
+  width: 100%;
+  margin: 0 auto;
 }
 
 .rh-table-wrap {
   overflow-x: auto;
-  border: 1px solid var(--term-line-soft);
+  border-radius: var(--r-md);
+  background: var(--term-panel);
+  padding: 4px 8px;
 }
 
 .rh-table {
@@ -175,24 +186,22 @@
 
 .rh-table th,
 .rh-table td {
-  padding: 7px 10px;
+  padding: 9px 10px;
   text-align: left;
   border-bottom: 1px solid var(--term-line-soft);
 }
 
+.rh-table tr:last-child td {
+  border-bottom: none;
+}
+
 .rh-table th {
-  background: var(--term-panel);
   color: var(--term-dim);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 @media (max-width: 900px) {
   .rh-split {
     grid-template-columns: 1fr;
-  }
-
-  .rh-channel-list {
-    border-right: none;
-    border-bottom: 1px solid var(--term-line);
   }
 }

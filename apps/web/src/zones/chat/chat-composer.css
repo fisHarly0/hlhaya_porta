@@ -1,44 +1,55 @@
 /*
- * ChatZone 一体化低噪输入舱与审批队列栏样式
+ * ChatZone 悬浮极简输入舱与轻量审批队列栏样式
+ * 遵循 craft-floor：现代与纸墨态仅用柔和阴影声明高度，瑞士态仅用 1px 细线框，绝不叠鬼影框
  */
 
 .chat-composer {
-  padding: var(--sp-2) var(--sp-5) var(--sp-3);
-  background: var(--term-bg);
+  padding: 6px 24px 20px;
+  background: transparent;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .chat-composer-box {
-  max-width: 82ch;
+  position: relative;
+  max-width: 72ch;
   width: 100%;
   margin: 0 auto;
-  border: 1px solid var(--term-line);
-  background: var(--term-panel);
+  border-radius: var(--r-lg);
+  background: var(--term-raised);
+  box-shadow: var(--term-float-shadow);
   display: flex;
   flex-direction: column;
-  transition: border-color var(--dur-fast) var(--ease-out);
+  padding: 6px 8px 6px 10px;
+  transition: box-shadow var(--dur-fast) var(--ease-out);
 }
 
-.chat-composer-box:focus-within {
+html[data-style-family="swiss"] .chat-composer-box {
+  border: 1px solid var(--term-line);
+  box-shadow: none;
+}
+
+html[data-style-family="swiss"] .chat-composer-box:focus-within {
   border-color: var(--term-fg);
 }
 
-.chat-composer-input {
+.chat-composer-box .chat-composer-input {
   width: 100%;
   border: none;
+  border-radius: 0;
   background: transparent;
-  padding: 10px 12px 6px;
+  padding: 8px 6px 6px;
   resize: none;
-  min-height: 52px;
+  min-height: 44px;
   max-height: 180px;
   font-size: var(--fs-sm);
-  line-height: 1.5;
+  line-height: 1.58;
 }
 
-.chat-composer-input:focus {
-  box-shadow: none;
+.chat-composer-box .chat-composer-input:focus {
+  border-color: transparent;
+  outline: none;
 }
 
 .chat-composer-bar {
@@ -47,43 +58,62 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 6px 10px;
-  border-top: 1px solid var(--term-line-soft);
+  padding: 2px 4px 2px;
 }
 
 .chat-composer-tools {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
-}
-
-.chat-composer-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: var(--fs-2xs);
-  color: var(--term-dim);
+  gap: 6px;
 }
 
 .chat-inline-select {
-  padding: 3px 7px;
+  padding: 4px 8px;
   font-size: var(--fs-2xs);
-  border-color: var(--term-line-soft);
+  border-color: transparent;
+  background: transparent;
+  color: var(--term-dim);
+  cursor: pointer;
+}
+
+.chat-inline-select:hover {
+  background: var(--term-wash);
+  color: var(--term-bright);
+}
+
+.chat-token-quiet {
+  border: none;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--term-faint);
+  font-size: var(--fs-2xs);
+  padding: 3px 7px;
+  cursor: pointer;
+}
+
+.chat-token-quiet:hover {
+  background: var(--term-wash);
+  color: var(--term-text);
+}
+
+.chat-send-btn {
+  border-radius: var(--r-pill);
+  padding: 5px 13px;
 }
 
 .chat-engine-bar {
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
 }
 
 .chat-codex-gate {
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
   font-size: var(--fs-2xs);
   color: var(--term-dim);
 }
@@ -107,7 +137,7 @@
 }
 
 .chat-quotes-bar {
-  max-width: 82ch;
+  max-width: 72ch;
   width: 100%;
   margin: 0 auto;
   display: flex;
@@ -120,22 +150,27 @@
 .chat-quote-chip {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px 6px;
-  border: 1px solid var(--term-line-soft);
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: var(--r-pill);
   background: var(--term-panel);
+  color: var(--term-dim);
 }
 
-.chat-quote-hint {
-  color: var(--term-warn);
+.chat-quote-chip--lore {
+  color: var(--term-fg);
+  background: var(--term-wash-strong);
 }
 
 /* ============ 受控审批栏与插话队列栏 ============ */
 .chat-approvals,
 .chat-queue-bar {
-  border-top: 1px solid var(--term-line-soft);
+  max-width: 72ch;
+  width: 100%;
+  margin: 0 auto 6px;
+  border-radius: var(--r-md);
   background: var(--term-panel);
-  padding: var(--sp-2) var(--sp-5);
+  padding: 10px 14px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -175,16 +210,16 @@
 }
 
 .chat-approval-card {
-  border: 1px solid var(--term-line-soft);
-  background: var(--term-bg);
-  padding: 6px 10px;
+  border-radius: var(--r-sm);
+  background: var(--term-raised);
+  padding: 8px 12px;
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
 .chat-approval-card.is-pending {
-  border-color: var(--term-warn);
+  border: 1px solid var(--term-warn);
 }
 
 .chat-approval-row,
@@ -198,77 +233,4 @@
 
 .chat-queue-row {
   padding: 5px 8px;
-  border: 1px solid var(--term-line-soft);
-  background: var(--term-bg);
-}
-
-.chat-queue-row.is-held {
-  border-style: dashed;
-  border-color: var(--term-warn);
-}
-
-.chat-approval-meta,
-.chat-queue-main {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  min-width: 0;
-  font-size: var(--fs-xs);
-}
-
-.chat-approval-summary {
-  color: var(--term-bright);
-}
-
-.chat-approval-target {
-  color: var(--term-dim);
-}
-
-.chat-queue-text {
-  color: var(--term-text);
-  word-break: break-word;
-}
-
-.chat-approval-actions,
-.chat-queue-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.chat-diff-preview {
-  margin: 0;
-  padding: 6px 8px;
-  border: 1px solid var(--term-line-soft);
-  background: var(--term-panel);
-  font-size: var(--fs-2xs);
-  line-height: 1.5;
-  overflow-x: auto;
-}
-
-.chat-diff-line--add {
-  color: var(--term-ok);
-}
-
-.chat-diff-line--del {
-  color: var(--term-danger);
-}
-
-.chat-diff-line--hunk {
-  color: var(--term-info);
-}
-
-.chat-exec-preview {
-  padding: 6px 8px;
-  border: 1px solid var(--term-line-soft);
-  background: var(--term-panel);
-  font-size: var(--fs-2xs);
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.chat-exec-label {
-  color: var(--term-dim);
 }

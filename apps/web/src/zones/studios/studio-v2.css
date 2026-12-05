@@ -9,10 +9,10 @@
 .studio-mode-tabs {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px;
-  border: 1px solid var(--term-line);
-  background: var(--term-bg);
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--r-pill);
+  background: var(--term-panel);
 }
 
 .studio-mask-modal,
@@ -38,8 +38,8 @@
   place-items: center;
   justify-self: center;
   max-width: 100%;
-  border: 1px solid var(--term-line);
-  background: var(--term-bg);
+  border-radius: var(--r-md);
+  background: var(--term-panel);
   overflow: hidden;
   user-select: none;
 }
@@ -66,9 +66,9 @@
   display: grid;
   place-items: center;
   min-height: 220px;
-  border: 1px solid var(--term-line);
-  background: var(--term-bg);
-  padding: var(--sp-2);
+  border-radius: var(--r-md);
+  background: var(--term-panel);
+  padding: var(--sp-3);
   overflow: hidden;
 }
 
@@ -97,8 +97,8 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--sp-3);
-  padding: var(--sp-2) var(--sp-3);
-  border: 1px solid var(--term-line-soft);
+  padding: 10px 14px;
+  border-radius: var(--r-md);
   background: var(--term-panel);
   font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
@@ -107,7 +107,7 @@
 .storyboard-pane {
   display: grid;
   gap: var(--sp-4);
-  padding: var(--sp-4);
+  padding: var(--sp-4) var(--sp-5);
   overflow-y: auto;
   min-height: 0;
   flex: 1;
@@ -122,14 +122,17 @@
 .storyboard-shot-card {
   display: grid;
   gap: var(--sp-2);
-  padding: var(--sp-3);
-  border: 1px solid var(--term-line-soft);
+  padding: var(--sp-4);
+  border-radius: var(--r-lg);
   background: var(--term-panel);
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
 }
 
 .storyboard-shot-card.is-playing {
-  border-color: var(--term-fg);
-  background: var(--term-wash);
+  background: var(--term-raised);
+  box-shadow: var(--term-composer-shadow);
 }
 
 .storyboard-doc-row {
@@ -141,8 +144,8 @@
 .storyboard-player {
   display: grid;
   gap: var(--sp-2);
-  padding: var(--sp-3);
-  border: 1px solid var(--term-line);
+  padding: var(--sp-4);
+  border-radius: var(--r-lg);
   background: var(--term-panel);
   font-variant-numeric: tabular-nums;
 }

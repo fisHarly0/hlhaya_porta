@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore } from "react";
 import type { SessionDetail } from "@hlhaya-porta/contracts";
 import type { DaemonConnectionConfig } from "../../../shared/daemon-client";
+import { stripTavernEnvelope } from "../tavern/tavernSessionBridge";
 import { pendingSubmissions, type SubmissionDraft } from "./pending-submissions";
 
 type Receipt = NonNullable<Awaited<ReturnType<typeof pendingSubmissions.submit>>>;
@@ -51,7 +52,7 @@ export function useSubmission(
       if (pendingSubmissions.get(cfg, targetSession)) {
         notice("尚未收到提交回执，可用原发送编号重试。");
       } else {
-        restoreDraft(text);
+        restoreDraft(stripTavernEnvelope(text));
         notice(`请求被拒绝：${e instanceof Error ? e.message : String(e)}`);
       }
       return;

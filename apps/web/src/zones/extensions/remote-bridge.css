@@ -12,8 +12,9 @@
 }
 
 .rb-box {
-  border: 1px solid var(--term-line-soft);
-  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--term-bg);
+  padding: 12px 14px;
   display: grid;
   gap: 8px;
 }
@@ -25,24 +26,32 @@
   gap: 8px;
 }
 
-.rb-row input[type='text'],
-.rb-row input[type='password'],
+.rb-row input[type="text"],
+.rb-row input[type="password"],
 .rb-row input:not([type]) {
   flex: 1;
   min-width: 200px;
-  padding: 5px 8px;
-  background: var(--term-bg);
+  padding: 6px 10px;
+  border-radius: var(--r-sm);
+  background: var(--term-panel);
   color: inherit;
-  border: 1px solid var(--term-line);
+  border: 1px solid transparent;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+.rb-row input:focus {
+  outline: none;
+  background: var(--term-raised);
+  border-color: var(--term-line);
 }
 
 .rb-pair-code {
   font-size: var(--fs-md);
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  padding: 3px 8px;
-  border: 1px solid var(--term-line);
-  background: var(--term-bg);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  padding: 4px 10px;
+  border-radius: var(--r-sm);
+  background: var(--term-panel);
 }
 
 .rb-audit-list {

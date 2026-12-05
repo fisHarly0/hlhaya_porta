@@ -6,6 +6,9 @@
   place-items: center;
   padding: var(--sp-4);
   background: var(--term-scrim);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: porta-scrim-in var(--dur-base) var(--ease-out);
 }
 
 .ipm-dialog {
@@ -13,10 +16,13 @@
   max-height: 90vh;
   display: flex;
   flex-direction: column;
-  background: var(--term-panel);
-  border: 1px solid var(--term-fg);
+  border-radius: var(--r-lg);
+  background: var(--term-glass);
+  backdrop-filter: blur(22px) saturate(1.2);
+  -webkit-backdrop-filter: blur(22px) saturate(1.2);
   box-shadow: var(--term-cmdk-shadow);
   overflow: hidden;
+  animation: porta-pop-in var(--dur-base) var(--ease-out);
 }
 
 .ipm-head {
@@ -25,9 +31,8 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--sp-2);
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--term-line);
-  background: var(--term-bg);
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--term-line-soft);
 }
 
 .ipm-head-title {
@@ -35,9 +40,8 @@
   align-items: center;
   flex-wrap: wrap;
   gap: var(--sp-2);
-  font-family: var(--font-mono);
-  font-size: var(--fs-sm);
-  font-weight: 700;
+  font-size: var(--fs-md);
+  font-weight: 600;
   color: var(--term-bright);
 }
 
@@ -77,25 +81,25 @@
   align-items: center;
   gap: 6px;
   padding: 10px 6px 8px;
-  background: var(--term-bg);
-  border: 1px solid var(--term-line-soft);
+  border: none;
+  border-radius: var(--r-md);
+  background: var(--term-panel);
   color: var(--term-text);
   font-family: inherit;
   cursor: pointer;
   transition:
-    border-color var(--dur-fast) var(--ease-out),
-    background-color var(--dur-fast) var(--ease-out);
+    background-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out),
+    transform 120ms var(--ease-out);
 }
 
 .ipm-tile:hover {
-  border-color: var(--term-fg);
   background: var(--term-wash);
 }
 
 .ipm-tile.is-selected {
-  border-color: var(--term-fg);
-  background: var(--term-btn-primary-bg);
-  box-shadow: inset 0 0 0 1px var(--term-fg);
+  background: var(--term-raised);
+  box-shadow: var(--term-composer-shadow);
 }
 
 .ipm-tile-art {
@@ -115,9 +119,9 @@
 .ipm-tactile-crop {
   width: 64px;
   height: 64px;
+  border-radius: var(--r-sm);
   background-repeat: no-repeat;
   background-size: 256% 256%;
-  border: 1px solid var(--term-line);
 }
 
 .ipm-tactile-crop--lg {
@@ -144,7 +148,7 @@
 
 .ipm-tile-name {
   font-size: var(--fs-xs);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--term-bright);
   text-align: center;
 }
@@ -156,7 +160,6 @@
   flex-direction: column;
   justify-content: space-between;
   gap: 14px;
-  background: var(--term-bg);
 }
 
 .ipm-hero {
@@ -164,7 +167,7 @@
   align-items: center;
   gap: 16px;
   padding: 14px;
-  border: 1px solid var(--term-line);
+  border-radius: var(--r-md);
   background: var(--term-panel);
 }
 
@@ -198,13 +201,13 @@
 .ipm-hero-desc {
   margin: 0;
   font-size: var(--fs-xs);
-  line-height: 1.55;
+  line-height: 1.58;
   color: var(--term-prose);
 }
 
 .ipm-scale-box {
   padding: 12px;
-  border: 1px solid var(--term-line-soft);
+  border-radius: var(--r-md);
   background: var(--term-panel);
   display: flex;
   flex-direction: column;
@@ -235,9 +238,9 @@
   flex-wrap: wrap;
   gap: 8px;
   padding: 8px 10px;
-  background: #090e0c;
-  border: 1px solid var(--term-line);
-  color: #daf7e8;
+  border-radius: var(--r-sm);
+  background: #141618;
+  color: #e2e6eb;
   font-family: var(--font-mono);
   font-size: var(--fs-2xs);
 }
@@ -258,8 +261,8 @@
   width: 100%;
   max-height: 240px;
   object-fit: contain;
-  border: 1px solid var(--term-line-soft);
-  background: #070d0a;
+  border-radius: var(--r-sm);
+  background: #141618;
 }
 
 .ipm-foot {
@@ -277,6 +280,7 @@
     grid-template-columns: 1fr;
     overflow-y: auto;
   }
+
   .ipm-catalog {
     border-right: none;
     border-bottom: 1px solid var(--term-line-soft);
@@ -293,8 +297,8 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 6px 8px;
-  border: 1px solid var(--term-line-soft);
+  padding: 7px 9px;
+  border-radius: var(--r-sm);
   background: var(--term-bg);
   font-size: var(--fs-2xs);
   color: var(--term-dim);
@@ -310,7 +314,8 @@
   width: 24px;
   height: 24px;
   padding: 0;
-  border: 1px solid var(--term-line);
+  border: none;
+  border-radius: var(--r-xs);
   background: transparent;
   cursor: pointer;
 }

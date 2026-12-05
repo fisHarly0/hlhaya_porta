@@ -19,6 +19,8 @@ export function ChatComposer({
   isBusy,
   startingFirstTurn,
   pendingSubmission,
+  isTavernMode = false,
+  matchedLoreTitles = [],
   input,
   setInput,
   selectedModel,
@@ -57,6 +59,8 @@ export function ChatComposer({
   isBusy: boolean;
   startingFirstTurn: boolean;
   pendingSubmission: boolean;
+  isTavernMode?: boolean;
+  matchedLoreTitles?: string[];
   input: string;
   setInput: (v: string) => void;
   selectedModel: string;
@@ -94,18 +98,32 @@ export function ChatComposer({
     const el = composerRef.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${Math.min(180, Math.max(52, el.scrollHeight))}px`;
+    el.style.height = `${Math.min(180, Math.max(46, el.scrollHeight))}px`;
   }, [composerRef, input]);
 
-  const hasContextChips =
+  const hasAttachmentOrQuotes =
     quotes.length > 0 || gitContexts.length > 0 || images.length > 0 || documents.length > 0;
+  const hasContextChips =
+    hasAttachmentOrQuotes || (isTavernMode && matchedLoreTitles.length > 0);
 
   return (
     <footer className="chat-composer">
       {hasContextChips && (
         <div className="chat-quotes-bar" aria-label="发送选区">
+          {isTavernMode &&
+            matchedLoreTitles.map((title) => (
+              <span key={`lore-${title}`} className="chat-quote-chip chat-quote-chip--lore">
+                <Icon name="book" size={11} />
+                世界书：{title}
+              </span>
+            ))}
           {quotes.map((q, i) => (
-            <span key={`q-${i}`} className="chat-quote-chip mono" data-selection={q.relativePath} title={q.sha256}>
+            <span
+              key={`q-${i}`}
+              className="chat-quote-chip mono"
+              data-selection={q.relativePath}
+              title={q.sha256}
+            >
               {q.relativePath}:L{q.startLine}–L{q.endLine} · {q.sha256.slice(0, 12)}
               <Button size="sm" variant="quiet" aria-label="移除引用" onClick={() => onRemoveQuote(i)}>
                 ×
@@ -163,7 +181,9 @@ export function ChatComposer({
               </Button>
             </span>
           ))}
-          {isBusy && <span className="chat-quote-hint">带工作区引用或附件的消息须在当前回合结束后发送。</span>}
+          {isBusy && hasAttachmentOrQuotes && (
+            <span className="chat-quote-hint">带工作区引用或附件的消息须在当前回合结束后发送。</span>
+          )}
         </div>
       )}
 
@@ -174,28 +194,32 @@ export function ChatComposer({
         }}
         onDrop={onDrop}
       >
-        <ComposerContextPopover
-          options={ctxOptions}
-          activeIndex={ctxActiveIndex}
-          onHover={onCtxHover}
-          onSelect={onCtxSelect}
-        />
+        {!isTavernMode && (
+          <ComposerContextPopover
+            options={ctxOptions}
+            activeIndex={ctxActiveIndex}
+            onHover={onCtxHover}
+            onSelect={onCtxSelect}
+          />
+        )}
         <textarea
           ref={composerRef}
           id="porta-chat-input"
           className="ui-textarea chat-composer-input"
-          rows={2}
+          rows={1}
           placeholder={
             isBusy
-              ? "补充说明（Enter 加入队列，或点击右侧立即插话）…"
-              : "输入指令（@ 速引文件/符号/Git，行首 / 套用模板，Ctrl+V 粘贴截图，Enter 发送）…"
+              ? "补充说明（Enter 加入队列）…"
+              : isTavernMode
+                ? "输入对白、人物动作或下一段剧情走向…"
+                : "输入消息，或按 @ 引用文件与符号…"
           }
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onPaste={onPaste}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return;
-            if (onCtxKeyDown(e)) return;
+            if (!isTavernMode && onCtxKeyDown(e)) return;
             const isDirectSend = e.key === "Enter" && !e.shiftKey && !e.altKey;
             const isModSend = e.key === "Enter" && (e.ctrlKey || e.metaKey);
             if (isDirectSend || isModSend) {
@@ -212,36 +236,35 @@ export function ChatComposer({
         <div className="chat-composer-bar">
           <div className="chat-composer-tools">
             {!engineChoice.codex && (
-              <label className="chat-composer-pill">
-                <span>模型</span>
-                <select
-                  aria-label="选择请求模型"
-                  className="ui-select chat-inline-select mono"
-                  value={selectedModel}
-                  onChange={(e) => setSelectedModel(e.target.value)}
-                >
-                  {modelChoices.groups.length > 0 && (
-                    <optgroup label="路由组">
-                      {modelChoices.groups.map((gid) => (
-                        <option key={gid} value={gid}>
-                          {gid}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                  <optgroup label="可用模型">
-                    {modelChoices.models.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.label}
+              <select
+                aria-label="选择请求模型"
+                className="ui-select chat-inline-select mono"
+                value={selectedModel}
+                onChange={(e) => setSelectedModel(e.target.value)}
+              >
+                {modelChoices.groups.length > 0 && (
+                  <optgroup label="路由组">
+                    {modelChoices.groups.map((gid) => (
+                      <option key={gid} value={gid}>
+                        {gid}
                       </option>
                     ))}
                   </optgroup>
-                </select>
-              </label>
+                )}
+                <optgroup label="可用模型">
+                  {modelChoices.models.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.label}
+                    </option>
+                  ))}
+                </optgroup>
+              </select>
             )}
-            {conn.mode !== "mock" && (
+
+            {!isTavernMode && conn.mode !== "mock" && (
               <EngineChoice model={engineChoice} busy={isBusy || pendingSubmission} />
             )}
+
             {conn.mode !== "mock" && !engineChoice.codex && onAttachFiles && (
               <>
                 <input
@@ -261,33 +284,37 @@ export function ChatComposer({
                   size="sm"
                   variant="quiet"
                   disabled={isBusy || uploadingAttachment}
-                  title="附加图像（PNG/JPEG/WebP ≤10MiB）或本地文本参考文档（.md/.txt/.json/.csv/.log）"
+                  title="附加图片或参考文本"
                   onClick={() => fileInputRef.current?.click()}
                 >
-                  <Icon name="plus" size={12} />
-                  {uploadingAttachment ? "读取中…" : "附件"}
+                  <Icon name="paperclip" size={13} />
+                  {uploadingAttachment ? "读取中" : "附件"}
                 </Button>
               </>
             )}
-            {conn.mode !== "mock" && !engineChoice.codex && onToggleKnowledgeVault && (
+
+            {!isTavernMode && conn.mode !== "mock" && !engineChoice.codex && onToggleKnowledgeVault && (
               <Button
                 size="sm"
                 variant={useKnowledgeVault ? "primary" : "quiet"}
                 aria-pressed={useKnowledgeVault}
                 disabled={isBusy}
-                title="开启后每轮提问自动检索本项目知识库 Top-K 分块并附带可点击来源证言"
+                title="自动检索本项目知识库"
                 onClick={onToggleKnowledgeVault}
               >
                 挂载知识库
               </Button>
             )}
-            {hasCurrentSession && committedCount > 0 && !isBusy && (
-              <span className="chat-composer-pill mono" title="当前生效上下文体量估算">
-                <span>~{estimatedTokens} tok</span>
-                <Button size="sm" variant="quiet" onClick={onOpenCompact}>
-                  压缩上下文
-                </Button>
-              </span>
+
+            {hasCurrentSession && committedCount > 3 && !isBusy && (
+              <button
+                type="button"
+                className="chat-token-quiet mono"
+                title={`约 ${estimatedTokens} tok · 点击压缩早期上下文`}
+                onClick={onOpenCompact}
+              >
+                压缩上下文
+              </button>
             )}
           </div>
 
@@ -296,23 +323,22 @@ export function ChatComposer({
               <>
                 <Button
                   size="sm"
-                  disabled={!input.trim() || pendingSubmission || hasContextChips}
+                  variant="quiet"
+                  disabled={!input.trim() || pendingSubmission || hasAttachmentOrQuotes}
                   onClick={() => onEnqueue(false)}
                 >
-                  <Icon name="layers" size={13} />
                   加入队列
                 </Button>
                 <Button
                   size="sm"
                   variant="primary"
-                  disabled={!input.trim() || pendingSubmission || hasContextChips}
+                  disabled={!input.trim() || pendingSubmission || hasAttachmentOrQuotes}
                   onClick={() => onEnqueue(true)}
                 >
-                  <Icon name="bolt" size={13} />
                   {engineChoice.codex ? "实时引导当前回合 (Codex Steer)" : "立即插话"}
                 </Button>
                 <Button size="sm" variant="danger" onClick={onStop}>
-                  <Icon name="stop" size={13} />
+                  <Icon name="stop" size={12} />
                   停止生成
                 </Button>
               </>
@@ -320,6 +346,7 @@ export function ChatComposer({
               <Button
                 size="sm"
                 variant="primary"
+                className="chat-send-btn"
                 disabled={
                   startingFirstTurn ||
                   uploadingAttachment ||
@@ -329,7 +356,7 @@ export function ChatComposer({
                 }
                 onClick={onSendTurn}
               >
-                <Icon name="send" size={13} />
+                <Icon name="send" size={12} />
                 发送回合
               </Button>
             )}

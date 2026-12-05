@@ -1,5 +1,12 @@
 # 验证记录（Verification Log）
 
+## 025 · 羽量级无框极简界面、跟随系统主题体系与酒馆开放格式及开源致谢
+
+最终八包根 `build`、`typecheck`、`test` 均退出 0。总计 **270/270** 通过（`contracts` 2、`relay-gateway` 37、`media-channels` 12、`capability-bus` 42、`core` 106、`desktop` 33、`web` 30、`cli` 8），失败、取消与跳过均为 0；其中桌面包 26 项运行正式 Windows Electron 窗口。全仓源码单文件均不超过 500 行，`impeccable` 对 `apps/web/src` 返回 `[]`（0 告警），L2 门禁 `PASS=9, WARN=0, FAIL=0`，跟踪测试进程残留为 0。证据见 `F:\dev\cache\hlhaya_porta\v3-025-sealed-{test,L2}.log`。
+
+- Web 专项 `apps/web/test/tavern-and-theme-v3.test.mjs` 验证 `system` 模式在系统浅色/深色下自动解析为 `paper`（`#f8f6f0`）与 `modern`（`#131417`）且绝不自动进入 `terminal-night`、PNG `tEXt` `ccv3` 角色卡与世界书解析、`{{char}}`/`{{user}}` 宏展开、`[TAVERN_MODE]` 信封剥离、Character Card V2 双向无损导出导入、`jailbreak/nsfw` 槽自动过滤及损坏文件可读报错。
+- 桌面正式窗口 `apps/desktop/test/e2e-025-minimalist-theme-tavern.test.mjs` 实测默认无框收起左轨、日常轮换不进 `terminal-night`、手动开启 `terminal-night`（`rgb(10, 14, 12)`）、`Ctrl+K` 命令面板直达「开源致谢与灵感来源名录」弹窗、真实导入内嵌 `ccv3` 的 PNG 角色卡、开场白跨区切换保留与世界书关键词实时唤醒。
+
 ## 024 · 全栈高负载压测、键盘流精修与 Windows 2.0.0 旗舰发布
 
 最终八包根 `build`、`typecheck`、`test` 均退出 0。总计 **267/267** 通过（`contracts` 2、`relay-gateway` 37、`media-channels` 12、`capability-bus` 42、`core` 106、`desktop` 32、`web` 28、`cli` 8），失败、取消与跳过均为 0；其中桌面包 25 项运行正式 Windows Electron 窗口。全仓 358 份 `.ts / .tsx / .css` 源码最长 498 行（严格 ≤ 500 行），`impeccable` 对 `apps/web/src` 返回 `[]`（0 告警），L2 门禁 `PASS=9, WARN=0, FAIL=0`。复核全仓密封测试与安装验收全部跟踪 PID，存活测试进程为 0。证据见 `F:\dev\cache\hlhaya_porta\v2-024-sealed-{test,L2,pids}.{log,json}`。

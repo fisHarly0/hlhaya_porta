@@ -3,35 +3,47 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
   gap: 0.75rem;
 }
+
 .team-editor label,
 .team-filters label {
   display: grid;
   gap: 0.25rem;
 }
+
 .team-editor textarea {
   width: 100%;
   min-height: 3rem;
 }
+
 .team-overview {
   width: min(54rem, 92vw);
   max-height: 82vh;
-  padding: 14px 18px;
-  background: var(--term-panel);
+  padding: 16px 20px;
+  border: none;
+  border-radius: var(--r-lg);
+  background: var(--term-glass);
+  backdrop-filter: blur(22px) saturate(1.2);
+  -webkit-backdrop-filter: blur(22px) saturate(1.2);
   color: var(--term-text);
-  border: 1px solid var(--term-fg);
   box-shadow: var(--term-cmdk-shadow);
+  animation: porta-pop-in var(--dur-base) var(--ease-out);
 }
+
 .team-overview::backdrop {
   background: var(--term-scrim);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
+
 .team-filters {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
   gap: 0.5rem;
 }
+
 .team-delivery {
   margin-block: 0.75rem;
-  border-top: 1px solid var(--term-line);
+  border-top: 1px solid var(--term-line-soft);
   padding-block: 0.5rem;
 }
