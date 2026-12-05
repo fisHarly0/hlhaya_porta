@@ -13,10 +13,10 @@ VERSION[FV5T]: F:保存桌面工作台当前正式发行版本 2.0.0，作为界
 package.json[FV7T]: F:登记 2.0.0 旗舰发行版本、Windows 打包及全仓八包类型检查、构建与隔离测试入口 | R:code:scripts/release-windows.ps1,code:scripts/test-isolated.mjs | A:release:windows,build,typecheck,test | S:类型检查和测试须包含命令行包
 pnpm-workspace.yaml[FV6T]: F:登记九个工作区的包路径、构建许可与依赖策略，关闭跨工作树的全局虚拟链接 | R:code:pnpm-lock.yaml,code:scripts/test-isolated.mjs | A:- | S:不同工作树复用包内容，各自保留实际依赖链接
 tsconfig.base.json[FV5T]: F:规定共享的严格类型检查、NodeNext 模块和声明产物设置 | R:- | A:- | S:-
-THIRD_PARTY_NOTICES.md[SG6S]: F:汇集上游开源许可证全文、MCP 固定依赖表及 025–029 内置 LGPL-2.1+ FFmpeg 与净室设计启发声明 | R:code:docs/reuse-registry.md,code:docs/ACKNOWLEDGMENTS.md,code:apps/web/src/theme/AcknowledgmentsModal.tsx | A:- | S:内置 FFmpeg 禁含 GPL/nonfree 编译项且随包附源码归档，GPL/AGPL 上游零源码复制
+THIRD_PARTY_NOTICES.md[SG6S]: F:汇集上游开源许可证全文、MCP 固定依赖表及 025–030 内置 LGPL-2.1+ FFmpeg、open-design、HyperFrames 与净室设计启发声明 | R:code:docs/reuse-registry.md,code:docs/ACKNOWLEDGMENTS.md,code:apps/web/src/theme/AcknowledgmentsModal.tsx | A:- | S:内置 FFmpeg 禁含 GPL/nonfree 编译项且随包附源码归档，GPL/AGPL 上游零源码复制
 
 ===/<repository>/apps/desktop/assets/===
-preload.cjs[IS8S]: F:向工作台与速问小窗暴露会话、多模态附件、创作工坊、无限画布、跨区角色库、分镜时间线合片与原生拖出窄桥 | R:code:apps/desktop/src/bridge.ts,code:packages/contracts/src/desktop.ts | A:window.porta | S:渲染页仅能调用冻结白名单方法，禁止透传原始 ipcRenderer
+preload.cjs[IS8M]: F:向工作台与速问小窗暴露会话、多模态附件、创作工坊、无限画布、跨区角色库、分镜时间线、DESIGN 品牌契约与 HyperFrames 渲染窄桥 | R:code:apps/desktop/src/bridge.ts,code:apps/desktop/src/studio-bridge.ts,code:packages/contracts/src/desktop.ts | A:window.porta | S:渲染页仅能调用冻结白名单方法，禁止透传原始 ipcRenderer
 shell-ui.js[AU3T]: F:驱动旧宿主页的状态、写凭据与创建会话表单 | R:code:apps/desktop/assets/shell.html | A:- | S:-
 shell.css[FU2T]: F:定义旧宿主表单的间距、背景和提示区域 | R:code:apps/desktop/assets/shell.html | A:- | S:-
 shell.html[EU3T]: F:提供早期桌面壳调试表单与本地脚本入口 | R:code:apps/desktop/assets/shell-ui.js | A:- | S:正式入口加载 Web 构建页
@@ -31,7 +31,7 @@ tsconfig.json[FV4T]: F:配置桌面主程序 TypeScript 输入、输出与 DOM �
 bridge.ts[IS9M]: F:校验主工作台与速问小窗主框架来源与入参结构，追踪活动 WebContents 并装配各领域窄桥与画室原生拖拽桥 | R:code:apps/desktop/src/studio-bridge.ts,code:apps/desktop/src/remote-bridge.ts | A:installBridge | S:仅信任已登记窗口主 frame 精确页面地址请求，SSE 订阅按实际发起窗口推送
 host.ts[AI9M]: F:启动并监管 Core 子进程，暴露 CAS 与拖拽暂存根路径，代理本机 GET/POST/DELETE API、图像视频音频字节校验及 DPAPI 凭据通信 | R:code:apps/desktop/src/vault.ts,code:apps/desktop/src/native-drag.ts,code:apps/desktop/src/studio-bridge.ts | A:startHost | S:仅按显式白名单透传环境变量（含 FFmpeg 覆盖项），媒体字节按 MIME 白名单与 SHA-256 严格核对
 main.ts[EU7T]: F:建立桌面单实例、配置发行用户目录及会话数据目录，启动正式工作台并支持 --quit 单实例优雅回收宿主 | R:code:apps/desktop/src/shell.ts | A:- | S:显式覆盖用户目录须采用绝对路径；第二个实例携带 --quit 时触发主实例优雅退出，否则唤回已有工作台
-shell.ts[RU8S]: F:启动受隔离主工作台与按需速问悬浮小窗，挂接窄桥、二级菜单托盘（秒切 CLI Profile / 解除冷却 / 速问）并协调优雅退出 | R:code:apps/desktop/src/bridge.ts,code:apps/desktop/src/tray.ts | A:startShell | S:速问小窗复用沙盒与断网拦截策略，展开完整会话时自动隐藏小窗并唤起主窗
+shell.ts[RU8S]: F:启动受隔离主工作台与按需速问悬浮小窗，注册 porta-sandbox 内存沙盒协议、窄桥与二级菜单托盘并协调优雅退出 | R:code:apps/desktop/src/bridge.ts,code:apps/desktop/src/tray.ts,code:packages/contracts/src/tweaks-html.ts | A:startShell | S:porta-sandbox 仅携带 TWEAKS_SANDBOX_CSP 供 null 源微调子帧使用，不降低主窗口严格 script-src 'self' CSP
 subscriptions.ts[IM8T]: F:将经授权的 Run SSE 帧定向送达发起订阅的目标窗口（主工作台或速问小窗），维护背压与取消清理 | R:code:apps/desktop/assets/preload.cjs,code:apps/desktop/src/bridge.ts | A:Subscriptions | S:起始序号来自响应头，背压溢出仅关闭对应订阅流
 vault.ts[PS8T]: F:通过系统 DPAPI 加密保存渠道与远程审批桥 Bot 凭据，对受管引用串行执行写入、解析与擦除 | R:code:apps/desktop/src/host.ts,code:packages/core/src/host-credentials.ts | A:Vault,managedRef | S:仅放行登记引用及受管 switchboard/* 与 remote-bridge/bot 命名空间
 workspace-grants.ts[II7T]: F:用关联 ID 向 Core 私有通道注册原生选择的目录 | R:code:packages/core/src/cli.ts | A:workspaceGrants | S:收到 Core 确认前不公布新根
@@ -41,15 +41,16 @@ picked-engine.ts[IS8T]: F:把原生文件选择器的结果发给当前 Core 子
 mcp-bridge.ts[IS8T]: F:解析与桌面同级的 CLI 实际入口，按指定客户端重建启动片段并写操作系统剪贴板 | R:code:packages/contracts/src/mcp-config.ts,code:apps/desktop/src/bridge.ts | A:installMcpBridge | S:复用当前可执行文件的 Node 模式；复制时要求目录与 Core 新返回的授权路径完全相符
 session-bridge.ts[IS8S]: F:绑定会话生命周期、全文检索、压缩、分支对比、工作区速引、节点回溯、多模态附件及按需挂载项目知识库窄桥转发 | R:code:apps/desktop/src/bridge.ts,code:packages/core/src/turn-routes.ts | A:installSessionBridge | S:创建绑定目录会话前先核对宿主 trustedRoots，全部入参经共享 Zod Schema 严格校验
 check-bridge.ts[IS7T]: F:绑定工作区受控验证台的配置增删、运行启动、轮询、进程树取消与失败摘要交接窄桥通道 | R:code:apps/desktop/src/bridge.ts,code:packages/core/src/check-service.ts | A:installCheckBridge | S:所有参数经 Zod 元组与工作区哈希键严格校验后再转发回环守护进程
-studio-bridge.ts[IS7M]: F:绑定创作工坊目录、预览提交、资产字节、跨区角色库、@角色 参考编译、尾帧提取、音频导入与时间线合片窄桥 | R:code:apps/desktop/src/bridge.ts,code:packages/core/src/timeline-routes.ts,code:packages/core/src/studio-routes.ts | A:installStudioBridge | S:入参先经 Zod 严格校验（含音频 Base64 体积上限）并转发受管 Core 端口
+studio-bridge.ts[IS7M]: F:绑定创作工坊资产、ComfyUI、无限画布、跨区角色库、时间线合片、会话 DESIGN 契约开关与离屏 HyperFrames 动效捕获窄桥 | R:code:apps/desktop/src/offscreen-hyperframes.ts,code:packages/core/src/timeline-routes.ts,code:packages/core/src/hyperframes-routes.ts | A:installStudioBridge | S:studioRenderHyperFrames 先在隔离离屏分区逐帧截屏再将帧数组与拦截回执转交受管 Core 编码入 CAS
 knowledge-bridge.ts[IS7T]: F:绑定项目知识库状态查询、目录与向量渠道配置保存、增量同步及混合检索窄桥转发 | R:code:apps/desktop/src/bridge.ts,code:packages/core/src/knowledge-vault.ts | A:installKnowledgeBridge | S:全部入参经共享 Zod Schema 严格校验后再转发本机守护进程
 pipeline-bridge.ts[IS6T]: F:将桌面渲染层的五阶段受控流水线启停查询与双候选模型批量回归评测请求校验转发至本机 Core API | R:code:apps/desktop/src/bridge.ts,code:packages/core/src/pipeline-service.ts | A:installPipelineBridge | S:入参经严格 UUID 与 Zod Schema 核验后再调用回环守护进程
 remote-bridge.ts[IS6T]: F:将桌面渲染层的受控远程审批桥配置、配对码签发、轮询同步、DPAPI 凭据保存及速问小窗唤起展开请求桥接至宿主与 Core | R:code:apps/desktop/src/bridge.ts,code:packages/core/src/remote-bridge.ts | A:installRemoteBridge | S:Bot 凭据写入严格校验非空长度上限并直接存入系统 DPAPI 保险库
 native-drag.ts[IS7S]: F:通过 lstat 与 realpath 严格核验导出图像、视频与音频资产位于 StudioCas 根目录内，暂存带扩展名副本并触发系统级文件拖出 | R:code:apps/desktop/src/studio-bridge.ts,code:apps/desktop/src/host.ts | A:verifyCasAssetPath,stageExportableDragFile,handleNativeAssetDrag | S:符号链接、重解析点或越界路径一律抛出 UNSAFE_DRAG_PATH；生产态 setImmediate 脱钩防阻塞 IPC
+offscreen-hyperframes.ts[RS7S]: F:在独立断网 Electron 离屏渲染分区逐帧执行确定性寻位并截取 PNG 序列帧，拦截并记录全部外联请求 | R:code:apps/desktop/src/studio-bridge.ts,code:packages/core/src/hyperframes-service.ts | A:renderHtmlFramesOffscreen | S:仅放行初始文档与 data: 资源，其余协议 100% 拒绝并限制 blockedRequests 记录条数与单条长度，严禁导航跳转或弹窗
 
 ===/<repository>/apps/desktop/test/===
 desktop.test.mjs[TI7S]: F:启动真实宿主并验证 DPAPI、重启鉴权及隔离界面 | R:code:apps/desktop/test/electron-runner.mjs | A:- | S:用测试专属数据目录与模拟中转
-electron-runner.mjs[TQ7M]: F:启动正式桌面工作台并按 PORTA_INTEGRATION 分发 029 分镜合片、028 无限画布、027 创作工坊及历史实窗场景 | R:code:apps/desktop/test/phase5-029-scenarios.mjs,code:apps/desktop/test/phase5-028-scenarios.mjs,code:apps/desktop/test/page-driver.mjs | A:- | S:默认分支逐项精确比对 window.porta 暴露的方法键冻结白名单
+electron-runner.mjs[TQ7M]: F:启动正式桌面工作台并按 PORTA_INTEGRATION 分发 030 HyperFrames 与 Tweaks、029 分镜合片、028 无限画布及历史实窗场景 | R:code:apps/desktop/test/phase5-030-scenarios.mjs,code:apps/desktop/test/phase5-029-scenarios.mjs,code:apps/desktop/test/page-driver.mjs | A:- | S:默认分支逐项精确比对 window.porta 暴露的方法键冻结白名单
 native-picker.ps1[TU6S]: F:用 Windows 原生窗口句柄定位项目进程打开的选择框，输入指定测试目录或引擎文件并操作确认或取消 | R:code:apps/desktop/test/picker-driver.mjs | A:- | S:按宿主进程与窗口约束目标，限定隔离测试身份下的目录和程序，避免误操作用户窗口
 page-driver.mjs[TU5T]: F:通过真实渲染进程轮询等待、定位可用按钮录入字段，并兼容旧图像/视频工作台点击别名自动路由至五栏创作工坊对账视图 | R:code:apps/desktop/test/electron-runner.mjs,code:apps/web/src/zones/studio/StudioZone.tsx | A:driver | S:查找和点击在同一次页面求值完成，兼容五栏合流前后全部实窗用例
 picker-driver.mjs[TU5T]: F:为实窗测试并行启动页面动作和原生目录选择、诊断另存或引擎文件选择驱动 | R:code:apps/desktop/test/native-picker.ps1,code:apps/desktop/test/phase4-zero-config-scenarios.mjs | A:pickFolder,saveDiagnosticFile,pickEngine | S:将本次窗口句柄与宿主进程身份传给 PowerShell，驱动操作只针对该原生弹窗
@@ -134,13 +135,15 @@ e2e-028-infinite-canvas-mcp.test.mjs[TQ6S]: F:在真实 Windows Electron 窗口�
 phase5-028-scenarios.mjs[TU6S]: F:驱动实窗执行无限画布松手径向派生、节点生图、撤销重做与外部 StdioClientTransport MCP 实时推卡验证 | R:code:apps/desktop/test/e2e-028-infinite-canvas-mcp.test.mjs,code:packages/cli/src/mcp-serve.ts | A:exerciseInfiniteCanvasAndMcp | S:外部 MCP 进程显式继承测试握手文件并在 finally 登记关闭
 e2e-029-persona-timeline-ffmpeg.test.mjs[TU6S]: F:在真实 Electron 窗口验证跨区角色卡同步、@角色 全能参考编译、FFmpeg 尾帧续接下一镜与三轨合片导出 MP4/SRT | R:code:apps/desktop/test/phase5-029-scenarios.mjs,code:packages/core/src/ffmpeg-service.ts | A:- | S:通过 ffprobe 核验 CAS 落盘成片含视频、音频与内封软字幕流，收尾确保子进程零残留
 phase5-029-scenarios.mjs[TU6S]: F:驱动桌面实窗完成故事模式建角色、创作工坊演员表同步绑定立绘、分镜视频生成、尾帧回填下一镜及配音字幕合片 | R:code:apps/desktop/test/e2e-029-persona-timeline-ffmpeg.test.mjs,code:apps/web/src/zones/studio/timeline/TimelineWorkspace.tsx | A:exercisePersonaTimelineAndFfmpeg | S:-
+e2e-030-hyperframes-and-tweaks.test.mjs[TU6S]: F:实窗验收工作区 DESIGN.md 品牌主色自动注入、Tweaks 零大模型重跑微调固化、离屏合成 MP4 芯片拖入画布/时间线与外联 SSRF 拦截 | R:code:apps/desktop/test/phase5-030-scenarios.mjs,code:apps/desktop/src/offscreen-hyperframes.ts,code:packages/core/src/hyperframes-service.ts | A:- | S:核验模拟上游全程仅被调用 1 次且 CAS 落盘 MP4 通过 ffprobe 真实视频流探测
+phase5-030-scenarios.mjs[TU6S]: F:驱动正式窗口验证顶栏 DESIGN 契约胶囊、Tweaks 滑杆实时联动与源码固化、导出 MP4 芯片及跨区拖放至无限画布与分镜时间线 | R:code:apps/desktop/test/e2e-030-hyperframes-and-tweaks.test.mjs,code:apps/web/src/workspace-dock/components/ArtifactViewerPane.tsx,code:apps/web/src/shared/TweaksSidePanel.tsx | A:exerciseHyperFramesAndTweaks | S:通过 postMessage 回读 null 源微调子帧计算字号并断言 blockedCount 大于等于 1
 
 ===/<repository>/apps/web/===
 .gitignore[FV2T]: F:忽略 Web 本地依赖、静态产物及 Vite 缓存 | R:- | A:- | S:-
 index.html[EU4T]: F:声明默认极简与跟随系统根属性并挂载前端工作台入口脚本 | R:code:apps/web/src/main.tsx | A:- | S:-
 package.json[FV5T]: F:发布工作台 2.0.0 的页面构建、回环开发与类型检查入口，使用两路文件并发运行全部 Web 测试 | R:code:apps/web/vite.config.ts,code:VERSION | A:dev,typecheck,build,test | S:使用各测试入口的正式业务断言，限制同机并发争用
 tsconfig.json[FV4T]: F:配置浏览器 JSX 与打包解析并直接检查契约类型 | R:code:tsconfig.base.json | A:- | S:-
-vite.config.ts[FV6T]: F:隔离各工作树输出和缓存，将根版本注入界面并分离 React 运行时资源，生成正式桌面页 | R:code:VERSION,code:apps/web/src/version.d.ts | A:- | S:保留相对资源基址与桌面内容策略，清理仅限当前工作树的构建目录
+vite.config.ts[FV5T]: F:配置工作台前端构建产物路径、React 分块及注入包含 porta-sandbox 与 data 子帧白名单的严格页面 CSP | R:code:apps/desktop/src/shell.ts,code:apps/web/index.html | A:- | S:主文档保持 script-src 'self' 严禁内联脚本，frame-src 仅允许 porta-sandbox: 与 data: 隔离沙盒源
 
 ===/<repository>/apps/web/src/===
 App.tsx[AU8L]: F:承载五栏极简主工作台（含统一创作工坊与向后兼容别名归一）及速问小窗分流，联动系统日夜主题、外观抽屉、致谢弹窗与共享文件面板 | R:code:apps/web/src/ShellRail.tsx,code:apps/web/src/zones/studio/StudioZone.tsx,code:apps/web/src/zones/registry.ts | A:App | S:Alt+1..5 按五栏顺序跳转，image-studio 与 video-studio 动作无损映射至创作工坊对应模式
@@ -159,7 +162,7 @@ file-locations.ts[KU4T]: F:从文本中提取文件位置并将工具结果转�
 file-panel.ts[CU5T]: F:提供跨分区的共享文件面板上下文 | R:code:apps/web/src/workspace-dock/useWorkspaceDock.ts | A:FilePanelContext,useFilePanel | S:-
 workspace-client.ts[IN7T]: F:为已授权文件操作选择桌面桥或回环 HTTP 传输 | R:code:apps/web/src/shared/daemon-client.ts | A:workspaceClient | S:模拟模式拒绝真实文件请求
 collaboration-client.ts[IN7T]: F:为浏览器及桌面提供单树和双树建卡、检索、版本动作与按 Run 和提交取回交付的传输 | R:code:apps/web/src/shared/daemon-client.ts,code:packages/contracts/src/desktop.ts | A:collaborationClient | S:预览模式拒绝调用真实协作服务
-studio-client.ts[IN8M]: F:为创作工坊资产、ComfyUI、无限画布、跨区角色库、@角色 编译、尾帧提取、音频导入与时间线合片提供桌面与 HTTP 双通道客户端 | R:code:packages/contracts/src/persona.ts,code:packages/contracts/src/timeline.ts,code:apps/web/src/shared/daemon-client.ts | A:studioClient | S:资产字节须核对 MIME、大小与 SHA-256；SSE 订阅仅经 X-Porta-Token 请求头鉴权
+studio-client.ts[IN8M]: F:为创作工坊资产、ComfyUI、无限画布、跨区角色库、时间线合片、会话 DESIGN 契约开关与 HyperFrames 渲染提供桌面与 HTTP 双通道客户端 | R:code:packages/contracts/src/tweaks.ts,code:packages/contracts/src/persona.ts,code:apps/web/src/shared/daemon-client.ts | A:studioClient | S:资产字节须核对 MIME、大小与 SHA-256；SSE 订阅仅经 X-Porta-Token 请求头鉴权
 DeliveryIndex.tsx[AU5T]: F:在单树或双树交付详情展开时按交付会话挂载工作区索引巡检 | R:code:apps/web/src/shared/WorkspaceAociStatus.tsx | A:DeliveryIndex | S:-
 WorkspaceAociStatus.tsx[AU6T]: F:呈现当前授权工作区的索引状态、四类差异及可刷新巡检详情 | R:code:apps/web/src/shared/insights-client.ts | A:AociStatus | S:孤儿计入总漂移，过期会话响应不能覆盖当前结果
 insights-client.ts[IN7T]: F:将记忆、路由遥测、余额、索引和扩展控制映射为同类型的桌面方法或已鉴权 HTTP 请求 | R:code:apps/web/src/shared/daemon-client.ts,code:packages/contracts/src/insights.ts | A:insightsClient | S:模拟连接拒绝真实请求，工作区检查仅提供会话标识
@@ -176,6 +179,8 @@ knowledge-client.ts[IN6T]: F:为项目知识库状态、配置保存、增量同
 pipeline-client.ts[IC6T]: F:为桌面窄桥与本机直连模式封装受控五阶段研发流水线与候选模型批量回归评测客户端调用 | R:code:apps/web/src/shared/daemon-client.ts,code:packages/contracts/src/pipelines.ts | A:pipelineClient | S:未连接本机 Core 或桌面桥时显式拒绝调用
 remote-bridge-client.ts[IC6T]: F:封装受控远程通知审批桥状态配置、配对码签发、轮询同步、桌面凭据写入及速问小窗控制客户端 | R:code:apps/web/src/shared/daemon-client.ts,code:packages/contracts/src/remote-bridge.ts | A:remoteBridgeClient | S:Bot 凭据写入仅允许走桌面 DPAPI 窄桥，拒绝明文 HTTP 传输
 drag-bus.ts[CU7S]: F:提供 application/x-porta-entity 跨区拖拽载荷读写、待消费落点队列订阅与左轨 380ms 弹簧自动切页 Hook | R:code:packages/contracts/src/zone.ts,code:apps/web/src/ShellRail.tsx | A:writePortaDragData,readPortaDragData,hasPortaDragPayload,publishStudioEntityDrop,subscribeStudioEntityDrops,useSpringLoadedRail | S:dragLeave、drop、dragend 与卸载时立即清理弹簧计时器防止误跳转
+TweaksSidePanel.tsx[AU6S]: F:渲染 HTML/SVG 产物免重跑微调侧栏（滑杆/色板/下拉/开关），向沙盒 iframe 实时投递参数并支持一键固化至源码 | R:code:packages/contracts/src/tweaks-html.ts,code:apps/web/src/workspace-dock/components/ArtifactViewerPane.tsx | A:TweaksSidePanel | S:监听子帧 load 事件补发最新参数集，防止首帧加载竞态丢失早期滑杆改动
+tweaks-panel.css[CU4S]: F:定义顶栏 DESIGN 契约胶囊与弹层、Tweaks 微调侧栏及 MP4-as-chip 动效卡片的无框语义样式 | R:code:apps/web/src/shared/TweaksSidePanel.tsx,code:apps/web/src/zones/chat/Mp4ChipCard.tsx,code:apps/web/src/zones/chat/components/ChatHeaderBar.tsx | A:- | S:-
 
 ===/<repository>/apps/web/src/theme/===
 ThemeDrawer.tsx[AU6M]: F:管理跟随系统日夜节律、手动专属终端黑夜模式、三套极简视觉家族、自定义色板及品牌图标与致谢入口 | R:code:apps/web/src/theme/tokens.ts,code:apps/web/src/theme/CommandPalette.tsx,code:apps/web/src/theme/IconPickerModal.tsx | A:ThemeDrawer,ThemeModeSwitch | S:手动切换极简家族时按当前实际生效明暗色系落入 day 或 night，终端黑夜与光栅开关仅在此处或命令面板显式启用
@@ -187,7 +192,7 @@ CommandPalette.tsx[AU6M]: F:提供 Ctrl+K 全局命令面板，检索并直达�
 command-palette.css[FU3S]: F:定义全局命令面板半透明毛玻璃浮层、无框搜索栏与高亮键盘结果项样式 | R:code:apps/web/src/theme/CommandPalette.tsx | A:- | S:-
 IconPickerModal.tsx[AU6M]: F:展示十六款图形、六号标志十二种配色、六个自定义色位及不同尺寸和托盘状态预览 | R:code:apps/web/src/ui/BrandMark.tsx,code:apps/web/src/theme/icon-picker.css | A:IconPickerModal | S:调节色位会切回六号图标并产生自定义配色，状态徽标在页面预览
 icon-picker.css[FU4M]: F:排布品牌徽标挑选窗的毛玻璃对话框、16 款图形网格、材质裁切、色位按钮与四态托盘预览 | R:code:apps/web/src/theme/IconPickerModal.tsx | A:- | S:窄屏自动将双栏目录与预览重排为单列
-AcknowledgmentsModal.tsx[AU5M]: F:按分类展示自有移植、模块移植、开放协议兼容与净室设计灵感的开源致谢名录弹窗（含 029 FFmpeg 与漫剧时间线来源） | R:code:docs/ACKNOWLEDGMENTS.md,code:THIRD_PARTY_NOTICES.md,code:docs/reuse-registry.md | A:AcknowledgmentsModal | S:净室交互启发与 LGPL-2.1+/MIT/Apache-2.0 边界分项标注，与仓库三处文档四端同步
+AcknowledgmentsModal.tsx[AU5M]: F:按分类展示自有移植、模块移植、开放协议兼容与净室设计灵感的开源致谢名录弹窗（含 030 open-design 与 HyperFrames 来源） | R:code:docs/ACKNOWLEDGMENTS.md,code:THIRD_PARTY_NOTICES.md,code:docs/reuse-registry.md | A:AcknowledgmentsModal | S:净室交互启发与 LGPL-2.1+/MIT/Apache-2.0 边界分项标注，与仓库三处文档四端同步
 acknowledgments.css[FU3S]: F:定义开源致谢毛玻璃遮罩、分段胶囊筛选栏与自适应双列致谢卡片样式 | R:code:apps/web/src/theme/AcknowledgmentsModal.tsx | A:- | S:-
 
 ===/<repository>/apps/web/src/ui/===
@@ -200,13 +205,14 @@ SettingsDialog.tsx[CU5T]: F:将设置内容挂载到原生模态对话框并管�
 settings-dialog.css[FU3T]: F:定义通用设置对话框的无框圆角浮层、毛玻璃背景遮罩、栅格字段与操作按钮组样式 | R:code:apps/web/src/ui/SettingsDialog.tsx | A:- | S:-
 
 ===/<repository>/apps/web/src/zones/chat/===
-ChatZone.tsx[AU8L]: F:编排对话区工程与纯聊故事双模舞台、跨区角色库双向同步、Ctrl+B 可折叠会话栏、协作流水线抽屉与多模态输入 | R:code:apps/web/src/zones/chat/tavern/useTavernPersonaSync.ts,code:apps/web/src/zones/chat/components/ChatHeaderBar.tsx,code:apps/web/src/zones/chat/components/MessageStream.tsx | A:ChatZone | S:故事模式下隔离工程侧 @git 与知识库上下文注入，角色预设经 useTavernPersonaSync 按当前会话隔离水合
+ChatZone.tsx[AU8L]: F:编排对话区工程与纯聊故事双模舞台、顶栏 DESIGN 契约胶囊、跨区角色库双向同步、Ctrl+B 会话栏与多模态输入 | R:code:apps/web/src/zones/chat/components/ChatHeaderBar.tsx,code:apps/web/src/zones/chat/tavern/useTavernPersonaSync.ts,code:apps/web/src/zones/chat/components/MessageStream.tsx | A:ChatZone | S:故事模式下隔离工程侧 @git 与知识库上下文注入，角色预设经 useTavernPersonaSync 按当前会话隔离水合
 chat.css[FU4L]: F:定义可收起会话侧栏、分组筛选胶囊、72ch 居中阅读消息流、酒馆衬线叙事排版、悬停动作条与工具折叠样式 | R:code:apps/web/src/zones/chat/ChatZone.tsx,code:apps/web/src/zones/chat/components/MessageStream.tsx | A:- | S:-
 index.ts[EU3T]: F:向外壳导出对话分区 | R:code:apps/web/src/zones/chat/ChatZone.tsx | A:ChatZone | S:-
 chat-composer.css[FU4M]: F:定义底部居中无框悬浮输入舱、上下文与世界书唤醒微芯片条、内联模型选择与审批队列栏样式 | R:code:apps/web/src/zones/chat/components/ChatComposer.tsx | A:- | S:现代与书页风格仅靠浮影区分层级，swiss 风格改用单细线框并关闭阴影防止双层鬼影框
 chat-workbench.css[FU4M]: F:定义对话侧栏悬停菜单、全文检索命中卡、长会话尾部窗口化横幅、压缩检查点分隔条、分叉双栏对照与回收站样式 | R:code:apps/web/src/zones/chat/ChatZone.tsx,code:apps/web/src/zones/chat/components/MessageStream.tsx | A:- | S:-
 chat-context.css[FU4S]: F:定义输入舱上方 @ 速引浮层、模板编辑器、消息回溯冲突告警、原子变更集卡片及知识库折叠证言样式 | R:code:apps/web/src/zones/chat/components/MessageStream.tsx | A:- | S:回溯按钮保持独立类名避免干扰分叉按钮选择
 chat-header.css[FU4S]: F:排布对话舞台三栏极简顶栏、工程/故事分段切换胶囊、单行省略工作区徽标及更多操作弹出菜单样式 | R:code:apps/web/src/zones/chat/components/ChatHeaderBar.tsx | A:- | S:工作区路径徽标通过 max-width 与 ellipsis 控制视觉宽度同时保留完整 DOM 文本
+Mp4ChipCard.tsx[AU5T]: F:渲染动效 MP4-as-chip 芯片卡片，支持静音循环视频或封面预览、应用内跨区拖放与桌面原生文件拖出 | R:code:apps/web/src/shared/drag-bus.ts,code:apps/web/src/workspace-dock/components/ArtifactViewerPane.tsx | A:Mp4ChipCard | S:卡片主拖放区仅写入内部 studio-asset 载荷，原生 startAssetDrag 隔离在独立小按钮避免打断应用内拖放
 
 ===/<repository>/apps/web/src/zones/chat/components/===
 ApprovalList.tsx[AU7M]: F:呈现单文件补丁、多文件原子变更集、登记命令与 MCP 提案，展示各文件差异预览并提交审批决定 | R:code:apps/web/src/shared/ProposalComparison.tsx,code:packages/contracts/src/capability.ts | A:ApprovalList | S:多文件变更集逐项展示目标路径与补丁并支持跳转右侧文件面板核对
@@ -222,7 +228,7 @@ SessionModals.tsx[AU5S]: F:按需弹出会话重命名、回收站恢复与彻�
 ChatComposer.tsx[AU6M]: F:渲染居中无框悬浮输入舱、工作区选区与多模态附件芯片、酒馆世界书唤醒微标、模型与知识库开关及发送或排队控制 | R:code:apps/web/src/zones/chat/hooks/useChatAttachments.ts,code:apps/web/src/zones/chat/ChatZone.tsx | A:ChatComposer | S:挂载工程引用或附件时禁用运行中入队与插话按钮以防上下文静默丢失，故事模式下隐藏代码速引浮层
 ComposerContextPopover.tsx[AU5S]: F:在键入 @ 或行首 / 时按需渲染符号、文件、Git 上下文及指令模板浮层，并提供指令模板管理弹窗 | R:code:apps/web/src/zones/chat/hooks/useComposerContext.ts,code:apps/web/src/ui/SettingsDialog.tsx | A:ComposerContextPopover,PromptTemplatesModal | S:选项点击采用 onMouseDown 阻止输入框失焦收起
 RewindModal.tsx[AU5T]: F:展示指定消息节点之后的受控文件变更预览与外部手改冲突告警，支持仅分叉对话或分叉并撤回文件改动 | R:code:packages/contracts/src/context-engine.ts,code:apps/web/src/ui/SettingsDialog.tsx | A:RewindModal | S:任一文件存在外部手改前像冲突时自动禁用撤回文件按钮，仅保留纯对话分叉
-ChatHeaderBar.tsx[AU5M]: F:渲染对话顶栏侧栏收起键、会话标题与工作区路径徽标、工程/纯聊故事分段胶囊、按需协作与分叉动作及更多菜单 | R:code:apps/web/src/zones/chat/ChatZone.tsx,code:apps/web/src/shared/zone-bus.ts | A:ChatHeaderBar | S:故事模式下隐藏工作区文件、协作任务与 Git 存档入口，保持纯粹阅读与叙事界面
+ChatHeaderBar.tsx[AU5M]: F:渲染对话顶栏侧栏收起键、会话标题、工作区 DESIGN 品牌契约胶囊与开关弹层、工程/纯聊故事分段及更多菜单 | R:code:apps/web/src/zones/chat/ChatZone.tsx,code:apps/web/src/shared/studio-client.ts | A:ChatHeaderBar | S:仅当工程会话工作区真实检出 DESIGN.md 契约时浮现品牌胶囊，故事模式隐藏工程与文件入口
 ChatModalsHost.tsx[AU4S]: F:集中挂载对话区全局协作总览、归档导入导出、重命名、回收站、上下文压缩、指令模板、时间点回溯及酒馆设定抽屉 | R:code:apps/web/src/zones/chat/ChatZone.tsx,code:apps/web/src/zones/chat/tavern/TavernSheet.tsx | A:ChatModalsHost | S:会话日志导入开关仅在 mock 离线预览态开放
 
 ===/<repository>/apps/web/src/zones/chat/hooks/===
@@ -309,13 +315,13 @@ studio-v3-gallery.test.mjs[TQ6S]: F:验证五栏归一兼容、@图N 光标换�
 
 ===/<repository>/docs/===
 design.md[SG8S]: F:规定 2.0.0 旗舰产品架构、按步授权原生协作、高负载窗口化渲染、知识库与远程审批桥阶段路线 | R:code:docs/adr/0001-architecture-and-stack.md,code:docs/specs/024-perf-polish-and-v2-release.md | A:- | S:未知派单或提交保持预算占用直到核销
-handoff.md[SW8M]: F:汇集各阶段工程交接记录，新增 029 跨区统一角色卡、@角色 全能参考编译、内置 LGPL FFmpeg 与三轨时间线交接说明 | R:code:docs/verification.md,code:docs/specs/029-unified-persona-storyboard-timeline-and-ffmpeg.md | A:- | S:-
-reuse-registry.md[SG6T]: F:登记自有项目移植、打包锁定的 LGPL-2.1+ FFmpeg 及本机开源参考仓许可证边界 | R:code:THIRD_PARTY_NOTICES.md,code:docs/ACKNOWLEDGMENTS.md | A:- | S:严禁将 GPL/AGPL 强传染许可证代码引入 MIT 核心包
+handoff.md[SG7M]: F:维护跨会话交接脉络，登记至 030 工作区 DESIGN 品牌契约注入、Tweaks 免重跑微调固化与隔离离屏 HyperFrames 动效芯片落地状态 | R:code:docs/verification.md,code:docs/specs/030-hyperframes-design-contract-and-live-tweaks.md | A:- | S:接续开发须遵守单文件 500 行上限、构建与测试缓存落 F 盘及独立代码审查门禁
+reuse-registry.md[SG5T]: F:按阶段登记外部开源模块移植、协议参考与净室重写边界（含 030 open-design DESIGN/Tweaks 与 HyperFrames MP4-as-chip） | R:code:THIRD_PARTY_NOTICES.md,code:docs/ACKNOWLEDGMENTS.md | A:- | S:严禁将 GPL/AGPL 强传染许可证代码引入 MIT 核心包
 standards.md[SQ6T]: F:约束依赖方向、分区边界、文件尺寸、输入校验与测试证据 | R:code:AGENTS.md | A:- | S:单文件硬上限五百行
-verification.md[SQ8M]: F:记录各阶段实测验收证据，新增 029 八包 282/282 通过、内置 LGPL FFmpeg 合片与跨区角色同步实窗验收证据 | R:code:apps/desktop/test/e2e-029-persona-timeline-ffmpeg.test.mjs,code:packages/core/test/ffmpeg-and-omni-compiler.test.mjs | A:- | S:缺实测日志证据禁止登记为通过，所有测试临时目录均隔离在 F 盘
+verification.md[SQ8M]: F:记录各阶段实测验收证据，新增 030 八包 284/284 通过、DESIGN 品牌契约注入、Tweaks 免重跑微调与离屏 MP4 芯片实窗验收证据 | R:code:apps/desktop/test/e2e-030-hyperframes-and-tweaks.test.mjs,code:packages/core/test/design-contract-and-tweaks.test.mjs | A:- | S:缺实测日志证据禁止登记为通过，所有测试临时目录均隔离在 F 盘
 mcp-clients.md[SE5T]: F:说明将 Porta 挂接到五种客户端的步骤、各自配置位置、JSON 或 TOML 结构以及工具列表验证方法 | R:code:packages/contracts/src/mcp-config.ts,code:apps/web/src/zones/extensions/McpMount.tsx | A:- | S:OpenCode 2 采用 mcp.servers；桌面片段带真实入口，浏览器样例要求 PATH 已登记 Porta CLI
 resume-after-015.md[SW7T]: F:保存 015 暂停点，汇总已交付阶段、后续恢复时的基线检查、下一阶段源码入口、验收经验与空间需求 | R:code:docs/handoff.md,code:docs/verification.md | A:- | S:恢复前重新核对本地主线与四类漂移，后续工作树从届时验证过的基线另开；旧发行包不能凭同名清理
-ACKNOWLEDGMENTS.md[SG6T]: F:按自有资产、源码移植与协议底座、开放格式与净室思路启发三层维护全仓开源致谢名录（含 029 FFmpeg 与漫剧时间线） | R:code:THIRD_PARTY_NOTICES.md,code:docs/reuse-registry.md,code:apps/web/src/theme/AcknowledgmentsModal.tsx | A:- | S:对 GPL/AGPL 严禁源码复制，新增借鉴须与根许可证及应用内致谢弹窗同步更新
+ACKNOWLEDGMENTS.md[SG5T]: F:分层登记自有前置移植、MIT/Apache-2.0 模块移植及 025–030 开放协议与净室思路启发（含 open-design 与 HyperFrames） | R:code:THIRD_PARTY_NOTICES.md,code:docs/reuse-registry.md,code:apps/web/src/theme/AcknowledgmentsModal.tsx | A:- | S:新增开源借鉴须同步维护本文件、THIRD_PARTY_NOTICES.md、reuse-registry.md 与前端致谢弹窗
 
 ===/<repository>/docs/roles/===
 design.md[SU5T]: F:分配六分区交互设计、真实界面验证与里程碑交叉审查职责 | R:code:AGENTS.md | A:- | S:-
@@ -354,6 +360,7 @@ phase4-00-brand-baseline.md[SG6T]: F:规定暖白默认主题、六号品牌、�
 027-global-drag-bus-and-studio-gallery-v3.md[SW6T]: F:定义 027 左轨五栏合流、380ms 弹簧拖拽总线、系统原生文件拖出、快创画廊与像素工具规格及验收门禁 | R:code:apps/web/src/zones/studio/StudioZone.tsx,code:apps/desktop/src/native-drag.ts | A:- | S:原生拖出必须经 StudioCas realpath 包含核验，向后兼容 image-studio 与 video-studio 别名
 028-native-infinite-canvas-and-shared-mcp-ops.md[SG6T]: F:定义 Stage 3 原生无限画布、13 类确定性语义操作、乐观并发锁与外部 MCP 协同规格存档 | R:code:packages/contracts/src/canvas.ts,code:packages/core/src/canvas-ops.ts,code:packages/core/src/canvas-store.ts | A:- | S:-
 029-unified-persona-storyboard-timeline-and-ffmpeg.md[SB6S]: F:定义 029 跨区单真源角色设定库、@角色/@场景全能参考编译、内置 LGPL FFmpeg 尾帧续接与三轨时间线合片规格 | R:code:packages/core/src/persona-store.ts,code:packages/core/src/ffmpeg-service.ts,code:packages/core/src/omni-compiler.ts | A:- | S:-
+030-hyperframes-design-contract-and-live-tweaks.md[SG5S]: F:定义 030 阶段工作区 DESIGN.md 品牌设计契约感知、Tweaks 实时微调固化及 HyperFrames 断网离屏合成 MP4-as-chip 规格与安全门禁 | R:code:packages/core/src/design-contract.ts,code:packages/contracts/src/tweaks-html.ts,code:packages/core/src/hyperframes-service.ts | A:- | S:-
 
 ===/<repository>/packages/capability-bus/===
 package.json[FV6T]: F:登记 2.0.0 能力总线契约、流式解析、校验与固定版本 YAML 依赖，使用六路文件并发执行整包测试 | R:code:packages/capability-bus/src/cli-switch/yaml.ts,code:packages/capability-bus/src/index.ts | A:build,typecheck,test | S:解析库随正式运行时装配，完整用例集在高核 Windows 宿主上有界启动系统进程
@@ -406,9 +413,9 @@ tsconfig.json[FV3T]: F:约束契约包的源码根与声明发行目录 | R:code
 
 ===/<repository>/packages/contracts/src/===
 capability.ts[CE7T]: F:定义能力风险、工具输出、单文件与多文件变更集审批对象的共享类型 | R:code:packages/core/src/workflow-store.ts,code:packages/contracts/src/context-engine.ts | A:CapabilityDescriptor,FileSnapshotRecord,ApprovalRequest | S:审批被接受与副作用已应用分属不同状态
-desktop.ts[CI8M]: F:聚合桌面工作台具名窄桥契约，涵盖会话、附件、创作工坊、无限画布、跨区角色库、尾帧提取、音频导入与时间线合片 | R:code:apps/desktop/src/studio-bridge.ts,code:packages/contracts/src/persona.ts,code:packages/contracts/src/timeline.ts | A:PortaDesktopBridge | S:仅暴露冻结具名业务方法与只写凭据录入，绝不向渲染层开放任意路径读取或凭据解密
+desktop.ts[CI8M]: F:聚合桌面工作台具名窄桥契约，涵盖会话、附件、创作工坊、无限画布、跨区角色库、时间线合片、会话 DESIGN 契约与 HyperFrames 渲染 | R:code:apps/desktop/src/studio-bridge.ts,code:packages/contracts/src/tweaks.ts,code:packages/contracts/src/timeline.ts | A:PortaDesktopBridge | S:仅暴露冻结具名业务方法与只写凭据录入，绝不向渲染层开放任意路径读取或凭据解密
 git.ts[CD6T]: F:定义提交节点、分页图、修改统计和可区分原因的补丁结果 | R:code:packages/capability-bus/src/git.ts | A:GitGraphSnapshot,GitCommitDetail,GitFilePatch | S:-
-index.ts[CG6T]: F:统一导出桌面协议、会话深水区、多模态产物、ComfyUI 媒体扩展、无限画布、跨区角色库与三轨时间线共享契约 | R:code:packages/contracts/src/persona.ts,code:packages/contracts/src/timeline.ts,code:packages/contracts/src/canvas.ts | A:- | S:含运行时常量的模块必须使用值导出以供编译后包直接引用
+index.ts[CG6T]: F:统一导出桌面协议、会话深水区、多模态产物、ComfyUI、无限画布、跨区角色库、三轨时间线及 Tweaks/HyperFrames 共享契约与纯函数 | R:code:packages/contracts/src/tweaks.ts,code:packages/contracts/src/tweaks-html.ts,code:packages/contracts/src/persona.ts | A:- | S:含运行时常量与纯函数的模块必须使用值导出以供编译后前后端直接引用
 media.ts[CW8S]: F:规定图像、视频、ComfyUI 与自定义 HTTP 生图渠道的模型映射、Batch 数量、参数吸附备注、配方快照与作业记录 | R:code:packages/contracts/src/comfy.ts,code:packages/media-channels/src/studio-types.ts | A:MediaChannelDriver,MediaChannelConfig,MediaSubmitRequest,MediaRecipeSnapshot,MediaJobRecord | S:本地停轮询不等于远端确认取消，submit_uncertain 严禁自动重提双扣费
 memory.ts[CD5T]: F:声明记忆作用域、条目状态与工作区记忆策略 | R:- | A:MemoryItem,WorkspaceMemoryPolicy | S:-
 relay.ts[CN8M]: F:定义四类协议统一的渠道配置、路由政策、文本与图像多模态消息分片、消息知识库引用证言及流式事件契约 | R:code:packages/relay-gateway/src/request.ts,code:packages/contracts/src/knowledge.ts | A:- | S:knowledgeCitations 挂在消息顶层不混入 parts，保证四协议模型出站请求结构零污染
@@ -438,6 +445,8 @@ comfy.ts[CW8S]: F:定义 ComfyUI 节点图、暴露控件、缺失模型预检�
 canvas.ts[CB8S]: F:定义无限画布文档、节点、端口、连线、视口及前后端与 MCP 共享的 13 类语义操作与 SSE 事件契约 | R:code:packages/contracts/src/index.ts,code:packages/core/src/canvas-ops.ts | A:CanvasDocument,CanvasNode,CanvasEdge,CanvasOp,CanvasApplyRequest,CanvasStreamEvent | S:-
 persona.ts[CD7S]: F:定义跨区单真源角色与场景实体、世界书词条、显示正则规则、角色保存输入及 @角色 全能参考编译输出契约 | R:code:packages/core/src/persona-store.ts,code:packages/core/src/omni-compiler.ts | A:UnifiedPersona,LorebookEntryRecord,SavePersonaInput,CompiledOmniBundle | S:-
 timeline.ts[CW6T]: F:定义漫剧三轨时间线（画面轨/配音轨/字幕轨）、尾帧提取续接、合片导出请求回执与内置 FFmpeg 诊断信息契约 | R:code:packages/core/src/ffmpeg-service.ts,code:packages/core/src/timeline-routes.ts | A:StudioTimelineSpec,TimelineRenderRequest,TimelineRenderResult,BundledFfmpegInfo | S:-
+tweaks-html.ts[KU7M]: F:解析 HTML/SVG 内嵌 Tweaks JSON 清单、清洗受控参数类型、注入零外联 postMessage 监听桥并将最终参数无损固化写回源码 | R:code:packages/contracts/src/tweaks.ts,code:apps/web/src/shared/TweaksSidePanel.tsx | A:TWEAKS_SANDBOX_CSP,parseTweaksFromHtml,sanitizeTweaksValues,extractAndInstrumentTweaksHtml,bakeTweaksValuesIntoHtml | S:replace 统一采用函数回调防止美元符替换模式污染，JSON 标签转义尖括号防止提前闭合 script
+tweaks.ts[CU6T]: F:定义工作区 DESIGN.md 品牌设计契约摘要、Tweaks 四类交互控件清单与 HyperFrames 离屏视频合成请求及结果契约 | R:code:packages/contracts/src/tweaks-html.ts,code:packages/core/src/design-contract.ts,code:packages/core/src/hyperframes-service.ts | A:DesignContractSummary,TweaksControlItem,TweaksManifest,HyperFramesRenderRequest,HyperFramesRenderResult | S:-
 
 ===/<repository>/packages/contracts/test/===
 exports.test.mjs[TS4T]: F:通过已编译公开入口核验凭据头保留策略 | R:code:packages/contracts/src/index.ts | A:- | S:-
@@ -450,7 +459,7 @@ tsconfig.json[FV3T]: F:配置 Core 源码编译与产物目录 | R:code:tsconfig
 ===/<repository>/packages/core/src/===
 cli.ts[EW8S]: F:从宿主配置启动本地 Core 与推理监听，通过父子私有通道核对凭据擦除并保存原生对话框选出的引擎 | R:code:packages/core/src/index.ts,code:packages/core/src/managed-credential.ts | A:- | S:仅桌面宿主模式受理带 UUID 的选择结果，公共管理令牌不赋予选择程序的权限
 host-credentials.ts[II8T]: F:经父子私有 IPC 解析静态白名单、路由台受管渠道及受控远程审批桥 Bot 凭据引用 | R:code:apps/desktop/src/host.ts,code:apps/desktop/src/vault.ts | A:parentCredentials | S:断开、超时或非允许命名空间引用均返回 null
-index.ts[EN9L]: F:装配回环守护进程、跨区角色与时间线合片路由、创作工坊与无限画布路由、MCP 服务、远程审批桥及优雅停机回收 | R:code:packages/core/src/timeline-routes.ts,code:packages/core/src/studio-routes.ts,code:packages/core/src/canvas-store.ts | A:startDaemon,PersonaStore,FfmpegService,compileOmniPrompt | S:流式与长耗时媒体路由登记 activeFileRequests 并在连接断开时触发 AbortSignal；拒绝查询串携带令牌
+index.ts[EN9L]: F:装配回环守护进程、会话系统前缀 DESIGN 契约拼装、HyperFrames 与分镜路由、无限画布、MCP 服务及优雅停机回收 | R:code:packages/core/src/timeline-routes.ts,code:packages/core/src/hyperframes-routes.ts,code:packages/core/src/design-contract.ts | A:startDaemon,PersonaStore,FfmpegService,HyperFramesService,loadWorkspaceDesignContract | S:流式与长耗时媒体路由登记 activeFileRequests 并在连接断开时触发 AbortSignal；拒绝查询串携带令牌
 runs.ts[AM8M]: F:在会话原子接纳回合前完成引擎计费核对及多模态图像 CAS 存在性校验，按冻结配置启动回合并管理流式事件与取消 | R:code:packages/core/src/attachment-service.ts,code:packages/core/src/store.ts | A:- | S:提交回合时先核验全部图像哈希已登记在本会话附件表且 CAS 文件可读，避免运行期缺图失败
 schema.ts[PD8T]: F:声明会话、消息、运行、压缩、引擎绑定与计量日志的基础 SQLite 建表语句、复合索引及包含 pinnedAt 的查询字段映射 | R:code:packages/core/src/store.ts,code:packages/core/src/session-workbench.ts | A:schema,sessionFields,runFields | S:复合索引均采用 IF NOT EXISTS 声明，新增列通过启动事务迁移幂等补齐以兼容既有版本 1 数据库
 security.ts[MS9S]: F:校验回环请求凭据、Host/Origin 与 GET/POST/DELETE/OPTIONS 预检，管理握手文件及独占数据目录 | R:code:packages/core/src/index.ts | A:guard,handshake | S:令牌摘要使用 timingSafeEqual 定长比较，握手文件通过 icacls/chmod 限制仅当前用户可读
@@ -528,7 +537,11 @@ canvas-store.ts[PD8M]: F:基于 SQLite BEGIN IMMEDIATE 事务持久化工作区�
 ffmpeg-service.ts[IH8L]: F:探测并校验内置 LGPL FFmpeg/FFprobe 与可用视频编码器，执行视频尾帧提取入 CAS、SRT 组装及三轨音视频字幕合片渲染 | R:code:packages/core/src/timeline-routes.ts,code:packages/core/src/studio-cas.ts,code:scripts/ensure-portable-ffmpeg.ps1 | A:FfmpegService,resolveBundledFfmpeg,probeMediaFile,buildSrtText,resolveFfmpegScratchRoot | S:仅通过 execFile 数组参数调用且拒绝含 --enable-gpl/--enable-nonfree 的二进制；无 F 盘终端自动回退至受管 CAS 邻目录暂存并在 finally 清理
 omni-compiler.ts[KB7S]: F:按最长别名优先左起扫描提示词中的 @角色/@场景，注入外观锚点词并自动编译去重参考图槽位与首尾帧模式 | R:code:packages/core/src/persona-store.ts,code:packages/core/src/studio-store.ts | A:compileOmniPrompt | S:严格按当前工作区与客户隔离边界过滤可见角色，左起最长匹配防止短名误吞长名前缀并保持首尾帧出现顺序
 persona-store.ts[PD8M]: F:在 SQLite 中持久化跨区统一角色与场景实体及复合主键世界书词条，提供按工作区与客户隔离边界的增删改查 | R:code:packages/contracts/src/persona.ts,code:packages/core/src/studio-store.ts,code:packages/core/src/timeline-routes.ts | A:PersonaStore,savePersonaInputSchema | S:绑定立绘或配音资产必须具备非空工作区授权并校验 CAS 归属与媒体类型；受隔离客户仓严禁跨区读写全局角色
-timeline-routes.ts[EN8M]: F:分发跨区角色设定库 CRUD、内置 FFmpeg 状态查询、@角色 全能参考编译、音频导入、视频尾帧提取与三轨合片路由 | R:code:packages/core/src/persona-store.ts,code:packages/core/src/ffmpeg-service.ts,code:packages/core/src/omni-compiler.ts | A:dispatchPersonaAndTimelineRoutes,timelineRenderInputSchema | S:角色路径参数须先拦截斜杠再 decodeURIComponent 解码；尾帧提取与合片透传请求断开 AbortSignal
+timeline-routes.ts[EN8M]: F:分发会话 DESIGN 契约与 HyperFrames 路由、跨区角色设定库 CRUD、内置 FFmpeg 自检、@角色 编译、音频导入、尾帧提取与三轨合片 | R:code:packages/core/src/hyperframes-routes.ts,code:packages/core/src/persona-store.ts,code:packages/core/src/ffmpeg-service.ts | A:dispatchPersonaAndTimelineRoutes,timelineRenderInputSchema | S:角色路径参数须先拦截斜杠再 decodeURIComponent 解码；尾帧提取与合片透传请求断开 AbortSignal
+design-contract.ts[DS7T]: F:安全扫描受授权工作区 DESIGN.md 或 docs/DESIGN.md，提取色板、字体、圆角与动效准则并组装不超 800 词的系统前缀块 | R:code:packages/core/src/hyperframes-routes.ts,code:packages/contracts/src/tweaks.ts | A:loadWorkspaceDesignContract | S:读取前执行 lstat 拦截符号链接与重解析点并经 realpath 核验真实路径严格位于工作区根内
+hyperframes-routes.ts[EN7S]: F:持久化会话级 DESIGN.md 品牌契约注入开关并分发设计契约读取切换及 HyperFrames 帧序列合成路由 | R:code:packages/core/src/design-contract.ts,code:packages/core/src/hyperframes-service.ts,code:packages/core/src/timeline-routes.ts | A:DesignContractSettings,hyperFramesRenderInputSchema,dispatchHyperFramesAndDesignRoutes | S:未显式提供 PNG 帧序列时自动生成确定性回退帧供纯 HTTP 模式合成验证
+hyperframes-service.ts[DB8M]: F:将 PNG 序列帧经内置 LGPL FFmpeg image2pipe 零中间落盘管道编码为 H.264 MP4 与首帧封面 PNG 并登记入 StudioCas | R:code:packages/core/src/ffmpeg-service.ts,code:packages/core/src/studio-cas.ts,code:apps/desktop/src/offscreen-hyperframes.ts | A:HyperFramesService | S:逐帧校验 PNG 8 字节魔数并监听 stdin error/close 与 drain 背压，异常退出时等待子进程回收后再清理 F 盘临时输出目录
+tweaks-html.ts[CU4T]: F:重导出共享契约层 Tweaks 清单解析、沙盒 CSP 常量、受控参数清洗与源码参数固化纯函数供服务端复用 | R:code:packages/contracts/src/tweaks-html.ts | A:TWEAKS_SANDBOX_CSP,bakeTweaksValuesIntoHtml,extractAndInstrumentTweaksHtml,parseTweaksFromHtml,sanitizeTweaksValues | S:-
 
 ===/<repository>/packages/core/test/===
 artifact.test.mjs[TR7S]: F:从裸 Node 启动产物验证握手、数据库及进程收束 | R:code:packages/core/src/cli.ts | A:- | S:直接运行编译产物
@@ -579,6 +592,7 @@ high-load-benchmark.test.mjs[TP7S]: F:在真实 SQLite 与 Git 工作区压测 6
 studio-comfy-routes.test.mjs[TW6M]: F:实测 Core ComfyUI PNG 反解、实时预检、显存释放、任务中断、配方持久化与潜空间预览内存 SSE 流 | R:code:packages/core/src/studio-comfy-routes.ts,code:packages/core/src/studio-service.ts | A:- | S:验证二进制预览帧仅通过 SSE 推送而绝不写入 CAS 或 studio_assets 表
 canvas-store-and-mcp.test.mjs[TQ7M]: F:覆盖无限画布 13 类语义操作、锁定与空组逆操作还原、409 乐观并发冲突、客户仓隔离与 SSE 流实时推送单测 | R:code:packages/core/src/canvas-store.ts,code:packages/core/src/canvas-routes.ts,code:packages/cli/test/mcp-fixture.mjs | A:- | S:验证客户隔离仓读取画布为空且 SSE 订阅连接保持存活不触发重复响应头异常
 ffmpeg-and-omni-compiler.test.mjs[TB6M]: F:单测内置 LGPL FFmpeg 非 GPL 合规校验、尾帧蓝色像素验证、三轨音视频字幕合片及 @角色 前缀防误吞与客户隔离编译 | R:code:packages/core/src/ffmpeg-service.ts,code:packages/core/src/omni-compiler.ts,code:packages/core/src/persona-store.ts | A:- | S:同时回归无工作区禁止绑定 CAS 资产及不同角色共享世界书条目 ID 零冲突
+design-contract-and-tweaks.test.mjs[TU6S]: F:验证工作区 DESIGN.md 品牌令牌提取、符号链接越界拒读、Tweaks 参数清洗与双向无损固化及 24fps image2pipe MP4 合成 | R:code:packages/core/src/design-contract.ts,code:packages/contracts/src/tweaks-html.ts,code:packages/core/src/hyperframes-service.ts | A:- | S:核验美元符替换字面量与 script 闭合标签注入防护及输出 MP4 真实时长
 
 ===/<repository>/packages/relay-gateway/===
 package.json[FV5T]: F:公开 2.0.0 四协议中转包的编译入口和类型，固定流式解析、契约与校验依赖 | R:code:packages/relay-gateway/src/index.ts | A:build,typecheck,test | S:-
@@ -649,7 +663,7 @@ FileTreePane.tsx[AU6T]: F:展示可展开过滤的工作区文件树与目录分
 PreviewEditorPane.tsx[AU7S]: F:管理文件页签、编辑引用及冲突对照和审阅入口 | R:code:apps/web/src/workspace-dock/components/FileReview.tsx | A:PreviewEditorPane | S:-
 CheckRunnerPane.tsx[AU7M]: F:呈现工作区受控验证台，支持检查登记、流式日志轮询、中途停止、报错位置芯片跳转与一键送入对话修复 | R:code:apps/web/src/shared/check-client.ts,code:apps/web/src/workspace-dock/components/RegisterCheckModal.tsx | A:CheckRunnerPane | S:点击报错定位芯片自动切回文件浏览模式并打开对应源码行；宿主预设检查禁止在界面删除
 RegisterCheckModal.tsx[AU6S]: F:提供按需弹出的工作区受控检查配置登记对话框，校验配置标识、绝对路径与参数列表 | R:code:apps/web/src/ui/SettingsDialog.tsx,code:apps/web/src/workspace-dock/components/CheckRunnerPane.tsx | A:RegisterCheckModal | S:-
-ArtifactViewerPane.tsx[AU7S]: F:在零权限沙盒 iframe 中渲染 HTML、SVG、离线 Mermaid 与长报告产物，支持切换源码视图与本地导出保存 | R:code:apps/web/src/shared/artifacts.ts,code:apps/web/src/workspace-dock/useWorkspaceDock.ts | A:ArtifactViewerPane | S:iframe 固定为空 sandbox 属性与 no-referrer 策略，严禁开启 allow-same-origin
+ArtifactViewerPane.tsx[AU7M]: F:在沙盒 iframe 预览 HTML/SVG/Mermaid/报告产物，按需挂载 Tweaks 微调侧栏、合成 MP4-as-chip 动效芯片并预览导出 | R:code:apps/web/src/shared/TweaksSidePanel.tsx,code:apps/web/src/zones/chat/Mp4ChipCard.tsx,code:packages/contracts/src/tweaks-html.ts | A:ArtifactViewerPane | S:无 Tweaks 清单保持空 sandbox；含 Tweaks 清单仅启用 allow-scripts 走不透明源，严禁 allow-same-origin，卸载时回收 blob URL
 
 ===/<repository>/apps/web/src/zones/chat/collaboration/===
 CollaborationCard.tsx[AW7S]: F:载入会话协作任务并协调编辑、轮询、双工作树与多阶段受控研发流水线视图切换及历史交付巡检 | R:code:apps/web/src/zones/chat/collaboration/PipelinePanel.tsx,code:apps/web/src/zones/chat/collaboration/TaskDetail.tsx | A:CollaborationCard | S:迟到响应不能覆盖当前选中的历史快照
@@ -805,11 +819,11 @@ CanvasGroupAndEdges.tsx[AU6S]: F:渲染无限画布世界绝对坐标编组外�
 CanvasNodeCard.tsx[AU7M]: F:渲染无限画布七类实体节点卡片、输入输出连接端口、内联提示词编辑与生成器运行控制 | R:code:packages/contracts/src/canvas.ts,code:apps/web/src/zones/studio/canvas/InfiniteCanvasView.tsx | A:portsForKind,CanvasNodeCard | S:端口按下与释放阻止冒泡，避免误触画布框选或节点拖拽
 CanvasRadialSpawnMenu.tsx[AU6S]: F:在端口拉线至空白处松手时按源端口类型过滤并派生兼容下游生成卡或提示词卡 | R:code:packages/contracts/src/canvas.ts,code:apps/web/src/zones/studio/canvas/useInfiniteCanvasState.ts | A:canSpawnTextCardFromPort,resolveRadialSpawnPlan,CanvasRadialSpawnMenu | S:仅 prompt 与 persona 源端口开放派生文本卡，杜绝 INCOMPATIBLE_PORTS 报错
 CanvasToolbar.tsx[AU5S]: F:提供无限画布悬浮工具栏，支持快速建卡、左对齐、打组、撤销重做、视口适配与缩放状态显示 | R:code:packages/contracts/src/canvas.ts,code:apps/web/src/zones/studio/canvas/useInfiniteCanvasState.ts | A:createQuickCanvasCard,CanvasToolbar | S:-
-InfiniteCanvasView.tsx[AU8L]: F:组装无限画布缩放平移舞台、视口裁剪、编组同步拖拽、拖图入库自适应建卡与拉线松手派生闭环 | R:code:apps/web/src/zones/studio/canvas/useInfiniteCanvasState.ts,code:apps/web/src/zones/studio/canvas/CanvasGroupAndEdges.tsx,code:apps/web/src/zones/studio/canvas/CanvasNodeCard.tsx | A:InfiniteCanvasView | S:draftWireRef 同步追踪连线草稿防快拖丢态，零位移点击跳过提交避免污染撤销栈
+InfiniteCanvasView.tsx[AU8L]: F:组装无限画布缩放平移舞台、视口裁剪、编组拖拽、跨区 studio-asset 芯片与本地图片拖入建卡及拉线松手派生闭环 | R:code:apps/web/src/zones/studio/canvas/useInfiniteCanvasState.ts,code:apps/web/src/shared/drag-bus.ts,code:apps/web/src/zones/studio/canvas/CanvasNodeCard.tsx | A:InfiniteCanvasView | S:优先识别应用内 studio-asset 拖放载荷创建 video-card/image-card，零位移点击跳过提交避免污染撤销栈
 studio-canvas.css[CU5M]: F:定义无限画布点阵舞台、无框节点卡片、端口圆点、绝对坐标编组框、贝塞尔连线与松手菜单三态主题样式 | R:code:apps/web/src/zones/studio/canvas/InfiniteCanvasView.tsx | A:- | S:-
 useCanvasHistory.ts[DU6T]: F:维护最多 100 步的无限画布正向与逆向操作历史栈并绑定全局撤销重做快捷键 | R:code:packages/contracts/src/canvas.ts | A:useCanvasHistory | S:以 ref 同步栈快照并在状态更新函数外派发逆操作，杜绝 StrictMode 双重触发
 useCanvasViewport.ts[KU6S]: F:管理画布视口钳制、光标锚定缩放、屏幕与世界坐标换算、包围盒视口适配及节点可见性虚拟裁剪 | R:code:packages/contracts/src/canvas.ts | A:clampViewport,screenToWorldPoint,computeVisibleNodeSet,fitMediaCardDimensions,useCanvasViewport | S:选中节点即使处于视口外仍保留挂载以支持批量编辑
-useInfiniteCanvasState.ts[DU7M]: F:协调无限画布服务端读写、SSE/轮询实时增量同步、CAS 资产预览解码、历史栈与打组删除快捷键 | R:code:apps/web/src/shared/studio-client.ts,code:apps/web/src/zones/studio/canvas/useCanvasHistory.ts,code:apps/web/src/zones/studio/canvas/useCanvasViewport.ts | A:makeCanvasId,useInfiniteCanvasState | S:切换会话时立即清空撤销栈、选区与预览缓存，仅在初始加载或 set_viewport 时重置本地视口
+useInfiniteCanvasState.ts[DU7M]: F:协调无限画布服务端读写、SSE/轮询实时同步、图像与 MP4 视频节点 CAS 字节解码预览、历史栈与打组快捷键 | R:code:apps/web/src/shared/studio-client.ts,code:apps/web/src/zones/studio/canvas/useCanvasHistory.ts,code:apps/web/src/zones/studio/canvas/useCanvasViewport.ts | A:makeCanvasId,useInfiniteCanvasState | S:切换会话时立即回收 blob URL 并清空撤销栈与选区，通过稳定引用读取连接配置防重复拉取
 
 ===/<repository>/apps/web/src/zones/studio/cast/===
 CastSidebarDrawer.tsx[AU6M]: F:渲染创作工坊左侧跨区角色与场景演员表抽屉，支持新建实体、拖入或下拉绑定主立绘与配音样本、编辑外观锚点及一键插入 @点名 | R:code:apps/web/src/zones/studio/cast/useStudioCastAndMediaUrls.ts,code:apps/web/src/shared/drag-bus.ts | A:CastSidebarDrawer | S:拖放处理须 stopPropagation 拦截冒泡并按 studio-asset 媒体类型分别绑定图像立绘或音频样本
@@ -817,4 +831,4 @@ useStudioCastAndMediaUrls.ts[AD6T]: F:管理创作工坊跨区角色列表加载
 
 ===/<repository>/apps/web/src/zones/studio/timeline/===
 TimelineTracksBar.tsx[AU6M]: F:渲染底栏画面轨、配音轨与字幕轨三轨时间线控制面板，支持播放头寻位、片段裁剪增益调节与字幕起止时间戳编辑 | R:code:apps/web/src/zones/studio/timeline/TimelineWorkspace.tsx,code:packages/contracts/src/timeline.ts | A:TimelineTracksBar | S:字幕起止时间输入自动钳制在合法区间防越界触发后端校验错误
-TimelineWorkspace.tsx[AU8L]: F:编排漫剧分镜卡片序列、@角色 全能参考视频生成、上一镜尾帧一键续接下一镜首帧、音频导入入轨与三轨合片导出 MP4/SRT | R:code:apps/web/src/zones/studio/timeline/TimelineTracksBar.tsx,code:apps/web/src/shared/studio-client.ts,code:packages/core/src/ffmpeg-service.ts | A:TimelineWorkspace | S:非 ComfyUI 视频渠道自动限制 maxRefs<=2 以适配首尾帧协议；拖放处理拦截冒泡防误入画廊
+TimelineWorkspace.tsx[AU8L]: F:编排漫剧分镜卡片序列、跨区拖入动效 MP4/图像资产入轨、@角色 全能参考生成、尾帧续接下一镜、音频入轨与三轨合片导出 | R:code:apps/web/src/zones/studio/timeline/TimelineTrackRows.tsx,code:apps/web/src/shared/drag-bus.ts,code:apps/web/src/shared/studio-client.ts | A:TimelineWorkspace | S:读取 studio-asset 载荷按视频或图像类型自动计算默认时长入轨，提交生成请求使用标准 UUID requestId
