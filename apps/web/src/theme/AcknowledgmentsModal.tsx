@@ -182,6 +182,17 @@ const CREDIT_ITEMS: CreditEntry[] = [
     essence: "跨区实体 380ms 弹簧拖放、系统原生文件拖出、画布连线松手径向派生节点、四角连通域抠图与宫格切图。",
     discarded: "零外部源码拷贝，纯 TypeScript 与 HTML5 Canvas/SVG 独立净室实现并执行 lstat + realpath 沙盒核验。",
   },
+  {
+    id: "ffmpeg-minidrama-opencut",
+    name: "FFmpeg Project, LocalMiniDrama, OpenCut & Pixelle-Video",
+    author: "FFmpeg Team / LocalMiniDrama / OpenCut / Pixelle-Video",
+    license: "LGPL-2.1+ / MIT / Apache-2.0",
+    relation: "思路与设计启发",
+    relationTone: "ok",
+    category: "creative",
+    essence: "内置 LGPL-2.1+ FFmpeg 离线合片、-sseof 尾帧提取续接下一镜、@角色 多图参考编译、配音字幕合成与极简三轨漫剧时间线。",
+    discarded: "严禁启用 GPL/nonfree 编译标志，全程通过独立子进程数组参数调用，不做几十轨臃肿剪辑台。",
+  },
 ];
 
 const TABS: Array<{ id: "all" | CreditCategory; label: string }> = [

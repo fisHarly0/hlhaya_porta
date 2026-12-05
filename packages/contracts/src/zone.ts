@@ -31,7 +31,8 @@ export type DragEntityPayload =
       kind: "studio-asset";
       assetId: string;
       sessionId?: string;
-      mediaKind: "image" | "video";
+      mediaKind: "image" | "video" | "audio";
+      mimeType?: string;
       sha256: string;
       label?: string;
       dataUrl?: string;

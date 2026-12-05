@@ -105,14 +105,14 @@ export function GalleryMasonry({
         .then(async (blob) => {
           if (ctl.signal.aborted || urlCacheRef.current.has(a.id)) return;
           let url: string;
-          if (a.kind === "video") {
+          if (a.kind === "video" || a.kind === "audio") {
             url = URL.createObjectURL(blob);
             objectUrlsRef.current.add(url);
           } else {
             url = await blobToDataUrl(blob);
           }
           if (ctl.signal.aborted || urlCacheRef.current.has(a.id)) {
-            if (a.kind === "video") {
+            if (a.kind === "video" || a.kind === "audio") {
               URL.revokeObjectURL(url);
               objectUrlsRef.current.delete(url);
             }
@@ -213,6 +213,8 @@ export function GalleryMasonry({
                 {mediaUrl ? (
                   current.kind === "video" ? (
                     <video src={mediaUrl} controls muted loop playsInline />
+                  ) : current.kind === "audio" ? (
+                    <audio src={mediaUrl} controls preload="metadata" style={{ width: "100%" }} />
                   ) : (
                     <img src={mediaUrl} alt={current.recipe?.prompt ?? "创作资产"} loading="lazy" />
                   )
@@ -308,7 +310,9 @@ export function GalleryMasonry({
                   {current.recipe?.prompt ?? "外部导入或像素工具衍生资产"}
                 </div>
                 <div className="studio-v3-pills">
-                  <Tag tone="neutral">{current.kind === "video" ? "视频" : "图像"}</Tag>
+                  <Tag tone="neutral">
+                    {current.kind === "video" ? "视频" : current.kind === "audio" ? "音频" : "图像"}
+                  </Tag>
                   {current.recipe?.model && <Tag tone="info">{current.recipe.model}</Tag>}
                   {current.recipe?.snappedParamsNote && (
                     <Tag tone="warn">已防呆吸附</Tag>
@@ -354,6 +358,8 @@ export function GalleryMasonry({
                     loop
                     style={{ maxHeight: "52vh", maxWidth: "100%" }}
                   />
+                ) : lightboxAsset.kind === "audio" ? (
+                  <audio src={urlFor(lightboxAsset)} controls style={{ width: "100%" }} />
                 ) : (
                   <img
                     src={urlFor(lightboxAsset)}

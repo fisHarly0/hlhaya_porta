@@ -16,6 +16,13 @@ function extForMime(mimeType: string): string {
       return '.webm';
     case 'video/x-msvideo':
       return '.avi';
+    case 'audio/wav':
+    case 'audio/x-wav':
+      return '.wav';
+    case 'audio/mpeg':
+      return '.mp3';
+    case 'audio/ogg':
+      return '.ogg';
     default:
       return '.bin';
   }

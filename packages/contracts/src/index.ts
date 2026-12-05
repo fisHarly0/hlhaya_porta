@@ -6,6 +6,8 @@ export type * from "./multimodal.js";
 export type * from "./studio-v2.js";
 export type * from "./comfy.js";
 export type * from "./canvas.js";
+export type * from "./persona.js";
+export type * from "./timeline.js";
 export type * from "./knowledge.js";
 export type * from "./pipelines.js";
 export type * from "./remote-bridge.js";

@@ -48,7 +48,7 @@ export function guard(
   if (req.method === 'OPTIONS' && pathName.startsWith('/api/')) {
     if (!raw) return deny();
     res.writeHead(204, {
-      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
       'Access-Control-Allow-Headers': 'Authorization, X-Porta-Token, Content-Type',
     });
     res.end();

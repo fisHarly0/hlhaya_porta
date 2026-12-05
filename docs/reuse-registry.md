@@ -58,3 +58,5 @@
 016–024（2.0.0 旗舰波次）全部能力——会话 FTS5 检索与压缩、多文件原子变更集与时间点回溯、受控验证台 ANSI 剥离与诊断栈解析、四协议多模态编解码与零脚本 `<iframe sandbox="">` 预览舱、Canvas 蒙版画板与分镜故事板血缘归档、本地 FTS5 BM25 + Float32 BLOB 混合检索知识库、五阶段研发流水线与回归评测沙盒、托盘速问小窗与零入站受控远程审批桥——均基于 Node.js 24 内置 `node:sqlite` / `node:crypto` / `fetch` 与既有锁定依赖本仓原创实现，**零新增外部运行时 npm 依赖**。
 
 025 的酒馆角色卡与世界书导入导出模块（`apps/web/src/zones/chat/tavern/stAdapter.ts`）仅对接社区公开的 Character Card V1/V2/V3 JSON 与 PNG `tEXt`（`chara` / `ccv3`）开放文件格式规范，由本仓纯 TypeScript 净室独立编写，未拷贝任何上游 AGPL-3.0 源代码，且已在 [docs/ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md) 与应用内开源致谢面板透明登记协议与交互灵感来源。
+
+029 在打包工具锁表引入 Windows x64 LGPL-2.1+（`LGPL-2.1-or-later`）动态链接版 `FFmpeg n9.1-7-gb19b76de55`（连同 `ffmpeg-source-b19b76de55.tar.gz` 源码包随安装器分发，严禁含 `--enable-gpl`），仅经 `execFile` 独立子进程调用；`@角色` 多参考图槽位编译与尾帧提取续接思路参考 `LocalMiniDrama`（MIT），配音与字幕合片思路参考 `Pixelle-Video`（Apache-2.0），极简三轨时间线参考 `OpenCut`（MIT）与 `comfystudio`（MIT）。

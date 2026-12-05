@@ -32,7 +32,7 @@ export interface StudioRequest {
 }
 export interface StudioAsset {
   id: string;
-  kind: 'image' | 'video';
+  kind: 'image' | 'video' | 'audio';
   mimeType: string;
   sha256: string;
   byteLength: number;
@@ -94,7 +94,7 @@ export interface StudioImport {
 }
 export interface StudioQuery {
   sessionId: string;
-  kind?: 'image' | 'video';
+  kind?: 'image' | 'video' | 'audio';
 }
 export type StudioJobAction = { kind: 'query' | 'cancel' } | { kind: 'write-off'; reason: string };
 export interface StudioBytes {

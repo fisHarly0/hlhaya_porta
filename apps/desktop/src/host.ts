@@ -78,6 +78,12 @@ export async function startHost(dataDir: string, configFile?: string) {
       ...(process.env.HLHAYA_PORTA_MEDIA_DIR
         ? { HLHAYA_PORTA_MEDIA_DIR: process.env.HLHAYA_PORTA_MEDIA_DIR }
         : {}),
+      ...(process.env.HLHAYA_PORTA_FFMPEG_DIR
+        ? { HLHAYA_PORTA_FFMPEG_DIR: process.env.HLHAYA_PORTA_FFMPEG_DIR }
+        : {}),
+      ...(process.env.HLHAYA_PORTA_FFMPEG_SCRATCH
+        ? { HLHAYA_PORTA_FFMPEG_SCRATCH: process.env.HLHAYA_PORTA_FFMPEG_SCRATCH }
+        : {}),
       ...(configFile ? { HLHAYA_PORTA_CONFIG: configFile } : {}),
     },
   });
@@ -135,7 +141,7 @@ export async function startHost(dataDir: string, configFile?: string) {
     throw e;
   }
   const origin = 'http://127.0.0.1:' + port;
-  async function api(p: string, body?: unknown) {
+  async function api(p: string, body?: unknown, methodOverride?: 'GET' | 'POST' | 'DELETE') {
     const inspection =
       /^\/api\/schedules\/[\da-f-]+\/actions$/i.test(p) &&
       typeof body === 'object' &&
@@ -144,21 +150,24 @@ export async function startHost(dataDir: string, configFile?: string) {
       body.action === 'run';
     const slowRead =
       inspection || /^\/api\/sessions\/[^/]+\/extensions\/aoci$/.test(p) || p.startsWith('/api/diagnostics?');
-    const timeout = p.startsWith('/api/switchboard/')
-      ? 120000
-      : p.startsWith('/api/pipelines') || p.startsWith('/api/eval/')
-        ? 60000
-        : p.startsWith('/api/attachments/') ||
-            p.startsWith('/api/media/') ||
-            p.startsWith('/api/studio/') ||
-            p.startsWith('/api/knowledge/') ||
-            p.startsWith('/api/remote-bridge/')
-          ? 30000
-          : slowRead
-            ? 75000
-            : 10000;
+    const timeout = p.startsWith('/api/studio/timeline/') || p.startsWith('/api/studio/hyperframes/')
+      ? 180000
+      : p.startsWith('/api/switchboard/')
+        ? 120000
+        : p.startsWith('/api/pipelines') || p.startsWith('/api/eval/')
+          ? 60000
+          : p.startsWith('/api/attachments/') ||
+              p.startsWith('/api/media/') ||
+              p.startsWith('/api/studio/') ||
+              p.startsWith('/api/knowledge/') ||
+              p.startsWith('/api/remote-bridge/')
+            ? 30000
+            : slowRead
+              ? 75000
+              : 10000;
+    const method = methodOverride ?? (body === undefined ? 'GET' : 'POST');
     const response = await fetch(origin + p, {
-      method: body === undefined ? 'GET' : 'POST',
+      method,
       headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
       redirect: 'error',
@@ -223,9 +232,17 @@ export async function startHost(dataDir: string, configFile?: string) {
       const reader = response.body.getReader();
       try {
         if (
-          !['image/png', 'image/webp', 'image/jpeg', 'video/mp4', 'video/webm', 'video/x-msvideo'].includes(
-            mimeType,
-          ) ||
+          ![
+            'image/png',
+            'image/webp',
+            'image/jpeg',
+            'video/mp4',
+            'video/webm',
+            'video/x-msvideo',
+            'audio/wav',
+            'audio/mpeg',
+            'audio/ogg',
+          ].includes(mimeType) ||
           Number(response.headers.get('content-length')) > limit
         )
           throw Error('UNSUPPORTED_MEDIA_BYTES');

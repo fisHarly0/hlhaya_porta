@@ -50,7 +50,8 @@ export async function studioRoute(
     if ((resource === 'assets' || resource === 'jobs') && get) {
       const workspace = await service.key(session),
         kind = url.searchParams.get('kind');
-      if (kind && kind !== 'image' && kind !== 'video') throw new ApiFault(400, 'INVALID_MEDIA_KIND');
+      if (kind && kind !== 'image' && kind !== 'video' && kind !== 'audio')
+        throw new ApiFault(400, 'INVALID_MEDIA_KIND');
       return resource === 'assets'
         ? service.store.assets(workspace).filter((a) => !kind || a.kind === kind)
         : service.store.jobs(workspace).filter((j) => !kind || j.request.kind === kind);

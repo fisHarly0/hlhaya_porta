@@ -54,8 +54,17 @@ export { lifecycleInput, compactInput } from './session-workbench.js';
 export { promptTemplateSchema, rewindExecuteInput } from './context-service.js';
 export { registerCheckProfileInput } from './check-service.js';
 export { storyboardExportInput, storyboardSaveInput, studioMaskUploadInput } from './studio-v2-service.js';
+export { StudioCas } from './studio-cas.js';
+export { StudioStore } from './studio-store.js';
 export { CanvasStore, canvasApplyInputSchema, canvasOpSchema } from './canvas-store.js';
 import { CanvasStore } from './canvas-store.js';
+export { PersonaStore, savePersonaInputSchema } from './persona-store.js';
+import { PersonaStore } from './persona-store.js';
+export { compileOmniPrompt } from './omni-compiler.js';
+export { FfmpegService, probeMediaFile, resolveBundledFfmpeg, resolveFfmpegScratchRoot } from './ffmpeg-service.js';
+import { FfmpegService } from './ffmpeg-service.js';
+export { timelineRenderInputSchema } from './timeline-routes.js';
+import { dispatchPersonaAndTimelineRoutes } from './timeline-routes.js';
 export { queryKnowledgeInput, saveKnowledgeConfigInput, syncKnowledgeInput } from './knowledge-vault.js';
 export { createPipelineInput, PipelineService } from './pipeline-service.js';
 export { runEvalInput, EvalService } from './eval-service.js';
@@ -242,6 +251,8 @@ export async function startDaemon(options: DaemonOptions) {
   const remoteBridge=new RemoteBridgeService(store.rawDb(),store,runs,busFor,async()=>
     (await options.mediaCredential?.('remote-bridge/bot'))??process.env.HLHAYA_PORTA_CREDENTIAL_REMOTE_BRIDGE_BOT);
   const canvasStore = new CanvasStore(store.rawDb());
+  const personas = new PersonaStore(store.rawDb(), store.studio);
+  const ffmpeg = new FfmpegService(store.studio, cas);
   const mcp=new McpService({store,gateway:options.gateway,memory,schedules,authorized,
     canvas:canvasStore,switchboard:()=>switchboard,program:aociProgram,token});
   const diagnostics=store.diagnostics(options.gateway,version,busFor,aociProgram);
@@ -308,6 +319,18 @@ export async function startDaemon(options: DaemonOptions) {
           activeFileRequests.add(task);try{return ok(200,await task);}finally{activeFileRequests.delete(task);}
         }
         throw new ApiFault(404,'NOT_FOUND');
+      }
+      if (p === '/api/personas' || p.startsWith('/api/personas/') || p.startsWith('/api/studio/')) {
+        const ctl029 = new AbortController();
+        const abort029 = () => ctl029.abort();
+        res.once('close', abort029);
+        const task029 = dispatchPersonaAndTimelineRoutes(
+          req, res, url, parse, { personas, ffmpeg, studio, memory, busFor }, ctl029.signal,
+        );
+        activeFileRequests.add(task029);
+        const p029 = await task029.finally(() => { res.off('close', abort029); activeFileRequests.delete(task029); });
+        if (p029 === 'handled') return;
+        if (p029) return ok(p029.status, p029.data);
       }
       if (p.startsWith('/api/media/') || p.startsWith('/api/studio/')) {
         const task = studioRoute(req, res, url, studio, parse, canvasStore);

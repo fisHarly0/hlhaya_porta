@@ -240,7 +240,7 @@ export interface StudioOutputAsset {
   bytes: Uint8Array;
   sha256: string;
   mimeType: string;
-  kind: 'image' | 'video';
+  kind: 'image' | 'video' | 'audio';
   width?: number;
   height?: number;
   durationSec?: number;

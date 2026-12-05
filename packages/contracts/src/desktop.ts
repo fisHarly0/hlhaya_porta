@@ -65,6 +65,14 @@ import type {ExtensionState,ExtensionTool,WorkspaceAociStatus} from './extension
 import type { SwitchboardDesktopBridge } from './switchboard-desktop.js';
 import type {
   BranchCompareView,
+  CompiledOmniBundle,
+  SavePersonaInput,
+  StudioRef,
+  TailFrameLinkRequest,
+  TailFrameLinkResult,
+  TimelineRenderRequest,
+  TimelineRenderResult,
+  UnifiedPersona,
   ChatDocAttachment,
   ChatImageAttachment,
   ChatImageBytes,
@@ -166,6 +174,13 @@ export interface PortaDesktopBridge extends WorkspaceFileBridge, InsightsBridge,
   studioCanvasRead(sessionId:string,summaryOnly?:boolean):Promise<CanvasDocument>;
   studioCanvasApply(input:CanvasApplyRequest):Promise<CanvasApplyResponse>;
   studioCanvasGenerateNode(input:{sessionId:string;nodeId:string;channelId?:string;model?:string}):Promise<CanvasNodeGenerateResponse>;
+  personaList(sessionId?:string):Promise<UnifiedPersona[]>;
+  personaSave(input:SavePersonaInput):Promise<UnifiedPersona>;
+  personaRemove(id:string,sessionId?:string):Promise<{deleted:true}>;
+  studioOmniCompile(input:{sessionId:string;rawPrompt:string;mediaKind:'image'|'video';maxRefs?:number;explicitRefs?:StudioRef[]}):Promise<CompiledOmniBundle>;
+  studioExtractTailFrame(input:TailFrameLinkRequest):Promise<TailFrameLinkResult & {asset:StudioAsset}>;
+  studioIngestAudio(input:{sessionId:string;mimeType:string;bytesBase64:string;label?:string}):Promise<StudioAsset>;
+  studioRenderTimeline(input:TimelineRenderRequest):Promise<TimelineRenderResult & {asset:StudioAsset}>;
   collaborationOverview(query?: OverviewQuery): Promise<CollaborationOverviewRow[]>;
   teamCreate(spec: TeamSpec): Promise<TeamCard>;
   teamDetail(id: string): Promise<TeamCard>;

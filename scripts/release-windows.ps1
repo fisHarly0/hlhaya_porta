@@ -34,7 +34,11 @@ $inputLock = @(
   @('release-tools\MinGit-2.56.1.2-64-bit.zip', 'E9A9CAD9BE796C049D2BF709AADB728D85615011675B8E0C67548BDA66F30D28',
     'https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip'),
   @('release-tools\git-for-windows-v2.56.1.windows.2.tar.gz', '853EB9E041031C896D72939C1C5EBAC5AFB90D2A935214A9F19C962D13C1CBD6',
-    'https://codeload.github.com/git-for-windows/git/tar.gz/refs/tags/v2.56.1.windows.2')
+    'https://codeload.github.com/git-for-windows/git/tar.gz/refs/tags/v2.56.1.windows.2'),
+  @('release-tools\ffmpeg-n9.1-7-gb19b76de55-win64-lgpl-shared-9.1.zip', '6A8AF335105D39A89A4314B03D913E5E2D37A54301BA3C88E9D4A02B04FDCED7',
+    'https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n9.1-7-gb19b76de55-win64-lgpl-shared-9.1.zip'),
+  @('release-tools\ffmpeg-source-b19b76de55.tar.gz', 'B30715DE98B108997445A9B8E44C86150B5F41234B160BD529EA6CCEB9494845',
+    'https://codeload.github.com/FFmpeg/FFmpeg/tar.gz/b19b76de55')
 )
 foreach ($inputFile in $inputLock) {
   $file = Join-Path $CacheRoot $inputFile[0]
@@ -71,6 +75,8 @@ try {
   [IO.Compression.ZipFile]::ExtractToDirectory((Join-Path $CacheRoot $inputLock[0][0]), $portable)
   [IO.Compression.ZipFile]::ExtractToDirectory((Join-Path $CacheRoot $inputLock[1][0]), $temp)
   [IO.Compression.ZipFile]::ExtractToDirectory((Join-Path $CacheRoot $inputLock[3][0]), (Join-Path $portable 'resources\portable-git'))
+  & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'ensure-portable-ffmpeg.ps1') -CacheRoot $CacheRoot -TargetDir (Join-Path $portable 'resources\portable-ffmpeg') | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw 'Bundled LGPL FFmpeg provisioning failed' }
   [IO.File]::Delete((Join-Path $portable 'resources\default_app.asar'))
   $exe = Join-Path $portable 'Porta.exe'
   [IO.File]::Move((Join-Path $portable 'electron.exe'), $exe)
@@ -84,6 +90,7 @@ try {
   $licenses = Join-Path $portable 'sources'
   [IO.Directory]::CreateDirectory($licenses) | Out-Null
   Copy-Item -LiteralPath (Join-Path $CacheRoot $inputLock[4][0]) -Destination $licenses
+  Copy-Item -LiteralPath (Join-Path $CacheRoot $inputLock[6][0]) -Destination $licenses
   Copy-Item -LiteralPath (Join-Path $repo 'apps\desktop\packaging\source-notes.txt') -Destination $licenses
   Copy-Item -LiteralPath (Join-Path $temp 'nsis-3.13\COPYING') -Destination (Join-Path $licenses 'NSIS-LICENSE.txt')
   & node (Join-Path $PSScriptRoot 'release-layout.mjs') $BuildRoot $portable $temp

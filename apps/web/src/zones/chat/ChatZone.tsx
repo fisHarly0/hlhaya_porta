@@ -20,11 +20,9 @@ import { SessionGraphPane } from "./components/SessionGraphPane";
 import {
   composeTavernPrompt,
   findMatchedLore,
-  loadTavernState,
-  saveTavernState,
   type TavernCardPreset,
-  type TavernStudioState,
 } from "./tavern/tavernTypes";
+import { useTavernPersonaSync } from "./tavern/useTavernPersonaSync";
 import {
   hydrateSessionMessagesWithGreeting,
   loadSessionGreetingText,
@@ -68,7 +66,8 @@ export function ChatZone({
   const panel = useFilePanel();
   const modelChoices = useAvailableModels(conn, ws.selectedModel, ws.setSelectedModel);
 
-  const [tavern, setTavern] = useState<TavernStudioState>(() => loadTavernState());
+  const { current, isRunning, isBusy } = ws;
+  const [tavern, setTavern] = useTavernPersonaSync(conn, current?.id);
   const [tavernSheetOpen, setTavernSheetOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
@@ -79,14 +78,9 @@ export function ChatZone({
   const [target, setTarget] = useState<{ kind: "single" | "team" | "pipeline"; id?: string }>();
   const composerRef = useRef<HTMLTextAreaElement>(null);
 
-  const { current, isRunning, isBusy } = ws;
   const isTavern = tavern.mode === "tavern";
   const activePreset =
     tavern.presets.find((p) => p.id === tavern.activePresetId) ?? tavern.presets[0];
-
-  useEffect(() => {
-    saveTavernState(tavern);
-  }, [tavern]);
 
   const activeWorkspaceId =
     current?.workspaceId ??

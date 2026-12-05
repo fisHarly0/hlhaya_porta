@@ -178,3 +178,8 @@ SOFTWARE.
 ## 027 跨区拖拽、画廊交互与像素工具净室致谢声明
 
 `apps/web/src/shared/drag-bus.ts`、`apps/desktop/src/native-drag.ts`、`apps/web/src/zones/studio/tools/pixelCutTools.ts` 与 `apps/web/src/zones/studio/canvas/` 由本仓以 TypeScript 净室独立编写（媒体节点比例缩放计算适配自上方 MIT 许可的 `basketikun/infinite-canvas`）：跨区拖放与空间卡片引用交互思路致敬 `Canvas-Chat`（MIT）与 `FreeCanvas`（Apache-2.0），连线松手径向派生下游节点交互致敬 `InvokeAI`（Apache-2.0），四角连通域去背景与均匀宫格切图交互思路致敬 `systemchester/FrameRonin`。
+
+## 029 内置 LGPL-2.1+ FFmpeg 运行时与漫剧分镜时间线致谢声明
+
+- **FFmpeg Project（LGPL-2.1+ / LGPL-2.1-or-later）**：桌面安装包在 `resources/portable-ffmpeg/bin` 附带经 SHA-256 校验锁定的 Windows x64 动态链接版 `ffmpeg.exe`、`ffprobe.exe` 及共享 DLL（`n9.1-7-gb19b76de55`，零 `--enable-gpl` / `--enable-nonfree` 编译项），由 `packages/core/src/ffmpeg-service.ts` 仅通过 `node:child_process.execFile` 独立子进程调用；上游 LGPL 许可证位于 `resources/portable-ffmpeg/LICENSE.txt`，对应精确提交源码包随附于 `sources/ffmpeg-source-b19b76de55.tar.gz`。
+- **LocalMiniDrama、OpenCut、Pixelle-Video & comfystudio（MIT / Apache-2.0 思路致谢）**：`packages/core/src/omni-compiler.ts` 的 `@角色 / @场景` 多参考图槽位编译与首尾帧分流思路、`ffmpeg-service.ts` 的 `-sseof` 尾帧提取续接思路参考 `LocalMiniDrama`（MIT）；分镜配音与字幕自动化合片工作流思路参考 `Pixelle-Video`（Apache-2.0）；`apps/web/src/zones/studio/timeline/` 极简三轨时间线交互参考 `OpenCut`（MIT）与 `comfystudio`（MIT），全部模块由本仓以 TypeScript 独立编写。

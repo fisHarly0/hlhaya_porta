@@ -7,6 +7,7 @@ import type {
   SessionSummary,
   StudioAsset,
   StudioChannel,
+  StudioRef,
 } from "@hlhaya-porta/contracts";
 import { attachmentClient } from "../../shared/attachment-client";
 import { portaClient, type DaemonConnectionConfig } from "../../shared/daemon-client";
@@ -256,6 +257,16 @@ export function useStudioIngest({
           continue;
         }
 
+        if (file.type.startsWith("audio/") || /\.(wav|mp3|ogg)$/i.test(lowerName)) {
+          if (api && sid) {
+            const audUrl = await blobToDataUrl(file);
+            const audMime = lowerName.endsWith(".mp3") ? "audio/mpeg" : lowerName.endsWith(".ogg") ? "audio/ogg" : "audio/wav";
+            await api.ingestAudio({ sessionId: sid, mimeType: audMime, bytesBase64: audUrl, label: file.name });
+            await refreshAssets();
+            setBanner(`已导入音频资产「${file.name}」`);
+          }
+          continue;
+        }
         const bytes = new Uint8Array(await file.arrayBuffer());
         const mime = file.type && file.type.startsWith("image/") ? file.type : "image/png";
         const dataUrl = await blobToDataUrl(new Blob([bytes], { type: mime }));
@@ -289,7 +300,7 @@ export function useStudioIngest({
         await importDataUrlAsRef(dataUrl, file.name);
       }
     },
-    [applyComfyGraph, importDataUrlAsRef],
+    [api, applyComfyGraph, importDataUrlAsRef, refreshAssets, sid],
   );
 
   const handleZoneDrop = useCallback(
@@ -368,24 +379,40 @@ export function useStudioIngest({
     setSubmitting(true);
     setBanner("");
     try {
-      const studioRefs = refImages
+      let finalPrompt = cleanPrompt;
+      const isComfy = activeCh.driver === "comfyui-local";
+      const refCap = mediaKind === "video" && !isComfy ? 2 : 8;
+      let studioRefs: StudioRef[] = refImages
         .filter((r) => r.assetId && r.sha256)
-        .slice(0, 8)
+        .slice(0, refCap)
         .map((r, idx) => ({
           assetId: r.assetId!,
           role:
             mediaKind === "video"
               ? ((idx === 0 ? "first_frame" : "last_frame") as "first_frame" | "last_frame")
-              : (r.role ?? ("subject_ref" as const)),
+              : activeCh.driver === "openai-images" && (r.role === "first_frame" || r.role === "last_frame")
+                ? ("subject_ref" as const)
+                : (r.role ?? ("subject_ref" as const)),
           expectedSha256: r.sha256!,
         }));
+      if (/@(?!图\d+)\S+/.test(cleanPrompt)) {
+        const compiled = await api.omniCompile({
+          sessionId: sid,
+          rawPrompt: cleanPrompt,
+          mediaKind,
+          explicitRefs: studioRefs,
+          maxRefs: refCap,
+        });
+        finalPrompt = compiled.rewrittenPrompt;
+        studioRefs = compiled.references;
+      }
       const req = {
         sessionId: sid,
         requestId: crypto.randomUUID(),
         kind: mediaKind,
         channelId: activeCh.channelId,
         model: model || activeCh.models[0] || "",
-        prompt: cleanPrompt,
+        prompt: finalPrompt,
         aspectRatio: activeCh.driver === "comfyui-local" ? undefined : aspectRatio,
         batchCount: batchCount > 1 ? batchCount : undefined,
         workflowTemplateId: activeCh.workflowTemplateIds[0],

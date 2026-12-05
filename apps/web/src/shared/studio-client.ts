@@ -7,8 +7,10 @@ import type {
   ComfyApiNode,
   ComfyExposedField,
   ComfyWorkflowPreflight,
+  CompiledOmniBundle,
   ExportStoryboardInput,
   PortaDesktopBridge,
+  SavePersonaInput,
   SaveStoryboardInput,
   StudioAsset,
   StudioImport,
@@ -16,7 +18,13 @@ import type {
   StudioMaskUploadInput,
   StudioQuery,
   StudioRecipeRecord,
+  StudioRef,
   StudioRequest,
+  TailFrameLinkRequest,
+  TailFrameLinkResult,
+  TimelineRenderRequest,
+  TimelineRenderResult,
+  UnifiedPersona,
 } from '@hlhaya-porta/contracts';
 import { requestEnvelope, requireBridge, type DaemonConnectionConfig } from './daemon-client';
 const limit = 24 * 1024 * 1024;
@@ -145,6 +153,81 @@ export function studioClient(cfg: DaemonConnectionConfig) {
             {
               method: 'POST',
               body: JSON.stringify({ sessionId, ...options }),
+            },
+          ),
+    listPersonas: (sessionId?: string): Promise<UnifiedPersona[]> =>
+      cfg.mode === 'desktop'
+        ? requireBridge().personaList(sessionId)
+        : requestEnvelope<UnifiedPersona[]>(
+            cfg,
+            '/api/personas' + (sessionId ? '?sessionId=' + encodeURIComponent(sessionId) : ''),
+          ),
+    savePersona: (input: SavePersonaInput): Promise<UnifiedPersona> =>
+      cfg.mode === 'desktop'
+        ? requireBridge().personaSave(input)
+        : requestEnvelope<UnifiedPersona>(cfg, '/api/personas', {
+            method: 'POST',
+            body: JSON.stringify(input),
+          }),
+    removePersona: (id: string, sessionId?: string): Promise<{ deleted: true }> =>
+      cfg.mode === 'desktop'
+        ? requireBridge().personaRemove(id, sessionId)
+        : requestEnvelope<{ deleted: true }>(
+            cfg,
+            '/api/personas/' +
+              encodeURIComponent(id) +
+              (sessionId ? '?sessionId=' + encodeURIComponent(sessionId) : ''),
+            { method: 'DELETE' },
+          ),
+    omniCompile: (input: {
+      sessionId: string;
+      rawPrompt: string;
+      mediaKind: 'image' | 'video';
+      maxRefs?: number;
+      explicitRefs?: StudioRef[];
+    }): Promise<CompiledOmniBundle> =>
+      cfg.mode === 'desktop'
+        ? requireBridge().studioOmniCompile(input)
+        : requestEnvelope<CompiledOmniBundle>(cfg, '/api/studio/omni-compile', {
+            method: 'POST',
+            body: JSON.stringify(input),
+          }),
+    extractTailFrame: (
+      input: TailFrameLinkRequest,
+    ): Promise<TailFrameLinkResult & { asset: StudioAsset }> =>
+      cfg.mode === 'desktop'
+        ? requireBridge().studioExtractTailFrame(input)
+        : requestEnvelope<TailFrameLinkResult & { asset: StudioAsset }>(
+            cfg,
+            '/api/studio/shots/tail-link',
+            {
+              method: 'POST',
+              body: JSON.stringify(input),
+            },
+          ),
+    ingestAudio: (input: {
+      sessionId: string;
+      mimeType: string;
+      bytesBase64: string;
+      label?: string;
+    }): Promise<StudioAsset> =>
+      cfg.mode === 'desktop'
+        ? requireBridge().studioIngestAudio(input)
+        : requestEnvelope<StudioAsset>(cfg, '/api/studio/audio/ingest', {
+            method: 'POST',
+            body: JSON.stringify(input),
+          }),
+    renderTimeline: (
+      input: TimelineRenderRequest,
+    ): Promise<TimelineRenderResult & { asset: StudioAsset }> =>
+      cfg.mode === 'desktop'
+        ? requireBridge().studioRenderTimeline(input)
+        : requestEnvelope<TimelineRenderResult & { asset: StudioAsset }>(
+            cfg,
+            '/api/studio/timeline/render',
+            {
+              method: 'POST',
+              body: JSON.stringify(input),
             },
           ),
     async subscribeCanvas(

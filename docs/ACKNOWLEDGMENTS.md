@@ -47,6 +47,7 @@
 | **ComfyUI 公开协议 & comfystudio** | 公开协议净室实现 / MIT（预检思路） | 支持 PNG `tEXt` 工作流反解、`/object_info` 缺失节点与模型预检、参考图/蒙版上传、`/ws` 8 字节潜空间实时预览解码及 `/free` 显存卸载 | 零拷贝上游 GPL 源码；预览帧仅走 `<= 4fps` 内存 SSE 绝不污染 SQLite/CAS 磁盘 |
 | **FrameRonin** | 净室像素工具交互启发（零源码拷贝） | 纯前端四角 BFS 连通域容差羽化去背景抠图与 `2×2 / 3×3` 表情包/序列帧宫格一键切分 | 零外部重依赖纯 TypeScript/Canvas 独立实现，切分产物自动继承父资产确定性血缘折叠进版本胶片条 |
 | **Canvas-Chat, FreeCanvas & InvokeAI** | MIT / Apache-2.0（净室交互启发） | 对话附件与生成资产跨区自由拖放、无限画布松手径向派生下游生成卡与前后端/MCP 共享操作语义 | 结合左轨 380ms 弹簧进度环、Electron 原生 `startDrag` 文件拖出与 SQLite 乐观锁修订版本，零黑盒状态污染 |
+| **FFmpeg Project, LocalMiniDrama, OpenCut & Pixelle-Video** | LGPL-2.1+（独立进程动态链接） / MIT / Apache-2.0（思路启发） | 内置 SHA-256 锁定 LGPL `ffmpeg.exe` + `ffprobe.exe` 离线合片、`-sseof` 尾帧提取续接下一镜、`@角色/@场景` 多图参考编译、配音字幕自动化合片与极简三轨时间线 | 严禁开启 GPL/nonfree 编译项，全程经 `execFile` 独立子进程调用并随包附带对应提交源码归档包 |
 | **Impeccable & cool-retro-term** | MIT / 视觉致敬 | Impeccable 反 AI 模板化极简设计准则（日间「温润书页」与夜间「现代云白」跟随系统），以及手动「终端黑夜」模式的柔和磷光致敬 | 日常默认跟随系统温润护眼，绝不把高眩光扫描线强加给普通阅读；「终端黑夜」仅在用户显式手动开启时激活 |
 
 ---

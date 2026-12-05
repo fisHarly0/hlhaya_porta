@@ -1,0 +1,397 @@
+/* 029 · 跨区演员表抽屉与极简三轨漫剧时间线样式（兼容书页日 / 云白夜 / 终端黑夜） */
+
+.studio-v3-body-row {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.studio-v3-main-col {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+}
+
+.studio-cast-collapsed {
+  display: flex;
+  align-items: flex-start;
+  padding: 10px 6px;
+  border-right: 1px solid var(--border-subtle, rgba(128, 128, 128, 0.14));
+  background: var(--surface-panel, transparent);
+}
+
+.studio-cast-drawer {
+  width: 276px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-right: 1px solid var(--border-subtle, rgba(128, 128, 128, 0.14));
+  background: var(--surface-elevated, rgba(128, 128, 128, 0.03));
+  overflow-y: auto;
+}
+
+.studio-cast-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.studio-cast-title {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.studio-cast-sub {
+  display: block;
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.studio-cast-create,
+.studio-cast-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--surface-card, rgba(128, 128, 128, 0.05));
+  border: 1px solid var(--border-subtle, rgba(128, 128, 128, 0.12));
+}
+
+.studio-cast-row {
+  display: grid;
+  grid-template-columns: 1fr 84px;
+  gap: 6px;
+}
+
+.studio-cast-textarea {
+  width: 100%;
+  resize: vertical;
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-primary);
+  background: var(--surface-input, rgba(128, 128, 128, 0.06));
+  border: 1px solid var(--border-subtle, rgba(128, 128, 128, 0.16));
+}
+
+.studio-cast-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.studio-cast-empty {
+  font-size: 12px;
+  color: var(--text-muted);
+  padding: 12px 4px;
+}
+
+.studio-cast-card-top {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.studio-cast-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  overflow: hidden;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--surface-input, rgba(128, 128, 128, 0.1));
+  color: var(--text-secondary);
+}
+
+.studio-cast-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.studio-cast-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.studio-cast-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+}
+
+.studio-cast-tagline {
+  display: block;
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.studio-cast-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.studio-cast-bind-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-subtle, rgba(128, 128, 128, 0.12));
+}
+
+.studio-cast-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+/* 漫剧分镜与三轨时间线主工作区 */
+.timeline-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+  padding: 14px 18px;
+  overflow-y: auto;
+}
+
+.timeline-top-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.timeline-shots-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(256px, 1fr));
+  gap: 12px;
+}
+
+.timeline-shot-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface-card, rgba(128, 128, 128, 0.04));
+  border: 1px solid var(--border-subtle, rgba(128, 128, 128, 0.14));
+}
+
+.timeline-shot-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+}
+
+.timeline-shot-ff {
+  height: 112px;
+  border-radius: 8px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--text-muted);
+  background: var(--surface-input, rgba(128, 128, 128, 0.06));
+}
+
+.timeline-shot-ff img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.timeline-asset-shelf {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--surface-elevated, rgba(128, 128, 128, 0.03));
+}
+
+.timeline-shelf-label {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.timeline-tracks-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface-elevated, rgba(128, 128, 128, 0.035));
+  border: 1px solid var(--border-subtle, rgba(128, 128, 128, 0.14));
+  overflow-x: auto;
+}
+
+.timeline-tracks-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.timeline-tracks-summary {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.timeline-tracks-summary span {
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+.timeline-ruler {
+  position: relative;
+  height: 20px;
+  border-bottom: 1px solid var(--border-subtle, rgba(128, 128, 128, 0.16));
+}
+
+.timeline-tick {
+  position: absolute;
+  top: 2px;
+  font-size: 10px;
+  color: var(--text-muted);
+  transform: translateX(-2px);
+}
+
+.timeline-playhead {
+  position: absolute;
+  top: 0;
+  bottom: -140px;
+  width: 1.5px;
+  background: var(--accent-primary, #4f7cff);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.timeline-lane {
+  display: grid;
+  grid-template-columns: 88px 1fr;
+  align-items: stretch;
+  gap: 8px;
+  min-height: 54px;
+}
+
+.timeline-lane-label {
+  display: flex;
+  align-items: center;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.timeline-lane-items {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--surface-input, rgba(128, 128, 128, 0.04));
+}
+
+.timeline-lane-placeholder {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.timeline-clip {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  background: var(--surface-card, rgba(128, 128, 128, 0.08));
+  border: 1px solid var(--border-subtle, rgba(128, 128, 128, 0.18));
+}
+
+.timeline-clip-top,
+.timeline-trim-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.timeline-inline-num {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.timeline-inline-num input {
+  width: 54px;
+  padding: 2px 5px;
+  border-radius: 5px;
+  font-size: 11px;
+  color: var(--text-primary);
+  background: var(--surface-input, rgba(128, 128, 128, 0.08));
+  border: 1px solid var(--border-subtle, rgba(128, 128, 128, 0.18));
+}
+
+.timeline-cap-speaker {
+  width: 72px;
+}
+
+.timeline-cap-text {
+  width: 180px;
+}
+
+.timeline-export-receipt {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 12px;
+  background: var(--surface-card, rgba(128, 128, 128, 0.05));
+  border: 1px solid var(--border-subtle, rgba(128, 128, 128, 0.15));
+}
+
+.timeline-srt-preview {
+  margin: 0;
+  padding: 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  max-height: 96px;
+  overflow-y: auto;
+  background: var(--surface-input, rgba(128, 128, 128, 0.06));
+}

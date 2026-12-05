@@ -141,9 +141,24 @@ function mp4(b: Buffer) {
     ...(duration > 0 ? { durationSec: duration / scale } : {}),
   };
 }
+function wav(b: Buffer) {
+  requireMedia(
+    b.length >= 44 && b.includes(Buffer.from('fmt ')) && b.includes(Buffer.from('data')),
+    'INVALID_WAV',
+  );
+  return { kind: 'audio' as const, mimeType: 'audio/wav' };
+}
+function mp3(b: Buffer) {
+  requireMedia(b.length >= 16, 'INVALID_MP3');
+  return { kind: 'audio' as const, mimeType: 'audio/mpeg' };
+}
+function ogg(b: Buffer) {
+  requireMedia(b.length >= 28 && b.toString('ascii', 0, 4) === 'OggS', 'INVALID_OGG');
+  return { kind: 'audio' as const, mimeType: 'audio/ogg' };
+}
 export function inspectAsset(
   bytes: Uint8Array,
-  expected: 'image' | 'video',
+  expected: 'image' | 'video' | 'audio',
   declared?: string,
 ): StudioOutputAsset {
   requireMedia(
@@ -161,16 +176,23 @@ export function inspectAsset(
         ? webp(b)
         : riff && kind === 'AVI '
           ? avi(b)
-          : b.toString('ascii', 4, 8) === 'ftyp'
-            ? mp4(b)
-            : null;
+          : riff && kind === 'WAVE'
+            ? wav(b)
+            : b.toString('ascii', 4, 8) === 'ftyp'
+              ? mp4(b)
+              : b.toString('ascii', 0, 4) === 'OggS'
+                ? ogg(b)
+                : b.toString('ascii', 0, 3) === 'ID3' || (b[0] === 0xff && (b[1]! & 0xe0) === 0xe0)
+                  ? mp3(b)
+                  : null;
   requireMedia(item && item.kind === expected, 'INVALID_ASSET_FORMAT');
   const mime = declared?.split(';')[0]?.trim().toLowerCase();
   requireMedia(
     !mime ||
       mime === 'application/octet-stream' ||
       mime === item.mimeType ||
-      (mime === 'video/avi' && item.mimeType === 'video/x-msvideo'),
+      (mime === 'video/avi' && item.mimeType === 'video/x-msvideo') ||
+      ((mime === 'audio/x-wav' || mime === 'audio/wave') && item.mimeType === 'audio/wav'),
     'ASSET_MIME_MISMATCH',
   );
   return { ...item, sha256: hashBytes(b), bytes: b };

@@ -69,7 +69,7 @@ export class StudioCas {
       await fd.close();
     }
   }
-  async put(bytes: Buffer, kind: 'image' | 'video', declared?: string) {
+  async put(bytes: Buffer, kind: 'image' | 'video' | 'audio', declared?: string) {
     const { mimeType: type, sha256: hash } = inspectStudioAsset(bytes, kind, declared);
     await this.verify();
     const staging = path.join(this.root, '.pending-' + randomUUID()),

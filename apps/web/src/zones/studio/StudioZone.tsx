@@ -6,6 +6,8 @@ import { studioClient } from "../../shared/studio-client";
 import { Button, Icon, Tag } from "../../ui";
 import { LiveStudio } from "../studios/LiveStudio";
 import { InfiniteCanvasView } from "./canvas/InfiniteCanvasView";
+import { CastSidebarDrawer } from "./cast/CastSidebarDrawer";
+import { useStudioCastAndMediaUrls } from "./cast/useStudioCastAndMediaUrls";
 import { GalleryMasonry } from "./gallery/GalleryMasonry";
 import { StudioFloatingComposer } from "./gallery/StudioFloatingComposer";
 import {
@@ -13,9 +15,11 @@ import {
   stripImageMentionMarkers,
   upsertImageCommentMention,
 } from "./gallery/promptImageMentions";
+import { TimelineWorkspace } from "./timeline/TimelineWorkspace";
 import { SketchAnnotateModal } from "./tools/SketchAnnotateModal";
 import { useStudioIngest } from "./useStudioIngest";
 import "./studio-v3.css";
+import "./studio-timeline.css";
 
 interface StudioZoneProps {
   conn: DaemonConnectionConfig;
@@ -137,6 +141,7 @@ export function StudioZone({
   };
 
   const sketchTarget = sketchTargetIdx !== null ? refImages[sketchTargetIdx] : undefined;
+  const cast = useStudioCastAndMediaUrls(api, sid, assets, setBanner);
 
   return (
     <section
@@ -286,122 +291,141 @@ export function StudioZone({
             />
           )}
         </div>
-      ) : subView === "canvas" ? (
-        <InfiniteCanvasView
-          key={sid || "local"}
-          conn={conn}
-          api={api}
-          sid={sid}
-          assets={assets}
-          channels={catalog}
-          onRefreshAssets={refreshAssets}
-          onStatusBanner={setBanner}
-        />
-      ) : subView === "timeline" ? (
-        <div className="studio-v3-stage" data-studio-timeline-slot="true">
-          <div className="studio-empty-guide">
-            <div className="studio-empty-card">
-              <h3>分镜时间线与尾帧接力（029 影视成片层）</h3>
-              <p>三轨视音频字幕编排、尾帧无缝接力与内置 LGPL FFmpeg 离线合成导出。</p>
-            </div>
+      ) : (
+        <div className="studio-v3-body-row">
+          <CastSidebarDrawer
+            open={cast.castOpen}
+            personas={cast.personas}
+            assets={assets}
+            mediaUrls={cast.mediaUrls}
+            onToggleOpen={() => cast.setCastOpen((v) => !v)}
+            onSavePersona={cast.handleSavePersona}
+            onDeletePersona={cast.handleDeletePersona}
+            onInsertMention={(tok) => setRawPrompt((prev) => (prev ? `${prev} ${tok}` : tok))}
+          />
+          <div className="studio-v3-main-col">
+            {subView === "canvas" ? (
+              <InfiniteCanvasView
+                key={sid || "local"}
+                conn={conn}
+                api={api}
+                sid={sid}
+                assets={assets}
+                channels={catalog}
+                onRefreshAssets={refreshAssets}
+                onStatusBanner={setBanner}
+              />
+            ) : subView === "timeline" ? (
+              <TimelineWorkspace
+                key={sid || "local"}
+                sid={sid}
+                api={api}
+                assets={assets}
+                channels={catalog}
+                personas={cast.personas}
+                mediaUrls={cast.mediaUrls}
+                onRefreshAssets={refreshAssets}
+                onStatusBanner={setBanner}
+              />
+            ) : (
+              <>
+                <div className="studio-v3-stage">
+                  <GalleryMasonry
+                    sid={sid}
+                    assets={assets}
+                    api={api}
+                    mockDataUrls={mockDataUrls}
+                    onMountRef={(asset, dataUrl) => {
+                      appendRefAsset({
+                        id: asset.id,
+                        assetId: asset.id,
+                        sha256: asset.sha256,
+                        dataUrl,
+                      });
+                      setBanner(`已将作品挂载为 @图${Math.min(16, refImages.length + 1)}`);
+                    }}
+                    onSendVideoFirstFrame={(asset, dataUrl) => {
+                      setMediaKind("video");
+                      const nextRefs = [
+                        {
+                          id: asset.id,
+                          assetId: asset.id,
+                          sha256: asset.sha256,
+                          dataUrl,
+                          role: "first_frame" as const,
+                        },
+                        ...refImages.filter((p) => p.id !== asset.id),
+                      ].slice(0, 16);
+                      setRawPrompt((prev) => remapImageMentionsForOrder(prev, refImages, nextRefs));
+                      setRefImages(nextRefs);
+                      setBanner("已切换至视频模式并挂载为首帧参考 (@图1)");
+                    }}
+                    onSaveDerivedPng={async (parentAsset, pngDataUrl, note) => {
+                      if (api && sid) {
+                        const created = await api.uploadMask({
+                          sessionId: sid,
+                          parentAssetId: parentAsset.id,
+                          bytesBase64: pngDataUrl,
+                        });
+                        setAssets((prev) => [created, ...prev.filter((a) => a.id !== created.id)]);
+                      } else {
+                        const derivedId = `${parentAsset.id}-derived-${Date.now()}`;
+                        setMockDataUrls((prev) => ({ ...prev, [derivedId]: pngDataUrl }));
+                        setAssets((prev) => [
+                          {
+                            ...parentAsset,
+                            id: derivedId,
+                            parentRefs: [
+                              {
+                                assetId: parentAsset.id,
+                                role: "style_ref",
+                                expectedSha256: parentAsset.sha256,
+                              },
+                            ],
+                            createdAt: new Date().toISOString(),
+                          },
+                          ...prev,
+                        ]);
+                      }
+                      if (note) setBanner(note);
+                    }}
+                    onNativeDragOut={async (asset) => {
+                      if (!api || !sid) return;
+                      const res = await api.startAssetDrag(sid, asset.id);
+                      if (res.started) setBanner("已触发系统级原生文件拖出");
+                    }}
+                  />
+                </div>
+
+                <StudioFloatingComposer
+                  mediaKind={mediaKind}
+                  onMediaKindChange={setMediaKind}
+                  channels={filteredChannels}
+                  channelId={channelId}
+                  onChannelChange={setChannelId}
+                  model={model}
+                  onModelChange={setModel}
+                  batchCount={batchCount}
+                  onBatchCountChange={setBatchCount}
+                  aspectRatio={aspectRatio}
+                  onAspectRatioChange={setAspectRatio}
+                  rawPrompt={rawPrompt}
+                  onRawPromptChange={setRawPrompt}
+                  refImages={refImages}
+                  onRefImagesChange={setRefImages}
+                  onOpenSketchForIndex={(idx) => setSketchTargetIdx(idx)}
+                  onPickLocalRefFiles={(files) => void handleIngestFiles(files)}
+                  comfyFields={comfyFields}
+                  comfyValues={comfyValues}
+                  onComfyValueChange={(k, v) => setComfyValues((prev) => ({ ...prev, [k]: v }))}
+                  comfyPreflight={comfyPreflight}
+                  submitting={submitting}
+                  onSubmit={() => void handleSubmitQuickCreate()}
+                />
+              </>
+            )}
           </div>
         </div>
-      ) : (
-        <>
-          <div className="studio-v3-stage">
-            <GalleryMasonry
-              sid={sid}
-              assets={assets}
-              api={api}
-              mockDataUrls={mockDataUrls}
-              onMountRef={(asset, dataUrl) => {
-                appendRefAsset({
-                  id: asset.id,
-                  assetId: asset.id,
-                  sha256: asset.sha256,
-                  dataUrl,
-                });
-                setBanner(`已将作品挂载为 @图${Math.min(16, refImages.length + 1)}`);
-              }}
-              onSendVideoFirstFrame={(asset, dataUrl) => {
-                setMediaKind("video");
-                const nextRefs = [
-                  {
-                    id: asset.id,
-                    assetId: asset.id,
-                    sha256: asset.sha256,
-                    dataUrl,
-                    role: "first_frame" as const,
-                  },
-                  ...refImages.filter((p) => p.id !== asset.id),
-                ].slice(0, 16);
-                setRawPrompt((prev) => remapImageMentionsForOrder(prev, refImages, nextRefs));
-                setRefImages(nextRefs);
-                setBanner("已切换至视频模式并挂载为首帧参考 (@图1)");
-              }}
-              onSaveDerivedPng={async (parentAsset, pngDataUrl, note) => {
-                if (api && sid) {
-                  const created = await api.uploadMask({
-                    sessionId: sid,
-                    parentAssetId: parentAsset.id,
-                    bytesBase64: pngDataUrl,
-                  });
-                  setAssets((prev) => [created, ...prev.filter((a) => a.id !== created.id)]);
-                } else {
-                  const derivedId = `${parentAsset.id}-derived-${Date.now()}`;
-                  setMockDataUrls((prev) => ({ ...prev, [derivedId]: pngDataUrl }));
-                  setAssets((prev) => [
-                    {
-                      ...parentAsset,
-                      id: derivedId,
-                      parentRefs: [
-                        {
-                          assetId: parentAsset.id,
-                          role: "style_ref",
-                          expectedSha256: parentAsset.sha256,
-                        },
-                      ],
-                      createdAt: new Date().toISOString(),
-                    },
-                    ...prev,
-                  ]);
-                }
-                if (note) setBanner(note);
-              }}
-              onNativeDragOut={async (asset) => {
-                if (!api || !sid) return;
-                const res = await api.startAssetDrag(sid, asset.id);
-                if (res.started) setBanner("已触发系统级原生文件拖出");
-              }}
-            />
-          </div>
-
-          <StudioFloatingComposer
-            mediaKind={mediaKind}
-            onMediaKindChange={setMediaKind}
-            channels={filteredChannels}
-            channelId={channelId}
-            onChannelChange={setChannelId}
-            model={model}
-            onModelChange={setModel}
-            batchCount={batchCount}
-            onBatchCountChange={setBatchCount}
-            aspectRatio={aspectRatio}
-            onAspectRatioChange={setAspectRatio}
-            rawPrompt={rawPrompt}
-            onRawPromptChange={setRawPrompt}
-            refImages={refImages}
-            onRefImagesChange={setRefImages}
-            onOpenSketchForIndex={(idx) => setSketchTargetIdx(idx)}
-            onPickLocalRefFiles={(files) => void handleIngestFiles(files)}
-            comfyFields={comfyFields}
-            comfyValues={comfyValues}
-            onComfyValueChange={(k, v) => setComfyValues((prev) => ({ ...prev, [k]: v }))}
-            comfyPreflight={comfyPreflight}
-            submitting={submitting}
-            onSubmit={() => void handleSubmitQuickCreate()}
-          />
-        </>
       )}
 
       {sketchTarget && sketchTargetIdx !== null && (

@@ -2,12 +2,14 @@ import type { WebContents } from 'electron';
 import { z } from 'zod';
 import {
   canvasApplyInputSchema,
+  savePersonaInputSchema,
   storyboardExportInput,
   storyboardSaveInput,
   studioActionInput,
   studioImportInput,
   studioInput,
   studioMaskUploadInput,
+  timelineRenderInputSchema,
 } from '@hlhaya-porta/core';
 import type { startHost } from './host.js';
 import { handleNativeAssetDrag } from './native-drag.js';
@@ -21,7 +23,10 @@ type Bind = <T extends unknown[]>(
 const id = z.uuid();
 const media = '/api/media/';
 const studioApi = '/api/studio/';
-const mediaQuery = z.strictObject({ sessionId: id, kind: z.enum(['image', 'video']).optional() });
+const mediaQuery = z.strictObject({
+  sessionId: id,
+  kind: z.enum(['image', 'video', 'audio']).optional(),
+});
 const comfyNodeSchema = z.strictObject({
   class_type: z.string().min(1).max(180),
   inputs: z.record(z.string(), z.unknown()),
@@ -172,5 +177,73 @@ export function installStudioBridge(
     ]),
     ({ nodeId, ...rest }) =>
       host.api(studioApi + 'canvas/nodes/' + encodeURIComponent(nodeId) + '/generate', rest),
+  );
+  bind('personaList', z.tuple([id.optional()]), (sessionId?: string) =>
+    host.api('/api/personas' + (sessionId ? '?sessionId=' + sessionId : '')),
+  );
+  bind('personaSave', z.tuple([savePersonaInputSchema]), (payload) =>
+    host.api('/api/personas', payload),
+  );
+  bind(
+    'personaRemove',
+    z.tuple([z.string().trim().min(1).max(160), id.optional()]),
+    (personaId, sessionId?: string) =>
+      host.api(
+        '/api/personas/' +
+          encodeURIComponent(personaId) +
+          (sessionId ? '?sessionId=' + sessionId : ''),
+        undefined,
+        'DELETE',
+      ),
+  );
+  bind(
+    'studioOmniCompile',
+    z.tuple([
+      z.strictObject({
+        sessionId: id,
+        rawPrompt: z.string().max(16000),
+        mediaKind: z.enum(['image', 'video']),
+        maxRefs: z.number().int().min(1).max(8).optional(),
+        explicitRefs: z
+          .array(
+            z.strictObject({
+              assetId: id,
+              role: z.enum([
+                'first_frame',
+                'last_frame',
+                'style_ref',
+                'subject_ref',
+                'mask',
+                'controlnet',
+                'audio_track',
+              ]),
+              expectedSha256: z.string().regex(/^[a-f0-9]{64}$/),
+            }),
+          )
+          .max(8)
+          .optional(),
+      }),
+    ]),
+    (payload) => host.api(studioApi + 'omni-compile', payload),
+  );
+  bind(
+    'studioExtractTailFrame',
+    z.tuple([z.strictObject({ sessionId: id, videoAssetId: id })]),
+    (payload) => host.api(studioApi + 'shots/tail-link', payload),
+  );
+  bind(
+    'studioIngestAudio',
+    z.tuple([
+      z.strictObject({
+        sessionId: id,
+        mimeType: z.enum(['audio/wav', 'audio/x-wav', 'audio/wave', 'audio/mpeg', 'audio/ogg']),
+        bytesBase64: z.string().min(16).max(32 * 1024 * 1024),
+        label: z.string().max(160).optional(),
+      }),
+    ]),
+    (payload) => host.api(studioApi + 'audio/ingest', payload),
+  );
+  bind('studioRenderTimeline', z.tuple([timelineRenderInputSchema]), (payload) =>
+    host.api(studioApi + 'timeline/render', payload),
   );
 }

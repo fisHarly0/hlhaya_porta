@@ -1,5 +1,12 @@
 # 工程交接
 
+## 029 · 跨区统一角色卡、漫剧分镜三轨时间线与内置 LGPL FFmpeg
+
+打通「对话 · 故事模式」与「创作工坊」单真源角色与场景设定库（`personas` + `lorebook_entries`）、`@角色 / @场景` 全能多参考编译器，以及内置 Windows x64 LGPL-2.1 `ffmpeg.exe / ffprobe.exe` 尾帧续接与三轨时间线合片导出。
+
+- `persona-store.ts` 与 `useTavernPersonaSync.ts` 将故事模式角色卡统一持久化至 Core SQLite（首次连接自动迁移本地缓存，离线预览态无损回退本地），严格执行客户隔离工作区边界；创作工坊左侧 `CastSidebarDrawer.tsx` 实时展示跨区角色并支持绑定主立绘、配音样本与 `visualAnchorPrompt`。
+- `omni-compiler.ts` 按名称长度降序扫描 `@角色 / @场景` 令牌，去重拼装有序参考图槽位并自动分流视频首尾帧或全能多参考模式；`ensure-portable-ffmpeg.ps1` 与 `release-windows.ps1` 经 SHA-256 锁定内置 LGPL-2.1 `FFmpeg n9.1-7-gb19b76de55` 及对应提交源码包（强制阻断任何 `--enable-gpl` / `--enable-nonfree` 构建）；`ffmpeg-service.ts` 全程仅以 `execFile` 字符串数组调用受管 CAS 输入，完成 `-sseof -0.15` 高清尾帧提取与画面轨/配音轨/SRT 字幕轨 MP4 合片落盘，并同步更新四端致谢（FFmpeg LGPL-2.1、`LocalMiniDrama` MIT、`OpenCut` MIT）。
+
 ## 028 · 原生无限画布（Infinite Canvas）与前后端/MCP 共享 13 类语义操作
 
 创作工坊「无限画布」子视图正式贯通，建立 Core SQLite 修订锁单真源（`studio_canvases` + `studio_canvas_ops_log`），由桌面前端手势交互与外部 `porta mcp-serve` Agent 协同共享同一套 13 类确定性语义操作契约。

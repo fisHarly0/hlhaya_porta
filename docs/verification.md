@@ -1,5 +1,12 @@
 # 验证记录（Verification Log）
 
+## 029 · 跨区统一角色卡、漫剧分镜三轨时间线与内置 LGPL FFmpeg
+
+最终八包根 `build`、`typecheck`、`test` 均退出 0。总计 **282/282** 通过（`contracts` 2、`relay-gateway` 37、`media-channels` 16、`capability-bus` 42、`core` 109、`desktop` 37、`web` 31、`cli` 8），失败、取消与跳过均为 0；其中桌面包 29 项运行正式 Windows Electron 窗口。全仓源码与测试脚本单文件均不超过 500 行，`impeccable` 对 `apps/web/src` 返回 `[]`（0 告警），L2 门禁 `PASS=9, WARN=0, FAIL=0`，跟踪测试进程残留为 0。证据见 `F:\dev\cache\hlhaya_porta\v3-029-sealed-{test,L2}.log`。
+
+- Core 专项 `packages/core/test/ffmpeg-and-omni-compiler.test.mjs` 调用内置 LGPL `ffmpeg.exe` 现场生成前半红后半蓝测试 MP4 与 440Hz 正弦 WAV，验证 `resolveBundledFfmpeg` 非 GPL 配置断言、`extractVideoTailFrameToCas` 抽取尾帧 PNG 像素确认为蓝色、三轨（2 段裁切视频 + WAV 混音 + 2 条中文 SRT 软字幕）合片经 `ffprobe.exe` 核验含视频/音频/字幕流且时长误差在阈值内，以及 `@角色 + @场景` 全能编译器去重与客户隔离仓防跨区引用。
+- 桌面正式窗口 `apps/desktop/test/e2e-029-persona-timeline-ffmpeg.test.mjs` 实测在故事模式新建角色「林默」、切入创作工坊演员表确认同步可见并绑定主立绘与外观锚点、在分镜时间线输入 `@林默` 编译生成首镜视频、点击「取尾帧续接下一镜」自动提取尾帧回填第二镜首帧槽、导入配音 WAV 并修改台词后点击「合片导出 MP4」落盘有效 CAS MP4 与 `.srt`。
+
 ## 028 · 原生无限画布（Infinite Canvas）与前后端/MCP 共享 13 类语义操作
 
 最终八包根 `build`、`typecheck`、`test` 均退出 0。总计 **280/280** 通过（`contracts` 2、`relay-gateway` 37、`media-channels` 16、`capability-bus` 42、`core` 108、`desktop` 36、`web` 31、`cli` 8），失败、取消与跳过均为 0；其中桌面包 28 项运行正式 Windows Electron 窗口。全仓源码与测试脚本单文件均不超过 500 行，`impeccable` 对 `apps/web/src` 返回 `[]`（0 告警），L2 门禁 `PASS=9, WARN=0, FAIL=0`，跟踪测试进程残留为 0。证据见 `F:\dev\cache\hlhaya_porta\v3-028-sealed-{test,L2}.log`。
