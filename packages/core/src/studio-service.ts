@@ -1,6 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import type { StudioDrivers, StudioDriverReceipt } from '@hlhaya-porta/media-channels';
+import {
+  connectComfyPreviewStream,
+  type StudioDrivers,
+  type StudioDriverReceipt,
+} from '@hlhaya-porta/media-channels';
 import type {
+  ComfyLivePreviewEvent,
   StudioJob,
   StudioRequest,
   StudioAsset,
@@ -20,6 +25,9 @@ export class StudioService {
   private timers = new Map<string, NodeJS.Timeout>();
   private work = new Map<string, { signal: AbortController; done: Promise<void> }>();
   private queryFlights = new Map<string, Promise<StudioJob>>();
+  private previewListeners = new Map<string, Set<(ev: ComfyLivePreviewEvent) => void>>();
+  private comfyStreams = new Map<string, () => void>();
+  private comfyPromptIds = new Map<string, string>();
   constructor(
     readonly store: StudioStore,
     readonly cas: StudioCas,
@@ -41,6 +49,64 @@ export class StudioService {
         job.cancelState !== 'local_polling_stopped'
       )
         this.schedule(job);
+    }
+  }
+  subscribePreview(jobId: string, fn: (ev: ComfyLivePreviewEvent) => void): () => void {
+    let set = this.previewListeners.get(jobId);
+    if (!set) {
+      set = new Set();
+      this.previewListeners.set(jobId, set);
+    }
+    set.add(fn);
+    return () => {
+      const current = this.previewListeners.get(jobId);
+      if (!current) return;
+      current.delete(fn);
+      if (current.size === 0) this.previewListeners.delete(jobId);
+    };
+  }
+  emitPreview(jobId: string, ev: ComfyLivePreviewEvent) {
+    const set = this.previewListeners.get(jobId);
+    if (!set) return;
+    for (const fn of [...set]) {
+      try {
+        fn(ev);
+      } catch {
+        // 忽略单个 SSE 订阅端写入竞争
+      }
+    }
+  }
+  private attachComfyStream(job: StudioJob) {
+    if (this.stopped || this.comfyStreams.has(job.id)) return;
+    if (job.remoteTaskId) this.comfyPromptIds.set(job.id, job.remoteTaskId);
+    const endpointUrl = this.drivers.comfyEndpointUrl?.(job.request.channelId);
+    if (!endpointUrl) return;
+    try {
+      const handle = connectComfyPreviewStream({
+        endpointUrl,
+        clientId: job.request.requestId,
+        jobId: job.id,
+        promptId: job.remoteTaskId,
+        getPromptId: () => this.comfyPromptIds.get(job.id),
+        onEvent: (ev) => this.emitPreview(job.id, ev),
+        onClose: () => {
+          this.comfyStreams.delete(job.id);
+        },
+      });
+      handle.ready.catch(() => {
+        this.comfyStreams.delete(job.id);
+      });
+      this.comfyStreams.set(job.id, handle.close);
+    } catch {
+      // 无 WebSocket 支持的轻量模拟通道静默回退到 HTTP 轮询
+    }
+  }
+  private detachComfyStream(jobId: string) {
+    this.comfyPromptIds.delete(jobId);
+    const close = this.comfyStreams.get(jobId);
+    if (close) {
+      this.comfyStreams.delete(jobId);
+      close();
     }
   }
   async bus(session: string) {
@@ -94,12 +160,14 @@ export class StudioService {
         source: preview.source,
         recipe: prepared.recipe,
         workflowSha256: prepared.workflowSha256,
+        snappedParamsNote: prepared.snappedParamsNote,
         createdAt: at,
         updatedAt: at,
       },
       signature,
     );
-    if (fresh)
+    if (fresh) {
+      this.attachComfyStream(job);
       this.manage(
         job.id,
         async (signal) => {
@@ -114,20 +182,26 @@ export class StudioService {
         },
         true,
       );
+    }
     return job;
   }
   private manage(id: string, work: (signal: AbortSignal) => Promise<void>, submission: boolean) {
     if (this.stopped || this.work.has(id)) return;
     const ctl = new AbortController();
     const done = work(ctl.signal)
-      .catch((e) => {
+      .catch(() => {
         const job = this.store.update(id, submission ? 'submit_unconfirmed' : 'poll_unavailable', (j) => {
           if (end(j.status)) return;
           if (submission) j.status = 'submit_uncertain';
           j.reason = submission ? 'SUBMIT_UNCONFIRMED' : 'POLL_UNAVAILABLE';
           return { detail: { reason: j.reason } };
         });
-        if (!submission) this.schedule(job, true);
+        if (submission) {
+          this.detachComfyStream(id);
+          this.emitPreview(id, { type: 'failed', jobId: id, status: job.status, reason: job.reason });
+        } else {
+          this.schedule(job, true);
+        }
       })
       .finally(() => {
         this.work.delete(id);
@@ -168,10 +242,17 @@ export class StudioService {
             const r = this.store.job(job.id);
             if (end(r.status) || r.cancelState === 'local_polling_stopped') return;
             if (!this.sameRoute(r)) {
-              this.store.update(r.id, 'route_changed', (j) => {
+              this.detachComfyStream(r.id);
+              const changed = this.store.update(r.id, 'route_changed', (j) => {
                 j.reason = 'MEDIA_ROUTE_CHANGED';
                 j.cancelState = 'local_polling_stopped';
                 return { detail: { routeSha256: j.routeSha256 } };
+              });
+              this.emitPreview(r.id, {
+                type: 'cancelled',
+                jobId: r.id,
+                status: changed.status,
+                reason: changed.reason,
               });
               return;
             }
@@ -187,6 +268,10 @@ export class StudioService {
     if (end(job.status)) return job;
     if (job.remoteTaskId && receipt.remoteTaskId)
       mediaAssert(job.remoteTaskId === receipt.remoteTaskId, 'REMOTE_JOB_MISMATCH');
+    const resolvedRecipe = receipt.workflowSnapshotJson
+      ? { ...job.recipe, workflowSnapshotJson: receipt.workflowSnapshotJson }
+      : job.recipe;
+    const resolvedWorkflowSha = receipt.workflowSha256 ?? job.workflowSha256;
     const assets: StudioAsset[] = [];
     try {
       if (receipt.status === 'completed') {
@@ -204,8 +289,8 @@ export class StudioService {
             sourceJobId: id,
             parentRefs: job.request.references,
             source: job.source,
-            recipe: job.recipe,
-            workflowSha256: job.workflowSha256,
+            recipe: resolvedRecipe,
+            workflowSha256: resolvedWorkflowSha,
             actualSeed: receipt.seed,
             revisedPrompt: receipt.revisedPrompt,
             reportedModel: receipt.reportedModel,
@@ -216,20 +301,33 @@ export class StudioService {
     } catch (e) {
       // 已拿到远端完成回执，落库/内容失败必须保留原单号与已受理事实。
       const code = (e as { code?: string }).code ?? 'MEDIA_STORAGE_FAILED';
-      return this.store.update(id, 'artifact_unavailable', (j) => {
+      this.detachComfyStream(id);
+      const unavailable = this.store.update(id, 'artifact_unavailable', (j) => {
         if (end(j.status)) return;
         j.remoteTaskId = receipt.remoteTaskId ?? j.remoteTaskId;
+        j.recipe = resolvedRecipe;
+        j.workflowSha256 = resolvedWorkflowSha;
         const local = ['ENOSPC', 'EACCES', 'EBUSY', 'EMFILE', 'EIO'].includes(code);
         j.status = local && j.remoteTaskId ? 'running' : 'failed';
         j.cancelState = 'local_polling_stopped';
         j.reason = code;
         return { detail: { remoteCompleted: true, reason: code } };
       });
+      this.emitPreview(id, {
+        type: 'failed',
+        jobId: id,
+        status: unavailable.status,
+        reason: unavailable.reason,
+      });
+      return unavailable;
     }
     const next = this.store.update(id, 'remote_receipt', (j) => {
       if (end(j.status)) return;
       j.remoteTaskId = receipt.remoteTaskId ?? j.remoteTaskId;
       j.progressPercent = receipt.progressPercent ?? j.progressPercent;
+      j.snappedParamsNote = receipt.snappedParamsNote ?? j.snappedParamsNote;
+      j.recipe = resolvedRecipe;
+      j.workflowSha256 = resolvedWorkflowSha;
       j.status = receipt.status;
       j.reason = receipt.reason;
       if (['running', 'queued'].includes(j.status) && !j.remoteTaskId) {
@@ -243,6 +341,26 @@ export class StudioService {
         detail: { status: j.status, remoteTaskId: j.remoteTaskId, assetHashes: assets.map((a) => a.sha256) },
       };
     });
+    if (next.remoteTaskId) this.comfyPromptIds.set(id, next.remoteTaskId);
+    if (end(next.status) || next.status === 'submit_uncertain') {
+      this.detachComfyStream(id);
+      this.emitPreview(id, {
+        type: next.status === 'submit_uncertain' ? 'failed' : (next.status as 'completed' | 'failed' | 'cancelled'),
+        jobId: id,
+        status: next.status,
+        reason: next.reason,
+        assetIds: next.assets.map((a) => a.id),
+      });
+    } else {
+      this.emitPreview(id, {
+        type: 'status',
+        jobId: id,
+        remoteTaskId: next.remoteTaskId,
+        status: next.status,
+        progressPercent: next.progressPercent,
+        snappedParamsNote: next.snappedParamsNote,
+      });
+    }
     this.schedule(next);
     return next;
   }
@@ -251,12 +369,20 @@ export class StudioService {
     if (end(job.status)) return job;
     if (action.kind === 'write-off') {
       mediaAssert(job.status === 'submit_uncertain', 'NOT_UNCERTAIN');
-      return this.store.update(id, 'manual_writeoff', (j) => {
+      this.detachComfyStream(id);
+      const writtenOff = this.store.update(id, 'manual_writeoff', (j) => {
         if (end(j.status)) return;
         j.status = 'failed';
         j.reason = 'USER_WRITTEN_OFF';
         return { detail: { basis: action.reason, possibleCharge: true } };
       });
+      this.emitPreview(id, {
+        type: 'failed',
+        jobId: id,
+        status: writtenOff.status,
+        reason: writtenOff.reason,
+      });
+      return writtenOff;
     }
     mediaAssert(this.sameRoute(job), 'MEDIA_ROUTE_CHANGED');
     if (action.kind === 'cancel') {
@@ -265,13 +391,21 @@ export class StudioService {
         const result = await this.drivers.cancel(job.request.channelId, job.remoteTaskId);
         return this.receive(id, result);
       }
+      this.detachComfyStream(id);
       clearTimeout(this.timers.get(id));
       this.timers.delete(id);
-      return this.store.update(id, 'local_polling_stopped', (j) => {
+      const stoppedJob = this.store.update(id, 'local_polling_stopped', (j) => {
         if (end(j.status)) return;
         j.cancelState = 'local_polling_stopped';
         return { detail: { remoteConfirmed: false } };
       });
+      this.emitPreview(id, {
+        type: 'cancelled',
+        jobId: id,
+        status: stoppedJob.status,
+        reason: 'LOCAL_POLLING_STOPPED',
+      });
+      return stoppedJob;
     }
     const pending = this.queryFlights.get(id);
     if (pending) return pending;
@@ -287,6 +421,10 @@ export class StudioService {
   }
   async close() {
     this.stopped = true;
+    for (const closeStream of this.comfyStreams.values()) closeStream();
+    this.comfyStreams.clear();
+    this.comfyPromptIds.clear();
+    this.previewListeners.clear();
     for (const t of this.timers.values()) clearTimeout(t);
     this.timers.clear();
     for (const w of this.work.values()) w.signal.abort();

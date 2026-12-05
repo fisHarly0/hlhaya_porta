@@ -60,6 +60,7 @@ export async function prepareStudio(
       prompt: request.prompt + (bound ? '\n\n' + bound.excerpt : ''),
       negativePrompt: request.negativePrompt,
       seed: request.seed,
+      batchCount: request.batchCount,
       workflowTemplateId: request.workflowTemplateId,
       params: request.params,
       references: request.references.map(({ assetId, role }) => ({ assetId, role })),
@@ -93,11 +94,19 @@ export async function prepareStudio(
       );
       compare(
         'params_changed',
-        [old.params ?? {}, old.prompt, old.negativePrompt, old.workflowTemplateId, parent.workflowSha256],
+        [
+          old.params ?? {},
+          old.prompt,
+          old.negativePrompt,
+          old.batchCount ?? 1,
+          old.workflowTemplateId,
+          parent.workflowSha256,
+        ],
         [
           request.params ?? {},
           request.prompt,
           request.negativePrompt,
+          request.batchCount ?? 1,
           request.workflowTemplateId,
           prepared.workflowSha256,
         ],

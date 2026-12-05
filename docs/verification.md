@@ -1,5 +1,12 @@
 # 验证记录（Verification Log）
 
+## 026 · 统一媒体脊柱升级、ComfyUI 全血引擎与防呆参数吸附器
+
+最终八包根 `build`、`typecheck`、`test` 均退出 0。总计 **275/275** 通过（`contracts` 2、`relay-gateway` 37、`media-channels` 16、`capability-bus` 42、`core` 107、`desktop` 33、`web` 30、`cli` 8），失败、取消与跳过均为 0；其中桌面包 26 项运行正式 Windows Electron 窗口。全仓源码与测试脚本单文件均不超过 500 行，`impeccable` 对 `apps/web/src` 返回 `[]`（0 告警），L2 门禁 `PASS=9, WARN=0, FAIL=0`，跟踪测试进程残留为 0。证据见 `F:\dev\cache\hlhaya_porta\v3-026-sealed-{test,L2}.log`。
+
+- `media-channels` 专项 `packages/media-channels/test/comfy-and-snap.test.mjs` 与 `video-snap-and-custom-http.test.mjs` 在本机 `127.0.0.1` 随机端口模拟 ComfyUI HTTP + RFC 6455 WebSocket 服务端与自定义异步 HTTP 生图服务，实测 PNG `tEXt`/`iTXt` 工作流反解、V3 COMBO 缺失节点与缺失 Checkpoint 预检、蒙版逆序上传与 `workflowSha256` 重算、8 字节 Type 1 / Type 4 二进制潜空间预览帧解码、Batch 4 张输出图 SHA-256 核验、`/interrupt` 与 `/free` 显存卸载计数、`seedance / wan / veo / kling / sora` 视频参数自动吸附及 `BlockList` + DNS 私网 SSRF 拦截。
+- Core 专项 `packages/core/test/studio-comfy-routes.test.mjs` 验证 `/api/studio/comfy/{inspect,preflight,free,interrupt,recipes}` 完整闭环、`studio_recipes` 持久化及 `/api/studio/jobs/:id/stream` 内存 SSE 实时推送潜空间预览帧且零污染 CAS 磁盘。
+
 ## 025 · 羽量级无框极简界面、跟随系统主题体系与酒馆开放格式及开源致谢
 
 最终八包根 `build`、`typecheck`、`test` 均退出 0。总计 **270/270** 通过（`contracts` 2、`relay-gateway` 37、`media-channels` 12、`capability-bus` 42、`core` 106、`desktop` 33、`web` 30、`cli` 8），失败、取消与跳过均为 0；其中桌面包 26 项运行正式 Windows Electron 窗口。全仓源码单文件均不超过 500 行，`impeccable` 对 `apps/web/src` 返回 `[]`（0 告警），L2 门禁 `PASS=9, WARN=0, FAIL=0`，跟踪测试进程残留为 0。证据见 `F:\dev\cache\hlhaya_porta\v3-025-sealed-{test,L2}.log`。

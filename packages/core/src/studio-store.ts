@@ -1,5 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { StoryboardProject, StudioAsset, StudioJob } from '@hlhaya-porta/contracts';
+import type {
+  StoryboardProject,
+  StudioAsset,
+  StudioJob,
+  StudioRecipeRecord,
+} from '@hlhaya-porta/contracts';
 import { mediaAssert } from './studio-cas.js';
 export class StudioStore {
   constructor(private db: DatabaseSync) {
@@ -9,7 +14,9 @@ export class StudioStore {
   CREATE INDEX IF NOT EXISTS studio_assets_workspace ON studio_assets(workspace);
   CREATE TABLE IF NOT EXISTS studio_parents(asset TEXT NOT NULL,position INTEGER NOT NULL,parent TEXT NOT NULL,role TEXT NOT NULL,digest TEXT NOT NULL,PRIMARY KEY(asset,position));
   CREATE TABLE IF NOT EXISTS studio_audit(job TEXT NOT NULL,at TEXT NOT NULL,event TEXT NOT NULL,detail TEXT NOT NULL);
-  CREATE TABLE IF NOT EXISTS studio_storyboards(workspace TEXT PRIMARY KEY,body TEXT NOT NULL);`);
+  CREATE TABLE IF NOT EXISTS studio_storyboards(workspace TEXT PRIMARY KEY,body TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS studio_recipes(id TEXT PRIMARY KEY,workspace TEXT NOT NULL,name TEXT NOT NULL,body TEXT NOT NULL);
+  CREATE INDEX IF NOT EXISTS studio_recipes_workspace ON studio_recipes(workspace);`);
   }
   private tx<T>(fn: () => T) {
     this.db.exec('BEGIN IMMEDIATE');
@@ -95,6 +102,40 @@ export class StudioStore {
         )
         .run(project.workspaceId, JSON.stringify(project));
       return project;
+    });
+  }
+  recipes(workspace: string): StudioRecipeRecord[] {
+    return this.db
+      .prepare('SELECT body FROM studio_recipes WHERE workspace=? ORDER BY rowid DESC')
+      .all(workspace)
+      .map((r) => JSON.parse(String(r.body)) as StudioRecipeRecord);
+  }
+  saveRecipe(recipe: StudioRecipeRecord): StudioRecipeRecord {
+    return this.tx(() => {
+      const prev = this.db
+        .prepare('SELECT workspace,body FROM studio_recipes WHERE id=?')
+        .get(recipe.id);
+      if (prev) {
+        mediaAssert(prev.workspace === recipe.workspaceId, 'MEDIA_RECIPE_CONFLICT', 409);
+        const oldBody = JSON.parse(String(prev.body)) as StudioRecipeRecord;
+        const merged: StudioRecipeRecord = { ...recipe, createdAt: oldBody.createdAt };
+        this.db
+          .prepare('UPDATE studio_recipes SET name=?,body=? WHERE id=? AND workspace=?')
+          .run(merged.name, JSON.stringify(merged), merged.id, merged.workspaceId);
+        return merged;
+      }
+      this.db
+        .prepare('INSERT INTO studio_recipes(id,workspace,name,body) VALUES(?,?,?,?)')
+        .run(recipe.id, recipe.workspaceId, recipe.name, JSON.stringify(recipe));
+      return recipe;
+    });
+  }
+  deleteRecipe(id: string, workspace: string): boolean {
+    return this.tx(() => {
+      const info = this.db
+        .prepare('DELETE FROM studio_recipes WHERE id=? AND workspace=?')
+        .run(id, workspace);
+      return info.changes > 0;
     });
   }
   update(

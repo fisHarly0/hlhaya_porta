@@ -37,7 +37,7 @@ function timed(signal?: AbortSignal) {
   const deadline = AbortSignal.timeout(120000);
   return signal ? AbortSignal.any([signal, deadline]) : deadline;
 }
-async function bounded(r: Response, max: number) {
+export async function bounded(r: Response, max: number) {
   if (Number(r.headers.get('content-length') ?? 0) > max) {
     await r.body?.cancel();
     throw new MediaFault('MEDIA_BODY_LIMIT');

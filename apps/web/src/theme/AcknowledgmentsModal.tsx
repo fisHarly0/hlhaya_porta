@@ -138,6 +138,28 @@ const CREDIT_ITEMS: CreditEntry[] = [
     essence: "Impeccable 反模板化极简设计纪律（温润书页/现代云白无框层次），以及手动「终端黑夜」模式的柔和磷光质感致敬。",
     discarded: "日常默认跟随系统温润护眼，不把高眩光扫描线强加于日常阅读，终端黑夜仅在用户手动开启时激活。",
   },
+  {
+    id: "open-design-video",
+    name: "nexu-io/open-design",
+    author: "Open Design Contributors",
+    license: "Apache-2.0",
+    relation: "模块移植",
+    relationTone: "ok",
+    category: "creative",
+    essence: "视频模型家族（Seedance / Wan / Veo / Kling / Sora）分辨率、时长与尺寸合法枚举自动吸附纯函数，根除 400 参数报错。",
+    discarded: "不捆绑外部重型守护进程，直接内聚为本仓媒体准备层的纯函数并写入配方审计备注。",
+  },
+  {
+    id: "gpt-image-comfy",
+    name: "gpt_image_playground & comfystudio",
+    author: "CookSleep / joaofernandes",
+    license: "MIT / ComfyUI 公开协议",
+    relation: "开放协议兼容",
+    relationTone: "ok",
+    category: "creative",
+    essence: "声明式点路径自定义 HTTP 生图接入、ComfyUI PNG 工作流反解、缺失节点/模型预检、8 字节潜空间实时预览与一键卸载显存。",
+    discarded: "零拷贝上游 GPL 代码；预览帧仅走限速内存 SSE 绝不落入 SQLite/CAS，并强制拦截自定义 HTTP 私网 SSRF。",
+  },
 ];
 
 const TABS: Array<{ id: "all" | CreditCategory; label: string }> = [

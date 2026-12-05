@@ -1,5 +1,12 @@
 # 工程交接
 
+## 026 · 统一媒体脊柱升级、ComfyUI 全血引擎与防呆参数吸附器
+
+解除 `packages/media-channels` 单图与零参考图限制，打通 ComfyUI 动态工作流内省与实时潜空间预览、五大家族视频参数防呆吸附，以及声明式自定义 HTTP 生图接入，并同步更新四端开源致谢名录。
+
+- `comfy-inspector.ts` 与 `comfy-ws.ts` 纯函数解析 ComfyUI PNG `tEXt`/`zTXt`/`iTXt`（`prompt` 与 `workflow` 块），按 `$expose` / `[暴露]` 或核心采样节点自动提取暴露控件并对 `/object_info` 输出缺失自定义节点与缺失权重模型清单；支持 `1..8` 张参考资产确定性上传（`/upload/image` 与 `/upload/mask`）、`1..8` 多候选 Batch 产物入库、`/interrupt` 秒停、`/free` 一键卸载显存，以及大端序 8 字节二进制潜空间预览帧解码（Type 1 / Type 4，经 Core 内存 SSE 限速 `<= 4fps` 转发，绝不写入 SQLite/CAS）。
+- `video-snap.ts`（移植增强自 `nexu-io/open-design` Apache-2.0）按 `seedance / wan / veo / kling / generic` 自动规整时长、分辨率与尺寸枚举并记录 `snappedParamsNote`；`custom-http-image.ts`（吸收 `CookSleep/gpt_image_playground` MIT 思路）支持点路径同步/异步 HTTP 生图并强制执行私网/链路本地 SSRF 阻断；`StudioStore` 新增 `studio_recipes` 工作流配方表及 `/api/studio/comfy/*` 路由。
+
 ## 025 · 羽量级无框极简界面、跟随系统主题体系与酒馆开放格式及开源致谢
 
 完成全站羽量级无框视觉重构、v3 日夜跟随系统 + 手动专属终端黑夜主题体系、对话区「工程 | 纯聊 · 故事」双模工作台、SillyTavern 开放角色卡/世界书无损导入导出，以及仓库级与应用内双端开源致谢名录。

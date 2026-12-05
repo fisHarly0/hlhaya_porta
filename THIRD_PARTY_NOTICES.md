@@ -100,3 +100,51 @@ SOFTWARE.
 ## 025 开放角色卡与极简设计灵感声明
 
 `apps/web/src/zones/chat/tavern/` 下的 Character Card V1/V2/V3（JSON 与 PNG `tEXt` `chara`/`ccv3`）、World Info 关键词世界书及预设条目链解析器系依据社区公开数据格式规范由本仓以 TypeScript 净室独立编写，未复制任何上游 AGPL-3.0 源代码；完整开源与设计灵感致谢名录见 `docs/ACKNOWLEDGMENTS.md`。
+
+## nexu-io/open-design
+
+Revision de4359c6ee6b4f36f9585b7d6c146e26ccb7f2bf. Video model family parameter snapping (`packages/media-channels/src/video-snap.ts`) is adapted and extended from `apps/daemon/src/media-adapters/video.ts`.
+
+Copyright 2026 Open Design contributors
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+## CookSleep/gpt_image_playground
+
+Revision bbddad706145f05e0b84946e1474b66707959747. Declarative dot-path HTTP image provider mapping (`packages/media-channels/src/custom-http-image.ts`) is inspired by and adapted from `src/types.ts` (`CustomProviderDefinition`).
+
+MIT License
+
+Copyright (c) 2026 CookSleep
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+## 026 ComfyUI 公开协议与工作流预检致谢声明
+
+`packages/media-channels/src/comfy-inspector.ts` 与 `comfy-ws.ts` 按 ComfyUI 公开 HTTP/WebSocket 协议格式（`/object_info`、`/upload/image`、`/upload/mask`、`/interrupt`、`/free` 与 `/ws` 8 字节二进制预览头）由本仓以 TypeScript 净室独立编写，未拷贝任何上游 GPL-3.0 源代码；工作流缺失节点与缺失模型预检思路参考 `joaofernandes/comfystudio`（MIT，Revision `e137eefc0c04f460daf5cbe2cf972a392709398d`）。

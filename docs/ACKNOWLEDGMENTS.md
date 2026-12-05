@@ -24,6 +24,8 @@
 | **Rice-dog/code-codex** | Code-Codex Contributors · MIT | 文件树模型、模糊筛选、多页签预览与未保存草稿状态管理（用于右侧 `workspace-dock`） | 裁剪重型编辑器外壳，收敛为按需展开的轻量编码侧舱 |
 | **ModelContextProtocol SDK** | Anthropic & Contributors · MIT | 官方 MCP stdio / HTTP 握手、工具发现与结构化调用底座 | 结合 Porta 工作区授权边界，按绑定态动态收放可见工具集并支持 `deferred` 按需装载省 Token |
 | **Vercel AI SDK (`ai`)** | Vercel · Apache-2.0 | OpenAI Responses / Chat、Anthropic Messages、Gemini Native 四协议流式底座 | 强制设置底层 `maxRetries: 0`，杜绝与网关外层故障转移重试叠加造成双倍计费 |
+| **nexu-io/open-design** | Open Design Contributors · Apache-2.0 | 视频模型家族（Seedance / Wan / Veo / Kling / Sora）分辨率、时长与画幅合法枚举防呆吸附纯函数 | 补充 Kling 家族规则与字符串秒数纠偏，并生成可读 `snappedParamsNote` 计入资产配方血缘 |
+| **CookSleep/gpt_image_playground** | CookSleep · MIT | `CustomProviderDefinition` 声明式点路径 JSON 响应提取，零代码接入第三方同步/异步 HTTP 生图中转站 | 强制叠加私网/链路本地 SSRF 阻断守卫与 CAS 图像真实魔数核验 |
 
 ---
 
@@ -41,6 +43,7 @@
 | **One-API / New-API / Sub2API** | MIT（可观测性启发） | 逐尝试请求耗时/TTFT 流水、前缀缓存命中 Token 计价台账与日/月预算预警熔断 | 剥离多租户商业化后台、充值商城等服务端重资产，聚焦个人与小团队桌面高频观测 |
 | **GitNexus / repowise** | 开源代码图谱思路启发 | 变更影响面定位、源码符号/路径一键跳转与结构化架构上下文注入 | 结合本机 `AOCI` 索引按需查询，不在渲染进程常驻高内存全量 AST 图数据库 |
 | **NovelAIPromptStudio** | 开源创作工具启发 | 生图/视频配方血缘记录、局部重绘蒙版、AB 滑块对照与分镜故事板串联 | 不耦合单一闭源生图后端，统一抽象云端 API 与本地参数化工作流通道 |
+| **ComfyUI 公开协议 & comfystudio** | 公开协议净室实现 / MIT（预检思路） | 支持 PNG `tEXt` 工作流反解、`/object_info` 缺失节点与模型预检、参考图/蒙版上传、`/ws` 8 字节潜空间实时预览解码及 `/free` 显存卸载 | 零拷贝上游 GPL 源码；预览帧仅走 `<= 4fps` 内存 SSE 绝不污染 SQLite/CAS 磁盘 |
 | **Impeccable & cool-retro-term** | MIT / 视觉致敬 | Impeccable 反 AI 模板化极简设计准则（日间「温润书页」与夜间「现代云白」跟随系统），以及手动「终端黑夜」模式的柔和磷光致敬 | 日常默认跟随系统温润护眼，绝不把高眩光扫描线强加给普通阅读；「终端黑夜」仅在用户显式手动开启时激活 |
 
 ---

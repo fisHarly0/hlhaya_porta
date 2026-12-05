@@ -7,6 +7,7 @@ import {
   storyboardSaveInput,
   studioMaskUploadInput,
 } from './studio-v2-service.js';
+import { studioComfyRoute } from './studio-comfy-routes.js';
 import { ApiFault } from './store.js';
 type Parse = <T>(req: IncomingMessage, schema: z.ZodType<T>, maxBytes?: number) => Promise<T>;
 export async function studioRoute(
@@ -18,6 +19,9 @@ export async function studioRoute(
 ) {
   const [, , , resource, id, op, ...extra] = url.pathname.split('/'),
     session = url.searchParams.get('sessionId') ?? '';
+  if (resource === 'comfy' || (resource === 'jobs' && op === 'stream' && !extra.length)) {
+    return studioComfyRoute(req, res, url, service, parse);
+  }
   if (extra.length) throw new ApiFault(404, 'NOT_FOUND');
   const post = req.method === 'POST',
     get = req.method === 'GET';

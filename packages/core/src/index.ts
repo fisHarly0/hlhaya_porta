@@ -306,7 +306,7 @@ export async function startDaemon(options: DaemonOptions) {
         }
         throw new ApiFault(404,'NOT_FOUND');
       }
-      if (p.startsWith('/api/media/')) {
+      if (p.startsWith('/api/media/') || p.startsWith('/api/studio/')) {
         const task = studioRoute(req, res, url, studio, parse);
         activeFileRequests.add(task);
         try {

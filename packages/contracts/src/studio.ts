@@ -23,6 +23,7 @@ export interface StudioRequest {
   prompt: string;
   negativePrompt?: string;
   seed?: number;
+  batchCount?: number;
   workflowTemplateId?: string;
   params?: Record<string, string | number | boolean>;
   document?: StudioDocument;
@@ -59,6 +60,7 @@ export interface StudioJob {
   source?: StudioSource;
   recipe: MediaRecipeSnapshot;
   workflowSha256?: string;
+  snappedParamsNote?: string;
   reason?: string;
   createdAt: string;
   updatedAt: string;

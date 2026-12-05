@@ -7,6 +7,7 @@ export type MediaChannelDriver =
   | "comfyui-local"
   | "async-rest-poll"
   | "comfyui-workflow"
+  | "custom-http-image"
   | "custom-plugin";
 
 /**
@@ -73,6 +74,7 @@ export interface MediaSubmitRequest {
   model?: string;
   workflowTemplateId?: string;
   seed?: number;
+  batchCount?: number;
   references?: MediaReferenceInput[];
   params?: Record<string, unknown>;
   sessionId?: string;
@@ -89,6 +91,8 @@ export interface MediaRecipeSnapshot {
   negativePrompt?: string;
   aspectRatio?: string;
   seed?: number;
+  batchCount?: number;
+  snappedParamsNote?: string;
   rawParams?: Record<string, unknown>;
 }
 
@@ -122,6 +126,7 @@ export interface MediaJobRecord {
   recipe: MediaRecipeSnapshot;
   references: MediaReferenceInput[];
   assets: MediaAssetRef[];
+  snappedParamsNote?: string;
   errorMessage?: string;
   createdAt: string;
   updatedAt: string;

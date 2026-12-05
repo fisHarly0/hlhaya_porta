@@ -29,6 +29,7 @@ export const studioInput = z.strictObject({
   prompt: z.string().trim().min(1).max(16000),
   negativePrompt: z.string().max(8000).optional(),
   seed: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
+  batchCount: z.number().int().min(1).max(8).optional(),
   workflowTemplateId: name.optional(),
   params: z
     .record(z.string().min(1).max(80), z.union([z.string().max(1024), z.number().finite(), z.boolean()]))

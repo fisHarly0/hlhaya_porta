@@ -4,6 +4,7 @@ export type * from "./context-engine.js";
 export type * from "./check-runner.js";
 export type * from "./multimodal.js";
 export type * from "./studio-v2.js";
+export type * from "./comfy.js";
 export type * from "./knowledge.js";
 export type * from "./pipelines.js";
 export type * from "./remote-bridge.js";
