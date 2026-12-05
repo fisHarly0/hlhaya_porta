@@ -54,6 +54,8 @@ export { lifecycleInput, compactInput } from './session-workbench.js';
 export { promptTemplateSchema, rewindExecuteInput } from './context-service.js';
 export { registerCheckProfileInput } from './check-service.js';
 export { storyboardExportInput, storyboardSaveInput, studioMaskUploadInput } from './studio-v2-service.js';
+export { CanvasStore, canvasApplyInputSchema, canvasOpSchema } from './canvas-store.js';
+import { CanvasStore } from './canvas-store.js';
 export { queryKnowledgeInput, saveKnowledgeConfigInput, syncKnowledgeInput } from './knowledge-vault.js';
 export { createPipelineInput, PipelineService } from './pipeline-service.js';
 export { runEvalInput, EvalService } from './eval-service.js';
@@ -239,8 +241,9 @@ export async function startDaemon(options: DaemonOptions) {
   const evals=new EvalService(store.rawDb(),store,options.gateway);
   const remoteBridge=new RemoteBridgeService(store.rawDb(),store,runs,busFor,async()=>
     (await options.mediaCredential?.('remote-bridge/bot'))??process.env.HLHAYA_PORTA_CREDENTIAL_REMOTE_BRIDGE_BOT);
+  const canvasStore = new CanvasStore(store.rawDb());
   const mcp=new McpService({store,gateway:options.gateway,memory,schedules,authorized,
-    switchboard:()=>switchboard,program:aociProgram,token});
+    canvas:canvasStore,switchboard:()=>switchboard,program:aociProgram,token});
   const diagnostics=store.diagnostics(options.gateway,version,busFor,aociProgram);
   let port = 0,
     closing = false;
@@ -307,11 +310,11 @@ export async function startDaemon(options: DaemonOptions) {
         throw new ApiFault(404,'NOT_FOUND');
       }
       if (p.startsWith('/api/media/') || p.startsWith('/api/studio/')) {
-        const task = studioRoute(req, res, url, studio, parse);
+        const task = studioRoute(req, res, url, studio, parse, canvasStore);
         activeFileRequests.add(task);
         try {
           const data = await task;
-          if (!res.writableEnded) ok(200, data);
+          if (!res.writableEnded && !res.headersSent) ok(200, data);
           return;
         } finally {
           activeFileRequests.delete(task);

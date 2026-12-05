@@ -1,5 +1,12 @@
 # 验证记录（Verification Log）
 
+## 028 · 原生无限画布（Infinite Canvas）与前后端/MCP 共享 13 类语义操作
+
+最终八包根 `build`、`typecheck`、`test` 均退出 0。总计 **280/280** 通过（`contracts` 2、`relay-gateway` 37、`media-channels` 16、`capability-bus` 42、`core` 108、`desktop` 36、`web` 31、`cli` 8），失败、取消与跳过均为 0；其中桌面包 28 项运行正式 Windows Electron 窗口。全仓源码与测试脚本单文件均不超过 500 行，`impeccable` 对 `apps/web/src` 返回 `[]`（0 告警），L2 门禁 `PASS=9, WARN=0, FAIL=0`，跟踪测试进程残留为 0。证据见 `F:\dev\cache\hlhaya_porta\v3-028-sealed-{test,L2}.log`。
+
+- Core + MCP 专项 `packages/core/test/canvas-store-and-mcp.test.mjs` 通过真实 MCP SDK 调用 `porta_canvas_read` 与 `porta_canvas_apply`，验证全部 13 类画布操作、编组同步平移与 `inverseOps` 逆序精确复原、`baseRevision` 过期 `409` 乐观锁拦截、`fitMediaNodeSize` 等比缩放及客户隔离工作区零串仓读取。
+- 桌面正式窗口 `apps/desktop/test/e2e-028-infinite-canvas-mcp.test.mjs` 实测切换「创作工坊 -> 无限画布」、新建提示词卡片、从输出端口拖线至空白处唤起松手派生菜单自动生成并连线图像生成卡、点击「运行节点生成」汇聚上游提示词产出图像结果卡、执行撤销/重做栈，并拉起独立 `mcp-serve` 子进程调用 `porta_canvas_apply` 验证活动窗口实时渲染远程注入节点（本次 6 个进程全部退出）。
+
 ## 027 · 左轨五栏合一创作工坊、全域弹簧拖拽总线与快创画廊 3.0
 
 最终八包根 `build`、`typecheck`、`test` 均退出 0。总计 **278/278** 通过（`contracts` 2、`relay-gateway` 37、`media-channels` 16、`capability-bus` 42、`core` 107、`desktop` 35、`web` 31、`cli` 8），失败、取消与跳过均为 0；其中桌面包 27 项运行正式 Windows Electron 窗口（含 `007` 与 `020` 旧工作台兼容回归）。全仓源码与测试脚本单文件均不超过 500 行，`impeccable` 对 `apps/web/src` 返回 `[]`（0 告警），L2 门禁 `PASS=9, WARN=0, FAIL=0`，跟踪测试进程残留为 0。证据见 `F:\dev\cache\hlhaya_porta\v3-027-sealed-{test,L2}.log`。

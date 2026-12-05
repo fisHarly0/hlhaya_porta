@@ -440,6 +440,7 @@ export function useStudioIngest({
     filteredChannels,
     assets,
     setAssets,
+    refreshAssets,
     mockDataUrls,
     setMockDataUrls,
     refImages,

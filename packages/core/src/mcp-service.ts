@@ -8,6 +8,7 @@ import { workspaceId } from './file-ledger.js';
 import { inputs, mcpCall, mcpOpen } from './mcp-inputs.js';
 import type { MemoryService } from './memory-service.js';
 import type { Schedules } from './schedules.js';
+import type { CanvasStore } from './canvas-store.js';
 import { ApiFault, type Store } from './store.js';
 
 interface Binding {
@@ -23,6 +24,7 @@ type Options = {
   gateway: RelayGateway;
   memory: MemoryService;
   schedules: Schedules;
+  canvas?: CanvasStore;
   switchboard(): Switchboard | undefined;
   authorized(root?:string): CapabilityBus | undefined;
   program?: string;
@@ -140,6 +142,21 @@ export class McpService {
     }
     if (!bus || !binding.workspace) throw new ApiFault(403,'WORKSPACE_NOT_AUTHORIZED');
     const workspace=binding.workspace;
+    if (tool==='porta_canvas_read') {
+      const a=checked(inputs[tool],args);
+      if (!this.options.canvas) throw new ApiFault(503,'CANVAS_UNAVAILABLE');
+      return this.options.canvas.readCanvas(workspace,a.summaryOnly??false);
+    }
+    if (tool==='porta_canvas_apply') {
+      const a=checked(inputs[tool],args);
+      if (!this.options.canvas) throw new ApiFault(503,'CANVAS_UNAVAILABLE');
+      return this.options.canvas.applyOps(workspace,{
+        baseRevision:a.baseRevision,
+        opBatchId:a.opBatchId,
+        actor:'mcp',
+        ops:a.ops,
+      });
+    }
     if (tool==='porta_memory_search' || tool==='porta_memory_write') {
       const session=args.sessionId;
       if(session!==undefined) {

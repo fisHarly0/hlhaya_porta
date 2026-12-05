@@ -12,6 +12,8 @@ test('official SDK runs ten tools against Core with workspace, scope, file and s
     global = await f.connect();
   const names = [
     'apply_profile',
+    'canvas_apply',
+    'canvas_read',
     'file_ledger',
     'git_saves',
     'list_profiles',

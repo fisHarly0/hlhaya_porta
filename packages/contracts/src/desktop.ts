@@ -2,6 +2,7 @@ import type { NativeCatalog, NativeTask, NativeTaskAction, NativeTaskSpec } from
 import type { CollaborationOverviewRow, OverviewQuery, TeamSpec, TeamCard, TeamAction } from "./team.js";
 import type { WorkspaceFileBridge } from "./workspace-files.js";
 import type {StudioAsset,StudioBytes,StudioChannel,StudioImport,StudioJob,StudioJobAction,StudioPreview,StudioQuery,StudioRequest} from "./studio.js";
+import type { CanvasApplyRequest, CanvasApplyResponse, CanvasDocument, CanvasNodeGenerateResponse } from "./canvas.js";
 import type {
   ApprovalRequest,
   ConversationTreeNode,
@@ -162,6 +163,9 @@ export interface PortaDesktopBridge extends WorkspaceFileBridge, InsightsBridge,
   studioComfyInterrupt(input:{sessionId:string;channelId:string;promptId?:string}):Promise<{ok:boolean}>;
   studioComfyRecipes(sessionId:string):Promise<unknown[]>;
   studioComfySaveRecipe(input:{sessionId:string;id?:string;name:string;channelId?:string;workflow:Record<string,unknown>;outputNodes?:string[]}):Promise<unknown>;
+  studioCanvasRead(sessionId:string,summaryOnly?:boolean):Promise<CanvasDocument>;
+  studioCanvasApply(input:CanvasApplyRequest):Promise<CanvasApplyResponse>;
+  studioCanvasGenerateNode(input:{sessionId:string;nodeId:string;channelId?:string;model?:string}):Promise<CanvasNodeGenerateResponse>;
   collaborationOverview(query?: OverviewQuery): Promise<CollaborationOverviewRow[]>;
   teamCreate(spec: TeamSpec): Promise<TeamCard>;
   teamDetail(id: string): Promise<TeamCard>;

@@ -1,4 +1,9 @@
 import type {
+  CanvasApplyRequest,
+  CanvasApplyResponse,
+  CanvasDocument,
+  CanvasNodeGenerateResponse,
+  CanvasStreamEvent,
   ComfyApiNode,
   ComfyExposedField,
   ComfyWorkflowPreflight,
@@ -111,6 +116,80 @@ export function studioClient(cfg: DaemonConnectionConfig) {
         'comfy/recipes',
         input,
       ),
+    canvasRead: (sessionId: string, summaryOnly = false): Promise<CanvasDocument> =>
+      cfg.mode === 'desktop'
+        ? requireBridge().studioCanvasRead(sessionId, summaryOnly)
+        : requestEnvelope<CanvasDocument>(
+            cfg,
+            '/api/studio/canvas?sessionId=' +
+              encodeURIComponent(sessionId) +
+              (summaryOnly ? '&summaryOnly=1' : ''),
+          ),
+    canvasApply: (input: CanvasApplyRequest): Promise<CanvasApplyResponse> =>
+      cfg.mode === 'desktop'
+        ? requireBridge().studioCanvasApply(input)
+        : requestEnvelope<CanvasApplyResponse>(cfg, '/api/studio/canvas/apply', {
+            method: 'POST',
+            body: JSON.stringify(input),
+          }),
+    canvasGenerateNode: (
+      sessionId: string,
+      nodeId: string,
+      options?: { channelId?: string; model?: string },
+    ): Promise<CanvasNodeGenerateResponse> =>
+      cfg.mode === 'desktop'
+        ? requireBridge().studioCanvasGenerateNode({ sessionId, nodeId, ...options })
+        : requestEnvelope<CanvasNodeGenerateResponse>(
+            cfg,
+            '/api/studio/canvas/nodes/' + encodeURIComponent(nodeId) + '/generate',
+            {
+              method: 'POST',
+              body: JSON.stringify({ sessionId, ...options }),
+            },
+          ),
+    async subscribeCanvas(
+      sessionId: string,
+      onEvent: (ev: CanvasStreamEvent) => void,
+      signal: AbortSignal,
+    ): Promise<void> {
+      if (cfg.mode !== 'live' || signal.aborted) return;
+      const res = await fetch(
+        cfg.baseUrl.replace(/\/$/, '') +
+          '/api/studio/canvas/stream?sessionId=' +
+          encodeURIComponent(sessionId),
+        {
+          headers: {
+            Accept: 'text/event-stream',
+            ...(cfg.bootToken.trim() ? { 'X-Porta-Token': cfg.bootToken.trim() } : {}),
+          },
+          signal,
+        },
+      );
+      if (!res.ok || !res.body) return;
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let buf = '';
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          const frames = buf.split('\n\n');
+          buf = frames.pop() ?? '';
+          for (const f of frames) {
+            for (const ln of f.split('\n')) {
+              if (ln.startsWith('data:')) {
+                const raw = ln.slice(5).trim();
+                if (raw) onEvent(JSON.parse(raw) as CanvasStreamEvent);
+              }
+            }
+          }
+        }
+      } finally {
+        await reader.cancel().catch(() => {});
+        reader.releaseLock();
+      }
+    },
     async bytes(sessionId: string, asset: StudioAsset, signal: AbortSignal): Promise<Blob> {
       if (!asset.byteLength || asset.byteLength > limit) throw Error('MEDIA_BYTES_LIMIT');
       let data: Uint8Array<ArrayBuffer>;

@@ -177,4 +177,4 @@ SOFTWARE.
 
 ## 027 跨区拖拽、画廊交互与像素工具净室致谢声明
 
-`apps/web/src/shared/drag-bus.ts`、`apps/desktop/src/native-drag.ts` 与 `apps/web/src/zones/studio/tools/pixelCutTools.ts` 由本仓以 TypeScript 净室独立编写，零拷贝外部源码：跨区拖放与空间卡片引用交互思路致敬 `Canvas-Chat`（MIT）与 `FreeCanvas`（Apache-2.0），四角连通域去背景与均匀宫格切图交互思路致敬 `systemchester/FrameRonin`。
+`apps/web/src/shared/drag-bus.ts`、`apps/desktop/src/native-drag.ts`、`apps/web/src/zones/studio/tools/pixelCutTools.ts` 与 `apps/web/src/zones/studio/canvas/` 由本仓以 TypeScript 净室独立编写（媒体节点比例缩放计算适配自上方 MIT 许可的 `basketikun/infinite-canvas`）：跨区拖放与空间卡片引用交互思路致敬 `Canvas-Chat`（MIT）与 `FreeCanvas`（Apache-2.0），连线松手径向派生下游节点交互致敬 `InvokeAI`（Apache-2.0），四角连通域去背景与均匀宫格切图交互思路致敬 `systemchester/FrameRonin`。

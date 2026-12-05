@@ -5,6 +5,7 @@ import { hasPortaDragPayload } from "../../shared/drag-bus";
 import { studioClient } from "../../shared/studio-client";
 import { Button, Icon, Tag } from "../../ui";
 import { LiveStudio } from "../studios/LiveStudio";
+import { InfiniteCanvasView } from "./canvas/InfiniteCanvasView";
 import { GalleryMasonry } from "./gallery/GalleryMasonry";
 import { StudioFloatingComposer } from "./gallery/StudioFloatingComposer";
 import {
@@ -80,6 +81,7 @@ export function StudioZone({
     filteredChannels,
     assets,
     setAssets,
+    refreshAssets,
     mockDataUrls,
     setMockDataUrls,
     refImages,
@@ -285,14 +287,16 @@ export function StudioZone({
           )}
         </div>
       ) : subView === "canvas" ? (
-        <div className="studio-v3-stage" data-studio-canvas-slot="true">
-          <div className="studio-empty-guide">
-            <div className="studio-empty-card">
-              <h3>原生无限画布（028 节点编排层）</h3>
-              <p>支持图像、视频、提示词与分组节点自由连线编排及 Agent MCP 协同操作。</p>
-            </div>
-          </div>
-        </div>
+        <InfiniteCanvasView
+          key={sid || "local"}
+          conn={conn}
+          api={api}
+          sid={sid}
+          assets={assets}
+          channels={catalog}
+          onRefreshAssets={refreshAssets}
+          onStatusBanner={setBanner}
+        />
       ) : subView === "timeline" ? (
         <div className="studio-v3-stage" data-studio-timeline-slot="true">
           <div className="studio-empty-guide">

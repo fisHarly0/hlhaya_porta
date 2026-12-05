@@ -29,7 +29,7 @@
 | **FrameRonin** | `D:\AAA PROJECT\别人的项目\FrameRonin` | 净室交互参考（零源码复制） | 参考连通域背景透明化与均匀宫格切帧交互思路，纯 TypeScript 净室独立编写 `apps/web/src/zones/studio/tools/pixelCutTools.ts` | 纯 RGBA 数组与 HTML5 Canvas 原生实现，零外部源码拷贝与零新增运行时依赖。 |
 | **joaofernandes/comfystudio** | `D:\AAA PROJECT\别人的项目\comfystudio`，`e137eefc0c04f460daf5cbe2cf972a392709398d` | MIT | 参考工作流缺失自定义节点与缺失模型文件预检思路，独立编写 `packages/media-channels/src/comfy-inspector.ts` | ComfyUI 本身仅核对公开 HTTP/WS 协议线格式，零 GPL 源码复制。 |
 | **basketikun/infinite-canvas** | `D:\AAA PROJECT\别人的项目\infinite-canvas`，`a848b4694c81409992bff6950a188a8c97ec6e1b` | MIT，© 2026 basketikun | 借鉴统一创作工坊三态渐进式披露、媒体资产等比缩放数学与无限画布编排设计 | 保留 MIT 许可证全文于根 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)。 |
-| **Canvas-Chat & FreeCanvas** | 社区公开仓库设计调研 | MIT / Apache-2.0（净室交互参考） | 借鉴跨区实体拖放挂载与空间化卡片引用思路，本仓净室独立编写 `drag-bus.ts` 与 `native-drag.ts` | 零源码复制，结合 `StudioCas` `lstat + realpath` 严格包含校验。 |
+| **Canvas-Chat, FreeCanvas & InvokeAI** | 社区公开仓库设计调研 | MIT / Apache-2.0（净室交互参考） | 借鉴跨区实体拖放挂载、空间化卡片引用与端口连线松手径向派生节点思路，本仓净室独立编写 `drag-bus.ts`、`native-drag.ts` 与 `canvas/` 组件群 | 零源码复制，结合 `StudioCas` `lstat + realpath` 包含校验与 SQLite 修订锁。 |
 
 ## 3. 成熟开源依赖选型（直接 npm 安装，不自研底层）
 

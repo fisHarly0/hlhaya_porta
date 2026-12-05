@@ -8,6 +8,8 @@ import {
   studioMaskUploadInput,
 } from './studio-v2-service.js';
 import { studioComfyRoute } from './studio-comfy-routes.js';
+import { studioCanvasRoute } from './canvas-routes.js';
+import type { CanvasStore } from './canvas-store.js';
 import { ApiFault } from './store.js';
 type Parse = <T>(req: IncomingMessage, schema: z.ZodType<T>, maxBytes?: number) => Promise<T>;
 export async function studioRoute(
@@ -16,9 +18,13 @@ export async function studioRoute(
   url: URL,
   service: StudioService,
   parse: Parse,
+  canvasStore?: CanvasStore,
 ) {
   const [, , , resource, id, op, ...extra] = url.pathname.split('/'),
     session = url.searchParams.get('sessionId') ?? '';
+  if (resource === 'canvas' && canvasStore) {
+    return studioCanvasRoute(req, res, url, service, canvasStore, parse);
+  }
   if (resource === 'comfy' || (resource === 'jobs' && op === 'stream' && !extra.length)) {
     return studioComfyRoute(req, res, url, service, parse);
   }

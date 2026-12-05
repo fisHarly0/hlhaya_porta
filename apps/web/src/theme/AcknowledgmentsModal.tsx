@@ -173,14 +173,14 @@ const CREDIT_ITEMS: CreditEntry[] = [
   },
   {
     id: "canvas-drag-pixel-inspire",
-    name: "Canvas-Chat, FreeCanvas & FrameRonin",
-    author: "Canvas-Chat / FreeCanvas / FrameRonin",
+    name: "Canvas-Chat, FreeCanvas, InvokeAI & FrameRonin",
+    author: "Canvas-Chat / FreeCanvas / InvokeAI / FrameRonin",
     license: "MIT / Apache-2.0 / 净室交互启发",
     relation: "思路与设计启发",
     relationTone: "info",
     category: "creative",
-    essence: "跨区实体 380ms 弹簧拖放、系统原生文件拖出、四角连通域去背景抠图与 2×2 / 3×3 宫格切图。",
-    discarded: "零外部源码拷贝，纯 TypeScript 与 HTML5 Canvas 独立净室实现并执行 lstat + realpath 沙盒核验。",
+    essence: "跨区实体 380ms 弹簧拖放、系统原生文件拖出、画布连线松手径向派生节点、四角连通域抠图与宫格切图。",
+    discarded: "零外部源码拷贝，纯 TypeScript 与 HTML5 Canvas/SVG 独立净室实现并执行 lstat + realpath 沙盒核验。",
   },
 ];
 

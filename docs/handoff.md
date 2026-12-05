@@ -1,5 +1,12 @@
 # 工程交接
 
+## 028 · 原生无限画布（Infinite Canvas）与前后端/MCP 共享 13 类语义操作
+
+创作工坊「无限画布」子视图正式贯通，建立 Core SQLite 修订锁单真源（`studio_canvases` + `studio_canvas_ops_log`），由桌面前端手势交互与外部 `porta mcp-serve` Agent 协同共享同一套 13 类确定性语义操作契约。
+
+- `canvas-ops.ts` 与 `canvas-store.ts` 纯函数实现全部 13 类操作（`add_node / move_nodes / resize_node / update_node_data / delete_nodes / connect_edge / disconnect_edge / group_nodes / ungroup_nodes / align_nodes / z_order / set_viewport / clear_canvas`）及精确逆操作栈 `inverseOps`，支持编组带动子卡世界坐标同步平移、删除编组框保留子卡不误删、`BEGIN IMMEDIATE` 事务下的 `baseRevision` 乐观并发锁（过期返回 `409 CANVAS_REVISION_CONFLICT`）及 `opBatchId` 幂等去重；`canvas-routes.ts` 提供 `/api/studio/canvas*`（含实时 SSE `canvas.updated` 广播与生成器节点连线拓扑汇聚执行）。
+- `mcp-serve.ts` 与 `mcp-service.ts` 在绑定授权工作区时新增 `porta_canvas_read` 与 `porta_canvas_apply` 两项 MCP 工具（未绑仓仍严守 3 项只读/管理工具边界），强制校验工作区归属防止跨客户仓串读；前端 `InfiniteCanvasView.tsx` 落地视口光标中心缩放、AABB 视锥裁剪、三次贝塞尔连线、松手径向派生下游生成卡、100 步 Undo/Redo 与外部 MCP 实时同步，并更新四端致谢（含 `InvokeAI` Apache-2.0 径向派生交互启发）。
+
 ## 027 · 左轨五栏合一创作工坊、全域弹簧拖拽总线与快创画廊 3.0
 
 左轨顶层导航精简合流为五项（`对话与谱系 Alt+1`、`Git 存档树 Alt+2`、`创作工坊 Alt+3`、`中转路由 Alt+4`、`扩展与记忆 Alt+5`），同时无损保留 `image-studio / video-studio` 向后兼容别名与 `LiveStudio` 确定性对账子页；打通跨区 380ms 弹簧拖放、Electron 原生文件拖出、快创画廊与像素工具链。

@@ -2,6 +2,7 @@ import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { CallToolRequestSchema, ListToolsRequestSchema, type Tool } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
+import { mcpCanvasApplyShape, mcpCanvasReadShape } from './mcp-canvas-schema.js';
 
 declare const __PORTA_CLI_VERSION__: string;
 type Request = (path: string, data?: object, signal?: AbortSignal) => Promise<unknown>;
@@ -55,6 +56,8 @@ const tools = {
   porta_workspace_aoci: ['读取当前工作区的索引状态与四类漂移数', empty],
   porta_schedules_pending: ['查询当前工作区尚待确认的巡检提案', z.strictObject({ limit })],
   porta_session_summaries: ['查询当前工作区有限的脱敏会话摘要', z.strictObject({ query, limit })],
+  porta_canvas_read: ['读取当前授权工作区无限画布的节点、连线、视口与修订号快照', z.strictObject(mcpCanvasReadShape)],
+  porta_canvas_apply: ['对当前授权工作区无限画布原子应用 13 类语义操作批次并返回最新修订号与逆操作栈', z.strictObject(mcpCanvasApplyShape)],
 } as const;
 type Name = keyof typeof tools;
 const globalTools = new Set<Name>(['porta_overview', 'porta_list_profiles', 'porta_apply_profile']);

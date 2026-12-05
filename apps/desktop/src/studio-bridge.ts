@@ -1,6 +1,7 @@
 import type { WebContents } from 'electron';
 import { z } from 'zod';
 import {
+  canvasApplyInputSchema,
   storyboardExportInput,
   storyboardSaveInput,
   studioActionInput,
@@ -147,5 +148,29 @@ export function installStudioBridge(
       }),
     ]),
     (payload) => host.api(studioApi + 'comfy/recipes', payload),
+  );
+  bind('studioCanvasRead', z.tuple([id, z.boolean().optional()]), (sessionId, summaryOnly?: boolean) =>
+    host.api(
+      studioApi +
+        'canvas?sessionId=' +
+        sessionId +
+        (summaryOnly ? '&summaryOnly=1' : ''),
+    ),
+  );
+  bind('studioCanvasApply', z.tuple([canvasApplyInputSchema]), (payload) =>
+    host.api(studioApi + 'canvas/apply', payload),
+  );
+  bind(
+    'studioCanvasGenerateNode',
+    z.tuple([
+      z.strictObject({
+        sessionId: id,
+        nodeId: z.string().trim().min(1).max(160),
+        channelId: z.string().min(1).max(160).optional(),
+        model: z.string().min(1).max(200).optional(),
+      }),
+    ]),
+    ({ nodeId, ...rest }) =>
+      host.api(studioApi + 'canvas/nodes/' + encodeURIComponent(nodeId) + '/generate', rest),
   );
 }

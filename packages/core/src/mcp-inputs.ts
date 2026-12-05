@@ -1,6 +1,7 @@
 import { isAbsolute } from 'node:path';
 import { z } from 'zod';
 import { category } from './memory-service.js';
+import { canvasOpSchema } from './canvas-store.js';
 
 const limit = z.int().min(1).max(50).optional();
 const query = z.string().max(512).optional();
@@ -25,6 +26,12 @@ export const inputs = {
   porta_workspace_aoci: empty,
   porta_schedules_pending: z.strictObject({limit}),
   porta_session_summaries: z.strictObject({query,limit}),
+  porta_canvas_read: z.strictObject({summaryOnly:z.boolean().optional()}),
+  porta_canvas_apply: z.strictObject({
+    baseRevision:z.number().int().positive().optional(),
+    opBatchId:z.string().trim().min(1).max(160),
+    ops:z.array(canvasOpSchema).min(1).max(500),
+  }),
 };
 export const mcpCall = z.strictObject({
   bindingId:z.uuid(), tool:z.enum(Object.keys(inputs) as [keyof typeof inputs,...Array<keyof typeof inputs>]),

@@ -42,8 +42,10 @@ async function connect(config, bound, processes) {
     processes.add(pid);
     const names = (await client.listTools()).tools.map((tool) => tool.name).sort();
     if (bound) {
-      assert.equal(names.length, 10);
+      assert.equal(names.length, 12);
       assert.ok(names.includes('porta_git_saves'));
+      assert.ok(names.includes('porta_canvas_read'));
+      assert.ok(names.includes('porta_canvas_apply'));
     } else assert.deepEqual(names, ['porta_apply_profile', 'porta_list_profiles', 'porta_overview']);
     const reply = await client.callTool({ name: 'porta_overview', arguments: {} });
     assert.equal(reply.isError, undefined);
