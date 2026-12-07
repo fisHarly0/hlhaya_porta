@@ -94,6 +94,8 @@ export interface CreateTurnRequest {
   model?: string;
   preferredChannelId?: string;
   enableReasoning?: boolean;
+  /** 原生工具循环最大步数（1..40，默认 32） */
+  maxSteps?: number;
 }
 
 export interface TurnAcceptedResponse {

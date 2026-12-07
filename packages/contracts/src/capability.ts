@@ -50,7 +50,7 @@ export type FileSnapshotRecord =
       existedBefore: true;
       beforeSha256: string;
       backupBlobRef: string;
-      afterSha256: string;
+      afterSha256: string | null;
     }
   | {
       worktreeRoot: string;

@@ -2,16 +2,16 @@ import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
-import type {
-  HyperFramesRenderRequest,
-  HyperFramesRenderResult,
-  StudioAsset,
+import {
+  extractAndInstrumentTweaksHtml,
+  type HyperFramesRenderRequest,
+  type HyperFramesRenderResult,
+  type StudioAsset,
 } from '@hlhaya-porta/contracts';
 import { probeMediaFile, resolveBundledFfmpeg, resolveFfmpegScratchRoot } from './ffmpeg-service.js';
 import { ApiFault } from './store.js';
 import type { StudioCas } from './studio-cas.js';
 import type { StudioStore } from './studio-store.js';
-import { extractAndInstrumentTweaksHtml } from './tweaks-html.js';
 
 export type OffscreenFrameCaptureDriver = (
   req: {

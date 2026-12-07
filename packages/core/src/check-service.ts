@@ -312,7 +312,7 @@ export class CheckService {
       if (seenFiles.has(key)) continue;
       seenFiles.add(key);
       try {
-        const bytes = await bus.workspace.readBytes(loc.relativePath, true, 128 * 1024);
+        const bytes = await bus.workspace.readBytes(loc.relativePath, true, 1024 * 1024);
         if (!bytes) continue;
         const text = bytes.toString('utf8');
         const totalLines = text.split(/\r\n|\r|\n/).length;

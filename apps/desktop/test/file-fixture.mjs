@@ -68,7 +68,7 @@ export async function makeFileRepo(dir) {
     ['mixed.txt', 'first\nsecond\r\nthird'],
     ['unsupported.txt', Buffer.from([255, 254, 65, 0])],
     ['binary.bin', Buffer.from([0, 52, 80])],
-    ['large.txt', Buffer.alloc(128 * 1024 + 1, 65)],
+    ['large.txt', Buffer.alloc(1024 * 1024 + 1, 65)],
   ])
     await fs.writeFile(path.join(a, name), bytes);
   return {

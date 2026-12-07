@@ -245,6 +245,15 @@ test("夜间暗度对齐令牌、日夜模式切换与 Ctrl+K 终端命令面板
   await act(async () => {
     reactProps(input).onKeyDown({ key: "Enter", preventDefault() {} });
   });
+  for (let i = 0; i < 100; i++) {
+    const loading = collectByTag(container, "DIV").some((el) =>
+      String(reactProps(el)?.className ?? "").includes("porta-zone-loading"),
+    );
+    if (!loading) break;
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+  }
 
   const activeNav = collectByTag(container, "BUTTON").find((b) =>
     String(reactProps(b)?.className ?? "").includes("rail-item is-active"),

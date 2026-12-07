@@ -3,7 +3,7 @@ import type { SessionSummary } from '@hlhaya-porta/contracts';
 import { portaClient, type DaemonConnectionConfig } from '../../shared/daemon-client';
 import { insightsClient } from '../../shared/insights-client';
 import { useFilePanel } from '../../shared/file-panel';
-import { dispatchZoneAction } from '../../shared/zone-bus';
+import { dispatchZoneAction, subscribeZoneCommand } from '../../shared/zone-bus';
 import { Button } from '../../ui';
 import { CapabilityCenter } from './CapabilityCenter';
 import { KnowledgeVaultCenter } from './KnowledgeVaultCenter';
@@ -37,13 +37,11 @@ export function LiveExtensions({
   const [remoteBridgeOpen, setRemoteBridgeOpen] = useState(false);
 
   useEffect(() => {
-    const openBridge = () => setRemoteBridgeOpen(true);
-    const openKnowledge = () => setTab('knowledge');
-    window.addEventListener('porta:open-remote-bridge', openBridge);
-    window.addEventListener('porta:open-knowledge-tab', openKnowledge);
+    const offBridge = subscribeZoneCommand('porta:open-remote-bridge', () => setRemoteBridgeOpen(true));
+    const offKnowledge = subscribeZoneCommand('porta:open-knowledge-tab', () => setTab('knowledge'));
     return () => {
-      window.removeEventListener('porta:open-remote-bridge', openBridge);
-      window.removeEventListener('porta:open-knowledge-tab', openKnowledge);
+      offBridge();
+      offKnowledge();
     };
   }, []);
 

@@ -3,6 +3,7 @@ import type { CacheSavingsSummary } from '@hlhaya-porta/contracts';
 import { switchboardClient, type BoardState, type BoardClient } from '../../../shared/switchboard-client';
 import type { DaemonConnectionConfig } from '../../../shared/daemon-client';
 import { studioClient } from '../../../shared/studio-client';
+import { subscribeZoneCommand } from '../../../shared/zone-bus';
 import { Button } from '../../../ui';
 import { CacheSavingsHeatmap } from '../CacheSavingsHeatmap';
 import { CredentialPanel } from '../CredentialPanel';
@@ -35,13 +36,11 @@ export function Switchboard({ conn, refs }: { conn: DaemonConnectionConfig; refs
     [evalOpen, setEvalOpen] = useState(false),
     [load, reload] = useState(0);
   useEffect(() => {
-    const openEval = () => setEvalOpen(true);
-    const openCli = () => setTab('cli');
-    window.addEventListener('porta:open-eval-runner', openEval);
-    window.addEventListener('porta:open-cli-tab', openCli);
+    const offEval = subscribeZoneCommand('porta:open-eval-runner', () => setEvalOpen(true));
+    const offCli = subscribeZoneCommand('porta:open-cli-tab', () => setTab('cli'));
     return () => {
-      window.removeEventListener('porta:open-eval-runner', openEval);
-      window.removeEventListener('porta:open-cli-tab', openCli);
+      offEval();
+      offCli();
     };
   }, []);
   const live = useRef(true),

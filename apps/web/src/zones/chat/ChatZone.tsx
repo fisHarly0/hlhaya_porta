@@ -4,6 +4,7 @@ import { TeamPanel } from "./collaboration/TeamPanel";
 import { CollaborationCard } from "./collaboration/CollaborationCard";
 import { PipelinePanel } from "./collaboration/PipelinePanel";
 import { useFilePanel } from "../../shared/file-panel";
+import { subscribeZoneCommand } from "../../shared/zone-bus";
 import { portaClient, type DaemonConnectionConfig } from "../../shared/daemon-client";
 import { sameRoot } from "../../workspace-dock/useWorkspaceDock";
 import { WorkspaceChoice } from "./components/WorkspaceChoice";
@@ -69,7 +70,13 @@ export function ChatZone({
   const modelChoices = useAvailableModels(conn, ws.selectedModel, ws.setSelectedModel);
 
   const { current, isRunning, isBusy } = ws;
-  const arena = useArenaSession({ conn, sessionId: current?.id, availableModels: modelChoices.models, refreshSession: ws.refreshRemoteSession, setStatusNotice: ws.setStatusNotice });
+  const arena = useArenaSession({
+    conn,
+    sessionId: current?.id,
+    availableModels: modelChoices.models,
+    refreshSession: ws.refreshRemoteSession,
+    setStatusNotice: ws.setStatusNotice,
+  });
   const [tavern, setTavern] = useTavernPersonaSync(conn, current?.id);
   const [tavernSheetOpen, setTavernSheetOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -120,12 +127,12 @@ export function ChatZone({
         setTavernSheetOpen(false);
       }
     };
-    window.addEventListener("porta:open-session-archive", onOpenArchive);
-    window.addEventListener("porta:open-session-trash", onOpenTrash);
+    const offArchive = subscribeZoneCommand("porta:open-session-archive", onOpenArchive);
+    const offTrash = subscribeZoneCommand("porta:open-session-trash", onOpenTrash);
     window.addEventListener("keydown", onKey);
     return () => {
-      window.removeEventListener("porta:open-session-archive", onOpenArchive);
-      window.removeEventListener("porta:open-session-trash", onOpenTrash);
+      offArchive();
+      offTrash();
       window.removeEventListener("keydown", onKey);
     };
   }, []);
@@ -229,7 +236,13 @@ export function ChatZone({
         ? composeTavernPrompt(activePreset, ws.input, openingGreeting, recentLoreHistory)
         : undefined;
     if (arena.arenaMode && !ws.engineChoice.codex && conn.mode !== "mock") {
-      void arena.sendArenaTurn(textOverride ?? ws.input, async () => (await (isTavern ? startTavernGreetingSession(activePreset) : ws.createRootSession()))?.id, () => ws.setInput(""));
+      void arena.sendArenaTurn(
+        textOverride ?? ws.input,
+        async () =>
+          (await (isTavern ? startTavernGreetingSession(activePreset) : ws.createRootSession()))
+            ?.id,
+        () => ws.setInput(""),
+      );
       return;
     }
     if (gitToSend.length > 0) ctx.clearGitContexts();
@@ -447,50 +460,62 @@ export function ChatZone({
         <ChatComposer
           conn={conn}
           composerRef={composerRef}
-          hasCurrentSession={Boolean(current)}
-          committedCount={committedCount}
-          isBusy={isBusy}
-          startingFirstTurn={ws.startingFirstTurn}
-          pendingSubmission={Boolean(ws.submission.pending)}
-          isTavernMode={isTavern}
-          matchedLoreTitles={matchedLoreTitles}
-          input={ws.input}
-          setInput={ws.setInput}
-          selectedModel={ws.selectedModel}
-          setSelectedModel={ws.setSelectedModel}
-          modelChoices={modelChoices}
-          engineChoice={ws.engineChoice}
-          arena={arena}
-          quotes={quotes}
-          onRemoveQuote={(index) => {
-            if (!current) return;
-            panel.setQuotes((all) => ({
-              ...all,
-              [current.id]: (all[current.id] ?? []).filter((_, idx) => idx !== index),
-            }));
+          session={{
+            hasCurrentSession: Boolean(current),
+            committedCount,
+            isBusy,
+            startingFirstTurn: ws.startingFirstTurn,
+            pendingSubmission: Boolean(ws.submission.pending),
+            isTavernMode: isTavern,
+            matchedLoreTitles,
+            estimatedTokens: pro.estimatedTokens,
+            useKnowledgeVault: useVault,
           }}
-          gitContexts={ctx.activeGitContexts}
-          onRemoveGitContext={ctx.removeGitContext}
-          images={att.images}
-          onRemoveImage={att.removeImage}
-          documents={att.documents}
-          onRemoveDocument={att.removeDocument}
-          uploadingAttachment={att.uploading}
-          onAttachFiles={(files) => void att.attachFiles(files)}
-          useKnowledgeVault={useVault}
-          onToggleKnowledgeVault={current?.workspacePath ? () => setUseVault((v) => !v) : undefined}
-          onPaste={att.handlePaste}
-          onDrop={att.handleDrop}
-          estimatedTokens={pro.estimatedTokens}
-          onOpenCompact={() => pro.setCompactOpen(true)}
-          ctxOptions={ctx.options}
-          ctxActiveIndex={ctx.activeIndex}
-          onCtxHover={ctx.setActiveIndex}
-          onCtxSelect={ctx.applyOption}
-          onCtxKeyDown={ctx.handleComposerKeyDown}
-          onSendTurn={handleSend}
-          onEnqueue={(sendNow) => void ws.enqueueInput(sendNow)}
-          onStop={ws.stopExplicit}
+          draft={{
+            input: ws.input,
+            setInput: ws.setInput,
+            selectedModel: ws.selectedModel,
+            setSelectedModel: ws.setSelectedModel,
+            modelChoices,
+            engineChoice: ws.engineChoice,
+            arena,
+          }}
+          attachments={{
+            quotes,
+            onRemoveQuote: (index) => {
+              if (!current) return;
+              panel.setQuotes((all) => ({
+                ...all,
+                [current.id]: (all[current.id] ?? []).filter((_, idx) => idx !== index),
+              }));
+            },
+            gitContexts: ctx.activeGitContexts,
+            onRemoveGitContext: ctx.removeGitContext,
+            images: att.images,
+            onRemoveImage: att.removeImage,
+            documents: att.documents,
+            onRemoveDocument: att.removeDocument,
+            uploadingAttachment: att.uploading,
+            onAttachFiles: (files) => void att.attachFiles(files),
+            onPaste: att.handlePaste,
+            onDrop: att.handleDrop,
+          }}
+          contextMenu={{
+            options: ctx.options,
+            activeIndex: ctx.activeIndex,
+            onHover: ctx.setActiveIndex,
+            onSelect: ctx.applyOption,
+            onKeyDown: ctx.handleComposerKeyDown,
+          }}
+          actions={{
+            onToggleKnowledgeVault: current?.workspacePath
+              ? () => setUseVault((v) => !v)
+              : undefined,
+            onOpenCompact: () => pro.setCompactOpen(true),
+            onSendTurn: handleSend,
+            onEnqueue: (sendNow) => void ws.enqueueInput(sendNow),
+            onStop: ws.stopExplicit,
+          }}
         />
       </section>
     </div>

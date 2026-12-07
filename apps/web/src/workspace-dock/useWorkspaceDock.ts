@@ -12,7 +12,7 @@ const pathKey = (s: string) => s.replaceAll("\\", "/").replace(/\/$/, "").toLowe
 export function sameRoot(a?: string, b?: string) { return Boolean(a && b && pathKey(a) === pathKey(b)); }
 export function fileError(cause: unknown) {
   const error = String(cause);
-  const labels: Record<string, string> = { FILE_TOO_LARGE: "文件超过 128 KiB 读取上限", BINARY_FILE: "二进制文件无法文本编辑",
+  const labels: Record<string, string> = { FILE_TOO_LARGE: "文件超过 1 MiB 读取上限", BINARY_FILE: "二进制文件无法文本编辑",
     UNSUPPORTED_ENCODING: "此编码暂不支持", PREIMAGE_CONFLICT: "磁盘前像已变化，请比对版本", FILE_NOT_FOUND: "当前磁盘没有此文件" };
   const code = Object.keys(labels).find(k => error.includes(k));
   return code ? labels[code] + " · " + error : error;

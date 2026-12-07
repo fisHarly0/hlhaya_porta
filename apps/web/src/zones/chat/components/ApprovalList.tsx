@@ -79,6 +79,12 @@ export function ApprovalList({ approvals, root, decidingId, onDecide }: Approval
                     ? item.payload.args.map(String)
                     : [],
                   cwd: typeof item.payload.cwd === "string" ? item.payload.cwd : "",
+                  adHoc: item.payload.adHoc === true,
+                  command: typeof item.payload.command === "string" ? item.payload.command : "",
+                  reason: typeof item.payload.reason === "string" ? item.payload.reason : "",
+                  riskHints: Array.isArray(item.payload.riskHints)
+                    ? item.payload.riskHints.filter((h): h is string => typeof h === "string")
+                    : [],
                 }
               : null;
 
@@ -90,6 +96,10 @@ export function ApprovalList({ approvals, root, decidingId, onDecide }: Approval
               <div className="chat-approval-row">
                 <div className="chat-approval-meta">
                   <Tag tone="info">{KIND_LABELS[item.kind]}</Tag>
+                  {item.kind === "file-diff" && item.payload.deleted === true && (
+                    <Tag tone="danger">删除文件（可撤回）</Tag>
+                  )}
+                  {execPayload?.adHoc && <Tag tone="warn">临时命令</Tag>}
                   <strong className="chat-approval-summary">{item.title}</strong>
                   <code className="chat-approval-target">{item.summary}</code>
                 </div>
@@ -153,10 +163,11 @@ export function ApprovalList({ approvals, root, decidingId, onDecide }: Approval
 
               {item.kind === "changeset" && Array.isArray(item.payload.files) && (
                 <div className="chat-changeset-files" data-changeset-approval={item.id}>
-                  {(item.payload.files as Array<{ file?: string; diff?: string }>).map((entry, fIdx) => (
+                  {(item.payload.files as Array<{ file?: string; diff?: string; deleted?: boolean }>).map((entry, fIdx) => (
                     <div key={entry.file ?? fIdx} className="chat-changeset-item" data-changeset-file={entry.file}>
                       <div className="chat-changeset-head">
                         <code className="mono">{entry.file}</code>
+                        {entry.deleted === true && <Tag tone="danger">删除文件（可撤回）</Tag>}
                         {ws && entry.file && (
                           <Button size="sm" variant="quiet" onClick={() => panel.show(root, entry.file!)}>
                             打开文件
@@ -197,11 +208,31 @@ export function ApprovalList({ approvals, root, decidingId, onDecide }: Approval
               {execPayload && (
                 <div className="chat-exec-preview mono">
                   <div>
-                    <span className="chat-exec-label">命令数组：</span>
+                    <span className="chat-exec-label">{execPayload.adHoc ? "执行命令：" : "命令数组："}</span>
                     <code>
-                      {codex ? JSON.stringify([execPayload.program, ...execPayload.args]) : [execPayload.program, ...execPayload.args].filter(Boolean).join(" ")}
+                      {execPayload.adHoc
+                        ? execPayload.command
+                        : codex
+                          ? JSON.stringify([execPayload.program, ...execPayload.args])
+                          : [execPayload.program, ...execPayload.args].filter(Boolean).join(" ")}
                     </code>
                   </div>
+                  {execPayload.reason && (
+                    <div>
+                      <span className="chat-exec-label">执行原因：</span>
+                      <span>{execPayload.reason}</span>
+                    </div>
+                  )}
+                  {execPayload.riskHints.length > 0 && (
+                    <div className="chat-exec-risks" data-command-risk-hints>
+                      <span className="chat-exec-label">风险提示：</span>
+                      {execPayload.riskHints.map((hint) => (
+                        <Tag key={hint} tone="danger">
+                          {hint}
+                        </Tag>
+                      ))}
+                    </div>
+                  )}
                   {execPayload.cwd && (
                     <div>
                       <span className="chat-exec-label">工作目录：</span>

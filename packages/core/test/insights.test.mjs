@@ -165,7 +165,7 @@ test('记忆保留 repo 提交与替代链，显式导出验证文件前像与�
 test('同步目标不可读取时照常创建和检索，命令重放一次，覆盖失败保留磁盘', async (t) => {
   const f = await setup(t),
     doc = path.join(f.inside, 'MEMORY.md');
-  const buffer = Buffer.alloc(1024 * 1024, 65);
+  const buffer = Buffer.alloc(1024 * 1024 + 1, 65);
   await writeFile(doc, buffer);
   const command = {
     action: 'create',

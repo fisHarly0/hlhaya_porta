@@ -21,7 +21,7 @@ export const workspaceInputs = {
   workingDiff: file,
   fileChanges: file,
   previewRestore: restore,
-  saveText: file.extend({ expectedSha256: sha.nullable(), text: z.string().max(131072), operationId }),
+  saveText: file.extend({ expectedSha256: sha.nullable(), text: z.string().max(1024 * 1024), operationId }),
   undoFile: file.extend({ changeId: z.uuid(), operationId }),
   restoreFile: restore.extend({ expectedSha256: sha.nullable(), operationId }),
 };

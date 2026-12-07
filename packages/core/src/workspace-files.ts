@@ -17,7 +17,7 @@ import { contextWorkspaceInputs, workspaceInputs } from './file-inputs.js';
 import { CheckService } from './check-service.js';
 export { workspaceId };
 
-type Parse = <T>(req: IncomingMessage, schema: z.ZodType<T>) => Promise<T>;
+type Parse = <T>(req: IncomingMessage, schema: z.ZodType<T>, maxBytes?: number) => Promise<T>;
 export class WorkspaceFiles {
   private roots = new Map<string, CapabilityBus>();
   readonly checks: CheckService;
@@ -151,7 +151,7 @@ export class WorkspaceFiles {
         break;
       }
       case 'saveText': {
-        const p = await parse(req, workspaceInputs.saveText);
+        const p = await parse(req, workspaceInputs.saveText, 2 * 1024 * 1024);
         data = await files.mutate(
           bus,
           p.relativePath,

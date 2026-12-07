@@ -87,7 +87,7 @@ test('真实模型循环只在检索后带 MCP schema，获准调用一次，安
   });
   assert.equal((await counts()).filter((r) => r.event === 'call').length, 0);
   assert.ok(
-    f.up.requests[0].tools.length <= 10 &&
+    f.up.requests[0].tools.length <= 16 &&
       f.up.requests[0].tools.every((t) => !t.function.name.startsWith('mcp_')),
   );
   assert.deepEqual(

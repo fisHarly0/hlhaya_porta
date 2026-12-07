@@ -1,6 +1,6 @@
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { FilePanelContext } from "../shared/file-panel";
-import { dispatchZoneAction } from "../shared/zone-bus";
+import { dispatchZoneAction, dispatchZoneCommand } from "../shared/zone-bus";
 import { Button, Icon, Tag } from "../ui";
 import { ZONE_MANIFESTS } from "../zones/registry";
 import type { TerminalThemeMode } from "./tokens";
@@ -190,7 +190,7 @@ export function CommandPalette({
         keywords: "trash recycle restore purge 回收站 恢复 删除 会话",
         run: () => {
           dispatchZoneAction({ type: "switch_zone", target: "chat" });
-          window.setTimeout(() => window.dispatchEvent(new CustomEvent("porta:open-session-trash")), 0);
+          dispatchZoneCommand("porta:open-session-trash");
           onClose();
         },
       },
@@ -202,7 +202,7 @@ export function CommandPalette({
         keywords: "cli profile switch codex claude gemini 切换 客户端",
         run: () => {
           dispatchZoneAction({ type: "switch_zone", target: "relay-hub" });
-          window.setTimeout(() => window.dispatchEvent(new CustomEvent("porta:open-cli-tab")), 0);
+          dispatchZoneCommand("porta:open-cli-tab");
           onClose();
         },
       },
@@ -214,7 +214,7 @@ export function CommandPalette({
         keywords: "eval benchmark compare model 评测 回归 对比 延迟 成本",
         run: () => {
           dispatchZoneAction({ type: "switch_zone", target: "relay-hub" });
-          window.setTimeout(() => window.dispatchEvent(new CustomEvent("porta:open-eval-runner")), 0);
+          dispatchZoneCommand("porta:open-eval-runner");
           onClose();
         },
       },
@@ -226,7 +226,7 @@ export function CommandPalette({
         keywords: "knowledge rag vault bm25 embedding 知识库 检索 向量",
         run: () => {
           dispatchZoneAction({ type: "switch_zone", target: "extensions" });
-          window.setTimeout(() => window.dispatchEvent(new CustomEvent("porta:open-knowledge-tab")), 0);
+          dispatchZoneCommand("porta:open-knowledge-tab");
           onClose();
         },
       },
@@ -238,7 +238,7 @@ export function CommandPalette({
         keywords: "remote bridge telegram im approval 远程 通知 审批 配对",
         run: () => {
           dispatchZoneAction({ type: "switch_zone", target: "extensions" });
-          window.setTimeout(() => window.dispatchEvent(new CustomEvent("porta:open-remote-bridge")), 0);
+          dispatchZoneCommand("porta:open-remote-bridge");
           onClose();
         },
       },
@@ -250,9 +250,7 @@ export function CommandPalette({
         keywords: "import export archive markdown jsonl 复盘 导出 导入 归档",
         run: () => {
           dispatchZoneAction({ type: "switch_zone", target: "chat" });
-          window.setTimeout(() => {
-            window.dispatchEvent(new CustomEvent("porta:open-session-archive"));
-          }, 0);
+          dispatchZoneCommand("porta:open-session-archive");
           onClose();
         },
       },

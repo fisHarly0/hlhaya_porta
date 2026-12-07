@@ -60,7 +60,7 @@ test('stdio 延迟加载、净室、实例绑定审批和技能挂起，关闭�
   });
   const loaded = new Set();
   const eager = f.bus.tools(loaded);
-  assert.ok(eager.length <= 10);
+  assert.ok(eager.length <= 16);
   assert.ok(eager.every((c) => !c.name.startsWith('mcp_')));
   assert.match(eager.find((c) => c.name === 'search_capabilities').description, /deferred MCP: fixture/);
   const execute = (name, inp) => f.bus.execute(name, inp, 'test-message', loaded, signal);

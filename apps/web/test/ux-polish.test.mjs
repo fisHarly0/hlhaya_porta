@@ -8,6 +8,15 @@ import { fixture, frame, end } from "../../../packages/core/test/util.mjs";
 
 import { makeElement, setupDom, collect, propsOf } from "./ui-fixture.mjs";
 
+async function waitForLazy(check) {
+  for (let i = 0; i < 100; i++) {
+    if (check()) return;
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+  }
+}
+
 test("引擎设置保留取消前的程序，明确保存新模型，宿主配置不可覆盖", async (t) => {
   const { doc } = setupDom();
   const vite = await createServer({
@@ -145,6 +154,9 @@ test("8 套品牌徽标实时切换、Alt+数字跨区跳转与 TaskEditor 模�
   await act(async () => {
     propsOf(pickerBtn).onClick({ preventDefault() {}, stopPropagation() {} });
   });
+  await waitForLazy(
+    () => collect(host, (n) => n.attributes?.["aria-label"] === "品牌与托盘图标挑选工作台").length > 0,
+  );
   const picker = collect(host, (n) => n.attributes?.["aria-label"] === "品牌与托盘图标挑选工作台")[0];
   const pickerButton = (label) => collect(picker, (n) => n.tagName === "BUTTON" && n.textContent.includes(label))[0];
   assert.match(picker.textContent, /当前配色 P07/);
@@ -189,6 +201,9 @@ test("8 套品牌徽标实时切换、Alt+数字跨区跳转与 TaskEditor 模�
       fn({ key: "3", altKey: true, ctrlKey: false, metaKey: false, preventDefault() {} });
     }
   });
+  await waitForLazy(
+    () => collect(host, (n) => String(propsOf(n)?.className ?? "").includes("porta-zone-loading")).length === 0,
+  );
   const activeStudioNav = collect(
     host,
     (n) => n.tagName === "BUTTON" && String(propsOf(n)?.className ?? "").includes("rail-item is-active"),
@@ -201,6 +216,9 @@ test("8 套品牌徽标实时切换、Alt+数字跨区跳转与 TaskEditor 模�
       fn({ key: "4", altKey: true, ctrlKey: false, metaKey: false, preventDefault() {} });
     }
   });
+  await waitForLazy(
+    () => collect(host, (n) => String(propsOf(n)?.className ?? "").includes("porta-zone-loading")).length === 0,
+  );
   const activeNav = collect(
     host,
     (n) => n.tagName === "BUTTON" && String(propsOf(n)?.className ?? "").includes("rail-item is-active"),

@@ -85,13 +85,13 @@ test('complete UTF-8 BOM bytes, exact selection, limits and read-only files', as
     [Buffer.from([0, 2]), 'BINARY_FILE'],
     [Buffer.from([255, 254, 97, 0]), 'UNSUPPORTED_ENCODING'],
     [Buffer.from([195]), 'UNSUPPORTED_ENCODING'],
-    ['x'.repeat(128 * 1024 + 1), 'FILE_TOO_LARGE'],
+    ['x'.repeat(1024 * 1024 + 1), 'FILE_TOO_LARGE'],
   ]) {
     await put('f.txt', bytes);
     await assert.rejects(ws.readText('f.txt'), { code });
   }
-  await put('f.txt', 'x'.repeat(128 * 1024));
-  assert.equal((await ws.readText('f.txt')).text.length, 128 * 1024);
+  await put('f.txt', 'x'.repeat(1024 * 1024));
+  assert.equal((await ws.readText('f.txt')).text.length, 1024 * 1024);
 });
 
 test('writes share preimages and hooks; undo checks the true after-image including new files', async (t) => {

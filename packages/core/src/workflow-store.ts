@@ -1,5 +1,6 @@
 import { type DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
+import path from 'node:path';
 import type {
   QueuedInputItem,
   ApprovalRequest,
@@ -233,32 +234,47 @@ export class WorkflowStore {
       this.phase(r.runId, 'running', 'waiting_approval');
       const file = p.kind === 'file-diff';
       const changeset = p.kind === 'changeset';
+      const isDelete = file && p.replacement === null;
+      const isAdHocExec = p.kind === 'shell-exec' && Boolean(p.adHoc);
       const approval: ApprovalRequest = {
         id: randomUUID(),
         sessionId: r.sessionId,
         runId: r.runId,
         kind: p.kind,
         title: file
-          ? '应用文件提案'
+          ? isDelete
+            ? '删除文件提案'
+            : '应用文件提案'
           : changeset
             ? '应用多文件原子变更集'
             : p.kind === 'mcp-action'
               ? '调用外部 MCP 工具'
-              : '运行检查',
+              : isAdHocExec
+                ? '执行临时命令'
+                : '运行检查',
         summary: file
           ? p.file
           : changeset
             ? p.summary
             : p.kind === 'mcp-action'
               ? p.toolName
-              : p.profile.label,
+              : isAdHocExec
+                ? (p.commandText ?? p.profile.label).slice(0, 120)
+                : p.profile.label,
         payload: file
-          ? { file: p.file, diff: p.diff, proposedText: p.replacement, messageId: r.assistantMessageId }
+          ? {
+              file: p.file,
+              diff: p.diff,
+              ...(isDelete ? { deleted: true } : {}),
+              proposedText: p.replacement,
+              messageId: r.assistantMessageId,
+            }
           : changeset
             ? {
                 files: p.files.map((f) => ({
                   file: f.file,
                   diff: f.diff,
+                  ...(f.replacement === null ? { deleted: true } : {}),
                   proposedText: f.replacement,
                 })),
                 messageId: r.assistantMessageId,
@@ -270,7 +286,20 @@ export class WorkflowStore {
                   arguments: p.arguments,
                   workspaceId: p.workspaceId,
                 }
-              : { program: p.profile.program, args: p.profile.args, cwd: p.root },
+              : {
+                  program: p.profile.program,
+                  args: p.profile.args,
+                  cwd: p.relativeCwd ? path.join(p.root, p.relativeCwd) : p.root,
+                  ...(p.adHoc
+                    ? {
+                        adHoc: true,
+                        command: p.commandText,
+                        ...(p.reason ? { reason: p.reason } : {}),
+                        riskHints: p.riskHints ?? [],
+                        ...(p.timeoutMs !== undefined ? { timeoutMs: p.timeoutMs } : {}),
+                      }
+                    : {}),
+                },
         fileSnapshots: file ? [p.snapshot] : changeset ? p.files.map((f) => f.snapshot) : undefined,
         status: 'pending',
         createdAt: at(),

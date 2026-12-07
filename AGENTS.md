@@ -14,7 +14,7 @@
 2. 先跑只读探针拿 Git / 清单 / AOCI 基线：
    `powershell -ExecutionPolicy Bypass -File "D:\AAA PROJECT\real-vibecoding-harries\操作手册\preflight.ps1" -Path "D:\AAA PROJECT\hlhaya_porta"`
 3. 本项目对标**接单项目标准**（`D:\AAA PROJECT\real-vibecoding-harries\操作手册\接单项目通用规则.md`）与**上线验收规范**（`项目标准化与上线验收规范.md`）；阶段交付前执行：
-   `powershell -ExecutionPolicy Bypass -File "D:\AAA PROJECT\real-vibecoding-harries\操作手册\repo-release-check.ps1" -Path "D:\AAA PROJECT\hlhaya_porta" -Level L2 -FailOnFail`
+   `powershell -ExecutionPolicy Bypass -File "D:\AAA PROJECT\real-vibecoding-harries\操作手册\repo-release-check.ps1" -Path "D:\AAA PROJECT\hlhaya_porta" -Level L2 -MaxFileLines 800 -FailOnFail`
 4. 读取 [docs/handoff.md](docs/handoff.md) 确认当前迭代位置，受管源码变更到最终稳定态后按 AOCI 合同维护一次索引。
 
 ## 角色分工（双主责对等协作）
@@ -40,7 +40,7 @@
 - **单向依赖**：`packages/contracts` 零外部业务依赖；`packages/core` 不得反向依赖 `apps/web` 或 `apps/desktop`。
 - **分区物理隔离**：`apps/web/src/zones/<zone-id>/` 按 6 大功能分区（`chat` / `git-vault` / `image-studio` / `video-studio` / `relay-hub` / `extensions`）独立开发，禁止分区间直连 import，跨区联动走 `CrossZoneAction`。
 - **反造轮子优先复用**：写新基础能力前先查 [docs/reuse-registry.md](docs/reuse-registry.md)，优先移植自有资产（`gitviz`、`local-agent-workbench`）或引入成熟开源库，严禁重复手写轮子。
-- **显式入口与体积红线**：跨包只从 `index.ts` 导入；业务源码推荐 ≤ 350 行、硬警戒 **500 行**，详规见 [docs/standards.md](docs/standards.md)。
+- **显式入口与体积分级红线**：跨包只从 `index.ts` 导入；业务源码推荐 **≤ 500 行**、L2 软警戒 **800 行**（`-MaxFileLines 800`）、硬上限 **1,000 行**；严格按内聚职责拆分，禁止为凑行数压缩排版或制造纯透传碎文件，详规见 [docs/standards.md](docs/standards.md)。
 
 ## 共同规则（对标接单标准）
 

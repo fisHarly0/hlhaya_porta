@@ -13,50 +13,7 @@ import type { useArenaSession } from "../hooks/useArenaSession";
 import type { ContextMenuOption } from "../hooks/useComposerContext";
 import "../../../shared/v3-arena-lore-diff.css";
 
-export function ChatComposer({
-  conn,
-  composerRef,
-  hasCurrentSession,
-  committedCount,
-  isBusy,
-  startingFirstTurn,
-  pendingSubmission,
-  isTavernMode = false,
-  matchedLoreTitles = [],
-  input,
-  setInput,
-  selectedModel,
-  setSelectedModel,
-  modelChoices,
-  engineChoice,
-  arena,
-  quotes,
-  onRemoveQuote,
-  gitContexts,
-  onRemoveGitContext,
-  images = [],
-  onRemoveImage,
-  documents = [],
-  onRemoveDocument,
-  uploadingAttachment = false,
-  onAttachFiles,
-  useKnowledgeVault = false,
-  onToggleKnowledgeVault,
-  onPaste,
-  onDrop,
-  estimatedTokens,
-  onOpenCompact,
-  ctxOptions,
-  ctxActiveIndex,
-  onCtxHover,
-  onCtxSelect,
-  onCtxKeyDown,
-  onSendTurn,
-  onEnqueue,
-  onStop,
-}: {
-  conn: DaemonConnectionConfig;
-  composerRef: RefObject<HTMLTextAreaElement | null>;
+export interface ComposerSessionMeta {
   hasCurrentSession: boolean;
   committedCount: number;
   isBusy: boolean;
@@ -64,6 +21,11 @@ export function ChatComposer({
   pendingSubmission: boolean;
   isTavernMode?: boolean;
   matchedLoreTitles?: string[];
+  estimatedTokens: number;
+  useKnowledgeVault?: boolean;
+}
+
+export interface ComposerDraftBinding {
   input: string;
   setInput: (v: string) => void;
   selectedModel: string;
@@ -71,6 +33,9 @@ export function ChatComposer({
   modelChoices: { groups: string[]; models: Array<{ id: string; label: string }> };
   engineChoice: ReturnType<typeof useEngineChoice>;
   arena?: ReturnType<typeof useArenaSession>;
+}
+
+export interface ComposerAttachmentBundle {
   quotes: WorkspaceSelection[];
   onRemoveQuote: (index: number) => void;
   gitContexts: GitContextTarget[];
@@ -81,21 +46,80 @@ export function ChatComposer({
   onRemoveDocument?: (fileName: string) => void;
   uploadingAttachment?: boolean;
   onAttachFiles?: (files: File[]) => void;
-  useKnowledgeVault?: boolean;
-  onToggleKnowledgeVault?: () => void;
   onPaste?: (e: ClipboardEvent<HTMLTextAreaElement>) => void;
   onDrop?: (e: DragEvent<HTMLDivElement>) => void;
-  estimatedTokens: number;
+}
+
+export interface ComposerContextMenuState {
+  options: ContextMenuOption[];
+  activeIndex: number;
+  onHover: (idx: number) => void;
+  onSelect: (opt: ContextMenuOption) => void;
+  onKeyDown: (e: React.KeyboardEvent<HTMLTextAreaElement>) => boolean;
+}
+
+export interface ComposerActions {
+  onToggleKnowledgeVault?: () => void;
   onOpenCompact: () => void;
-  ctxOptions: ContextMenuOption[];
-  ctxActiveIndex: number;
-  onCtxHover: (idx: number) => void;
-  onCtxSelect: (opt: ContextMenuOption) => void;
-  onCtxKeyDown: (e: React.KeyboardEvent<HTMLTextAreaElement>) => boolean;
   onSendTurn: () => void;
   onEnqueue: (sendNow: boolean) => void;
   onStop: () => void;
-}) {
+}
+
+export interface ChatComposerProps {
+  conn: DaemonConnectionConfig;
+  composerRef: RefObject<HTMLTextAreaElement | null>;
+  session: ComposerSessionMeta;
+  draft: ComposerDraftBinding;
+  attachments: ComposerAttachmentBundle;
+  contextMenu: ComposerContextMenuState;
+  actions: ComposerActions;
+}
+
+export function ChatComposer({
+  conn,
+  composerRef,
+  session,
+  draft,
+  attachments,
+  contextMenu,
+  actions,
+}: ChatComposerProps) {
+  const {
+    hasCurrentSession,
+    committedCount,
+    isBusy,
+    startingFirstTurn,
+    pendingSubmission,
+    isTavernMode = false,
+    matchedLoreTitles = [],
+    estimatedTokens,
+    useKnowledgeVault = false,
+  } = session;
+  const {
+    input,
+    setInput,
+    selectedModel,
+    setSelectedModel,
+    modelChoices,
+    engineChoice,
+    arena,
+  } = draft;
+  const {
+    quotes,
+    onRemoveQuote,
+    gitContexts,
+    onRemoveGitContext,
+    images = [],
+    onRemoveImage,
+    documents = [],
+    onRemoveDocument,
+    uploadingAttachment = false,
+    onAttachFiles,
+    onPaste,
+    onDrop,
+  } = attachments;
+
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -174,7 +198,8 @@ export function ChatComposer({
               title={doc.sha256}
             >
               <Icon name="file" size={11} />
-              {doc.fileName} ({doc.truncated ? `前${doc.includedLines}/${doc.totalLines}行` : `${doc.includedLines}行`})
+              {doc.fileName} (
+              {doc.truncated ? `前${doc.includedLines}/${doc.totalLines}行` : `${doc.includedLines}行`})
               <Button
                 size="sm"
                 variant="quiet"
@@ -200,14 +225,19 @@ export function ChatComposer({
       >
         {!isTavernMode && (
           <ComposerContextPopover
-            options={ctxOptions}
-            activeIndex={ctxActiveIndex}
-            onHover={onCtxHover}
-            onSelect={onCtxSelect}
+            options={contextMenu.options}
+            activeIndex={contextMenu.activeIndex}
+            onHover={contextMenu.onHover}
+            onSelect={contextMenu.onSelect}
           />
         )}
         {arena?.arenaMode && !engineChoice.codex && (
-          <div className="arena-selector-strip" data-arena-selector="true" role="group" aria-label="多模同屏竞速候选模型">
+          <div
+            className="arena-selector-strip"
+            data-arena-selector="true"
+            role="group"
+            aria-label="多模同屏竞速候选模型"
+          >
             <span>同屏竞速（选 2–3 个）：</span>
             {modelChoices.models.map((m) => {
               const checked = arena.arenaModels.includes(m.id);
@@ -241,15 +271,15 @@ export function ChatComposer({
           onPaste={onPaste}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return;
-            if (!isTavernMode && onCtxKeyDown(e)) return;
+            if (!isTavernMode && contextMenu.onKeyDown(e)) return;
             const isDirectSend = e.key === "Enter" && !e.shiftKey && !e.altKey;
             const isModSend = e.key === "Enter" && (e.ctrlKey || e.metaKey);
             if (isDirectSend || isModSend) {
               e.preventDefault();
               if (isBusy) {
-                onEnqueue(false);
+                actions.onEnqueue(false);
               } else {
-                onSendTurn();
+                actions.onSendTurn();
               }
             }
           }}
@@ -330,25 +360,28 @@ export function ChatComposer({
               </>
             )}
 
-            {!isTavernMode && conn.mode !== "mock" && !engineChoice.codex && onToggleKnowledgeVault && (
-              <Button
-                size="sm"
-                variant={useKnowledgeVault ? "primary" : "quiet"}
-                aria-pressed={useKnowledgeVault}
-                disabled={isBusy}
-                title="自动检索本项目知识库"
-                onClick={onToggleKnowledgeVault}
-              >
-                挂载知识库
-              </Button>
-            )}
+            {!isTavernMode &&
+              conn.mode !== "mock" &&
+              !engineChoice.codex &&
+              actions.onToggleKnowledgeVault && (
+                <Button
+                  size="sm"
+                  variant={useKnowledgeVault ? "primary" : "quiet"}
+                  aria-pressed={useKnowledgeVault}
+                  disabled={isBusy}
+                  title="自动检索本项目知识库"
+                  onClick={actions.onToggleKnowledgeVault}
+                >
+                  挂载知识库
+                </Button>
+              )}
 
             {hasCurrentSession && committedCount > 3 && !isBusy && (
               <button
                 type="button"
                 className="chat-token-quiet mono"
                 title={`约 ${estimatedTokens} tok · 点击压缩早期上下文`}
-                onClick={onOpenCompact}
+                onClick={actions.onOpenCompact}
               >
                 压缩上下文
               </button>
@@ -362,7 +395,7 @@ export function ChatComposer({
                   size="sm"
                   variant="quiet"
                   disabled={!input.trim() || pendingSubmission || hasAttachmentOrQuotes}
-                  onClick={() => onEnqueue(false)}
+                  onClick={() => actions.onEnqueue(false)}
                 >
                   加入队列
                 </Button>
@@ -370,11 +403,11 @@ export function ChatComposer({
                   size="sm"
                   variant="primary"
                   disabled={!input.trim() || pendingSubmission || hasAttachmentOrQuotes}
-                  onClick={() => onEnqueue(true)}
+                  onClick={() => actions.onEnqueue(true)}
                 >
                   {engineChoice.codex ? "实时引导当前回合 (Codex Steer)" : "立即插话"}
                 </Button>
-                <Button size="sm" variant="danger" onClick={onStop}>
+                <Button size="sm" variant="danger" onClick={actions.onStop}>
                   <Icon name="stop" size={12} />
                   停止生成
                 </Button>
@@ -393,7 +426,7 @@ export function ChatComposer({
                   !input.trim() ||
                   pendingSubmission
                 }
-                onClick={onSendTurn}
+                onClick={actions.onSendTurn}
               >
                 <Icon name="send" size={12} />
                 并发竞速发送
@@ -410,7 +443,7 @@ export function ChatComposer({
                   !input.trim() ||
                   pendingSubmission
                 }
-                onClick={onSendTurn}
+                onClick={actions.onSendTurn}
               >
                 <Icon name="send" size={12} />
                 发送回合

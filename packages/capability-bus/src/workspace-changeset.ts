@@ -1,5 +1,6 @@
 import { withFileLock } from './write-lock.js';
 import { requireOk, type MutationHooks } from './file-data.js';
+import type { SearchReplaceEdit } from './patch-engine.js';
 import type { FileProposal, Workspace } from './workspace.js';
 
 export interface ChangesetProposal {
@@ -10,9 +11,13 @@ export interface ChangesetProposal {
 
 export interface ChangesetEditInput {
   file: string;
-  replacement: string;
   expectedHash: string | null;
+  replacement?: string;
+  edits?: SearchReplaceEdit[];
+  delete?: boolean;
 }
+
+const MAX_CHANGESET_FILES = 24;
 
 async function withAllFileLocks<T>(targets: string[], work: () => Promise<T>): Promise<T> {
   const uniqueSorted = [...new Set(targets)].sort((a, b) =>
@@ -33,7 +38,7 @@ export async function proposeChangeset(
   messageId: string,
   summary?: string,
 ): Promise<ChangesetProposal> {
-  requireOk(edits.length >= 2 && edits.length <= 12, 'INVALID_CHANGESET_SIZE');
+  requireOk(edits.length >= 2 && edits.length <= MAX_CHANGESET_FILES, 'INVALID_CHANGESET_SIZE');
   const normalized = edits.map((e) => e.file.replaceAll('\\', '/'));
   const folded = normalized.map((f) => (process.platform === 'win32' ? f.toLowerCase() : f));
   requireOk(new Set(folded).size === edits.length, 'DUPLICATE_CHANGESET_FILE');
@@ -41,7 +46,26 @@ export async function proposeChangeset(
   const files: FileProposal[] = [];
   for (let i = 0; i < edits.length; i++) {
     const e = edits[i]!;
-    files.push(await ws.propose(normalized[i]!, e.replacement, e.expectedHash, messageId));
+    const rel = normalized[i]!;
+    const modeCount =
+      (e.replacement !== undefined ? 1 : 0) +
+      (e.edits !== undefined ? 1 : 0) +
+      (e.delete === true ? 1 : 0);
+    requireOk(
+      modeCount === 1,
+      'INVALID_CHANGESET_ITEM',
+      `edits[${i}] (${rel}) 必须在 replacement / edits / delete: true 中三选一。`,
+    );
+
+    if (e.delete === true) {
+      requireOk(e.expectedHash !== null, 'PREIMAGE_REQUIRED', `删除文件 ${rel} 必须提供 expectedHash`);
+      files.push(await ws.proposeDelete(rel, e.expectedHash, messageId));
+    } else if (e.edits !== undefined) {
+      requireOk(e.expectedHash !== null, 'PREIMAGE_REQUIRED', `局部修补 ${rel} 必须提供 expectedHash`);
+      files.push(await ws.proposePatch(rel, e.edits, e.expectedHash, messageId));
+    } else {
+      files.push(await ws.propose(rel, e.replacement!, e.expectedHash, messageId));
+    }
   }
 
   return {
@@ -60,10 +84,14 @@ export async function applyChangesetAtomically(
     fp: FileProposal,
     write: (hooks: MutationHooks) => Promise<unknown>,
   ) => Promise<void>,
+  onRollback?: (index: number, fp: FileProposal) => Promise<void> | void,
 ): Promise<string[]> {
   signal.throwIfAborted();
   await ws.verify();
-  requireOk(proposal.files.length >= 2 && proposal.files.length <= 12, 'INVALID_CHANGESET_SIZE');
+  requireOk(
+    proposal.files.length >= 2 && proposal.files.length <= MAX_CHANGESET_FILES,
+    'INVALID_CHANGESET_SIZE',
+  );
 
   const targets = await Promise.all(
     proposal.files.map((fp) => ws.locate(fp.file, { missing: true })),
@@ -93,9 +121,15 @@ export async function applyChangesetAtomically(
       for (let j = appliedSoFar.length - 1; j >= 0; j--) {
         const done = appliedSoFar[j]!;
         const s = done.snapshot;
-        await ws
-          .restoreBlobUnlocked(done.file, s.afterSha256, s.existedBefore ? s.beforeSha256 : null)
-          .catch(() => {});
+        let reverted = true;
+        try {
+          await ws.restoreBlobUnlocked(done.file, s.afterSha256, s.existedBefore ? s.beforeSha256 : null);
+        } catch {
+          reverted = false;
+        }
+        if (reverted && onRollback) {
+          await Promise.resolve(onRollback(j, done)).catch(() => {});
+        }
       }
       throw err;
     }

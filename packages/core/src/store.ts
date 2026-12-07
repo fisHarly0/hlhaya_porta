@@ -353,6 +353,7 @@ export class Store {
     if (input.images?.length) identity.push(input.images.map((i) => i.sha256));
     if (input.documents?.length) identity.push(input.documents.map((d) => d.sha256));
     if (input.useKnowledgeVault) identity.push('kv');
+    if (input.maxSteps !== undefined) identity.push(input.maxSteps);
     return createHash('sha256').update(JSON.stringify(identity)).digest('hex');
   }
   replay(id: string, input: CreateTurnRequest): TurnAcceptedResponse | undefined {

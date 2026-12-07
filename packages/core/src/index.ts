@@ -56,7 +56,32 @@ export { registerCheckProfileInput } from './check-service.js';
 export { storyboardExportInput, storyboardSaveInput, studioMaskUploadInput } from './studio-v2-service.js';
 export { StudioCas } from './studio-cas.js';
 export { StudioStore } from './studio-store.js';
-export * from './v3-exports.js';
+export { CanvasStore, canvasApplyInputSchema, canvasOpSchema } from './canvas-store.js';
+export { applyCanvasOperations, applyCanvasOperations as applyCanvasOpsPure } from './canvas-ops.js';
+export { PersonaStore, savePersonaInputSchema } from './persona-store.js';
+export { compileOmniPrompt } from './omni-compiler.js';
+export { FfmpegService, probeMediaFile, resolveBundledFfmpeg, resolveFfmpegScratchRoot } from './ffmpeg-service.js';
+export { timelineRenderInputSchema } from './timeline-routes.js';
+export { loadWorkspaceDesignContract } from './design-contract.js';
+export { HyperFramesService } from './hyperframes-service.js';
+export { DesignContractSettings, hyperFramesRenderInputSchema } from './hyperframes-routes.js';
+export { ArenaService } from './arena-service.js';
+export { arenaSelectInputSchema, arenaStartInputSchema } from './turn-routes.js';
+export {
+  TWEAKS_SANDBOX_CSP,
+  bakeTweaksValuesIntoHtml,
+  extractAndInstrumentTweaksHtml,
+  parseTweaksFromHtml,
+  sanitizeTweaksValues,
+  applyDisplayRegexRules,
+  estimateLoreTokens,
+  evaluateLorebook,
+  isSafeLorebookRegex,
+  computeDiffHunks,
+  reconstructBaseFromGitPatch,
+  revertSingleDiffHunk,
+  type EvaluateLorebookInput,
+} from '@hlhaya-porta/contracts';
 import { CanvasStore } from './canvas-store.js';
 import { PersonaStore } from './persona-store.js';
 import { FfmpegService } from './ffmpeg-service.js';
@@ -97,6 +122,7 @@ const turnInput = z.strictObject({
   useKnowledgeVault: z.boolean().optional(),
   engine:z.enum(['porta-native','codex-app-server']).optional(),
   billingFingerprint:z.string().regex(/^[a-f0-9]{64}$/).optional(),
+  maxSteps: z.number().int().min(1).max(40).optional(),
 }) satisfies z.ZodType<CreateTurnRequest>;
 const forkInput = z.strictObject({
   fromMessageId: z.uuid(),

@@ -19,12 +19,13 @@ export { CapabilityFault, requireOk } from './file-data.js';
 import type { FileSnapshotRecord, ToolExecutionOutput } from '@hlhaya-porta/contracts';
 
 import { isWorkspacePathAllowed, locateWorkspaceObject, readWorkspaceObject } from './workspace-object.js';
+import { applySearchReplaceEdits, type SearchReplaceEdit } from './patch-engine.js';
 export { isWorkspacePathAllowed } from './workspace-object.js';
 
 export interface FileProposal {
   kind: 'file-diff';
   file: string;
-  replacement: string;
+  replacement: string | null;
   diff: string;
   snapshot: FileSnapshotRecord;
 }
@@ -146,9 +147,9 @@ export class Workspace {
     );
     return parts.slice((start - 1) * 2, (end - 1) * 2 + 1).join('');
   }
-  async read(file: string, start = 1, count = 100): Promise<ToolExecutionOutput & { sha256: string }> {
+  async read(file: string, start = 1, count = 200): Promise<ToolExecutionOutput & { sha256: string }> {
     requireOk(
-      Number.isSafeInteger(start) && start >= 1 && Number.isSafeInteger(count) && count >= 1 && count <= 200,
+      Number.isSafeInteger(start) && start >= 1 && Number.isSafeInteger(count) && count >= 1 && count <= 800,
       'INVALID_RANGE',
     );
     const b = (await this.readBytes(file))!,
@@ -163,9 +164,9 @@ export class Workspace {
     return {
       summary: file + ' sha256=' + sha256,
       sha256,
-      content: content.slice(0, 24000),
+      content: content.slice(0, 46_000),
       truncation: {
-        truncated: start > 1 || last < lines.length || content.length > 24000,
+        truncated: start > 1 || last < lines.length || content.length > 46_000,
         totalLines: lines.length,
         shownLineRange: [start, last],
       },
@@ -183,7 +184,6 @@ export class Workspace {
     const replacement = encodeEdit(text, old);
     requireOk(!old?.equals(replacement), 'NO_CHANGE');
     const diff = preview(file, old, replacement);
-    requireOk(diff.length <= 48000, 'DIFF_TOO_LARGE');
     const base = { worktreeRoot: this.root, path: file, messageId, afterSha256: digest(replacement) };
     let snapshot: FileSnapshotRecord;
     if (old && expected) {
@@ -196,6 +196,46 @@ export class Workspace {
       };
     } else snapshot = { ...base, existedBefore: false };
     return { kind: 'file-diff', file, replacement: replacement.toString('utf8'), diff, snapshot };
+  }
+  async proposePatch(
+    file: string,
+    edits: SearchReplaceEdit[],
+    expected: string,
+    messageId: string,
+  ): Promise<FileProposal> {
+    const old = await checkedPreimage(this.readBytes(file, true), expected);
+    requireOk(
+      old !== null,
+      'FILE_NOT_FOUND',
+      file,
+      '新建文件请使用 propose_file 并传入 expectedHash: null。',
+    );
+    const decoded = decode(old);
+    requireOk(decoded.editable, 'MIXED_LINE_ENDINGS');
+    const { text } = applySearchReplaceEdits(decoded.text, edits);
+    return this.propose(file, text, expected, messageId);
+  }
+  async proposeDelete(file: string, expected: string, messageId: string): Promise<FileProposal> {
+    const old = await checkedPreimage(this.readBytes(file, true), expected);
+    requireOk(old !== null, 'FILE_NOT_FOUND', file);
+    decode(old);
+    await this.backup(old, expected);
+    const diff = preview(file, old, null);
+    return {
+      kind: 'file-diff',
+      file,
+      replacement: null,
+      diff,
+      snapshot: {
+        worktreeRoot: this.root,
+        path: file,
+        messageId,
+        existedBefore: true,
+        beforeSha256: expected,
+        backupBlobRef: 'sha256:' + expected,
+        afterSha256: null,
+      },
+    };
   }
   private async backup(bytes: Buffer, hash: string) {
     await fs.mkdir(this.blobs, { recursive: true, mode: 0o700 });
@@ -236,26 +276,37 @@ export class Workspace {
   ) {
     return this.replaceBytes(file, expected, source === null ? null : await this.blob(source), hooks, signal);
   }
-  async verifyProposalUnlocked(p: FileProposal) {
+  private assertProposalIntegrity(p: FileProposal) {
     const s = p.snapshot;
+    if (p.replacement === null) {
+      requireOk(
+        s.worktreeRoot === this.root &&
+          s.path === p.file &&
+          s.existedBefore === true &&
+          s.afterSha256 === null,
+        'INVALID_PROPOSAL',
+      );
+      return;
+    }
     requireOk(
       s.worktreeRoot === this.root && s.path === p.file && digest(p.replacement) === s.afterSha256,
       'INVALID_PROPOSAL',
     );
+  }
+  async verifyProposalUnlocked(p: FileProposal) {
+    const s = p.snapshot;
+    this.assertProposalIntegrity(p);
     if (s.existedBefore) await this.blob(s.beforeSha256);
     await checkedPreimage(this.readBytes(p.file, true), s.existedBefore ? s.beforeSha256 : null);
   }
   async applyUnlocked(p: FileProposal, signal: AbortSignal, hooks?: MutationHooks) {
     const s = p.snapshot;
-    requireOk(
-      s.worktreeRoot === this.root && s.path === p.file && digest(p.replacement) === s.afterSha256,
-      'INVALID_PROPOSAL',
-    );
+    this.assertProposalIntegrity(p);
     if (s.existedBefore) await this.blob(s.beforeSha256);
     return this.replaceBytesUnlocked(
       p.file,
       s.existedBefore ? s.beforeSha256 : null,
-      Buffer.from(p.replacement),
+      p.replacement === null ? null : Buffer.from(p.replacement),
       hooks,
       signal,
     );
@@ -265,15 +316,12 @@ export class Workspace {
   }
   async apply(p: FileProposal, signal: AbortSignal, hooks?: MutationHooks) {
     const s = p.snapshot;
-    requireOk(
-      s.worktreeRoot === this.root && s.path === p.file && digest(p.replacement) === s.afterSha256,
-      'INVALID_PROPOSAL',
-    );
+    this.assertProposalIntegrity(p);
     if (s.existedBefore) await this.blob(s.beforeSha256);
     return this.replaceBytes(
       p.file,
       s.existedBefore ? s.beforeSha256 : null,
-      Buffer.from(p.replacement),
+      p.replacement === null ? null : Buffer.from(p.replacement),
       hooks,
       signal,
     );

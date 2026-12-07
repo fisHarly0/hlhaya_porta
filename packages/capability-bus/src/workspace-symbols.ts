@@ -8,15 +8,40 @@ import type {
 import { decode, digest, limit } from './file-data.js';
 import { isWorkspacePathAllowed, type Workspace } from './workspace.js';
 
-const SKIP_DIRS = new Set(['.git', '.aoci', 'node_modules', 'dist', 'build', 'coverage', '.next', 'target']);
+export const SKIP_DIRS = new Set([
+  '.git',
+  '.aoci',
+  'node_modules',
+  'dist',
+  'build',
+  'coverage',
+  '.next',
+  '.nuxt',
+  'out',
+  'target',
+  'vendor',
+  '.venv',
+  '__pycache__',
+]);
 const CODE_EXT = /\.(?:ts|tsx|js|jsx|mjs|cjs|py|go|rs|md)$/i;
+const CONTROL_KEYWORDS = new Set(['if', 'for', 'while', 'switch', 'catch', 'return', 'else', 'try']);
 
-async function collectWorkspaceFiles(ws: Workspace, maxFiles = 350): Promise<string[]> {
+export async function collectWorkspaceFiles(
+  ws: Workspace,
+  maxFiles = 5000,
+  subDir = '',
+  signal?: AbortSignal,
+): Promise<string[]> {
   await ws.verify();
   const out: string[] = [];
-  const queue: string[] = [''];
+  const startDir = subDir ? subDir.replaceAll('\\', '/').replace(/\/+$/, '') : '';
+  if (startDir) {
+    await ws.locate(startDir, { directory: true });
+  }
+  const queue: string[] = [startDir];
 
   while (queue.length > 0 && out.length < maxFiles) {
+    signal?.throwIfAborted();
     const relDir = queue.shift()!;
     let absDir: string;
     try {
@@ -99,6 +124,7 @@ interface RawSymbol {
 
 function extractRawSymbols(rel: string, lines: string[]): Array<RawSymbol & { endLine: number }> {
   const isMd = /\.md$/i.test(rel);
+  const isTsJs = /\.(?:ts|tsx|js|jsx|mjs|cjs)$/i.test(rel);
   const raw: RawSymbol[] = [];
 
   for (let i = 0; i < lines.length; i++) {
@@ -123,23 +149,39 @@ function extractRawSymbols(rel: string, lines: string[]): Array<RawSymbol & { en
       raw.push({ name: tsIface[1]!, kind: 'interface', startLine: i + 1 });
       continue;
     }
-    const tsType = /^(?:export\s+)?type\s+([A-Za-z_$][\w$]*)\b/.exec(line);
+    const tsType = /^(?:export\s+)?(?:type|enum)\s+([A-Za-z_$][\w$]*)\b/.exec(line);
     if (tsType) {
       raw.push({ name: tsType[1]!, kind: 'type', startLine: i + 1 });
       continue;
     }
-    const tsConstFn = /^export\s+const\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>/.exec(line);
+    const tsConstFn =
+      /^export\s+const\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>/.exec(
+        line,
+      );
     if (tsConstFn) {
       raw.push({ name: tsConstFn[1]!, kind: 'function', startLine: i + 1 });
       continue;
     }
-    const pyGoRs = /^(?:def|class|func|pub\s+(?:async\s+)?fn|fn|pub\s+struct|struct)\s+([A-Za-z_]\w*)/.exec(line);
+    const pyGoRs =
+      /^(?:def|class|func|pub\s+(?:async\s+)?fn|fn|pub\s+struct|struct|pub\s+trait|trait|impl(?:<[^>]+>)?)\s+([A-Za-z_]\w*)/.exec(
+        line,
+      );
     if (pyGoRs) {
       raw.push({
         name: pyGoRs[1]!,
-        kind: line.startsWith('class') || line.includes('struct') ? 'class' : 'function',
+        kind: line.startsWith('class') || line.includes('struct') || line.includes('trait') ? 'class' : 'function',
         startLine: i + 1,
       });
+      continue;
+    }
+    if (isTsJs) {
+      const classMethod =
+        /^\s{2,4}(?:(?:public|private|protected|readonly|static|async|override)\s+)*(?:get\s+|set\s+)?([A-Za-z_$][\w$]*)\s*(?:<[^>]*>)?\s*\([^;{]*\)\s*(?::\s*[^\n{]+)?\{/.exec(
+          line,
+        );
+      if (classMethod && !CONTROL_KEYWORDS.has(classMethod[1]!)) {
+        raw.push({ name: classMethod[1]!, kind: 'function', startLine: i + 1 });
+      }
     }
   }
 

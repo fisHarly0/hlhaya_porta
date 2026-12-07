@@ -1,11 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import type { StudioSubView } from "@hlhaya-porta/contracts";
+import { ZoneErrorBoundary } from "../../shared/ZoneErrorBoundary";
 import type { DaemonConnectionConfig } from "../../shared/daemon-client";
 import { hasPortaDragPayload } from "../../shared/drag-bus";
 import { studioClient } from "../../shared/studio-client";
 import { Button, Icon, Tag } from "../../ui";
-import { LiveStudio } from "../studios/LiveStudio";
-import { InfiniteCanvasView } from "./canvas/InfiniteCanvasView";
 import { CastSidebarDrawer } from "./cast/CastSidebarDrawer";
 import { useStudioCastAndMediaUrls } from "./cast/useStudioCastAndMediaUrls";
 import { GalleryMasonry } from "./gallery/GalleryMasonry";
@@ -15,11 +14,28 @@ import {
   stripImageMentionMarkers,
   upsertImageCommentMention,
 } from "./gallery/promptImageMentions";
-import { TimelineWorkspace } from "./timeline/TimelineWorkspace";
-import { SketchAnnotateModal } from "./tools/SketchAnnotateModal";
 import { useStudioIngest } from "./useStudioIngest";
 import "./studio-v3.css";
 import "./studio-timeline.css";
+
+const LiveStudio = lazy(() =>
+  import("../studios/LiveStudio").then((m) => ({ default: m.LiveStudio })),
+);
+const InfiniteCanvasView = lazy(() =>
+  import("./canvas/InfiniteCanvasView").then((m) => ({ default: m.InfiniteCanvasView })),
+);
+const TimelineWorkspace = lazy(() =>
+  import("./timeline/TimelineWorkspace").then((m) => ({ default: m.TimelineWorkspace })),
+);
+const SketchAnnotateModal = lazy(() =>
+  import("./tools/SketchAnnotateModal").then((m) => ({ default: m.SketchAnnotateModal })),
+);
+
+const SubViewFallback = (
+  <div className="porta-zone-loading" role="status" aria-live="polite">
+    加载创作子视图…
+  </div>
+);
 
 interface StudioZoneProps {
   conn: DaemonConnectionConfig;
@@ -280,15 +296,19 @@ export function StudioZone({
             </Button>
           </div>
           {conn.mode !== "mock" && (
-            <LiveStudio
-              key={`${conn.mode}-${conn.baseUrl}-${reconcileKind}`}
-              kind={reconcileKind}
-              conn={conn}
-              activeSessionId={activeSessionId}
-              selectSession={selectSession}
-              firstFrame={reconcileKind === "video" ? firstFrameAssetId : undefined}
-              presetPrompt={reconcileKind === "video" ? presetPrompt : undefined}
-            />
+            <ZoneErrorBoundary zoneName="创作任务队列">
+              <Suspense fallback={SubViewFallback}>
+                <LiveStudio
+                  key={`${conn.mode}-${conn.baseUrl}-${reconcileKind}`}
+                  kind={reconcileKind}
+                  conn={conn}
+                  activeSessionId={activeSessionId}
+                  selectSession={selectSession}
+                  firstFrame={reconcileKind === "video" ? firstFrameAssetId : undefined}
+                  presetPrompt={reconcileKind === "video" ? presetPrompt : undefined}
+                />
+              </Suspense>
+            </ZoneErrorBoundary>
           )}
         </div>
       ) : (
@@ -305,28 +325,36 @@ export function StudioZone({
           />
           <div className="studio-v3-main-col">
             {subView === "canvas" ? (
-              <InfiniteCanvasView
-                key={sid || "local"}
-                conn={conn}
-                api={api}
-                sid={sid}
-                assets={assets}
-                channels={catalog}
-                onRefreshAssets={refreshAssets}
-                onStatusBanner={setBanner}
-              />
+              <ZoneErrorBoundary zoneName="无限画布">
+                <Suspense fallback={SubViewFallback}>
+                  <InfiniteCanvasView
+                    key={sid || "local"}
+                    conn={conn}
+                    api={api}
+                    sid={sid}
+                    assets={assets}
+                    channels={catalog}
+                    onRefreshAssets={refreshAssets}
+                    onStatusBanner={setBanner}
+                  />
+                </Suspense>
+              </ZoneErrorBoundary>
             ) : subView === "timeline" ? (
-              <TimelineWorkspace
-                key={sid || "local"}
-                sid={sid}
-                api={api}
-                assets={assets}
-                channels={catalog}
-                personas={cast.personas}
-                mediaUrls={cast.mediaUrls}
-                onRefreshAssets={refreshAssets}
-                onStatusBanner={setBanner}
-              />
+              <ZoneErrorBoundary zoneName="分镜时间线">
+                <Suspense fallback={SubViewFallback}>
+                  <TimelineWorkspace
+                    key={sid || "local"}
+                    sid={sid}
+                    api={api}
+                    assets={assets}
+                    channels={catalog}
+                    personas={cast.personas}
+                    mediaUrls={cast.mediaUrls}
+                    onRefreshAssets={refreshAssets}
+                    onStatusBanner={setBanner}
+                  />
+                </Suspense>
+              </ZoneErrorBoundary>
             ) : (
               <>
                 <div className="studio-v3-stage">
@@ -429,38 +457,55 @@ export function StudioZone({
       )}
 
       {sketchTarget && sketchTargetIdx !== null && (
-        <SketchAnnotateModal
-          open={true}
-          imageSrc={sketchTarget.dataUrl}
-          initialPins={sketchTarget.comments}
-          onClose={() => setSketchTargetIdx(null)}
-          onSave={async ({ compositeDataUrl, pins }) => {
-            const idx = sketchTargetIdx;
-            let updatedAssetId = sketchTarget.assetId;
-            let updatedSha = sketchTarget.sha256;
-            if (api && sid) {
-              const saved = await api.uploadMask({
-                sessionId: sid,
-                parentAssetId: sketchTarget.assetId,
-                bytesBase64: compositeDataUrl,
-              });
-              updatedAssetId = saved.id;
-              updatedSha = saved.sha256;
-              setAssets((prev) => [saved, ...prev.filter((a) => a.id !== saved.id)]);
-            }
-            setRefImages((prev) =>
-              prev.map((item, i) =>
-                i === idx
-                  ? { ...item, assetId: updatedAssetId, sha256: updatedSha, dataUrl: compositeDataUrl, comments: pins }
-                  : item,
-              ),
-            );
-            setRawPrompt((prev) =>
-              upsertImageCommentMention(prev, idx, pins, stripImageMentionMarkers(prev).length),
-            );
-            setBanner(`已保存 @图${idx + 1} 涂鸦引导图${pins.length ? `与 ${pins.length} 处坐标批注` : ""}`);
-          }}
-        />
+        <ZoneErrorBoundary zoneName="涂鸦批注画板">
+          <Suspense fallback={null}>
+            <SketchAnnotateModal
+              open={true}
+              imageSrc={sketchTarget.dataUrl}
+              initialPins={sketchTarget.comments}
+              onClose={() => setSketchTargetIdx(null)}
+              onSave={async ({ compositeDataUrl, pins }) => {
+                const idx = sketchTargetIdx;
+                let updatedAssetId = sketchTarget.assetId;
+                let updatedSha = sketchTarget.sha256;
+                if (api && sid) {
+                  const saved = await api.uploadMask({
+                    sessionId: sid,
+                    parentAssetId: sketchTarget.assetId,
+                    bytesBase64: compositeDataUrl,
+                  });
+                  updatedAssetId = saved.id;
+                  updatedSha = saved.sha256;
+                  setAssets((prev) => [saved, ...prev.filter((a) => a.id !== saved.id)]);
+                }
+                setRefImages((prev) =>
+                  prev.map((item, i) =>
+                    i === idx
+                      ? {
+                          ...item,
+                          assetId: updatedAssetId,
+                          sha256: updatedSha,
+                          dataUrl: compositeDataUrl,
+                          comments: pins,
+                        }
+                      : item,
+                  ),
+                );
+                setRawPrompt((prev) =>
+                  upsertImageCommentMention(
+                    prev,
+                    idx,
+                    pins,
+                    stripImageMentionMarkers(prev).length,
+                  ),
+                );
+                setBanner(
+                  `已保存 @图${idx + 1} 涂鸦引导图${pins.length ? `与 ${pins.length} 处坐标批注` : ""}`,
+                );
+              }}
+            />
+          </Suspense>
+        </ZoneErrorBoundary>
       )}
     </section>
   );

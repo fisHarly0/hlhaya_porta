@@ -234,3 +234,10 @@ html[data-style-family="swiss"] .chat-composer-box:focus-within {
 .chat-queue-row {
   padding: 5px 8px;
 }
+
+.chat-exec-risks {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}

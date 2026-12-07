@@ -1,5 +1,17 @@
 # 验证记录（Verification Log）
 
+## 032–033 · 模块治理松绑、前端代码分割与工业级 Coding Agent 核心引擎
+
+最终八包根 `typecheck`、`test` 均退出 `0`。总计 **302/302** 通过（`contracts` 2、`relay-gateway` 37、`media-channels` 16、`capability-bus` 52、`core` 117、`desktop` 39、`web` 31、`cli` 8），失败、取消与跳过均为 0；其中桌面包全部 Windows Electron 实窗 E2E（含 `React.lazy` 懒加载分块与 `Ctrl+K` 黏性切区指令）全绿。Vite 构建无任何 `> 500 kB` 单块告警，主 JS chunk 由 `666.88 kB` 降至 `316.67 kB`（gzip `107.04 kB`）。`impeccable detect apps/web/src --json` 返回 `[]`（0 告警），L2 门禁（`-MaxFileLines 800`）`PASS=9, WARN=0, FAIL=0`（全仓最长源码文件 `packages/capability-bus/src/index.ts` 为 `582` 行），2 轮独立对抗式只读代码审查收敛至 `BLOCKING FINDINGS: NONE`，跟踪 `Porta/Electron` 进程残留为 `0`。证据见 `F:\dev\cache\hlhaya_porta\v3-032-033-{typecheck,impeccable,sealed-test}.log`。
+
+- `capability-bus` 新增专项 `packages/capability-bus/test/coding-agent-tools.test.mjs`（10 项测试）实证：
+  - `edit_file` 单/多处替换、`replaceAll`、UTF-8 BOM 与 CRLF 保留、多 Hunk LCS 差异预览，及 `TARGET_NOT_FOUND`、`AMBIGUOUS_TARGET`、`OVERLAPPING_EDITS`、`NO_CHANGE`、`PREIMAGE_CONFLICT` 精准拦截；
+  - `delete_file` + `restoreBlob` 字节级撤回、`2–24` 文件混合 `propose_changeset` 与第 `25` 文件超限拒写、`applyChangesetAtomically` 中途失败逆序回滚及 `onRollback` 回调验证；
+  - `grep_search`（字面量/正则/上下文/`.gitignore`/`.env` 隔离/Junction 逃逸拦截/Bearer 脱敏/`UNSAFE_REGEX` 拦截）、`420+` 文件下 `find_files` / `list_directory(recursive)` / `search_symbols`、`git_status` & `git_diff` 过滤脱敏、`propose_command` 的 `Safe Mode` 与 `COMMAND_TAMPERED` 防篡改、风险标注、超 `128 KiB` 首尾滚动截断、ANSI/密钥清洗及 `1 MiB` vs `1 MiB + 1` 边界。
+- `core` 新增专项 `packages/core/test/coding-agent-loop.test.mjs`（5 项测试）实证：
+  - 默认 `32` 步上限连续通过 `10` 步工具链与显式 `maxSteps: 3 -> STEP_LIMIT` 终止、6 路只读并发严格保序及写栅栏前后可见性、`TARGET_NOT_FOUND` 与 Zod Schema 错误反馈自纠恢复、同一失败连续第 `3` 次升级提示与第 `5` 次 `TOOL_LOOP_STALLED` 熔断；
+  - `delete_file` 审批落盘经 `/api/workspaces/:id/undoFile` 字节级恢复、`propose_command` 确认码与风险提示、以及 2 文件 `changeset` 中途失败回滚后 `file_changes` 精确归位 `'unapplied'` 且重启 `Store` 后审批单维持 `'failed'` 不误翻 `'applied'`。
+
 ## 031 · 对话多模同屏竞技场、高阶世界书、逐块 Diff 审阅、网关缓存热力看板与 `3.0.0` 正式封版
 
 最终八包根 `build`、`typecheck`、`test` 均退出 0。总计 **287/287** 通过（`contracts` 2、`relay-gateway` 37、`media-channels` 16、`capability-bus` 42、`core` 112、`desktop` 39、`web` 31、`cli` 8），失败、取消与跳过均为 0；其中桌面包 31 项运行正式 Windows Electron 窗口。全仓源码与测试脚本单文件均严格 ≤ 500 行，`impeccable` 对 `apps/web/src` 返回 `[]`（0 告警），L2 门禁 `PASS=9, WARN=0, FAIL=0`，三轮独立对抗式代码审查收敛至 `0` 阻塞项，跟踪测试进程残留为 0。证据见 `F:\dev\cache\hlhaya_porta\v3-031-sealed-test.log` 与 `v3-031-r3-final.log`。

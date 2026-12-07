@@ -1,14 +1,15 @@
 import path from 'node:path';
 import { gitProgram } from './git-program.js';
 import { createHash } from 'node:crypto';
-import type {
-  GitGraphSnapshot,
-  GitSaveNode,
-  GitCommitDetail,
-  GitBranchLine,
-  GitContextTarget,
+import {
+  redactSecrets,
+  type GitGraphSnapshot,
+  type GitSaveNode,
+  type GitCommitDetail,
+  type GitBranchLine,
+  type GitContextTarget,
 } from '@hlhaya-porta/contracts';
-import { Workspace, requireOk } from './workspace.js';
+import { Workspace, isWorkspacePathAllowed, requireOk } from './workspace.js';
 import { commitFiles } from './git-patch.js';
 import { GitFiles } from './git-files.js';
 import { readRedactedGitContext } from './git-context.js';
@@ -96,6 +97,82 @@ export class GitReader {
   async currentBranch(signal: AbortSignal = new AbortController().signal) {
     await this.root(signal);
     return (await this.run(['branch', '--show-current'], signal)).trim();
+  }
+  async status(signal: AbortSignal = new AbortController().signal) {
+    await this.root(signal);
+    const branch = (await this.run(['branch', '--show-current'], signal)).trim();
+    let headSha = '';
+    try {
+      headSha = (await this.run(['rev-parse', '--verify', 'HEAD'], signal)).trim();
+    } catch {
+      headSha = '';
+    }
+    const raw = await this.run(
+      ['--no-optional-locks', 'status', '--porcelain=v1', '-z', '--untracked-files=all', '--ignore-submodules=all'],
+      signal,
+    );
+    const entries = raw.split('\0');
+    const staged: Array<{ path: string; status: string }> = [];
+    const unstaged: Array<{ path: string; status: string }> = [];
+    const untracked: string[] = [];
+    let hiddenRestrictedCount = 0;
+
+    for (let i = 0; i < entries.length; i++) {
+      const row = entries[i];
+      if (!row) continue;
+      const xy = row.slice(0, 2);
+      const filePath = row.slice(3);
+      const renamedFrom = /[RC]/.test(xy) ? entries[++i] : undefined;
+      if (!isWorkspacePathAllowed(filePath) || (renamedFrom && !isWorkspacePathAllowed(renamedFrom))) {
+        hiddenRestrictedCount += 1;
+        continue;
+      }
+      if (xy === '??') {
+        untracked.push(filePath);
+        continue;
+      }
+      if (xy[0] !== ' ') staged.push({ path: filePath, status: xy[0]! });
+      if (xy[1] !== ' ') unstaged.push({ path: filePath, status: xy[1]! });
+    }
+    return {
+      branch,
+      headSha,
+      isClean: staged.length === 0 && unstaged.length === 0 && untracked.length === 0 && hiddenRestrictedCount === 0,
+      staged,
+      unstaged,
+      untracked,
+      hiddenRestrictedCount,
+    };
+  }
+  async diffText(
+    opts: { target: GitContextTarget; file?: string },
+    signal: AbortSignal = new AbortController().signal,
+  ) {
+    await this.root(signal);
+    const cleanFile = opts.file?.trim().replaceAll('\\', '/');
+    if (!cleanFile) {
+      return this.contextDiff(opts.target, signal);
+    }
+    requireOk(isWorkspacePathAllowed(cleanFile), 'PATH_DENIED', cleanFile);
+    requireOk(!cleanFile.startsWith('-'), 'PATH_DENIED', cleanFile);
+    const args =
+      opts.target === 'staged'
+        ? ['--no-optional-locks', 'diff', '--cached', '--no-ext-diff', '--unified=3', '--', cleanFile]
+        : opts.target === 'head'
+          ? ['show', '--no-ext-diff', '--stat', '--patch', '--unified=3', '--max-count=1', 'HEAD', '--', cleanFile]
+          : ['--no-optional-locks', 'diff', '--no-ext-diff', '--unified=3', '--', cleanFile];
+    const raw = await this.run(args, signal, 256 * 1024).catch(() => '');
+    const scrubbed = redactSecrets(raw).text.trim();
+    const maxBytes = 48 * 1024;
+    const clipped =
+      Buffer.byteLength(scrubbed, 'utf8') > maxBytes
+        ? scrubbed.slice(0, maxBytes) + '\n…[Diff 超长已安全截断]'
+        : scrubbed;
+    return {
+      target: opts.target,
+      file: cleanFile,
+      redactedPatch: clipped || '（指定范围内无未提交或最近提交变更）',
+    };
   }
   async history(
     limit = 50,

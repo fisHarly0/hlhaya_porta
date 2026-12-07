@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import type { CheckFailureHandoff, StudioSubView, ZoneId } from "@hlhaya-porta/contracts";
 import { ShellRail } from "./ShellRail";
+import { ZoneErrorBoundary } from "./shared/ZoneErrorBoundary";
 import {
   hasDesktopBridge,
   loadConnectionConfig,
@@ -10,8 +11,6 @@ import {
 } from "./shared/daemon-client";
 import { FilePanelContext } from "./shared/file-panel";
 import { subscribeZoneActions } from "./shared/zone-bus";
-import { AcknowledgmentsModal } from "./theme/AcknowledgmentsModal";
-import { IconPickerModal } from "./theme/IconPickerModal";
 import { ThemeDrawer, ThemeModeSwitch } from "./theme/ThemeDrawer";
 import {
   applyThemeToDocument,
@@ -31,16 +30,47 @@ import {
   type BrandMarkVariant,
   type HexGatePalette,
 } from "./ui";
-import { QuickAskBar } from "./quick-ask/QuickAskBar";
-import { WorkspaceDock } from "./workspace-dock";
 import { useWorkspaceDock } from "./workspace-dock/useWorkspaceDock";
 import { ChatZone } from "./zones/chat";
-import { LiveExtensions } from "./zones/extensions/LiveExtensions";
-import { GitVaultZone } from "./zones/git-vault";
 import { ZONE_MANIFESTS, normalizeZoneId } from "./zones/registry";
-import { RelayHubZone } from "./zones/relay-hub";
-import { StudioZone } from "./zones/studio";
-import { ExtensionsPreviewZone } from "./zones/studios/PlaceholderZones";
+
+const GitVaultZone = lazy(() =>
+  import("./zones/git-vault").then((m) => ({ default: m.GitVaultZone })),
+);
+const StudioZone = lazy(() =>
+  import("./zones/studio").then((m) => ({ default: m.StudioZone })),
+);
+const RelayHubZone = lazy(() =>
+  import("./zones/relay-hub").then((m) => ({ default: m.RelayHubZone })),
+);
+const LiveExtensions = lazy(() =>
+  import("./zones/extensions/LiveExtensions").then((m) => ({ default: m.LiveExtensions })),
+);
+const ExtensionsPreviewZone = lazy(() =>
+  import("./zones/studios/PlaceholderZones").then((m) => ({
+    default: m.ExtensionsPreviewZone,
+  })),
+);
+const WorkspaceDock = lazy(() =>
+  import("./workspace-dock").then((m) => ({ default: m.WorkspaceDock })),
+);
+const AcknowledgmentsModal = lazy(() =>
+  import("./theme/AcknowledgmentsModal").then((m) => ({
+    default: m.AcknowledgmentsModal,
+  })),
+);
+const IconPickerModal = lazy(() =>
+  import("./theme/IconPickerModal").then((m) => ({ default: m.IconPickerModal })),
+);
+const QuickAskBar = lazy(() =>
+  import("./quick-ask/QuickAskBar").then((m) => ({ default: m.QuickAskBar })),
+);
+
+const ZoneLoadingFallback = (
+  <div className="porta-zone-loading" role="status" aria-live="polite">
+    加载工作区…
+  </div>
+);
 
 export function App() {
   const [theme, setTheme] = useState<ThemeState>(() => loadThemeState());
@@ -220,7 +250,13 @@ export function App() {
     typeof window !== "undefined" &&
     new URLSearchParams(window.location?.search ?? "").get("quick-ask") === "1"
   ) {
-    return <QuickAskBar conn={conn} />;
+    return (
+      <ZoneErrorBoundary zoneName="速问小窗">
+        <Suspense fallback={ZoneLoadingFallback}>
+          <QuickAskBar conn={conn} />
+        </Suspense>
+      </ZoneErrorBoundary>
+    );
   }
 
   const applySelectMode = (nextMode: TerminalThemeMode) => {
@@ -350,56 +386,66 @@ export function App() {
             )}
 
             <div key={resolvedZone} className="porta-zone-stage">
-              {resolvedZone === "chat" && (
-                <ChatZone
-                  key={conn.mode + conn.baseUrl}
-                  roots={roots}
-                  onRootsChange={setRoots}
-                  conn={conn}
-                  highlightMessage={highlightMessage}
-                  initialSessionId={activeSessionId || undefined}
-                  onActiveSessionChange={setActiveSessionId}
-                  pendingCheckHandoff={pendingCheckHandoff}
-                  onConsumeCheckHandoff={() => setPendingCheckHandoff(null)}
-                />
-              )}
-              {resolvedZone === "git-vault" && (
-                <GitVaultZone
-                  key={conn.mode + activeSessionId + conn.baseUrl}
-                  conn={conn}
-                  activeSessionId={activeSessionId}
-                  focusSha={gitFocusSha}
-                />
-              )}
-              {resolvedZone === "studio" && (
-                <StudioZone
-                  key={conn.mode + conn.baseUrl}
-                  conn={conn}
-                  activeSessionId={activeSessionId}
-                  selectSession={setActiveSessionId}
-                  initialSubView={studioSubView}
-                  initialMediaKind={studioKind}
-                  firstFrameAssetId={videoFirstFrame?.assetId}
-                  presetPrompt={videoFirstFrame?.prompt}
-                />
-              )}
-              {resolvedZone === "relay-hub" && (
-                <RelayHubZone conn={conn} desktopRefs={desktopRefs} />
-              )}
-              {resolvedZone === "extensions" &&
-                (conn.mode === "mock" ? (
-                  <ExtensionsPreviewZone />
-                ) : (
-                  <LiveExtensions
-                    key={conn.mode + conn.baseUrl}
-                    conn={conn}
-                    activeSessionId={activeSessionId}
-                    selectSession={setActiveSessionId}
-                  />
-                ))}
+              <ZoneErrorBoundary key={resolvedZone} zoneName={resolvedZone}>
+                <Suspense fallback={ZoneLoadingFallback}>
+                  {resolvedZone === "chat" && (
+                    <ChatZone
+                      key={conn.mode + conn.baseUrl}
+                      roots={roots}
+                      onRootsChange={setRoots}
+                      conn={conn}
+                      highlightMessage={highlightMessage}
+                      initialSessionId={activeSessionId || undefined}
+                      onActiveSessionChange={setActiveSessionId}
+                      pendingCheckHandoff={pendingCheckHandoff}
+                      onConsumeCheckHandoff={() => setPendingCheckHandoff(null)}
+                    />
+                  )}
+                  {resolvedZone === "git-vault" && (
+                    <GitVaultZone
+                      key={conn.mode + activeSessionId + conn.baseUrl}
+                      conn={conn}
+                      activeSessionId={activeSessionId}
+                      focusSha={gitFocusSha}
+                    />
+                  )}
+                  {resolvedZone === "studio" && (
+                    <StudioZone
+                      key={conn.mode + conn.baseUrl}
+                      conn={conn}
+                      activeSessionId={activeSessionId}
+                      selectSession={setActiveSessionId}
+                      initialSubView={studioSubView}
+                      initialMediaKind={studioKind}
+                      firstFrameAssetId={videoFirstFrame?.assetId}
+                      presetPrompt={videoFirstFrame?.prompt}
+                    />
+                  )}
+                  {resolvedZone === "relay-hub" && (
+                    <RelayHubZone conn={conn} desktopRefs={desktopRefs} />
+                  )}
+                  {resolvedZone === "extensions" &&
+                    (conn.mode === "mock" ? (
+                      <ExtensionsPreviewZone />
+                    ) : (
+                      <LiveExtensions
+                        key={conn.mode + conn.baseUrl}
+                        conn={conn}
+                        activeSessionId={activeSessionId}
+                        selectSession={setActiveSessionId}
+                      />
+                    ))}
+                </Suspense>
+              </ZoneErrorBoundary>
             </div>
           </main>
-          {conn.mode !== "mock" && <WorkspaceDock />}
+          {conn.mode !== "mock" && panel.open && (
+            <ZoneErrorBoundary zoneName="工作区文件">
+              <Suspense fallback={null}>
+                <WorkspaceDock />
+              </Suspense>
+            </ZoneErrorBoundary>
+          )}
         </div>
 
         <ThemeModeSwitch
@@ -418,17 +464,29 @@ export function App() {
           onChange={setTheme}
           onClose={() => setDrawerOpen(false)}
         />
-        <AcknowledgmentsModal open={creditsOpen} onClose={() => setCreditsOpen(false)} />
-        <IconPickerModal
-          open={iconPickerOpen}
-          selected={brandMark}
-          hexPalette={effectiveHexPalette}
-          mode={theme.mode}
-          onSelect={setBrandMark}
-          onHexPaletteChange={setHexPalette}
-          onSelectMode={applySelectMode}
-          onClose={() => setIconPickerOpen(false)}
-        />
+        {creditsOpen && (
+          <ZoneErrorBoundary zoneName="开源致谢">
+            <Suspense fallback={null}>
+              <AcknowledgmentsModal open={creditsOpen} onClose={() => setCreditsOpen(false)} />
+            </Suspense>
+          </ZoneErrorBoundary>
+        )}
+        {iconPickerOpen && (
+          <ZoneErrorBoundary zoneName="品牌徽标选择">
+            <Suspense fallback={null}>
+              <IconPickerModal
+                open={iconPickerOpen}
+                selected={brandMark}
+                hexPalette={effectiveHexPalette}
+                mode={theme.mode}
+                onSelect={setBrandMark}
+                onHexPaletteChange={setHexPalette}
+                onSelectMode={applySelectMode}
+                onClose={() => setIconPickerOpen(false)}
+              />
+            </Suspense>
+          </ZoneErrorBoundary>
+        )}
       </div>
     </FilePanelContext.Provider>
   );

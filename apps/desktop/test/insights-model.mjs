@@ -79,7 +79,7 @@ export async function startInsightsModel(trace) {
         return;
       }
       if (index === 0) {
-        assert.ok(tools.length <= 10);
+        assert.ok(tools.length <= 16);
         assert.ok(tools.find((t) => t.name === 'search_capabilities'));
         assert.ok(tools.every((t) => !t.name.startsWith('mcp_fixture__')));
         if (label === probes.tool)

@@ -1,5 +1,15 @@
 # 工程交接
 
+## 032–033 · 模块治理松绑、前端代码分割与工业级 Coding Agent 核心引擎
+
+完成紧贴严厉审计后的第一阶段治理重构与 Agent 核心能力跃迁，未提前引入 Stage 034 外部编辑器/PTY 重型依赖：
+
+- **Stage 032（分级行限、包装清理、Prop 分组与前端分割）**：将 `AGENTS.md` 与 `docs/standards.md` 升级为「推荐 ≤ 500 / L2 软警戒 800（`-MaxFileLines 800`）/ 硬上限 1,000」分级规范，确立 [ADR-0004](adr/0004-relaxed-module-size-and-coding-agent-core.md) 与 [规格 032–033](specs/032-standards-and-coding-agent-core.md)（含 `032–037` 长程整改总图）。直接从 `@hlhaya-porta/contracts` 导入与重导出，删除 `packages/core/src/{diff-hunks,lorebook-engine,tweaks-html,v3-exports}.ts` 4 个无实质逻辑的纯透传包装文件；将 `ChatZone -> ChatComposer` 40+ 扁平 Props 收敛为 `session / draft / attachments / contextMenu / actions` 五个语义对象；在 `App.tsx` 与 `StudioZone.tsx` 对非首屏工作区、重型视图与弹窗实施 `React.lazy` 懒加载并配 `ZoneErrorBoundary.tsx` 错误边界，同时在 `zone-bus.ts` 新增带 10s TTL 的一次性黏性命令队列（`dispatchZoneCommand / subscribeZoneCommand`），修复 `CommandPalette` 切向懒加载工作区时的异步挂载丢事件竞态，Vite 主包体积由 `666.88 kB` 降至 `316.67 kB`（0 条 `> 500 kB` 告警）。
+- **Stage 033（工业级 Coding Agent 核心）**：
+  - **补丁与删除原子引擎**（`patch-engine.ts`、`workspace.ts`、`workspace-changeset.ts`、`file-data.ts`、`file-ledger.ts`）：单文件文本限额由 `128 KiB` 升至 `1 MiB`（`1024 * 1024`），`read_file` 单次窗口升至 `800` 行 / `46,000` 字符，`preview()` 升级为多 Hunk LCS 最小化 unified diff 预览；新增局部精确补丁工具 `edit_file`（支持 `replaceAll`、CRLF/BOM 保留与 `TARGET_NOT_FOUND` 相近行号 / `AMBIGUOUS_TARGET` / `OVERLAPPING_EDITS` / `NO_CHANGE` 诊断）与可审批安全删文件工具 `delete_file`（备份 blob 并支持经 `FileLedger` 与 `/undoFile` 字节级撤回）；`propose_changeset` 扩至 `2–24` 个文件且支持局部变量、新建、整文覆盖与删除混编，并在中途失败逆序回滚时通过 `onRollback` + `FileLedger.markRolledBack` 精确冲销账本为 `'unapplied'`（杜绝重启误翻为 `'applied'`）。
+  - **全景搜仓与 Git 侦察**（`workspace-search.ts`、`workspace-symbols.ts`、`git.ts`）：新增 `find_files`（Git 仓走 `ls-files --exclude-standard` 遵守 `.gitignore`，上限 `10,000`）、`grep_search`（目录与单文件支持、安全正则 ReDoS 拦截 `UNSAFE_REGEX`、`.env` 隔离、每行 `redactSecrets` 脱敏、`8` 并发与 `10s` 总限时）、递归 `list_directory`（`maxDepth 1..3`）、`search_symbols`（`5,000` 文件扫描与 `enum`/`trait`/`impl`/方法提取）及 `git_status` / `git_diff`。
+  - **受控临时命令与强鲁棒 `ToolLoop`**（`process.ts`、`capability-bus/index.ts`、`tool-loop.ts`、`workflow-store.ts`、`ApprovalList.tsx`）：常驻 `eager` 工具预算适度放宽至 `≤ 16`（覆盖 14 项核心原语），新增 `propose_command`（`Safe Mode` 在目录/执行/应用三段强拒、防篡改 `COMMAND_TAMPERED`、风险标注 `riskHints`、`16 KiB` 头 + `48 KiB` 尾滚动截断及 ANSI/密钥清洗和诊断 `anchors` 提取）；`ToolLoop` 默认步数由 `8` 升至 `32`（`maxSteps 1..40` 可配），对连续只读工具启用 `6` 路并发并严格保序回传，写与审批工具守栅栏串行，失败工具注入字段级修复建议并设 `3` 次提醒 / `5` 次 `TOOL_LOOP_STALLED` 防死循环熔断；待决 Stage 034 重量级依赖（CodeMirror 6 与原生 PTY）保留给用户确认后推进。
+
 ## 031 · 对话多模同屏竞技场、高阶世界书、逐块 Diff 审阅、网关缓存热力看板与 `3.0.0` 正式封版
 
 完成 Porta 3.0 最后一阶段旗舰能力收口、高负载规模性能基准压测与 Windows x64 `3.0.0` 安装器/便携版净室封版。

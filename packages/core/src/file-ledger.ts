@@ -132,6 +132,15 @@ export class FileLedger {
     }
   }
 
+  markRolledBack(bus: CapabilityBus, operation: string) {
+    const workspace = workspaceId(bus);
+    this.db
+      .prepare(
+        "UPDATE file_changes SET phase='unapplied' WHERE workspace=? AND operation=? AND phase IN ('prepared','applied')",
+      )
+      .run(workspace, operation);
+  }
+
   async mutate(
     bus: CapabilityBus,
     file: string,
