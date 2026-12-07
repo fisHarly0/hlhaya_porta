@@ -27,6 +27,7 @@
 | **nexu-io/open-design** | Open Design Contributors · Apache-2.0 | 视频模型家族（Seedance / Wan / Veo / Kling / Sora）分辨率、时长与画幅合法枚举防呆吸附纯函数 | 补充 Kling 家族规则与字符串秒数纠偏，并生成可读 `snappedParamsNote` 计入资产配方血缘 |
 | **CookSleep/gpt_image_playground** | CookSleep · MIT | `CustomProviderDefinition` 声明式点路径 JSON 响应提取、`@图N` 隐形边界内联提及与光标换算、涂鸦引导箭头与百分比坐标批注钉 | 强制叠加私网/链路本地 SSRF 阻断守卫与 CAS 图像真实魔数核验，融合进统一无框悬浮创作舱 |
 | **basketikun/infinite-canvas** | basketikun · MIT | 统一创作工坊三态演进组织、资产比例自适应缩放与画布空间编排架构 | 摒弃多处重复状态树，统一沉淀至 Core SQLite 与 `StudioCas` 确定性血缘存储 |
+| **CodeMirror 6 (`codemirror/dev`)** | Marijn Haverbeke & Contributors · MIT | `@codemirror/state/view/commands/language/search` 与增量语言解析，为右侧工作区提供语法高亮、代码折叠、多光标与 `Ctrl+F/H` 搜索替换 | 全部语法解析按扩展名动态 `import()` 懒拆包，深度绑定 Porta 日夜/终端 CSS 变量与前像冲突锁，零首屏冗余开销 |
 
 ---
 

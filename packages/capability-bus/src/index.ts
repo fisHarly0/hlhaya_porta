@@ -10,7 +10,7 @@ import {
 import { Workspace, requireOk, CapabilityFault, isWorkspacePathAllowed, type FileProposal } from './workspace.js';
 import type { MutationHooks } from './file-data.js';
 export type { MutationHooks, FileMutation } from './file-data.js';
-import { runProcess, type CheckProfile, type CommandProposal } from './process.js';
+import { resolveAdHocShell, runProcess, type CheckProfile, type CommandProposal } from './process.js';
 import { GitReader } from './git.js';
 import { ExtensionRuntime, type McpProposal } from './extension-runtime.js';
 import {
@@ -39,10 +39,12 @@ export {
 } from './workspace-search.js';
 export {
   parseDiagnosticLocations,
+  sanitizeAnsiSgrOnly,
   startControlledCheckProcess,
   stripTerminalControlSequences,
   type ControlledCheckHandle,
 } from './check-runner.js';
+export { resolveAdHocShell } from './process.js';
 export { Workspace, GitReader, CapabilityFault, isWorkspacePathAllowed };
 export type { FileProposal, CheckProfile, CommandProposal };
 export type Proposal = FileProposal | ChangesetProposal | CommandProposal | McpProposal;
@@ -211,20 +213,6 @@ function output(summary: string, data: unknown, anchors?: string[]): ToolExecuti
     truncation: { truncated },
     ...(anchors?.length ? { anchors } : {}),
   };
-}
-
-function resolveAdHocShell(command: string): { program: string; args: string[] } {
-  if (process.platform === 'win32') {
-    const shell = path.win32.join(
-      process.env.SystemRoot ?? 'C:\\Windows',
-      'System32',
-      'WindowsPowerShell',
-      'v1.0',
-      'powershell.exe',
-    );
-    return { program: shell, args: ['-NoProfile', '-NonInteractive', '-Command', command] };
-  }
-  return { program: '/bin/sh', args: ['-c', command] };
 }
 
 export const profileSchema = z.strictObject({

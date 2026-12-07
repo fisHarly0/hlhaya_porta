@@ -44,6 +44,8 @@ export async function startHost(dataDir: string, configFile?: string) {
     'systemroot',
     'windir',
     'path',
+    'pathext',
+    'comspec',
     'temp',
     'tmp',
     'localappdata',
@@ -213,6 +215,20 @@ export async function startHost(dataDir: string, configFile?: string) {
         redirect: 'error',
         signal,
       }),
+    checkStream: (workspaceId: string, runId: string, signal: AbortSignal) =>
+      fetch(
+        origin +
+          '/api/workspaces/' +
+          encodeURIComponent(workspaceId) +
+          '/checks/runs/' +
+          encodeURIComponent(runId) +
+          '/events',
+        {
+          headers: { Authorization: 'Bearer ' + token, Accept: 'text/event-stream' },
+          redirect: 'error',
+          signal,
+        },
+      ),
     refs: [...new Set(refs)],
     api,
     async mediaBytes(sessionId: string, id: string) {

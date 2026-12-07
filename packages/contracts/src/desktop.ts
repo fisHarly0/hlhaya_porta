@@ -86,9 +86,11 @@ import type {
   ChatDocAttachment,
   ChatImageAttachment,
   ChatImageBytes,
+  CheckDiagnosticLocation,
   CheckFailureHandoff,
   CheckProfileSummary,
   CheckRunSnapshot,
+  CheckTerminalEvent,
   CompactSessionRequest,
   CompactionRecord,
   CreatePipelineInput,
@@ -116,12 +118,14 @@ import type {
   SaveStoryboardInput,
   SessionLifecycleCommand,
   SessionSearchHit,
+  StartTerminalCommandInput,
   StoryboardProject,
   StudioMaskUploadInput,
   UploadChatImageInput,
   WorkspaceChecksState,
   WorkspaceFileMatch,
   WorkspaceSymbolMatch,
+  WriteCheckStdinInput,
 } from "./index.js";
 import type { FinanceBridge } from './budgets.js';
 import type { McpClient, McpLaunch } from './mcp-config.js';
@@ -133,9 +137,17 @@ export interface PortaDesktopBridge extends WorkspaceFileBridge, InsightsBridge,
   saveWorkspaceCheckProfile(workspaceId: string, input: RegisterCheckProfileInput): Promise<CheckProfileSummary[]>;
   deleteWorkspaceCheckProfile(workspaceId: string, profileId: string): Promise<CheckProfileSummary[]>;
   startWorkspaceCheck(workspaceId: string, profileId: string): Promise<CheckRunSnapshot>;
+  startWorkspaceTerminal(workspaceId: string, input: StartTerminalCommandInput): Promise<CheckRunSnapshot>;
   getWorkspaceCheckRun(workspaceId: string, runId: string): Promise<CheckRunSnapshot>;
+  writeWorkspaceCheckStdin(workspaceId: string, runId: string, input: WriteCheckStdinInput): Promise<CheckRunSnapshot>;
   cancelWorkspaceCheckRun(workspaceId: string, runId: string): Promise<CheckRunSnapshot>;
   handoffWorkspaceCheckFailure(workspaceId: string, runId: string): Promise<CheckFailureHandoff>;
+  subscribeCheckRunEvents(
+    workspaceId: string,
+    runId: string,
+    onEvent: (ev: CheckTerminalEvent) => void,
+    onClose?: (error?: string) => void,
+  ): () => void;
   searchWorkspaceFiles(workspaceId: string, query: string, limit?: number): Promise<WorkspaceFileMatch[]>;
   searchWorkspaceSymbols(workspaceId: string, query: string, limit?: number): Promise<WorkspaceSymbolMatch[]>;
   readGitContext(workspaceId: string, target: GitContextTarget): Promise<GitContextPreview>;

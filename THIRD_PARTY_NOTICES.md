@@ -190,3 +190,29 @@ SOFTWARE.
 - **heygen-com/hyperframes（Apache-2.0 思路致谢）**：`packages/core/src/hyperframes-service.ts`、`apps/desktop/src/offscreen-hyperframes.ts` 与 `apps/web/src/zones/chat/Mp4ChipCard.tsx` 的确定性逐帧寻位（`window.__portaSeekFrame(frame, fps)` + Web Animations API 时间轴暂停步进）结合内置 LGPL FFmpeg `image2pipe` 合成 `MP4-as-chip` 动效视频芯片理念，参考 `heygen-com/hyperframes`（Apache-2.0），由本仓在断网隔离的 Electron 离屏渲染分区中独立实现。
 - **CherryHQ/cherry-studio（Apache-2.0 思路致谢）**：`packages/core/src/arena-service.ts` 与 `apps/web/src/zones/chat/ArenaComparisonRow.tsx` 的一问多模同屏并行流式竞速与择优采纳主线回复交互思路，参考 `CherryHQ/cherry-studio`（Apache-2.0），由本仓复用 SQLite 会话谱系树与无框羽量级卡片独立重写。
 - **sub2api-cost-console & CodexBar（MIT 思路致谢）**：`packages/core/src/usage-ledger.ts` 与 `apps/web/src/zones/relay-hub/CacheSavingsHeatmap.tsx` 的 90 天 Prompt Caching 缓存命中率及省钱差额热力统计口径，参考 `sub2api-cost-console`（MIT）与 `CodexBar`（MIT），由本仓基于 `usage_logs` 与 `budget_rates` 纯 TypeScript 独立实现。
+
+## CodeMirror 6（MIT License）
+
+`apps/web/src/workspace-dock/components/CodeMirrorEditor.tsx` 与 `codemirror-languages.ts` 集成 `@codemirror/state`、`@codemirror/view`、`@codemirror/commands`、`@codemirror/language`、`@codemirror/search`、`@lezer/highlight` 及各语言增量解析包（[codemirror/dev](https://codemirror.net)），提供语法高亮、代码折叠、多光标与查找替换能力。
+
+MIT License
+
+Copyright (C) 2018-2026 by Marijn Haverbeke <marijnh@gmail.com> and others
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

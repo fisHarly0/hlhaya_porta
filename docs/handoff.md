@@ -1,5 +1,14 @@
 # 工程交接
 
+## 034 · CodeMirror 6 懒加载代码编辑器与验证台受控交互式流式终端
+
+经用户确认方案 `1a2a`，按零原生依赖与受控安全边界完成右侧工作台两大核心体验升级，见 [规格 034](specs/034-codemirror6-and-interactive-terminal.md)：
+
+- **1A（`CodeMirror 6` 懒加载代码编辑器）**：引入纯 JS MIT `CodeMirror 6` 套件（`@codemirror/{state,view,commands,language,search}`、`@lezer/highlight` 及 JS/TS/JSON/CSS/HTML/Markdown/Python/Rust/SQL 八套语法解析器），并在 `THIRD_PARTY_NOTICES.md`、`docs/ACKNOWLEDGMENTS.md`、`docs/reuse-registry.md` 与 `AcknowledgmentsModal.tsx` 同步四端 MIT 致谢；`PreviewEditorPane.tsx` 在草稿模式下通过 `React.lazy(() => import("./CodeMirrorEditor"))`（独立分块 `346.91 kB`，主包维持 `318.04 kB`）与 `codemirror-languages.ts` 按文件扩展名按需动态加载语法模块；完整对齐 Porta 日/夜/跟随系统 CSS 变量令牌（`--cm-*`）并提供行号槽、代码折叠、括号匹配、`Ctrl+F/H` 检索替换、`Ctrl+S` 精确保存与状态栏坐标，同时无损保留只读 `.wd-code-lines`  clickable 选区引用与 `1 MiB` / 冲突保护契约。
+- **2A（验证台受控交互式流式终端，零 `node-pty` 原生依赖）**：
+  - **受控流式底座**（`capability-bus/check-runner.ts`、`process.ts`、`apps/desktop/src/host.ts`）：新增 `RollingTextWindow`（`256 KiB` = `64 KiB` 头 + `192 KiB` 尾滚动窗口）、`interactive` 模式 `stdin` 写入（`16 KiB` 上限、`\x03` 触发进程树级中止 `killProcessTree`、脱敏输入回显）与 `EOF`（`closeStdin`），实现提取 SGR 偏移后按行/全文脱敏并回嵌安全 SGR 序列与闭合重置的 `sanitizeAnsiSgrOnly`（严密阻断凭据紧邻 `\x1b[...m` 末尾 `m` 的词边界绕过），并在 `host.ts`、`check-runner.ts`、`process.ts` 补齐 Windows `PATHEXT` / `COMSPEC` 透传与兜底，解决无控制台宿主下 PowerShell `NonInteractive -Command` 静默早退缺陷。
+  - **服务、IPC 桥接与终端 UI**（`core/check-service.ts`、`core/index.ts`、`desktop/check-bridge.ts`、`preload.cjs`、`TerminalInputBar.tsx`、`CheckRunnerPane.tsx`、`ansi-render.ts`）：`CheckService` 新增 `/terminal`、`/runs/:runId/stdin` 与 `/runs/:runId/events` SSE 实时流（位于 `activeFileRequests` 之前不阻塞关闭，含 `8` 路流上限、`256 KiB` 写高水位断流保护与 `close()` 全量回收），严格执行授权 `cwd` 越界校验、`Safe Mode` 阻断（`409 SAFE_MODE`）及高危关键字二次确认门禁（`409 HIGH_RISK_CONFIRMATION_REQUIRED`）；前端 `CheckRunnerPane.tsx` 弃用 150ms 轮询改用 SSE 推送与 `appendCapped` 同等滚动截断，并用纯净 `<span className="ansi-*">` 渲染 16 色/修饰样式（零 `dangerouslySetInnerHTML`，零原始 `\x1b[` 泄露）。
+
 ## 032–033 · 模块治理松绑、前端代码分割与工业级 Coding Agent 核心引擎
 
 完成紧贴严厉审计后的第一阶段治理重构与 Agent 核心能力跃迁，未提前引入 Stage 034 外部编辑器/PTY 重型依赖：

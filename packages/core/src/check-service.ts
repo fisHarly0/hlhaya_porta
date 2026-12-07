@@ -1,11 +1,13 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { statSync } from 'node:fs';
-import type { IncomingMessage } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import {
+  detectCommandRiskHints,
   parseDiagnosticLocations,
+  resolveAdHocShell,
   startControlledCheckProcess,
   type CapabilityBus,
   type ControlledCheckHandle,
@@ -15,9 +17,12 @@ import {
   type CheckFailureHandoff,
   type CheckProfileSummary,
   type CheckRunSnapshot,
+  type CheckTerminalEvent,
   type RegisterCheckProfileInput,
+  type StartTerminalCommandInput,
   type WorkspaceChecksState,
   type WorkspaceSelection,
+  type WriteCheckStdinInput,
 } from '@hlhaya-porta/contracts';
 import { workspaceKey } from './file-inputs.js';
 import { ApiFault, type Store } from './store.js';
@@ -36,10 +41,25 @@ const runCheckInput = z.strictObject({
   profileId: profileIdSchema,
 });
 
+export const startTerminalCommandInput = z.strictObject({
+  command: z.string().trim().min(1).max(8192),
+  cwd: z.string().max(1024).optional(),
+  timeoutMs: z.int().min(1000).max(180_000).optional(),
+  confirmedHighRisk: z.boolean().optional(),
+}) satisfies z.ZodType<StartTerminalCommandInput>;
+
+export const writeCheckStdinInput = z.strictObject({
+  input: z.string().max(16_384).optional(),
+  close: z.boolean().optional(),
+}) satisfies z.ZodType<WriteCheckStdinInput>;
+
 interface LiveCheckEntry {
   snapshot: CheckRunSnapshot;
   startedMs: number;
+  seq: number;
   handle?: ControlledCheckHandle;
+  subscribers: Set<(ev: CheckTerminalEvent) => void>;
+  sseResponses: Set<ServerResponse>;
 }
 
 export class CheckService {
@@ -182,13 +202,32 @@ export class CheckService {
     };
   }
 
-  async startRun(wsId: string, profileId: string): Promise<CheckRunSnapshot> {
-    const bus = this.requireBus(wsId);
-    await bus.workspace.verify();
-    const profile = this.profiles(wsId).find((p) => p.id === profileId);
-    if (!profile) throw new ApiFault(404, 'UNKNOWN_PROFILE');
+  private broadcast(entry: LiveCheckEntry, ev: CheckTerminalEvent) {
+    for (const sub of [...entry.subscribers]) {
+      try {
+        sub(ev);
+      } catch {
+        entry.subscribers.delete(sub);
+      }
+    }
+  }
 
-    const activeInWs = (this.runsByWorkspace.get(wsId) ?? []).filter(
+  private async launchManagedRun(opts: {
+    wsId: string;
+    bus: CapabilityBus;
+    profileId: string;
+    profileLabel: string;
+    program: string;
+    args: string[];
+    cwd: string;
+    timeoutMs: number;
+    interactive: boolean;
+    preserveAnsiColors: boolean;
+    adHocCommand?: string;
+    relativeCwd?: string;
+    riskHints?: string[];
+  }): Promise<CheckRunSnapshot> {
+    const activeInWs = (this.runsByWorkspace.get(opts.wsId) ?? []).filter(
       (r) => r.snapshot.status === 'running',
     );
     if (activeInWs.length >= 2) throw new ApiFault(409, 'CHECK_ALREADY_RUNNING');
@@ -197,36 +236,62 @@ export class CheckService {
     const startedMs = Date.now();
     const entry: LiveCheckEntry = {
       startedMs,
+      seq: 0,
+      subscribers: new Set(),
+      sseResponses: new Set(),
       snapshot: {
         runId,
-        workspaceId: wsId,
-        profileId: profile.id,
-        profileLabel: profile.label,
+        workspaceId: opts.wsId,
+        profileId: opts.profileId,
+        profileLabel: opts.profileLabel,
         status: 'running',
         startedAt: new Date(startedMs).toISOString(),
         durationMs: 0,
         exitCode: null,
         output: '',
+        ansiOutput: '',
+        interactive: opts.interactive,
+        stdinOpen: opts.interactive,
+        ...(opts.adHocCommand ? { adHocCommand: opts.adHocCommand } : {}),
+        ...(opts.relativeCwd ? { relativeCwd: opts.relativeCwd } : {}),
+        ...(opts.riskHints?.length ? { riskHints: opts.riskHints } : {}),
         truncated: false,
         locations: [],
       },
     };
 
     const handle = await startControlledCheckProcess({
-      program: profile.program,
-      args: profile.args,
-      cwd: bus.workspace.root,
-      timeoutMs: profile.timeoutMs,
-      onChunk: (cleanOut, truncated) => {
-        entry.snapshot.output = cleanOut;
-        entry.snapshot.truncated = truncated;
-        entry.snapshot.locations = parseDiagnosticLocations(cleanOut, bus.workspace.root);
+      program: opts.program,
+      args: opts.args,
+      cwd: opts.cwd,
+      timeoutMs: opts.timeoutMs,
+      interactive: opts.interactive,
+      preserveAnsiColors: opts.preserveAnsiColors,
+      onStreamChunk: (chunk) => {
+        entry.snapshot.output = chunk.snapshotOutput;
+        entry.snapshot.ansiOutput = chunk.snapshotAnsi;
+        entry.snapshot.truncated = chunk.truncated;
+        entry.snapshot.locations = parseDiagnosticLocations(
+          chunk.snapshotOutput,
+          opts.bus.workspace.root,
+        );
+        entry.snapshot.stdinOpen = entry.handle?.isStdinOpen() ?? false;
+        this.broadcast(entry, {
+          type: 'chunk',
+          runId,
+          seq: ++entry.seq,
+          stream: chunk.stream,
+          text: chunk.text,
+          ansi: chunk.ansi,
+          truncated: chunk.truncated,
+          locations: entry.snapshot.locations,
+        });
       },
     });
     entry.handle = handle;
 
-    const list = [entry, ...(this.runsByWorkspace.get(wsId) ?? [])].slice(0, 20);
-    this.runsByWorkspace.set(wsId, list);
+    const list = [entry, ...(this.runsByWorkspace.get(opts.wsId) ?? [])].slice(0, 20);
+    this.runsByWorkspace.set(opts.wsId, list);
     this.runsById.set(runId, entry);
 
     void handle.done
@@ -238,8 +303,10 @@ export class CheckService {
           durationMs: res.durationMs,
           exitCode: res.exitCode,
           output: res.output,
+          ansiOutput: res.ansiOutput,
+          stdinOpen: false,
           truncated: res.truncated,
-          locations: parseDiagnosticLocations(res.output, bus.workspace.root),
+          locations: parseDiagnosticLocations(res.output, opts.bus.workspace.root),
         };
       })
       .catch((err: unknown) => {
@@ -250,14 +317,149 @@ export class CheckService {
           finishedAt: new Date().toISOString(),
           durationMs: Math.max(1, Date.now() - entry.startedMs),
           exitCode: -1,
+          stdinOpen: false,
           output: (entry.snapshot.output ? entry.snapshot.output + '\n' : '') + msg,
+          ansiOutput: ((entry.snapshot.ansiOutput ?? entry.snapshot.output)
+            ? (entry.snapshot.ansiOutput ?? entry.snapshot.output) + '\n'
+            : '') + msg,
         };
       })
       .finally(() => {
         entry.handle = undefined;
+        this.broadcast(entry, { type: 'done', snapshot: this.materializeSnapshot(entry) });
+        for (const r of [...entry.sseResponses]) {
+          if (!r.writableEnded) r.end();
+        }
+        entry.sseResponses.clear();
+        entry.subscribers.clear();
       });
 
     return this.materializeSnapshot(entry);
+  }
+
+  async startRun(wsId: string, profileId: string): Promise<CheckRunSnapshot> {
+    const bus = this.requireBus(wsId);
+    await bus.workspace.verify();
+    const profile = this.profiles(wsId).find((p) => p.id === profileId);
+    if (!profile) throw new ApiFault(404, 'UNKNOWN_PROFILE');
+
+    return this.launchManagedRun({
+      wsId,
+      bus,
+      profileId: profile.id,
+      profileLabel: profile.label,
+      program: profile.program,
+      args: profile.args,
+      cwd: bus.workspace.root,
+      timeoutMs: profile.timeoutMs,
+      interactive: false,
+      preserveAnsiColors: false,
+    });
+  }
+
+  async startTerminal(wsId: string, input: StartTerminalCommandInput): Promise<CheckRunSnapshot> {
+    const bus = this.requireBus(wsId);
+    await bus.workspace.verify();
+    if (this.store.extensionSettings.safe()) {
+      throw new ApiFault(409, 'SAFE_MODE');
+    }
+    const relCwd =
+      input.cwd?.trim().replaceAll('\\', '/').replace(/^\.\//, '').replace(/\/+$/, '') ?? '';
+    const runCwd = relCwd
+      ? await bus.workspace.locate(relCwd, { directory: true })
+      : bus.workspace.root;
+    const riskHints = detectCommandRiskHints(input.command);
+    if (riskHints.length > 0 && !input.confirmedHighRisk) {
+      throw new ApiFault(409, 'HIGH_RISK_CONFIRMATION_REQUIRED');
+    }
+    const shell = resolveAdHocShell(input.command);
+    return this.launchManagedRun({
+      wsId,
+      bus,
+      profileId: 'ad-hoc',
+      profileLabel: input.command.slice(0, 48),
+      program: shell.program,
+      args: shell.args,
+      cwd: runCwd,
+      timeoutMs: input.timeoutMs ?? 60_000,
+      interactive: true,
+      preserveAnsiColors: true,
+      adHocCommand: input.command,
+      ...(relCwd ? { relativeCwd: relCwd } : {}),
+      riskHints,
+    });
+  }
+
+  writeStdin(wsId: string, runId: string, body: WriteCheckStdinInput): CheckRunSnapshot {
+    this.requireBus(wsId);
+    const entry = this.runsById.get(runId);
+    if (!entry || entry.snapshot.workspaceId !== wsId) throw new ApiFault(404, 'CHECK_RUN_NOT_FOUND');
+    if (entry.snapshot.adHocCommand && this.store.extensionSettings.safe()) {
+      throw new ApiFault(409, 'SAFE_MODE');
+    }
+    if (entry.snapshot.status !== 'running' || !entry.handle || !entry.handle.isStdinOpen()) {
+      throw new ApiFault(409, 'STDIN_CLOSED');
+    }
+    if (body.input !== undefined && body.input.length > 0) {
+      entry.handle.writeStdin(body.input);
+    }
+    if (body.close) {
+      entry.handle.closeStdin();
+      entry.snapshot.stdinOpen = false;
+      this.broadcast(entry, { type: 'snapshot', snapshot: this.materializeSnapshot(entry) });
+    }
+    return this.materializeSnapshot(entry);
+  }
+
+  streamRunEvents(wsId: string, runId: string, req: IncomingMessage, res: ServerResponse): void {
+    const wsParsed = workspaceKey.safeParse(wsId);
+    const rid = z.uuid().safeParse(runId);
+    if (!wsParsed.success || !rid.success) throw new ApiFault(400, 'INVALID_REQUEST');
+    this.requireBus(wsParsed.data);
+    const entry = this.runsById.get(rid.data);
+    if (!entry || entry.snapshot.workspaceId !== wsParsed.data) {
+      throw new ApiFault(404, 'CHECK_RUN_NOT_FOUND');
+    }
+    if (entry.sseResponses.size >= 8) {
+      throw new ApiFault(429, 'TOO_MANY_STREAMS');
+    }
+
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Accel-Buffering': 'no',
+    });
+    let listener: ((ev: CheckTerminalEvent) => void) | undefined;
+    const cleanup = () => {
+      if (listener) entry.subscribers.delete(listener);
+      entry.sseResponses.delete(res);
+    };
+    const sendFrame = (ev: CheckTerminalEvent) => {
+      if (res.writableEnded || res.destroyed) {
+        cleanup();
+        return;
+      }
+      if (res.writableLength > 256 * 1024) {
+        cleanup();
+        res.destroy();
+        return;
+      }
+      res.write(`data: ${JSON.stringify(ev)}\n\n`);
+    };
+
+    const snap = this.materializeSnapshot(entry);
+    sendFrame({ type: 'snapshot', snapshot: snap });
+    if (snap.status !== 'running') {
+      sendFrame({ type: 'done', snapshot: snap });
+      if (!res.writableEnded && !res.destroyed) res.end();
+      return;
+    }
+
+    entry.sseResponses.add(res);
+    listener = (ev: CheckTerminalEvent) => sendFrame(ev);
+    entry.subscribers.add(listener);
+    req.once('close', cleanup);
+    res.once('close', cleanup);
   }
 
   getRun(wsId: string, runId: string): CheckRunSnapshot {
@@ -360,8 +562,16 @@ export class CheckService {
   }
 
   async close(): Promise<void> {
-    const active = [...this.runsById.values()].filter((e) => e.handle);
+    const entries = [...this.runsById.values()];
+    const active = entries.filter((e) => e.handle);
     await Promise.allSettled(active.map((e) => e.handle!.cancel()));
+    for (const entry of entries) {
+      for (const r of [...entry.sseResponses]) {
+        if (!r.writableEnded) r.end();
+      }
+      entry.sseResponses.clear();
+      entry.subscribers.clear();
+    }
   }
 
   async route(
@@ -394,10 +604,20 @@ export class CheckService {
       const body = await parseBody(req, runCheckInput);
       return { status: 201, data: await this.startRun(wsId, body.profileId) };
     }
+    if (parts.length === 6 && parts[5] === 'terminal' && method === 'POST') {
+      const body = await parseBody(req, startTerminalCommandInput);
+      return { status: 201, data: await this.startTerminal(wsId, body) };
+    }
     if (parts.length === 7 && parts[5] === 'runs' && method === 'GET') {
       const rid = z.uuid().safeParse(parts[6]);
       if (!rid.success) throw new ApiFault(400, 'INVALID_REQUEST');
       return { status: 200, data: this.getRun(wsId, rid.data) };
+    }
+    if (parts.length === 8 && parts[5] === 'runs' && parts[7] === 'stdin' && method === 'POST') {
+      const rid = z.uuid().safeParse(parts[6]);
+      if (!rid.success) throw new ApiFault(400, 'INVALID_REQUEST');
+      const body = await parseBody(req, writeCheckStdinInput);
+      return { status: 200, data: this.writeStdin(wsId, rid.data, body) };
     }
     if (parts.length === 8 && parts[5] === 'runs' && parts[7] === 'cancel' && method === 'POST') {
       const rid = z.uuid().safeParse(parts[6]);

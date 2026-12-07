@@ -158,6 +158,8 @@ const bindings = {
   gitCommit: 'gitCommit',
   sessionDesignContract: 'sessionDesignContract',
   toggleSessionDesignContract: 'toggleSessionDesignContract',
+  startWorkspaceTerminal: 'startWorkspaceTerminal',
+  writeWorkspaceCheckStdin: 'writeWorkspaceCheckStdin',
   studioRenderHyperFrames: 'studioRenderHyperFrames',
   arenaList: 'arenaList',
   arenaStart: 'arenaStart',
@@ -199,6 +201,27 @@ api.subscribeRunEvents = (runId, onEvent, status) => {
   });
   void ipcRenderer.invoke('porta:subscribe', id, runId).catch(() => {
     if (streams.delete(id)) status?.onClose?.('SUBSCRIBE_FAILED');
+  });
+  return stop;
+};
+const checkStreams = new Map();
+ipcRenderer.on('porta:check-stream', (_event, id, msg) => checkStreams.get(id)?.(msg));
+api.subscribeCheckRunEvents = (workspaceId, runId, onEvent, onClose) => {
+  if (typeof onEvent !== 'function') throw new TypeError('Missing event callback');
+  const id = crypto.randomUUID();
+  function stop() {
+    if (checkStreams.delete(id)) void ipcRenderer.invoke('porta:checkUnsubscribe', id).catch(() => {});
+  }
+  checkStreams.set(id, (msg) => {
+    if (msg.kind === 'event') {
+      onEvent(msg.value);
+    } else if (msg.kind === 'closed') {
+      checkStreams.delete(id);
+      onClose?.(msg.error);
+    }
+  });
+  void ipcRenderer.invoke('porta:checkSubscribe', id, workspaceId, runId).catch(() => {
+    if (checkStreams.delete(id)) onClose?.('SUBSCRIBE_FAILED');
   });
   return stop;
 };

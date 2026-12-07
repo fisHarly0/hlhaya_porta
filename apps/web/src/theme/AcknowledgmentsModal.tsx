@@ -215,6 +215,17 @@ const CREDIT_ITEMS: CreditEntry[] = [
     essence: "一问多模同屏竞速择优采纳主线回复（平行候选折叠归档可分叉），以及 90 天 Prompt 缓存命中省钱热力看板。",
     discarded: "摒弃重型多栏嵌套边框与外发遥测，直接复用本地会话谱系树与 SQLite 账本纯函数计算。",
   },
+  {
+    id: "codemirror-6",
+    name: "CodeMirror 6",
+    author: "Marijn Haverbeke & Contributors",
+    license: "MIT",
+    relation: "模块移植",
+    relationTone: "ok",
+    category: "core",
+    essence: "纯前端轻量可扩展代码编辑器，为工作区面板提供增量语法高亮、代码折叠、括号匹配、多光标与 Ctrl+F/H 查找替换。",
+    discarded: "各语言包全部按扩展名动态懒加载（不拖慢首屏聊天启动），配色全量绑定 Porta 日夜与终端主题变量。",
+  },
 ];
 
 const TABS: Array<{ id: "all" | CreditCategory; label: string }> = [

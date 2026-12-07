@@ -213,3 +213,71 @@
   font-size: var(--fs-xs);
   color: var(--term-dim);
 }
+
+.wd-terminal-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--term-line-soft);
+  background: var(--term-bg);
+}
+
+.wd-terminal-cmd-row,
+.wd-terminal-stdin-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wd-terminal-cmd-input,
+.wd-terminal-stdin-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.wd-terminal-cwd-input {
+  width: 112px;
+}
+
+.wd-terminal-risk-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--r-sm);
+  background: var(--term-panel);
+  border: 1px solid var(--term-danger);
+  font-size: var(--fs-2xs);
+}
+
+.wd-terminal-risk-text,
+.wd-terminal-risk-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* 安全 SGR ANSI 终端着色 */
+.ansi-bold { font-weight: 600; }
+.ansi-dim { opacity: 0.65; }
+.ansi-underline { text-decoration: underline; }
+.ansi-fg-black { color: var(--term-dim); }
+.ansi-fg-red, .ansi-fg-bright-red { color: var(--term-danger); }
+.ansi-fg-green, .ansi-fg-bright-green { color: var(--term-ok); }
+.ansi-fg-yellow, .ansi-fg-bright-yellow { color: var(--term-warn); }
+.ansi-fg-blue, .ansi-fg-bright-blue { color: var(--term-info); }
+.ansi-fg-magenta, .ansi-fg-bright-magenta { color: var(--cm-kw, #9333ea); }
+.ansi-fg-cyan, .ansi-fg-bright-cyan { color: var(--cm-type, #0d9488); }
+.ansi-fg-white, .ansi-fg-bright-white { color: var(--term-bright); }
+.ansi-bg-red, .ansi-bg-bright-red { background: rgba(200, 55, 55, 0.14); }
+.ansi-bg-green, .ansi-bg-bright-green { background: rgba(29, 122, 82, 0.14); }
+.ansi-bg-yellow, .ansi-bg-bright-yellow { background: rgba(156, 98, 8, 0.14); }
+.ansi-bg-blue, .ansi-bg-bright-blue { background: rgba(47, 101, 217, 0.14); }
+.ansi-bg-black, .ansi-bg-bright-black { background: var(--term-wash-strong); }
+.ansi-bg-magenta, .ansi-bg-bright-magenta { background: rgba(147, 51, 234, 0.14); }
+.ansi-bg-cyan, .ansi-bg-bright-cyan { background: rgba(13, 148, 136, 0.14); }
+.ansi-bg-white, .ansi-bg-bright-white { background: var(--term-wash); }

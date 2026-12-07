@@ -24,6 +24,7 @@ export async function exerciseFiles(page, win, dir, faults) {
     verifyTab,
     action,
     editorCss,
+    editorValueExpr,
     selector,
   } = panel;
   const file = path.join(a.rootPath, rel);
@@ -100,14 +101,14 @@ export async function exerciseFiles(page, win, dir, faults) {
   await input('#wd-workspace-select', a.workspaceId);
   const tab = '[role="tab"][data-workspace="' + a.workspaceId + '"][data-path="' + rel + '"]';
   await hit(tab);
-  await wait(selector(editorCss) + '.value.includes("Authorization: auth")');
-  assert.equal(await js(selector(editorCss) + '.value.includes("B_UNSAVED")'), false);
+  await wait(editorValueExpr(editorCss) + '.includes("Authorization: auth")');
+  assert.equal(await js(editorValueExpr(editorCss) + '.includes("B_UNSAVED")'), false);
   assert.ok((await disk()).equals(fileBytes(original)));
   await input('#wd-workspace-select', b.workspaceId);
-  await wait(selector(editorCss) + '.value.includes("B_UNSAVED")');
+  await wait(editorValueExpr(editorCss) + '.includes("B_UNSAVED")');
   await hit('button[aria-label="关闭 relay.ts"]');
   await click('继续编辑');
-  assert.ok(await js(selector(editorCss) + '.value.includes("B_UNSAVED")'));
+  assert.ok(await js(editorValueExpr(editorCss) + '.includes("B_UNSAVED")'));
   await hit('button[aria-label="关闭 relay.ts"]');
   await click('放弃草稿并关闭');
   assert.equal(
@@ -209,7 +210,7 @@ export async function exerciseFiles(page, win, dir, faults) {
   assert.ok(agent.messageId);
   await ctrlS();
   await wait('Boolean(document.querySelector("[data-draft-conflict]"))');
-  assert.equal(await js(selector(editorCss) + '.value.replaceAll("\\r\\n","\\n")'), invalid);
+  assert.equal(await js(editorValueExpr(editorCss) + '.replaceAll("\\r\\n","\\n")'), invalid);
   await expectBytes(approved);
   await discard();
 

@@ -89,7 +89,7 @@ export function installBridge(
   });
 
   installChannelBridge(bind, contents, host);
-  installCheckBridge(bind, host);
+  const closeCheckSubs = installCheckBridge(bind, host, () => activeSender);
   installMcpBridge(bind, () => host.api('/api/workspaces'));
   installKnowledgeBridge(bind, host);
   installPipelineBridge(bind, host);
@@ -380,16 +380,19 @@ export function installBridge(
   contents.on('did-start-navigation', (details) => {
     if (details.isMainFrame && !details.isSameDocument) {
       subs.clear();
+      closeCheckSubs();
       clearImport();
     }
   });
   contents.on('render-process-gone', () => {
     subs.clear();
+    closeCheckSubs();
     clearImport();
   });
   const close = () => {
     clearImport();
     subs.clear();
+    closeCheckSubs();
     for (const topic of installed.splice(0)) ipcMain.removeHandler(topic);
   };
   contents.once('destroyed', close);

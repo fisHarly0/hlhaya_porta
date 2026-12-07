@@ -428,3 +428,73 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ============ CodeMirror 6 编辑器主题绑定 ============ */
+:root {
+  --cm-kw: #7c3aed;
+  --cm-str: #157a4f;
+  --cm-cmt: #7b808e;
+  --cm-num: #b45309;
+  --cm-fn: #1d4ed8;
+  --cm-type: #0f766e;
+  --cm-prop: #9a3412;
+  --cm-active-line: rgba(38, 40, 46, 0.035);
+  --cm-selection: rgba(47, 101, 217, 0.18);
+  --cm-match: rgba(234, 179, 8, 0.28);
+}
+
+html[data-term-mode="night"],
+html[data-term-mode="terminal-night"] {
+  --cm-kw: #c084fc;
+  --cm-str: #6ee7b7;
+  --cm-cmt: #6f7787;
+  --cm-num: #fbbf24;
+  --cm-fn: #60a5fa;
+  --cm-type: #5eead4;
+  --cm-prop: #fdba74;
+  --cm-active-line: rgba(255, 255, 255, 0.035);
+  --cm-selection: rgba(96, 165, 250, 0.25);
+  --cm-match: rgba(251, 191, 36, 0.25);
+}
+
+@media (prefers-color-scheme: dark) {
+  html[data-term-mode="system"] {
+    --cm-kw: #c084fc;
+    --cm-str: #6ee7b7;
+    --cm-cmt: #6f7787;
+    --cm-num: #fbbf24;
+    --cm-fn: #60a5fa;
+    --cm-type: #5eead4;
+    --cm-prop: #fdba74;
+    --cm-active-line: rgba(255, 255, 255, 0.035);
+    --cm-selection: rgba(96, 165, 250, 0.25);
+    --cm-match: rgba(251, 191, 36, 0.25);
+  }
+}
+
+.wd-cm-shell {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 260px;
+  border-top: 1px solid var(--term-line-soft);
+}
+
+.wd-cm-host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 240px;
+}
+
+.wd-cm-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 10px;
+  font-size: var(--fs-2xs);
+  color: var(--term-dim);
+  background: var(--term-panel);
+  border-top: 1px solid var(--term-line-soft);
+}

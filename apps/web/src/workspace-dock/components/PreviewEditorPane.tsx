@@ -1,11 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useFilePanel } from "../../shared/file-panel";
+import { ZoneErrorBoundary } from "../../shared/ZoneErrorBoundary";
 import { dispatchZoneAction } from "../../shared/zone-bus";
 import { Button } from "../../ui";
 import { isDraftConflict, isTabDirty } from "../tab-draft-store";
 import { sameRoot } from "../useWorkspaceDock";
 import { ProposalComparison } from "../../shared/ProposalComparison";
 import { FileReview } from "./FileReview";
+
+const CodeMirrorEditor = lazy(() => import("./CodeMirrorEditor"));
 
 export function PreviewEditorPane() {
   const p = useFilePanel();
@@ -81,10 +84,33 @@ export function PreviewEditorPane() {
           {active.draft &&
           <Button onClick={() => p.modify(active.key,t=>({...t,draft:undefined}))}>采用磁盘新版并丢弃草稿</Button>}
         </div>}
-        {active.draft ? <textarea aria-label={"编辑 " + active.path} className="ui-textarea wd-editor-textarea mono"
-          value={active.draft.text} disabled={busy} onChange={e => { const text = e.target.value;
-            p.modify(active.key,t=>t.draft ? {...t,draft:{...t.draft,text}} : t);
-          }}/> : doc && <div ref={linesRef} className="wd-code-lines mono" role="region" aria-label="带行号只读原文">
+        {active.draft ? (
+          <ZoneErrorBoundary zoneName="代码编辑器">
+            <Suspense
+              fallback={
+                <div className="porta-zone-loading mono" role="status">
+                  正在加载 CodeMirror 6 编辑器…
+                </div>
+              }
+            >
+              <CodeMirrorEditor
+                docKey={active.key}
+                filePath={active.path}
+                value={active.draft.text}
+                disabled={busy}
+                scrollToLine={rangeStart}
+                onChange={(text) => {
+                  p.modify(active.key, (t) =>
+                    t.draft ? { ...t, draft: { ...t.draft, text } } : t,
+                  );
+                }}
+                onSave={() => {
+                  if (dirty && !busy) void p.mutate(active, "save");
+                }}
+              />
+            </Suspense>
+          </ZoneErrorBoundary>
+        ) : doc && <div ref={linesRef} className="wd-code-lines mono" role="region" aria-label="带行号只读原文">
           {lines.length > pageSize && <nav aria-label="原文分页">
             <Button size="sm" disabled={top===0} onClick={() => setTopLine(top-pageSize)}>上一页</Button>
             <span>{top+1}–{Math.min(lines.length,top+pageSize)} / {lines.length} 行</span>

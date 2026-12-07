@@ -40,9 +40,41 @@ export interface CheckRunSnapshot {
   durationMs: number;
   exitCode: number | null;
   output: string;
+  ansiOutput?: string;
+  interactive?: boolean;
+  stdinOpen?: boolean;
+  adHocCommand?: string;
+  relativeCwd?: string;
+  riskHints?: string[];
   truncated: boolean;
   locations: CheckDiagnosticLocation[];
 }
+
+export interface StartTerminalCommandInput {
+  command: string;
+  cwd?: string;
+  timeoutMs?: number;
+  confirmedHighRisk?: boolean;
+}
+
+export interface WriteCheckStdinInput {
+  input?: string;
+  close?: boolean;
+}
+
+export type CheckTerminalEvent =
+  | { type: "snapshot"; snapshot: CheckRunSnapshot }
+  | {
+      type: "chunk";
+      runId: string;
+      seq: number;
+      stream: "stdout" | "stderr" | "stdin";
+      text: string;
+      ansi: string;
+      truncated: boolean;
+      locations: CheckDiagnosticLocation[];
+    }
+  | { type: "done"; snapshot: CheckRunSnapshot };
 
 export interface WorkspaceChecksState {
   profiles: CheckProfileSummary[];

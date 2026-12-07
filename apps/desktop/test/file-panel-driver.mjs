@@ -4,7 +4,9 @@ export function panelDriver(page, win, workspaceId, relativePath) {
   const { js, wait, click, input } = page;
   const q = JSON.stringify;
   const selector = (css) => 'document.querySelector(' + q(css) + ')';
-  const editorCss = 'textarea[aria-label="编辑 ' + relativePath + '"]';
+  const editorCss = `[data-cm-editor=${q(relativePath)}] .cm-content`;
+  const editorValueExpr = (css = editorCss) =>
+    `(()=>{const el=${selector(css)};return el?[...el.querySelectorAll(".cm-line")].map(n=>n.textContent).join("\\n"):""})()`;
   async function hit(css, options = {}) {
     await wait('Boolean(' + selector(css) + ')', css);
     if (options.shift)
@@ -28,7 +30,23 @@ export function panelDriver(page, win, workspaceId, relativePath) {
   async function draft(value) {
     if (!(await has('.porta-workspace-dock'))) await click('工作区文件');
     if (!(await has(editorCss))) await click('编辑草稿');
-    await input(editorCss, value);
+    await wait('Boolean(' + selector(editorCss) + ')', editorCss);
+    win.focus();
+    win.webContents.focus();
+    await wait(
+      `(() => { const el = ${selector(editorCss)}; if (!el) return false; if (document.activeElement !== el) el.focus(); return document.activeElement === el; })()`,
+      'CodeMirror6 获焦',
+    );
+    win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'a', modifiers: ['control'] });
+    win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'A', modifiers: ['control'] });
+    await delay(30);
+    await js(`(() => {
+      const el = ${selector(editorCss)};
+      const dt = new DataTransfer();
+      dt.setData('text/plain', ${q(value)});
+      el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+    })()`);
+    await wait(`${editorValueExpr()} === ${q(value)}`, 'CodeMirror6 草稿写入');
   }
   async function ctrlS() {
     await wait(
@@ -37,8 +55,10 @@ export function panelDriver(page, win, workspaceId, relativePath) {
     );
     win.focus();
     win.webContents.focus();
-    await js(selector(editorCss) + '.focus()');
-    await wait('document.activeElement===' + selector(editorCss));
+    await wait(
+      `(() => { const el = ${selector(editorCss)}; if (!el) return false; if (document.activeElement !== el) el.focus(); return document.activeElement === el; })()`,
+      'CodeMirror6 Ctrl+S 获焦',
+    );
     win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 's', modifiers: ['control'] });
     win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'S', modifiers: ['control'] });
   }
@@ -86,6 +106,7 @@ export function panelDriver(page, win, workspaceId, relativePath) {
     verifyTab,
     action,
     editorCss,
+    editorValueExpr,
     selector,
   };
 }

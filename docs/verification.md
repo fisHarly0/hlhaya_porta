@@ -1,5 +1,16 @@
 # 验证记录（Verification Log）
 
+## 034 · CodeMirror 6 懒加载代码编辑器与验证台受控交互式流式终端
+
+最终八包根 `typecheck`、`test` 均退出 `0`。总计 **309/309** 通过（`contracts` 2、`relay-gateway` 37、`media-channels` 16、`capability-bus` 55、`core` 118、`desktop` 40、`web` 33、`cli` 8），失败、取消与跳过均为 `0`。Vite 构建无任何 `> 500 kB` 单块告警（主 JS chunk `318.04 kB` / gzip `107.67 kB`，独立懒加载 `CodeMirrorEditor` chunk `346.91 kB` / gzip `112.72 kB`，8 套语言包分块 `2.50–87.15 kB`）；`impeccable detect apps/web/src --json` 返回 `[]`，L2 门禁（`-MaxFileLines 800`）`PASS=9, WARN=0, FAIL=0`，2 轮独立对抗式只读代码审查收敛至 `BLOCKING FINDINGS: NONE`（首轮捕获并彻底修复 `sanitizeAnsiSgrOnly` 在 SGR `...m` 紧邻密钥时的词边界漏脱敏阻塞项），`electron.exe` 残留进程为 `0`。证据见 `F:\dev\cache\hlhaya_porta\v3-034-{typecheck,sealed-test}.log`。
+
+- `capability-bus` 专项 `packages/capability-bus/test/check-runner-terminal.test.mjs`（3 项测试）实证：
+  - `sanitizeAnsiSgrOnly` 仅保留安全 SGR 色彩码、剥离 OSC/非 SGR CSI/C0 控制符，并在 `\x1b[31msk-proj-...`、`api_key=\x1b[32m...`、`\x1b[33mAuthorization: Bearer ...`、`\x1b[36mghp_...` 与单行 JSON 紧邻 SGR 场景下 100% 脱敏且保留外围 SGR 样式；
+  - `interactive` 模式 `writeStdin`、stdin 脱敏回显、`closeStdin` EOF、`\x03` 立即中止与超限滚动输出首尾保留截断（`HEAD_TOKEN_ALPHA` + `TAIL_TOKEN_OMEGA` + `已滚动省略`）。
+- `core` 专项 `packages/core/test/terminal-bench.test.mjs`（1 项测试）实证：非法 `../` `cwd` 拦截、高危命令 `409 HIGH_RISK_CONFIRMATION_REQUIRED -> confirmedHighRisk: true` 放行、合法 `sub` 目录交互脚本经 `/events` SSE 推送 + `/stdin` 写入完整退出、`Safe Mode` 开启下 `409 SAFE_MODE` 拒执，以及 `daemon.close()` 后交互子进程树彻底退出（零孤儿 PID）。
+- `web` 专项 `apps/web/test/editor-and-terminal.test.mjs`（2 项测试）实证：`parseAnsiSegments` 精准渲染 16 色与粗体/暗色修饰且零 `\x1b` 泄露，以及 `codemirror-languages` 语言标签识别（`TSX / Rust / Python / TXT / Plain Text`）与按需动态加载。
+- `desktop` 专项 `apps/desktop/test/e2e-034-editor-and-terminal.test.mjs` 与全量回归（含 `files.test.mjs` 2/2、`phase4-check-runner.test.mjs`）在真实 Windows Electron 窗口实证：`工作区文件 -> src/demo.ts -> 编辑草稿` 挂载 `CodeMirrorEditor`（`.cm-gutters` 与 `TypeScript` 状态栏）、`Ctrl+F` 弹出 `.cm-search` 检索栏、输入并 `Ctrl+S` 精确落盘；切至「验证台」验证高危关键字触发 `[data-terminal-high-risk]` 内联确认与取消、运行受控交互 Node 脚本渲染 `.ansi-fg-green` 着色（`innerText` 零 `\x1b[`）、通过输入条发送 `done-from-e2e` 标准输入直至 `通过` 且无进程残留。
+
 ## 032–033 · 模块治理松绑、前端代码分割与工业级 Coding Agent 核心引擎
 
 最终八包根 `typecheck`、`test` 均退出 `0`。总计 **302/302** 通过（`contracts` 2、`relay-gateway` 37、`media-channels` 16、`capability-bus` 52、`core` 117、`desktop` 39、`web` 31、`cli` 8），失败、取消与跳过均为 0；其中桌面包全部 Windows Electron 实窗 E2E（含 `React.lazy` 懒加载分块与 `Ctrl+K` 黏性切区指令）全绿。Vite 构建无任何 `> 500 kB` 单块告警，主 JS chunk 由 `666.88 kB` 降至 `316.67 kB`（gzip `107.04 kB`）。`impeccable detect apps/web/src --json` 返回 `[]`（0 告警），L2 门禁（`-MaxFileLines 800`）`PASS=9, WARN=0, FAIL=0`（全仓最长源码文件 `packages/capability-bus/src/index.ts` 为 `582` 行），2 轮独立对抗式只读代码审查收敛至 `BLOCKING FINDINGS: NONE`，跟踪 `Porta/Electron` 进程残留为 `0`。证据见 `F:\dev\cache\hlhaya_porta\v3-032-033-{typecheck,impeccable,sealed-test}.log`。

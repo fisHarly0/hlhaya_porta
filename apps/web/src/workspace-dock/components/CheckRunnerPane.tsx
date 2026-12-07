@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   CheckProfileSummary,
   CheckRunSnapshot,
@@ -8,7 +8,25 @@ import { checkClient } from "../../shared/check-client";
 import { useFilePanel } from "../../shared/file-panel";
 import { dispatchZoneAction } from "../../shared/zone-bus";
 import { Button, Icon, Tag } from "../../ui";
+import { parseAnsiSegments, segmentClassName } from "../ansi-render";
 import { RegisterCheckModal } from "./RegisterCheckModal";
+import { TerminalInputBar } from "./TerminalInputBar";
+
+function appendCapped(
+  base: string,
+  delta: string,
+  maxChars = 262_144,
+  headChars = 65_536,
+): string {
+  const combined = base + delta;
+  if (combined.length <= maxChars) return combined;
+  const tailBudget = Math.max(1024, maxChars - headChars);
+  return (
+    combined.slice(0, headChars) +
+    "\n... [输出已滚动截断] ...\n" +
+    combined.slice(-tailBudget)
+  );
+}
 
 function statusMeta(status: CheckRunSnapshot["status"]): {
   label: string;
@@ -41,6 +59,11 @@ export function CheckRunnerPane() {
   const [activeRunId, setActiveRunId] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [pendingRiskConfirm, setPendingRiskConfirm] = useState<{
+    command: string;
+    cwd: string;
+    reason: string;
+  } | null>(null);
   const outputRef = useRef<HTMLPreElement>(null);
 
   const loadState = useCallback(async () => {
@@ -71,28 +94,47 @@ export function CheckRunnerPane() {
   const currentRun = runs.find((r) => r.runId === activeRunId) ?? runs[0];
   const currentProfile = profiles.find((p) => p.id === selectedProfileId);
   const isRunning = currentRun?.status === "running";
+  const renderedSegments = useMemo(
+    () => parseAnsiSegments(currentRun ? (currentRun.ansiOutput ?? currentRun.output) : ""),
+    [currentRun?.ansiOutput, currentRun?.output, currentRun],
+  );
 
   useEffect(() => {
     if (!effectiveWsId || !currentRun || currentRun.status !== "running") return;
-    let stopped = false;
-    const timer = setInterval(() => {
-      void checkClient
-        .getRun(conn, effectiveWsId, currentRun.runId)
-        .then((fresh) => {
-          if (stopped) return;
-          setRuns((prev) =>
-            prev.map((r) => (r.runId === fresh.runId ? fresh : r)),
-          );
-          if (outputRef.current) {
-            outputRef.current.scrollTop = outputRef.current.scrollHeight;
-          }
-        })
-        .catch(() => {});
-    }, 150);
-    return () => {
-      stopped = true;
-      clearInterval(timer);
-    };
+    const stop = checkClient.subscribeRun(
+      conn,
+      effectiveWsId,
+      currentRun.runId,
+      (ev) => {
+        setRuns((prev) =>
+          prev.map((r) => {
+            if (r.runId !== currentRun.runId) return r;
+            if (ev.type === "snapshot" || ev.type === "done") return ev.snapshot;
+            const nextOutput = appendCapped(r.output, ev.text);
+            const nextAnsi = appendCapped(r.ansiOutput ?? r.output, ev.ansi);
+            return {
+              ...r,
+              output: nextOutput,
+              ansiOutput: nextAnsi,
+              truncated: ev.truncated,
+              locations: ev.locations,
+            };
+          }),
+        );
+        if (outputRef.current) {
+          outputRef.current.scrollTop = outputRef.current.scrollHeight;
+        }
+      },
+      () => {
+        void checkClient
+          .getRun(conn, effectiveWsId, currentRun.runId)
+          .then((fresh) => {
+            setRuns((prev) => prev.map((r) => (r.runId === fresh.runId ? fresh : r)));
+          })
+          .catch(() => {});
+      },
+    );
+    return stop;
   }, [conn, effectiveWsId, currentRun?.runId, currentRun?.status]);
 
   const handleStart = async () => {
@@ -158,6 +200,67 @@ export function CheckRunnerPane() {
     try {
       const handoff = await checkClient.handoffFailure(conn, effectiveWsId, currentRun.runId);
       dispatchZoneAction({ type: "send_check_failure_to_chat", handoff });
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRunTerminal = async (
+    command: string,
+    cwd: string,
+    confirmedHighRisk = false,
+  ) => {
+    if (!effectiveWsId || busy) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      const started = await checkClient.startTerminal(conn, effectiveWsId, {
+        command,
+        ...(cwd ? { cwd } : {}),
+        ...(confirmedHighRisk ? { confirmedHighRisk: true } : {}),
+      });
+      setPendingRiskConfirm(null);
+      setRuns((prev) => [started, ...prev.filter((r) => r.runId !== started.runId)].slice(0, 20));
+      setActiveRunId(started.runId);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      if (msg.includes("HIGH_RISK_CONFIRMATION_REQUIRED")) {
+        setPendingRiskConfirm({
+          command,
+          cwd,
+          reason: "命令包含删除、Git 重置/推送或提权等高风险关键字，确认后才会启动子进程。",
+        });
+      } else {
+        setNotice(msg);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleWriteStdin = async (input: string) => {
+    if (!effectiveWsId || !currentRun || busy) return;
+    setBusy(true);
+    try {
+      const fresh = await checkClient.writeStdin(conn, effectiveWsId, currentRun.runId, { input });
+      setRuns((prev) => prev.map((r) => (r.runId === fresh.runId ? fresh : r)));
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCloseStdin = async () => {
+    if (!effectiveWsId || !currentRun || busy) return;
+    setBusy(true);
+    try {
+      const fresh = await checkClient.writeStdin(conn, effectiveWsId, currentRun.runId, {
+        close: true,
+      });
+      setRuns((prev) => prev.map((r) => (r.runId === fresh.runId ? fresh : r)));
     } catch (e) {
       setNotice(e instanceof Error ? e.message : String(e));
     } finally {
@@ -264,6 +367,19 @@ export function CheckRunnerPane() {
         )}
       </div>
 
+      <TerminalInputBar
+        workspaceReady={Boolean(effectiveWsId)}
+        busy={busy}
+        isRunning={isRunning}
+        stdinOpen={Boolean(currentRun?.stdinOpen)}
+        pendingRiskConfirm={pendingRiskConfirm}
+        onRunCommand={handleRunTerminal}
+        onDismissRisk={() => setPendingRiskConfirm(null)}
+        onSendStdin={handleWriteStdin}
+        onSendEof={handleCloseStdin}
+        onCancelRun={handleCancel}
+      />
+
       {runs.length > 1 && (
         <div className="wd-check-history-strip" role="tablist" aria-label="最近检查记录">
           {runs.slice(0, 6).map((r) => {
@@ -345,7 +461,20 @@ export function CheckRunnerPane() {
             className="wd-check-output mono"
             aria-label="检查标准输出与错误日志"
           >
-            {currentRun.output || (currentRun.status === "running" ? "正在启动受控检查子进程…" : "（无输出内容）")}
+            {renderedSegments.length > 0
+              ? renderedSegments.map((seg, idx) => {
+                  const cls = segmentClassName(seg);
+                  return cls ? (
+                    <span key={idx} className={cls}>
+                      {seg.text}
+                    </span>
+                  ) : (
+                    seg.text
+                  );
+                })
+              : currentRun.status === "running"
+                ? "正在启动受控检查子进程…"
+                : "（无输出内容）"}
           </pre>
         </div>
       )}

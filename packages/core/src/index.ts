@@ -52,7 +52,11 @@ export {previewProviderImport,groupSchema as switchboardGroupInput} from '@hlhay
 export { workspaceKey, workspaceInputs, contextWorkspaceInputs, gitContextsInput, selectionsInput } from './file-inputs.js';
 export { lifecycleInput, compactInput } from './session-workbench.js';
 export { promptTemplateSchema, rewindExecuteInput } from './context-service.js';
-export { registerCheckProfileInput } from './check-service.js';
+export {
+  registerCheckProfileInput,
+  startTerminalCommandInput,
+  writeCheckStdinInput,
+} from './check-service.js';
 export { storyboardExportInput, storyboardSaveInput, studioMaskUploadInput } from './studio-v2-service.js';
 export { StudioCas } from './studio-cas.js';
 export { StudioStore } from './studio-store.js';
@@ -425,6 +429,18 @@ export async function startDaemon(options: DaemonOptions) {
       }
       if (method === 'GET' && p === '/api/sessions/tree') return ok(200, store.tree());
       if (await handleSessionAndRunRoutes({ req, res, pathname: p, parse, turnInput, forkInput, store, runs, arena, engines, files, attachments, knowledge, busFor, ok })) return;
+      if (method === 'GET') {
+        const checkEvents = /^\/api\/workspaces\/([^/]+)\/checks\/runs\/([^/]+)\/events$/.exec(p);
+        if (checkEvents) {
+          files.checks.streamRunEvents(
+            decodeURIComponent(checkEvents[1]!),
+            decodeURIComponent(checkEvents[2]!),
+            req,
+            res,
+          );
+          return;
+        }
+      }
       if (p === '/api/workspaces' || p.startsWith('/api/workspaces/')) {
         const task = files.route(req, url, parse);
         activeFileRequests.add(task);

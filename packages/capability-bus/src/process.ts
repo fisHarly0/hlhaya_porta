@@ -27,6 +27,20 @@ export interface RunProcessOptions {
   headBytes?: number;
   tailBytes?: number;
 }
+
+export function resolveAdHocShell(command: string): { program: string; args: string[] } {
+  if (process.platform === 'win32') {
+    const shell = path.win32.join(
+      process.env.SystemRoot ?? 'C:\\Windows',
+      'System32',
+      'WindowsPowerShell',
+      'v1.0',
+      'powershell.exe',
+    );
+    return { program: shell, args: ['-NoProfile', '-NonInteractive', '-Command', command] };
+  }
+  return { program: '/bin/sh', args: ['-c', command] };
+}
 export async function runProcess(
   program: string,
   args: string[],
@@ -51,6 +65,14 @@ export async function runProcess(
     'lang',
   ]);
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => keep.has(k.toLowerCase())));
+  if (process.platform === 'win32') {
+    if (!Object.keys(env).some((k) => k.toLowerCase() === 'pathext')) {
+      env.PATHEXT = '.COM;.EXE;.BAT;.CMD;.VBS;.VBE;.JS;.JSE;.WSF;.WSH;.MSC';
+    }
+    if (!Object.keys(env).some((k) => k.toLowerCase() === 'comspec')) {
+      env.COMSPEC = path.win32.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'cmd.exe');
+    }
+  }
   if (git)
     Object.assign(env, {
       GIT_OPTIONAL_LOCKS: '0',
