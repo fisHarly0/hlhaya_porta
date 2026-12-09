@@ -335,6 +335,7 @@ verification.md[SQ8L]: F:记录各阶段实测验收证据，覆盖至 034 八�
 mcp-clients.md[SE5T]: F:说明将 Porta 挂接到五种客户端的步骤、各自配置位置、JSON 或 TOML 结构以及工具列表验证方法 | R:code:packages/contracts/src/mcp-config.ts,code:apps/web/src/zones/extensions/McpMount.tsx | A:- | S:OpenCode 2 采用 mcp.servers；桌面片段带真实入口，浏览器样例要求 PATH 已登记 Porta CLI
 resume-after-015.md[SW7T]: F:保存 015 暂停点，汇总已交付阶段、后续恢复时的基线检查、下一阶段源码入口、验收经验与空间需求 | R:code:docs/handoff.md,code:docs/verification.md | A:- | S:恢复前重新核对本地主线与四类漂移，后续工作树从届时验证过的基线另开；旧发行包不能凭同名清理
 ACKNOWLEDGMENTS.md[SG5T]: F:分层登记自有前置移植、MIT/Apache-2.0 模块移植及 025–034 开放协议与 CodeMirror 6/竞技场/热力图上游来源 | R:code:THIRD_PARTY_NOTICES.md,code:docs/reuse-registry.md,code:apps/web/src/theme/AcknowledgmentsModal.tsx | A:- | S:新增开源借鉴须同步维护本文件、THIRD_PARTY_NOTICES.md、reuse-registry.md 与前端致谢弹窗
+resume-after-034.md[SG7S]: F:汇总034结束后的接续基线、接班只读探针、025–034交付台账、架构边界、035–037与商业化缺口及F盘构建避坑指南 | R:code:AGENTS.md,code:docs/handoff.md,code:docs/verification.md,code:docs/specs/032-standards-and-coding-agent-core.md | A:- | S:严禁未经确认直接动代码或往C盘写缓存，须先在D盘主仓跑只读探针并确认角色
 
 ===/<repository>/docs/roles/===
 design.md[SU5T]: F:分配六分区交互设计、真实界面验证与里程碑交叉审查职责 | R:code:AGENTS.md | A:- | S:-
