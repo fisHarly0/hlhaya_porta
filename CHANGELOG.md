@@ -5,6 +5,15 @@
 - 首次正式上线使用 `1.0.0`；
 - 注释润色、内部仓库整理等零碎维护不单独刷版本号。
 
+## [3.1.0] · 2026-12-10
+
+- **模块化重构、CodeMirror 6 与受控交互终端（032–034）**：精简前端壳层与分区边界、拆分独立懒加载分区与 `CodeMirror 6` 八语言编辑块（含日/夜/跟随系统 `--cm-*` 着色），并为验证台落地零原生依赖 `RollingTextWindow`、`stdin` / `\x03` 进程树中止、`sanitizeAnsiSgrOnly` 凭据防漏与 `PATHEXT`/`COMSPEC` Windows 交互兼容。
+- **酒馆动态拼装、桌面编辑/Swipe 与真 SSE 竞技场（035）**：实现 `TurnPromptContext` 与四协议 `@Depth N` 精确插入槽，消息表分离 `message_swipes` 持久化多版本编辑与 `‹ k/N ›` Swipe 翻页，并将竞技场升级为 `/events` 真 SSE 流与受 `ARENA_READ_ONLY_TOOLS` 约束的多步只读协同。
+- **RAG ANN LSH 索引、代码分块与 FFmpeg 硬字幕烧录及 Studio Pro（036）**：落地 4×8-bit SimHash Multi-Probe ANN 桶表与旧库按缺失懒回填、花括号/缩进感知代码分块，内置 FFmpeg `hard_burn_in` `libass` 画面内硬字幕烧录，并升级时间线标尺交互、实时字幕预监与 Sobel 边缘护栏去白边抠图。
+- **纯 Node 出站代理、上游兼容矩阵与核心崩溃自愈（037）**：零重依赖实现 HTTP `CONNECT`（含 Basic 鉴权）及 SOCKS5 RFC 1928/1929 出站隧道、`NO_PROXY` / 回环直连、伪 200 SSE 内嵌 `429/503/5xx` 自动 failover、`delta.reasoning`/`<think>`/`finish_reason` EOF 兼容，以及桌面 `2 MiB × 3` 脱敏滚动日志与 60s/3 次 `CoreRestartBudget` 自愈。
+- **商业分发基础、完整支持包、三步引导与暗色主题修复（038）**：建立 30 余类错误码中文归因与双重脱敏目录（`extractPortaErrorCode`/`describePortaError`），新增 `exportSupportBundle`（`fh.stat()` 日志尾与全键脱敏包）、按需懒加载三步快速引导弹窗，并经 `data-term-scheme` 打通自定义暗色主题 `--cm-*` 高亮。
+- **跨仓引用检索、Safe Mode 隔离 `tsc` 诊断、内联 AI Diff 与问题栏（039）**：新增 `find_references` 与 `workspace_diagnostics` 只读工具及 `/findReferences`/`/diagnostics` 接口（最小 env 白名单、`realpath` 仓内 containment、Safe Mode 持久化双检与 `AbortSignal` 级联中止），前端落地懒加载 `InlineDiffReviewPane` 原地审批/拒绝与 `ProblemsBar` 手动诊断跳转，全仓八包测试达 **323/323** 全绿。
+
 ## [3.0.0] · 2026-12-05
 
 - **极简双美感界面与终端黑夜三态主题（025）**：重构无框羽量级留白视觉层次，日间「温润书页」与夜间「现代云白」默认跟随系统，「终端黑夜」仅在手动开启时激活；落地纯聊酒馆故事模式（原生兼容 Character Card V2/V3、世界书与预设链）及四端同步开源致谢名录。

@@ -1,5 +1,9 @@
 # 工程交接
 
+> **当前基线（2026-12-10 · Stages 035–039 通宵连续交付封存）**
+> - **最新验证基线**：`039` 全八包 `323/323` 通过（`contracts` 3、`relay-gateway` 39、`media-channels` 16、`capability-bus` 56、`core` 121、`desktop` 43、`web` 37、`cli` 8），`vite build` 零 `> 500 kB` 分块告警，`impeccable detect` 返回 `[]`，`L2 -MaxFileLines 800` `PASS=9, WARN=0, FAIL=0`，AOCI 全库零漂移，`0 electron.exe` 残留。
+> - **后续推荐优先级**：真实线上安装器打包签名验收（Windows 离线安装器 + 首次冷启动向导手工走查）、以及多工作区协同编辑体验与云端增量更新渠道对接。
+
 ## 039 · 引用查找、工作区诊断、内联 AI Diff 审批与问题面板
 
 完成 `039` 阶段核心 Coding IDE 能力扩展与受控审批体验升级，见 [规格 039](specs/039-inline-ai-diff-and-editor-diagnostics.md)：
