@@ -16,7 +16,7 @@ tsconfig.base.json[FV5T]: F:规定共享的严格类型检查、NodeNext 模块�
 THIRD_PARTY_NOTICES.md[SG6M]: F:汇集上游开源许可证全文、MCP 固定依赖表及 025–034 内置 LGPL-2.1+ FFmpeg、open-design、HyperFrames、CodeMirror 6 等致谢声明 | R:code:docs/reuse-registry.md,code:docs/ACKNOWLEDGMENTS.md,code:apps/web/src/theme/AcknowledgmentsModal.tsx | A:- | S:内置 FFmpeg 禁含 GPL/nonfree 编译项且随包附源码归档，CodeMirror 6 按 MIT 许可证保留声明
 
 ===/<repository>/apps/desktop/assets/===
-preload.cjs[IS8M]: F:向工作台与速问小窗暴露会话编辑、Swipe、竞技场真 SSE、完整支持包与受控终端窄桥 | R:code:apps/desktop/src/bridge.ts,code:apps/desktop/src/session-bridge.ts,code:apps/desktop/src/studio-bridge.ts,code:packages/contracts/src/desktop.ts | A:window.porta | S:渲染页仅能调用冻结白名单方法（含 exportSupportBundle/subscribeArenaEvents 等），禁止透传原始 ipcRenderer
+preload.cjs[IS8M]: F:向工作台与速问小窗暴露引用查找、工作区诊断、完整支持包、会话编辑/Swipe 与受控终端窄桥 | R:code:apps/desktop/src/bridge.ts,code:apps/desktop/src/session-bridge.ts,code:packages/contracts/src/desktop.ts | A:window.porta | S:渲染页仅能调用冻结白名单方法（含 findWorkspaceReferences/workspaceDiagnostics 等），禁止透传原始 ipcRenderer
 shell-ui.js[AU3T]: F:驱动旧宿主页的状态、写凭据与创建会话表单 | R:code:apps/desktop/assets/shell.html | A:- | S:-
 shell.css[FU2T]: F:定义旧宿主表单的间距、背景和提示区域 | R:code:apps/desktop/assets/shell.html | A:- | S:-
 shell.html[EU3T]: F:提供早期桌面壳调试表单与本地脚本入口 | R:code:apps/desktop/assets/shell-ui.js | A:- | S:正式入口加载 Web 构建页
@@ -29,7 +29,7 @@ tsconfig.json[FV4T]: F:配置桌面主程序 TypeScript 输入、输出与 DOM �
 
 ===/<repository>/apps/desktop/src/===
 bridge.ts[IS9L]: F:校验主工作台与速问小窗主框架来源与入参，装配各领域窄桥、脱敏诊断及完整支持包导出和 SSE 清理钩子 | R:code:apps/desktop/src/check-bridge.ts,code:apps/desktop/src/session-bridge.ts,code:apps/desktop/src/support-bundle.ts | A:installBridge | S:仅信任已登记窗口主 frame 精确地址，exportDiagnostics/exportSupportBundle 共享单一 exporting 并发锁
-host.ts[AI9M]: F:启动并监管 Core 子进程，接入脱敏滚动日志并暴露路径与重启统计，代理本机 API、检查流、竞技场 SSE 与凭据 | R:code:apps/desktop/src/core-supervisor.ts,code:apps/desktop/src/rolling-log.ts,code:apps/desktop/src/vault.ts | A:startHost | S:按显式白名单透传环境（含代理变量与 PATHEXT/COMSPEC），异常输出先脱敏再写日志
+host.ts[AI9M]: F:启动并监管 Core 子进程，代理本机 API（含 75s 工作区诊断超时）、检查流、竞技场 SSE 与凭据，接入脱敏滚动日志 | R:code:apps/desktop/src/core-supervisor.ts,code:apps/desktop/src/rolling-log.ts,code:apps/desktop/src/vault.ts | A:startHost | S:按显式白名单透传环境（含代理变量与 PATHEXT/COMSPEC），slowRead 将工作区诊断时限扩展至 75 秒
 main.ts[EU7T]: F:建立桌面单实例、配置发行用户目录及会话数据目录，启动正式工作台并支持 --quit 单实例优雅回收宿主 | R:code:apps/desktop/src/shell.ts | A:- | S:显式覆盖用户目录须采用绝对路径；第二个实例携带 --quit 时触发主实例优雅退出，否则唤回已有工作台
 shell.ts[RU8S]: F:启动受隔离主工作台与按需速问悬浮小窗，注册 porta-sandbox 内存沙盒协议、窄桥与二级菜单托盘并协调优雅退出 | R:code:apps/desktop/src/bridge.ts,code:apps/desktop/src/tray.ts,code:packages/contracts/src/tweaks-html.ts | A:startShell | S:porta-sandbox 仅携带 TWEAKS_SANDBOX_CSP 供 null 源微调子帧使用，不降低主窗口严格 script-src 'self' CSP
 subscriptions.ts[IM8T]: F:将经授权的 Run SSE 帧定向送达发起订阅的目标窗口（主工作台或速问小窗），维护背压与取消清理 | R:code:apps/desktop/assets/preload.cjs,code:apps/desktop/src/bridge.ts | A:Subscriptions | S:起始序号来自响应头，背压溢出仅关闭对应订阅流
@@ -39,7 +39,7 @@ tray.ts[IU7T]: F:按 Core 活动与路由配置同步托盘状态首项、切换
 channel-bridge.ts[IS8S]: F:对受管渠道及引擎设置挂载具名操作，把预算变更与配置包预览按共享校验送交管理服务 | R:code:packages/core/src/bundle-input.ts,code:packages/core/src/model-rates.ts | A:installChannelBridge | S:桌面与 HTTP 使用同一预算和配置包校验，导入确认只接受 UUID
 picked-engine.ts[IS8T]: F:把原生文件选择器的结果发给当前 Core 子进程，核对单次回执中的模型和程序 | R:code:apps/desktop/src/channel-bridge.ts,code:packages/core/src/cli.ts | A:savePickedEngine | S:忽略错配 UUID，只接受 manual 且 available 的同路径结果，进程断线、超时或完成均释放监听器
 mcp-bridge.ts[IS8T]: F:解析与桌面同级的 CLI 实际入口，按指定客户端重建启动片段并写操作系统剪贴板 | R:code:packages/contracts/src/mcp-config.ts,code:apps/desktop/src/bridge.ts | A:installMcpBridge | S:复用当前可执行文件的 Node 模式；复制时要求目录与 Core 新返回的授权路径完全相符
-session-bridge.ts[IS8S]: F:绑定会话生命周期、消息编辑与多版本 Swipe、全文检索、压缩分支及按需项目知识库窄桥转发 | R:code:apps/desktop/src/bridge.ts,code:packages/core/src/turn-routes.ts,code:packages/core/src/message-swipes.ts | A:installSessionBridge | S:创建绑定目录会话前先核对 trustedRoots，编辑/Swipe 等入参经共享 Zod Schema 严格校验
+session-bridge.ts[IS8M]: F:绑定会话生命周期、消息编辑与多版本 Swipe、全文/符号/引用检索与诊断、压缩分支及按需项目知识库窄桥 | R:code:apps/desktop/src/bridge.ts,code:packages/core/src/turn-routes.ts,code:packages/core/src/workspace-files.ts | A:installSessionBridge | S:创建绑定目录会话前先核对 trustedRoots，所有入参经共享 Zod Schema 严格校验
 check-bridge.ts[IS7S]: F:绑定受控验证台配置管理、检查启停、交互终端命令、stdin 写入与 CheckStreamSubscriptions 实时 SSE 订阅窄桥 | R:code:apps/desktop/src/bridge.ts,code:apps/desktop/src/host.ts,code:packages/core/src/check-service.ts | A:installCheckBridge | S:单窗口最多 16 路并发终端 SSE 订阅，参数经 Zod 校验且向实际 activeSender 定向推送
 studio-bridge.ts[IS7M]: F:绑定创作工坊、无限画布、角色库、时间线合片、HyperFrames 捕获及多模竞技场创建/SSE订阅/取消/采纳窄桥 | R:code:apps/desktop/src/offscreen-hyperframes.ts,code:apps/desktop/src/bridge.ts,code:packages/core/src/arena-service.ts | A:installStudioBridge,ArenaStreamSubscriptions | S:单渲染器最多16路竞技场 SSE 订阅并在导航或关闭时强制中止；HyperFrames 在离屏分区逐帧截屏后入 CAS
 knowledge-bridge.ts[IS7T]: F:绑定项目知识库状态查询、目录与向量渠道配置保存、增量同步及混合检索窄桥转发 | R:code:apps/desktop/src/bridge.ts,code:packages/core/src/knowledge-vault.ts | A:installKnowledgeBridge | S:全部入参经共享 Zod Schema 严格校验后再转发本机守护进程
@@ -53,7 +53,7 @@ support-bundle.ts[RO7S]: F:无 TOCTOU 读取宿主滚动日志尾部并按字段
 
 ===/<repository>/apps/desktop/test/===
 desktop.test.mjs[TI7S]: F:启动真实宿主并验证 DPAPI、重启鉴权及隔离界面 | R:code:apps/desktop/test/electron-runner.mjs | A:- | S:用测试专属数据目录与模拟中转
-electron-runner.mjs[TQ7M]: F:启动正式桌面工作台并按 PORTA_INTEGRATION 分发 035、034 与历史实窗验证场景及 window.porta 白名单核验 | R:code:apps/desktop/test/e2e-035-scenarios.mjs,code:apps/desktop/test/e2e-034-scenarios.mjs,code:apps/desktop/test/page-driver.mjs | A:- | S:默认分支精确比对 window.porta 方法键冻结白名单（含 038 新增 exportSupportBundle）
+electron-runner.mjs[TQ7M]: F:启动正式桌面工作台并按 PORTA_INTEGRATION 分发各阶段实窗验证场景及 window.porta 方法键白名单核验 | R:code:apps/desktop/test/e2e-035-scenarios.mjs,code:apps/desktop/test/e2e-034-scenarios.mjs,code:apps/desktop/test/page-driver.mjs | A:- | S:默认分支精确比对 174 项 window.porta 冻结白名单（含 findWorkspaceReferences/workspaceDiagnostics）
 native-picker.ps1[TU6S]: F:用 Windows 原生窗口句柄定位项目进程打开的选择框，输入指定测试目录或引擎文件并操作确认或取消 | R:code:apps/desktop/test/picker-driver.mjs | A:- | S:按宿主进程与窗口约束目标，限定隔离测试身份下的目录和程序，避免误操作用户窗口
 page-driver.mjs[TU5T]: F:通过真实渲染进程轮询等待、定位可用按钮录入字段，并兼容旧图像/视频工作台点击别名自动路由至五栏创作工坊对账视图 | R:code:apps/desktop/test/electron-runner.mjs,code:apps/web/src/zones/studio/StudioZone.tsx | A:driver | S:查找和点击在同一次页面求值完成，兼容五栏合流前后全部实窗用例
 picker-driver.mjs[TU5T]: F:为实窗测试并行启动页面动作和原生目录选择、诊断另存或引擎文件选择驱动 | R:code:apps/desktop/test/native-picker.ps1,code:apps/desktop/test/phase4-zero-config-scenarios.mjs | A:pickFolder,saveDiagnosticFile,pickEngine | S:将本次窗口句柄与宿主进程身份传给 PowerShell，驱动操作只针对该原生弹窗
@@ -171,7 +171,7 @@ GitPatchView.tsx[CU5T]: F:展示真实 Git 补丁、行级样式与不可展示�
 ProposalComparison.tsx[CU5T]: F:比较磁盘与提案正文并展示增删或换行差异 | R:code:apps/web/src/workspace-dock/components/PreviewEditorPane.tsx | A:compareProposal,ProposalComparison | S:-
 file-locations.ts[KU4T]: F:从文本中提取文件位置并将工具结果转为可检索正文 | R:- | A:fileLocationRanges,findFileLocations,toolResultText | S:-
 file-panel.ts[CU5T]: F:提供跨分区的共享文件面板上下文 | R:code:apps/web/src/workspace-dock/useWorkspaceDock.ts | A:FilePanelContext,useFilePanel | S:-
-workspace-client.ts[IN7T]: F:为已授权文件操作选择桌面桥或回环 HTTP 传输 | R:code:apps/web/src/shared/daemon-client.ts | A:workspaceClient | S:模拟模式拒绝真实文件请求
+workspace-client.ts[IN7T]: F:为已授权工作区文件操作、引用检索（findReferences）与工作区诊断（diagnostics）选择桌面桥或 HTTP 传输 | R:code:apps/web/src/shared/daemon-client.ts,code:packages/contracts/src/desktop.ts | A:workspaceClient | S:模拟模式拒绝真实请求，desktop 模式走冻结窄桥
 collaboration-client.ts[IN7T]: F:为浏览器及桌面提供单树和双树建卡、检索、版本动作与按 Run 和提交取回交付的传输 | R:code:apps/web/src/shared/daemon-client.ts,code:packages/contracts/src/desktop.ts | A:collaborationClient | S:预览模式拒绝调用真实协作服务
 studio-client.ts[IN8L]: F:为创作工坊资产、时间线合片、HyperFrames 与多模竞技场（含 SSE 流订阅与取消）提供桌面与 HTTP 双通道客户端 | R:code:packages/contracts/src/arena.ts,code:packages/contracts/src/tweaks.ts,code:apps/web/src/shared/daemon-client.ts | A:studioClient | S:资产字节核对 MIME/大小/SHA-256；HTTP 端按空行切分 SSE 帧并仅经 X-Porta-Token 请求头鉴权
 DeliveryIndex.tsx[AU5T]: F:在单树或双树交付详情展开时按交付会话挂载工作区索引巡检 | R:code:apps/web/src/shared/WorkspaceAociStatus.tsx | A:DeliveryIndex | S:-
@@ -332,6 +332,7 @@ editor-and-terminal.test.mjs[TU5T]: F:通过 Vite SSR 验证 parseAnsiSegments 1
 tavern-dynamic-assembly.test.mjs[TU7T]: F:借 Vite SSR 加载 tavernTypes 验证 buildTavernTurnContext 与 applyDepthInjections 动态提取及槽位拼装 | R:code:apps/web/src/zones/chat/tavern/tavernTypes.ts,code:packages/contracts/src/lorebook-engine.ts | A:- | S:断言 systemPrefix 不回混用户输入文本且末尾注入 depth-inj-prefill
 studio-036-matte-and-scrub.test.mjs[TU7T]: F:借 Vite SSR 验证 smartEdgeMatteRgba 去白边与 Sobel 闭孔保护、旧版兼容导出及时间线标尺换算与字幕匹配 | R:code:apps/web/src/zones/studio/tools/pixelCutTools.ts,code:apps/web/src/zones/studio/timeline/TimelineTracksBar.tsx | A:- | S:构造含 1px 过渡边环与内部高光闭孔的 24×24 RGBA 矩阵，断言边缘半透净化且内部高光透明度维持 255
 onboarding-and-errors.test.mjs[TQ7T]: F:通过 Vite SSR 验证 Web 端错误归因格式化、三步引导清单计数及自定义暗/浅色主题 data-term-scheme 打标 | R:code:apps/web/src/shared/error-presenter.ts,code:apps/web/src/shared/OnboardingModal.tsx,code:apps/web/src/theme/tokens.ts | A:- | S:不依赖浏览器窗口即可回归自定义暗色主题与引导步骤逻辑
+inline-diff-and-problems.test.mjs[TQ7T]: F:通过 Vite SSR 验证内联 AI Diff 行数汇总与诊断报告错误/警告分组统计纯函数 | R:code:apps/web/src/workspace-dock/components/InlineDiffReviewPane.tsx,code:apps/web/src/workspace-dock/components/ProblemsBar.tsx | A:- | S:不依赖完整浏览器窗即可离线校验分组顺序与空值兜底
 
 ===/<repository>/docs/adr/===
 0001-architecture-and-stack.md[SG7T]: F:确定全栈 TypeScript、独立 Daemon、协议网关及媒体驱动边界 | R:code:docs/design.md | A:- | S:桌面宿主可替换，Core 保持无界面依赖
@@ -341,10 +342,10 @@ onboarding-and-errors.test.mjs[TQ7T]: F:通过 Vite SSR 验证 Web 端错误归�
 
 ===/<repository>/docs/===
 design.md[SG8S]: F:规定 2.0.0 旗舰产品架构、按步授权原生协作、高负载窗口化渲染、知识库与远程审批桥阶段路线 | R:code:docs/adr/0001-architecture-and-stack.md,code:docs/specs/024-perf-polish-and-v2-release.md | A:- | S:未知派单或提交保持预算占用直到核销
-handoff.md[SG7M]: F:维护跨会话工程交接脉络，登记至 038 错误归因、脱敏支持包、三步引导与暗色主题修复详情 | R:code:docs/verification.md,code:docs/specs/038-onboarding-diagnostics-and-user-errors.md | A:- | S:遵守 500/800/1000 分级行限、F 盘测试隔离、禁止 git push 与独立审查门禁
+handoff.md[SG7M]: F:维护跨会话工程交接脉络，登记至 039 引用查找、受控诊断、内联 AI Diff 与问题栏实现细节 | R:code:docs/verification.md,code:docs/specs/039-inline-ai-diff-and-editor-diagnostics.md | A:- | S:遵守 500/800/1000 分级行限、F 盘测试隔离、禁止 git push 与独立审查门禁
 reuse-registry.md[SG5T]: F:按阶段登记外部开源模块移植、协议参考与净室重写边界（完整覆盖至 034 CodeMirror 6、竞技场与热力图） | R:code:THIRD_PARTY_NOTICES.md,code:docs/ACKNOWLEDGMENTS.md | A:- | S:严禁将 GPL/AGPL 强传染许可证代码引入 MIT 核心包
 standards.md[SQ6T]: F:约束依赖方向、分区物理隔离、分级行限（推荐500/软800/硬1000）、输入校验与实测证据 | R:code:AGENTS.md | A:- | S:禁止纯透传碎文件或为凑行数压缩排版
-verification.md[SQ8L]: F:记录各阶段实测验收证据，覆盖至 038 八包 320/320 全绿、impeccable 零告警、L2 通过与两轮独立审查无阻塞 | R:code:packages/contracts/test/error-catalog.test.mjs,code:apps/desktop/test/support-bundle.test.mjs,code:apps/web/test/onboarding-and-errors.test.mjs | A:- | S:缺实测日志证据禁宣称通过，全部临时测试目录隔离在 F 盘且 0 electron.exe 残留
+verification.md[SQ8L]: F:记录各阶段实测验收证据，覆盖至 039 八包 323/323 全绿、impeccable 零告警、L2 通过与两轮独立审查无阻塞 | R:code:packages/capability-bus/test/workspace-diagnostics.test.mjs,code:packages/core/test/ide-tools-and-diagnostics.test.mjs,code:apps/web/test/inline-diff-and-problems.test.mjs | A:- | S:缺实测日志证据禁宣称通过，全部临时测试目录隔离在 F 盘且 0 electron.exe 残留
 mcp-clients.md[SE5T]: F:说明将 Porta 挂接到五种客户端的步骤、各自配置位置、JSON 或 TOML 结构以及工具列表验证方法 | R:code:packages/contracts/src/mcp-config.ts,code:apps/web/src/zones/extensions/McpMount.tsx | A:- | S:OpenCode 2 采用 mcp.servers；桌面片段带真实入口，浏览器样例要求 PATH 已登记 Porta CLI
 resume-after-015.md[SW7T]: F:保存 015 暂停点，汇总已交付阶段、后续恢复时的基线检查、下一阶段源码入口、验收经验与空间需求 | R:code:docs/handoff.md,code:docs/verification.md | A:- | S:恢复前重新核对本地主线与四类漂移，后续工作树从届时验证过的基线另开；旧发行包不能凭同名清理
 ACKNOWLEDGMENTS.md[SG5T]: F:分层登记自有前置移植、MIT/Apache-2.0 模块移植及 025–034 开放协议与 CodeMirror 6/竞技场/热力图上游来源 | R:code:THIRD_PARTY_NOTICES.md,code:docs/reuse-registry.md,code:apps/web/src/theme/AcknowledgmentsModal.tsx | A:- | S:新增开源借鉴须同步维护本文件、THIRD_PARTY_NOTICES.md、reuse-registry.md 与前端致谢弹窗
@@ -395,6 +396,7 @@ phase4-00-brand-baseline.md[SG6T]: F:规定暖白默认主题、六号品牌、�
 036-rag-ann-and-studio-pro.md[SD6T]: F:沉淀 036 阶段 RAG 4×8-bit SimHash Multi-Probe ANN、代码嵌套感知分块与 FFmpeg 硬字幕/Studio Pro 规格 | R:code:packages/core/src/knowledge-ann.ts,code:packages/core/src/knowledge-vault.ts,code:packages/core/src/ffmpeg-service.ts | A:- | S:规定已嵌分块 >256 切 ANN 检索、<=256 保持精确扫描，且 hard_burn_in 禁挂 mov_text
 037-proxy-upstream-compat-and-resilience.md[SQ6T]: F:定义阶段 037 HTTP/SOCKS5 代理隧道、伪 200 SSE 故障切换、推理兼容与核心崩溃自愈规格 | R:code:packages/relay-gateway/src/proxy-transport.ts,code:apps/desktop/src/core-supervisor.ts | A:- | S:纯 Node net/tls 实现避免引入重型第三方依赖
 038-onboarding-diagnostics-and-user-errors.md[SQ6T]: F:定义阶段 038 统一错误归因目录、脱敏支持包、按需三步引导与暗色 --cm-* 修复规格 | R:code:packages/contracts/src/error-catalog.ts,code:apps/desktop/src/support-bundle.ts,code:apps/web/src/shared/OnboardingModal.tsx | A:- | S:启动绝不自动弹出阻塞引导窗以免打断正常会话或桌面自动化脚本
+039-inline-ai-diff-and-editor-diagnostics.md[SQ6T]: F:定义阶段 039 跨仓引用检索、Safe Mode 隔离 tsc 诊断、内联 Diff 审批及问题面板规格 | R:code:packages/capability-bus/src/workspace-diagnostics.ts,code:apps/web/src/workspace-dock/components/InlineDiffReviewPane.tsx | A:- | S:严禁向局部 tsc 透传启动令牌且必须在 Safe Mode 禁用脚本扫描
 
 ===/<repository>/packages/capability-bus/===
 package.json[FV6T]: F:登记 3.0.0 能力总线契约、流式解析、校验与固定版本 YAML 依赖，使用六路文件并发执行整包测试 | R:code:packages/capability-bus/src/cli-switch/yaml.ts,code:packages/capability-bus/src/index.ts | A:build,typecheck,test | S:解析库随正式运行时装配，完整用例集在高核 Windows 宿主上有界启动系统进程
@@ -403,7 +405,7 @@ tsconfig.json[FV3T]: F:指定能力总线源码范围及发行目录 | R:code:ts
 ===/<repository>/packages/capability-bus/src/===
 git-patch.ts[ID7T]: F:解析真实提交补丁并限制文件数与响应字节数 | R:code:packages/capability-bus/src/workspace.ts | A:commitFiles,parseHunks | S:禁用外部 diff 和 textconv
 git.ts[ID7M]: F:通过受控Git程序读取提交图、工作区status()与脱敏diffText()补丁并协调单文件恢复 | R:code:packages/capability-bus/src/git-program.ts,code:packages/capability-bus/src/git-context.ts | A:GitReader | S:自动过滤.env等受限路径并统计hiddenRestrictedCount，分页绑定版本号
-index.ts[AE8L]: F:注册Coding Agent核心工具集（搜仓/Git/补丁/删文件/临时命令）、MCP路由与双阶段审批执行，并重导出 SGR 清洗与 Shell 解析器 | R:code:packages/capability-bus/src/check-runner.ts,code:packages/capability-bus/src/process.ts,code:packages/capability-bus/src/patch-engine.ts | A:CapabilityBus,workspaceAoci,ExtensionRuntime,sanitizeAnsiSgrOnly,resolveAdHocShell | S:Safe Mode于工具列表/执行/应用全阶段封锁propose_command，校验COMMAND_TAMPERED
+index.ts[AE8L]: F:注册 Coding Agent 核心工具集（含 find_references 与 workspace_diagnostics）、MCP 路由与双阶段审批并暴露 Safe Mode 查询 | R:code:packages/capability-bus/src/workspace-diagnostics.ts,code:packages/capability-bus/src/check-runner.ts,code:packages/capability-bus/src/process.ts | A:CapabilityBus,workspaceAoci,ExtensionRuntime,sanitizeAnsiSgrOnly,resolveAdHocShell | S:Safe Mode 于工具列表/诊断与命令全阶段拦截，find_references/workspace_diagnostics 归为只读工具
 process.ts[IS8M]: F:在精简安全环境变量下执行无shell受控进程，支持16 KiB+48 KiB滚动截断、180s限时及受控临时命令 Shell 参数统一解析 | R:code:packages/capability-bus/src/check-runner.ts,code:packages/capability-bus/src/managed-executors.ts,code:packages/capability-bus/src/index.ts | A:runProcess,runProgram,resolveAdHocShell,CommandProposal | S:resolveAdHocShell 为临时终端与审批执行共享单真源；win32 缺省时自动补齐 PATHEXT 与 COMSPEC
 workspace.ts[DS9L]: F:提供800行/46k字符read窗口、proposePatch与可撤回proposeDelete及原子加锁/无锁快照恢复 | R:code:packages/capability-bus/src/workspace-object.ts,code:packages/capability-bus/src/patch-engine.ts | A:Workspace,FileProposal,isWorkspacePathAllowed | S:删文件前先备份原内容至blob且afterSha256置null；取消刚性DIFF_TOO_LARGE阻断
 file-data.ts[DS7M]: F:提供CapabilityFault（含detail/hint）、1 MiB文本解码、SHA-256及多Hunk LCS差异预览 | R:code:packages/capability-bus/src/workspace.ts,code:packages/capability-bus/src/patch-engine.ts | A:CapabilityFault,checkedPreimage,decode,digest,preview,limit | S:完整文本上限升至1 MiB，超48,000字符按行边界截断保留上下文
@@ -431,6 +433,7 @@ workspace-symbols.ts[KA7M]: F:扫描最多5,000个白名单工作区文件，提
 check-runner.ts[RS8L]: F:运行受控检查与交互终端进程，提供仅保 SGR 且跨转义边界脱敏的清洗、256 KiB 首尾滚动窗口、stdin 写入/取消及进程树清理 | R:code:packages/capability-bus/src/workspace.ts,code:packages/capability-bus/src/process.ts,code:packages/contracts/src/redact.ts | A:sanitizeAnsiSgrOnly,stripTerminalControlSequences,parseDiagnosticLocations,startControlledCheckProcess | S:sanitizeAnsiSgrOnly 先剥离 SGR 再脱敏后回嵌以免密钥紧邻末尾 m 失效；win32 兜底补齐 PATHEXT/COMSPEC 并树杀回收
 patch-engine.ts[DS7S]: F:纯函数实现多处精确Search/Replace补丁替换，输出行号级失配/歧义/重叠诊断与替换计数 | R:code:packages/capability-bus/src/file-data.ts | A:applySearchReplaceEdits,SearchReplaceEdit | S:保留原文件换行与BOM语义，校验禁止空目标或交叠区间后一次性按偏移应用
 workspace-search.ts[KS8L]: F:实现respect-.gitignore的findWorkspaceFiles、防ReDoS正则grepWorkspace、递归目录树与命令风险标注 | R:code:packages/capability-bus/src/workspace-symbols.ts,code:packages/capability-bus/src/workspace.ts | A:findWorkspaceFiles,grepWorkspace,listDirectoryTree,detectCommandRiskHints | S:拦截嵌套量词/环视/逆向引用防回溯，受限文件隔离且逐行redactSecrets脱敏
+workspace-diagnostics.ts[AE8M]: F:实现受控跨仓引用检索（findWorkspaceReferences）及 JSON 语法与仓内隔离本地 tsc 诊断收集引擎 | R:code:packages/capability-bus/src/workspace.ts,code:packages/capability-bus/src/workspace-symbols.ts,code:packages/contracts/src/workspace-files.ts | A:findWorkspaceReferences,parseTscDiagnosticsOutput,collectWorkspaceDiagnostics | S:buildSanitizedTscEnv 剥离令牌，fs.realpath 锁定仓内二进制，ws.readBytes 防符号链接逃逸
 
 ===/<repository>/packages/capability-bus/test/===
 bus.test.mjs[TS7S]: F:用真实磁盘和 Git 仓验证路径防护、审批提案及历史补丁 | R:code:packages/capability-bus/src/workspace.ts,code:packages/capability-bus/src/git.ts | A:- | S:含合并提交第一父差异
@@ -444,6 +447,7 @@ workspace-aoci.test.mjs[TS7S]: F:覆盖未接入、配置缺损、元数据异�
 cli-switch.test.mjs[TS8M]: F:在独立测试资料中核对六类客户端配置预览、模型与令牌变更、用户原件恢复及并发冲突 | R:code:packages/capability-bus/src/cli-switch/index.ts,code:packages/capability-bus/src/cli-switch/yaml.ts | A:- | S:实际比对注释与原字节；重复 Continue 模型、YAML 锚点或确认前独立编辑时，两客户端均保留原样
 coding-agent-tools.test.mjs[TN8L]: F:验证edit_file、delete_file、24文件changesets回滚与onRollback、grep_search、find_files、git_status/diff、propose_command与1 MiB边界 | R:code:packages/capability-bus/src/index.ts,code:packages/capability-bus/src/patch-engine.ts,code:packages/capability-bus/src/workspace-search.ts | A:- | S:动态拼接合成测试密钥避免静态扫描误报，覆盖ReDoS、Junction逃逸与Safe Mode拦截
 check-runner-terminal.test.mjs[TI6S]: F:验证 sanitizeAnsiSgrOnly 剥离 OSC/非 SGR 控制符与 SGR 紧邻密钥脱敏、stdin 回显/EOF/\x03 中止及滚动窗口尾部追踪 | R:code:packages/capability-bus/src/check-runner.ts | A:- | S:严测 \x1b[31msk-proj-...、api_key=\x1b[32m... 与单行 JSON 紧邻 SGR 绝不漏脱敏
+workspace-diagnostics.test.mjs[TQ7S]: F:验证跨仓引用边界匹配与声明排序、JSON 错行定位及 tsc 越界与 node_modules 路径过滤和脱敏 | R:code:packages/capability-bus/src/workspace-diagnostics.ts | A:- | S:覆盖 dist/ 排除、limit 截断与运行时合成密钥脱敏
 
 ===/<repository>/packages/contracts/===
 package.json[FV5T]: F:以统一的 3.0.0 包入口发布共享契约的 ESM 实现与类型声明，附带构建和导出验证 | R:code:packages/contracts/src/index.ts | A:build,typecheck,test | S:-
@@ -451,7 +455,7 @@ tsconfig.json[FV3T]: F:约束契约包的源码根与声明发行目录 | R:code
 
 ===/<repository>/packages/contracts/src/===
 capability.ts[CE7T]: F:定义能力风险、工具输出、FileSnapshotRecord（afterSha256兼容删文件null）及多文件变更集审批共享类型 | R:code:packages/core/src/workflow-store.ts,code:packages/contracts/src/context-engine.ts | A:CapabilityDescriptor,FileSnapshotRecord,ApprovalRequest | S:审批被接受与副作用已应用分属不同状态
-desktop.ts[CI8M]: F:聚合桌面工作台具名窄桥契约，含完整支持包导出、会话编辑、Swipe、竞技场 SSE、工坊、时间线与交互终端方法 | R:code:apps/desktop/src/session-bridge.ts,code:apps/desktop/src/studio-bridge.ts,code:packages/contracts/src/arena.ts | A:PortaDesktopBridge | S:仅暴露冻结具名业务方法与只写凭据录入，绝不开放任意路径读取或凭据解密
+desktop.ts[CI8M]: F:聚合桌面工作台具名窄桥契约，含引用检索、工作区诊断、支持包导出、会话编辑/Swipe、竞技场 SSE 与交互终端 | R:code:apps/desktop/src/session-bridge.ts,code:apps/desktop/src/studio-bridge.ts,code:packages/contracts/src/workspace-files.ts | A:PortaDesktopBridge | S:仅暴露冻结具名业务方法与只写凭据录入，绝不开放任意路径读取或凭据解密
 git.ts[CD6T]: F:定义提交节点、分页图、修改统计和可区分原因的补丁结果 | R:code:packages/capability-bus/src/git.ts | A:GitGraphSnapshot,GitCommitDetail,GitFilePatch | S:-
 index.ts[CG6T]: F:统一导出桌面协议、错误归因目录、脱敏器、多模竞技场、高阶世界书、逐块 Diff、时间线及工作区共享契约与纯函数 | R:code:packages/contracts/src/error-catalog.ts,code:packages/contracts/src/redact.ts,code:packages/contracts/src/arena.ts | A:- | S:含运行时常量与纯函数的模块必须使用值导出以供编译后前后端直接引用
 media.ts[CW8S]: F:规定图像、视频、ComfyUI 与自定义 HTTP 生图渠道的模型映射、Batch 数量、参数吸附备注、配方快照与作业记录 | R:code:packages/contracts/src/comfy.ts,code:packages/media-channels/src/studio-types.ts | A:MediaChannelDriver,MediaChannelConfig,MediaSubmitRequest,MediaRecipeSnapshot,MediaJobRecord | S:本地停轮询不等于远端确认取消，submit_uncertain 严禁自动重提双扣费
@@ -460,7 +464,7 @@ relay.ts[CN8M]: F:定义四协议渠道配置（含可选 proxyUrl）、路由�
 security.ts[CS7T]: F:定义启动握手、健康探针和统一成功或错误响应封套 | R:code:packages/core/src/security.ts | A:DaemonRuntimeHandshake,ApiEnvelope | S:握手材料只交给受信客户端
 session.ts[CM8M]: F:规定会话、消息、CreateTurnRequest（含 promptContext）、Edit/Swipe 请求、工作区上下文与压缩记录契约 | R:code:packages/contracts/src/arena.ts,code:packages/core/src/turn-routes.ts,code:packages/core/src/message-swipes.ts | A:CreateTurnRequest,EditMessageRequest,SwipeMessageRequest,SessionDetail | S:fromOrdinal/toOrdinal/summarySha256 保持可选以无损兼容旧库记录
 zone.ts[CU6T]: F:定义五栏主分区与旧版兼容标识、创作工坊子视图枚举、支持图像视频音频的跨区拖拽实体载荷及跨区联动动作契约 | R:code:apps/web/src/shared/drag-bus.ts,code:apps/web/src/zones/registry.ts | A:ZoneId,StudioSubView,DragEntityPayload,CrossZoneAction | S:-
-workspace-files.ts[CD8T]: F:声明工作区身份、目录分页、原始文本和幂等保存恢复桥 | R:code:packages/contracts/src/git.ts | A:WorkspaceSelection,WorkspaceFileBridge | S:写请求携带操作 ID 和预期哈希
+workspace-files.ts[CD8S]: F:声明工作区身份、目录分页、原始文本、幂等保存恢复桥以及引用匹配与工作区诊断报告契约 | R:code:packages/contracts/src/git.ts,code:packages/capability-bus/src/workspace-diagnostics.ts | A:WorkspaceSelection,WorkspaceFileBridge,WorkspaceReferenceMatch,WorkspaceDiagnosticItem,WorkspaceDiagnosticsReport | S:写请求携带操作 ID 和预期哈希
 collaboration.ts[CW9S]: F:规定原生协作策略、版本、预算与交付允许的目标、材料和可选引擎计费指纹 | R:code:packages/core/src/native-policy.ts,code:packages/contracts/src/media.ts | A:NativeTarget,NativeTaskSpec,NativeTaskAction,NativeDelivery | S:外发材料绑定具体目的地，重复使用返工反馈需按尝试确认
 team.ts[CW8T]: F:规定双树根卡、角色策略、写入归属、接线请求、绑定版本、核销、返工和全局检索的共享类型 | R:code:packages/contracts/src/collaboration.ts,code:packages/core/src/team-policy.ts | A:TeamSpec,TeamCard,TeamAction,TeamRun,CollaborationOverviewRow,CrossWorktreeRequest | S:历史交付同时携带工作区、提交和版本，角色返工必须另带反馈尝试 ID 才能发送旧材料
 studio.ts[CW8S]: F:规定创作工坊图像视频音频三类媒体资产、带哈希引用（含 audio_track）、提交确认、血缘、作业与字节交换契约 | R:code:packages/contracts/src/media.ts,code:packages/contracts/src/desktop.ts | A:StudioRequest,StudioJob,StudioAsset,StudioPreview,StudioChannel,StudioBytes | S:远单、渠道路由指纹及实际回报的 seed 单列，修改文稿或配方须生成新的确认指纹
@@ -502,7 +506,7 @@ tsconfig.json[FV3T]: F:配置 Core 源码编译与产物目录 | R:code:tsconfig
 ===/<repository>/packages/core/src/===
 cli.ts[EW8S]: F:从宿主配置启动本地 Core 与推理监听，通过父子私有通道核对凭据擦除并保存原生对话框选出的引擎 | R:code:packages/core/src/index.ts,code:packages/core/src/managed-credential.ts | A:- | S:仅桌面宿主模式受理带 UUID 的选择结果，公共管理令牌不赋予选择程序的权限
 host-credentials.ts[II8T]: F:经父子私有 IPC 解析静态白名单、路由台受管渠道及受控远程审批桥 Bot 凭据引用 | R:code:apps/desktop/src/host.ts,code:apps/desktop/src/vault.ts | A:parentCredentials | S:断开、超时或非允许命名空间引用均返回 null
-index.ts[EN9L]: F:装配守护进程、contracts 再导出、检查流与竞技场 SSE 路由及优雅停机与广播器关闭 | R:code:packages/contracts/src/index.ts,code:packages/core/src/arena-service.ts,code:packages/core/src/turn-routes.ts | A:startDaemon,ArenaService,HyperFramesService | S:检查流与竞技场 /arena/:groupId/events GET 路由须在 activeFileRequests 跟踪之前分流以免长连阻塞停机
+index.ts[EN9L]: F:装配守护进程、工作区中断信号传递、检查流与竞技场 SSE 路由及优雅停机与广播器关闭 | R:code:packages/contracts/src/index.ts,code:packages/core/src/workspace-files.ts,code:packages/core/src/arena-service.ts | A:startDaemon,ArenaService,HyperFramesService | S:/api/workspaces 请求挂接 res close AbortSignal 以级联终止子诊断进程，长连流在 activeFileRequests 前分流
 runs.ts[AM8M]: F:在会话原子接纳回合前完成引擎计费核对及多模态图像 CAS 存在性校验，按冻结配置启动回合并管理流式事件与取消 | R:code:packages/core/src/attachment-service.ts,code:packages/core/src/store.ts | A:- | S:提交回合时先核验全部图像哈希已登记在本会话附件表且 CAS 文件可读，避免运行期缺图失败
 schema.ts[PD8T]: F:声明会话、消息、运行、压缩、引擎绑定与计量日志的基础 SQLite 建表语句、复合索引及包含 pinnedAt 的查询字段映射 | R:code:packages/core/src/store.ts,code:packages/core/src/session-workbench.ts | A:schema,sessionFields,runFields | S:复合索引均采用 IF NOT EXISTS 声明，新增列通过启动事务迁移幂等补齐以兼容既有版本 1 数据库
 security.ts[MS9S]: F:校验回环请求凭据、Host/Origin 与 GET/POST/DELETE/OPTIONS 预检，管理握手文件及独占数据目录 | R:code:packages/core/src/index.ts | A:guard,handshake | S:令牌摘要使用 timingSafeEqual 定长比较，握手文件通过 icacls/chmod 限制仅当前用户可读
@@ -510,9 +514,9 @@ store.ts[PD9L]: F:管理SQLite事务、message_swipes 表与消息模型拼装�
 tool-loop.ts[AW9L]: F:驱动可配步数工具循环、promptContext 静态前缀与 @Depth 注入、6路只读并发、自纠及5次同构熔断 | R:code:packages/capability-bus/src/index.ts,code:packages/core/src/file-ledger.ts,code:packages/contracts/src/lorebook-engine.ts | A:ToolLoop,persist | S:连续只读工具并发执行且设写/审批栅栏；changeset回滚调用markRolledBack冲销账本
 workflow-api.ts[EN8T]: F:处理会话队列、审批和只读 Git，按指定运行绑定外部引擎插话并协调派发 | R:code:packages/core/src/engine-service.ts,code:packages/core/src/workflow-store.ts | A:workflowRoute | S:新条目、引擎指纹和挂起状态在同一事务内登记，立即引导必须指定目标回合
 workflow-store.ts[PD9M]: F:持久化排队输入与文件修改/删文件（deleted=true）/多文件混编/临时命令（adHoc与riskHints）审批请求 | R:code:packages/core/src/store.ts,code:packages/core/src/arena-service.ts,code:packages/core/src/session-fts.ts | A:WorkflowStore | S:running态竞技场期间next暂停消费；删除与临时命令均生成独立可读标题与风险负载
-file-inputs.ts[MS8T]: F:严格校验授权工作区文件动作（saveText限1 MiB文本）、上下文检索、选区及Git引用输入 | R:code:packages/contracts/src/context-engine.ts,code:packages/contracts/src/workspace-files.ts | A:workspaceInputs,contextWorkspaceInputs,selectionsInput,gitContextsInput | S:workspaceInputs保留桌面桥基础八项动作，扩展检索校验独立放于contextWorkspaceInputs
+file-inputs.ts[MS8T]: F:严格校验授权工作区文件动作（saveText 限 1 MiB）、符号与引用检索、工作区诊断、选区及 Git 上下文输入 | R:code:packages/contracts/src/context-engine.ts,code:packages/contracts/src/workspace-files.ts | A:workspaceInputs,contextWorkspaceInputs,selectionsInput,gitContextsInput | S:workspaceInputs 保留桌面桥基础八项动作，findReferences/diagnostics 放入 contextWorkspaceInputs
 file-ledger.ts[PD8M]: F:协调单文件及changeset意图与前后像恢复，并提供markRolledBack精准退回unapplied冲销台账 | R:code:packages/capability-bus/src/workspace-changeset.ts,code:packages/core/src/workspace-files.ts | A:FileLedger,workspaceId | S:变更集回滚后须消账以防重启将失败审批误翻applied；历史仅查applied
-workspace-files.ts[EN8M]: F:按授权根处理saveText（2 MiB请求体/1 MiB文本）、恢复、undoFile、符号检索及脱敏Git上下文 | R:code:packages/core/src/check-service.ts,code:packages/core/src/file-inputs.ts | A:WorkspaceFiles,workspaceId | S:出站前复核选区版本且选区总字节上限锁死为128KiB
+workspace-files.ts[EN8M]: F:按授权根处理 saveText、恢复、undoFile、符号/引用检索与受 Safe Mode 及信号保护的工作区诊断 | R:code:packages/core/src/check-service.ts,code:packages/core/src/file-inputs.ts,code:packages/capability-bus/src/workspace-diagnostics.ts | A:WorkspaceFiles,workspaceId | S:diagnostics 叠加检验 store.extensionSettings.safe() 与 bus.isSafeMode() 方允许本地 tsc
 native-delivery.ts[AW9S]: F:对模型提案执行归属检查、限文件写入、交付提交与只读复核，并记录可核验的前后像 | R:code:packages/core/src/team-ledger.ts,code:packages/capability-bus/src/delivery-commit.ts | A:finishDelivery | S:双树写前和提交前复查原角色与当前版本的路径授权；发布前登记意图，返工保留历史提交
 native-execute.ts[AW9M]: F:按冻结目标和素材授权执行原生协作步骤，为受限代码位接入可选本机引擎并保留派发闸口 | R:code:packages/core/src/engine-service.ts,code:packages/core/src/native-ledger.ts | A:NativeExecution | S:该引擎的代码执行位只返回方案文本；发布仍经本机提案、登记检查和独立复核
 native-ledger.ts[PD9M]: F:在 SQLite 维护原生任务、资产、尝试预留与结算，并在同一事务附接团队角色运行 | R:code:packages/core/src/team-ledger.ts,code:packages/core/src/native-service.ts | A:NativeLedger | S:团队子单以根的当前版本起步；额度预留前检查当前根占用，未决尝试保持冻结
@@ -644,6 +648,7 @@ coding-agent-loop.test.mjs[TN8M]: F:端到端验证32步默认值、maxSteps拦�
 terminal-bench.test.mjs[TI6S]: F:验证受控交互终端接口：非法../ cwd拦截、高危409确认放行、sub目录SSE实时流+stdin退出、Safe Mode阻断与停机零孤儿PID | R:code:packages/core/src/check-service.ts,code:packages/core/src/index.ts | A:- | S:SSE客户端须在X-Porta-Token携带bootToken并随done帧自然闭合；停机后verify进程已杀
 tavern-assembly-and-arena-sse.test.mjs[TD7M]: F:验证 Core 侧酒馆干净落盘、@Depth 注入、编辑与多版本 Swipe、真 SSE 竞技场与非 mcp_ 只读工具护栏及停机清理 | R:code:packages/core/src/message-swipes.ts,code:packages/core/src/arena-service.ts | A:- | S:验证竞技场内越权写工具返回 ARENA_READ_ONLY_TOOLS 且不改动磁盘文件
 knowledge-ann-and-hardsub.test.mjs[TD7M]: F:实测 TS/Python 代码边界分块、>256 分块 SimHash ANN 召回与部分同步懒回填及内置 FFmpeg 硬字幕像素烧录 | R:code:packages/core/src/knowledge-vault.ts,code:packages/core/src/knowledge-chunker.ts,code:packages/core/src/ffmpeg-service.ts | A:- | S:经内置 FFmpeg 抽取 RGBA 帧字节对比，实证 hard_burn_in 无 mov_text 流且真将亮色字幕烧入像素
+ide-tools-and-diagnostics.test.mjs[TQ7S]: F:验证 Core /findReferences 与 /diagnostics HTTP 端点以及 Agent 回合调用 find_references 与 workspace_diagnostics 工具闭环 | R:code:packages/core/src/workspace-files.ts,code:packages/capability-bus/src/workspace-diagnostics.ts | A:- | S:在 F 盘临时目录运行并验证损坏 JSON 诊断与符号声明优先排序
 
 ===/<repository>/packages/relay-gateway/===
 package.json[FV5T]: F:公开 3.0.0 四协议中转包的编译入口和类型，固定流式解析、契约与校验依赖 | R:code:packages/relay-gateway/src/index.ts | A:build,typecheck,test | S:-
@@ -701,7 +706,7 @@ ensure-portable-ffmpeg.ps1[OV6T]: F:校验锁定的 Windows x64 LGPL 共享版 F
 
 ===/<repository>/apps/web/src/workspace-dock/===
 NOTICE-CODE-CODEX.md[SG5T]: F:保留移植文件浏览器模型的上游署名与许可 | R:code:THIRD_PARTY_NOTICES.md | A:- | S:-
-WorkspaceDock.tsx[AU6T]: F:在共用侧面板提供文件浏览、受控验证台与沙盒产物预览分段切换视图 | R:code:apps/web/src/workspace-dock/components/ArtifactViewerPane.tsx,code:apps/web/src/workspace-dock/components/CheckRunnerPane.tsx | A:WorkspaceDock | S:-
+WorkspaceDock.tsx[AU6T]: F:在共用侧面板提供文件浏览、验证台与产物预览切换，并在文件视图底部挂载按工作区键控的 ProblemsBar 问题栏 | R:code:apps/web/src/workspace-dock/components/PreviewEditorPane.tsx,code:apps/web/src/workspace-dock/components/ProblemsBar.tsx | A:WorkspaceDock | S:ProblemsBar 随 workspaceId 键控重构以隔离切换状态
 contracts.ts[CD5T]: F:定义文件浏览器节点、目录页、增量变化和扁平行 | R:code:packages/contracts/src/workspace-files.ts | A:FlatWorkspaceRow | S:-
 index.ts[EU3T]: F:导出共享工作区面板 | R:code:apps/web/src/workspace-dock/WorkspaceDock.tsx | A:WorkspaceDock | S:-
 tab-draft-store.ts[PD6T]: F:按工作区与相对路径管理页签身份、草稿冲突和脱离草稿池 | R:code:packages/contracts/src/workspace-files.ts | A:DetachedDraftPool,isTabDirty | S:草稿保留基准字节哈希
@@ -711,17 +716,20 @@ workspace-dock.css[FU4L]: F:定义共享工作区面板样式及随 data-term-sc
 workspace-checks.css[FU5M]: F:定义验证台状态栏、报错芯片、临时终端命令条、高危确认横幅、stdin 输入栏及 ANSI 16 色与修饰类样式 | R:code:apps/web/src/workspace-dock/components/CheckRunnerPane.tsx,code:apps/web/src/workspace-dock/components/TerminalInputBar.tsx | A:- | S:-
 workspace-artifacts.css[CU4S]: F:定义右侧产物预览舱无框工具条、零权限沙盒画布、源码检视区与对话内产物摘要卡样式 | R:code:apps/web/src/workspace-dock/components/ArtifactViewerPane.tsx,code:apps/web/src/zones/chat/components/MessageStream.tsx | A:- | S:-
 ansi-render.ts[AU6S]: F:纯前端解析安全 SGR 转义为 16 色与粗/暗/下划线 CSS 类片段，剥离任何非 SGR 控制字符防注入 | R:code:apps/web/src/workspace-dock/components/CheckRunnerPane.tsx,code:apps/web/src/workspace-dock/workspace-checks.css | A:parseAnsiSegments,segmentClassName | S:绝不产生原始 \x1b 字节也不依赖 dangerouslySetInnerHTML，样式状态严格限定在单次调用内防止跨行污染
+workspace-ide.css[FU4S]: F:定义内联 AI Diff 审批卡片的增删/上下文着色与可折叠问题栏条目及严重度徽章样式 | R:code:apps/web/src/workspace-dock/components/InlineDiffReviewPane.tsx,code:apps/web/src/workspace-dock/components/ProblemsBar.tsx | A:- | S:全部沿用全局 --term-* 与对比度安全令牌
 
 ===/<repository>/apps/web/src/workspace-dock/components/===
 FileReview.tsx[AU7S]: F:显示工作区差异、未暂存逐块 Diff 保留与精确退回、变更来源账本及单文件恢复操作 | R:code:packages/contracts/src/diff-hunks.ts,code:apps/web/src/zones/chat/DiffHunkViewer.tsx,code:apps/web/src/shared/GitPatchView.tsx | A:FileReview | S:编辑器存在未保存草稿或只读锁定时禁用单块退回，退回落盘须携带 expectedSha256 前像校验
 FileTreePane.tsx[AU6T]: F:展示可展开过滤的工作区文件树与目录分页操作 | R:code:apps/web/src/workspace-dock/tree-model.ts | A:FileTreePane | S:-
-PreviewEditorPane.tsx[AU7S]: F:管理文件页签、只读可点选行号区、冲突/提案对照与草稿状态下的懒加载 CodeMirrorEditor 切换 | R:code:apps/web/src/workspace-dock/components/CodeMirrorEditor.tsx,code:apps/web/src/workspace-dock/components/FileReview.tsx | A:PreviewEditorPane | S:非编辑态严守 .wd-code-lines 与 button[data-line] 只读引用契约；编辑态包在 ZoneErrorBoundary 与 Suspense 内
+PreviewEditorPane.tsx[AU7M]: F:管理文件页签、可点选行号只读原文、内联 AI 提案审批轮询、冲突对照与草稿态懒加载 CodeMirrorEditor 切换 | R:code:apps/web/src/workspace-dock/components/CodeMirrorEditor.tsx,code:apps/web/src/workspace-dock/components/InlineDiffReviewPane.tsx | A:PreviewEditorPane | S:批准提案后短轮询 getApproval 确认 applied/failed 终态且锁定已决 ID 防回落旧 pendingProposal
 CheckRunnerPane.tsx[AU7L]: F:呈现工作区受控验证台，集成检查登记、SSE 实时日志流与 256 KiB 滚动截断、ANSI 染色、高危命令确认、stdin 交互与报错跳行 | R:code:apps/web/src/shared/check-client.ts,code:apps/web/src/workspace-dock/ansi-render.ts,code:apps/web/src/workspace-dock/components/TerminalInputBar.tsx | A:CheckRunnerPane | S:SSE chunk 增量拼接经 appendCapped 限制在 256 KiB 内，点击报错芯片自动切回文件浏览行并锁定宿主预设不可删
 RegisterCheckModal.tsx[AU6S]: F:提供按需弹出的工作区受控检查配置登记对话框，校验配置标识、绝对路径与参数列表 | R:code:apps/web/src/ui/SettingsDialog.tsx,code:apps/web/src/workspace-dock/components/CheckRunnerPane.tsx | A:RegisterCheckModal | S:-
 ArtifactViewerPane.tsx[AU7M]: F:在沙盒 iframe 预览 HTML/SVG/Mermaid/报告产物，按需挂载 Tweaks 微调侧栏、合成 MP4-as-chip 动效芯片并预览导出 | R:code:apps/web/src/shared/TweaksSidePanel.tsx,code:apps/web/src/zones/chat/Mp4ChipCard.tsx,code:packages/contracts/src/tweaks-html.ts | A:ArtifactViewerPane | S:无 Tweaks 清单保持空 sandbox；含 Tweaks 清单仅启用 allow-scripts 走不透明源，严禁 allow-same-origin，卸载时回收 blob URL
 CodeMirrorEditor.tsx[AU7M]: F:封装按 docKey 隔离撤销栈的 CodeMirror 6 编辑器组件，接入语言异步动态加载、Porta 主题变量、检索面板、Ctrl+S 与光标栏 | R:code:apps/web/src/workspace-dock/components/codemirror-languages.ts,code:apps/web/src/workspace-dock/components/PreviewEditorPane.tsx | A:CodeMirrorEditor | S:仅随 docKey 重建 EditorView 实例避免输入抖动并重置坐标；禁止在主线程引入动态代码执行或越权 DOM
 TerminalInputBar.tsx[AU6S]: F:提供工作区受控命令输入条、相对目录输入、历史上下键切换、高危命令内联确认横幅及运行态 stdin/EOF/中止操作栏 | R:code:apps/web/src/workspace-dock/components/CheckRunnerPane.tsx | A:TerminalInputBar | S:发送 stdin 自动追加换行符，高危确认框由服务端 409 错误码触发后显式传递 confirmedHighRisk 方可重发
 codemirror-languages.ts[AU6S]: F:按文件扩展名映射可读语言标签，并在首次编辑时异步懒加载并缓存对应的 CodeMirror 6 Lezer 语言扩展 | R:code:apps/web/src/workspace-dock/components/CodeMirrorEditor.tsx,code:apps/web/package.json | A:detectLanguageLabel,loadLanguageExtension | S:仅走动态 import 独立语法 chunk，未注册后缀回退纯文本模式而不报错
+InlineDiffReviewPane.tsx[AU7S]: F:懒加载呈现待批 AI 文件提案的逐块统一 Diff 视图及增删统计，并在编辑器原地提供批准/拒绝回调 | R:code:packages/contracts/src/diff-hunks.ts,code:apps/web/src/workspace-dock/components/PreviewEditorPane.tsx | A:summarizeInlineProposalDiff,InlineDiffReviewPane | S:磁盘前像变化（stale）或请求忙碌时禁用批准应用按钮
+ProblemsBar.tsx[AU7S]: F:渲染可折叠工作区诊断问题栏并按文件分组统计错误/警告数，点击问题行直接打开并跳转至精确行号 | R:code:apps/web/src/shared/file-panel.ts,code:apps/web/src/workspace-dock/WorkspaceDock.tsx | A:summarizeDiagnosticsReport,ProblemsBar | S:仅由用户显式点击「运行诊断」触发，不于挂载时自跑 tsc 且用 activeWsRef 防切换竞态
 
 ===/<repository>/apps/web/src/zones/chat/collaboration/===
 CollaborationCard.tsx[AW7S]: F:载入会话协作任务并协调编辑、轮询、双工作树与多阶段受控研发流水线视图切换及历史交付巡检 | R:code:apps/web/src/zones/chat/collaboration/PipelinePanel.tsx,code:apps/web/src/zones/chat/collaboration/TaskDetail.tsx | A:CollaborationCard | S:迟到响应不能覆盖当前选中的历史快照
