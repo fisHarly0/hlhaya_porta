@@ -1,5 +1,12 @@
 # 工程交接
 
+## 036 · RAG 大库 ANN LSH 索引与代码分块、FFmpeg 硬字幕烧录及 Studio Pro 增强
+
+完成 `036` 阶段本地知识库高基数检索加速、代码结构感知切块、FFmpeg 画面内硬字幕烧录与创作工坊时间线/抠图增强改造，见 [规格 036](specs/036-rag-ann-and-studio-pro.md)：
+
+- **RAG 4×8-bit SimHash Multi-Probe ANN 与代码分块**（`contracts/knowledge.ts`、`core/knowledge-ann.ts`、`knowledge-schema.ts`、`knowledge-chunker.ts`、`knowledge-vault.ts`）：新增 `knowledge_ann_buckets` 分桶表与 `indexStrategy?: 'exact' | 'ann-lsh' | 'bm25'`；增量同步实时落桶，升级旧库时按缺失分块 `NOT EXISTS` 精准懒回填；当已嵌分块 `> 256` 时先跨全 4 表精确桶再 1-bit Hamming 多探测召回候选集并精确重排（`<= 256` 走精确扫描，空命中自动回退）；`chunkDocumentText` 支持 `.ts/.py/.go/.rs` 等代码花括号/顶层缩进感知分块并保留密钥脱敏。
+- **FFmpeg 硬字幕像素烧录与 Studio Pro**（`contracts/timeline.ts`、`core/timeline-routes.ts`、`core/ffmpeg-service.ts`、`web/zones/studio/`）：新增 `hard_burn_in` 模式并通过 libass `subtitles` 滤镜（有配音时并入 `filter_complex` `[0:v]...[vout]`）重编码烧录像素且不挂载 `mov_text` 软字幕流；`TimelineTracksBar.tsx` / `TimelineWorkspace.tsx` 新增 `pointerXToPlayheadSec` / `findActiveCaption`、标尺指针与键盘 `slider` 拖拽及实时字幕预监窗；`pixelCutTools.ts` 新增带 Border 采样 + 3×3 Sobel 边缘护栏与去白边色彩净化的 `smartEdgeMatteRgba` / `smartEdgeMatteToPng` 接入画廊抠图并完整保留 `floodFillMatteRgba` 兼容导出。
+
 ## 035 · 酒馆动态拼装、桌面端消息编辑与 Swipe、真 SSE 竞技场
 
 完成 `035` 阶段酒馆拼装链路彻底净化、桌面端消息编辑/多版本 Swipe 持久化与多模同屏竞技场真 SSE 流式与只读工具协同改造，见 [规格 035](specs/035-tavern-assembly-and-arena-sse.md)：

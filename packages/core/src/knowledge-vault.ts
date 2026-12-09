@@ -14,6 +14,11 @@ import type {
   SessionDetail,
 } from '@hlhaya-porta/contracts';
 import type { RelayGateway } from '@hlhaya-porta/relay-gateway';
+import {
+  computeSimHashBuckets,
+  expandMultiProbeBuckets,
+  shouldUseAnnIndex,
+} from './knowledge-ann.js';
 import { chunkDocumentText, normalizeFolderInput, scanAuthorizedFolders } from './knowledge-chunker.js';
 import {
   cosineSimilarity,
@@ -192,6 +197,9 @@ export class KnowledgeVaultService {
         const insFts = this.db.prepare(
           'INSERT INTO knowledge_fts(chunk_id, workspace_id, raw_text, tokens) VALUES(?, ?, ?, ?)',
         );
+        const insAnn = this.db.prepare(
+          'INSERT OR IGNORE INTO knowledge_ann_buckets(workspace_id, table_idx, bucket_key, chunk_id) VALUES(?, ?, ?, ?)',
+        );
         for (const [idx, ch] of rawChunks.entries()) {
           const chunkId = randomUUID();
           const vec = vectors?.[idx];
@@ -207,6 +215,12 @@ export class KnowledgeVaultService {
             doc.sha256,
             vec ? encodeVec(vec) : null,
           );
+          if (vec) {
+            const buckets = computeSimHashBuckets(vec);
+            for (let t = 0; t < buckets.length; t++) {
+              insAnn.run(ctx.workspaceId, t, buckets[t]!, chunkId);
+            }
+          }
           const tokens = tokenizeForFts(`${doc.relativePath} ${ch.heading} ${ch.content}`);
           if (tokens) insFts.run(chunkId, ctx.workspaceId, ch.content, tokens);
         }
@@ -267,10 +281,47 @@ export class KnowledgeVaultService {
       .all(workspaceId, relPath)
       .map((r) => String(r.id));
     const delFts = this.db.prepare('DELETE FROM knowledge_fts WHERE chunk_id = ?');
-    for (const id of oldIds) delFts.run(id);
+    const delAnn = this.db.prepare('DELETE FROM knowledge_ann_buckets WHERE chunk_id = ?');
+    for (const id of oldIds) {
+      delFts.run(id);
+      delAnn.run(id);
+    }
     this.db
       .prepare('DELETE FROM knowledge_chunks WHERE workspace_id = ? AND rel_path = ?')
       .run(workspaceId, relPath);
+  }
+
+  private ensureAnnBucketsBackfilled(workspaceId: string, isoFlag: number) {
+    const missing = this.db
+      .prepare(
+        `SELECT c.id, c.embedding
+         FROM knowledge_chunks c
+         WHERE c.workspace_id = ? AND c.isolated = ? AND c.embedding IS NOT NULL
+           AND NOT EXISTS (
+             SELECT 1 FROM knowledge_ann_buckets b
+             WHERE b.workspace_id = c.workspace_id AND b.chunk_id = c.id
+           )`,
+      )
+      .all(workspaceId, isoFlag) as Array<{ id: string; embedding: Uint8Array }>;
+    if (missing.length === 0) return;
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const insAnn = this.db.prepare(
+        'INSERT OR IGNORE INTO knowledge_ann_buckets(workspace_id, table_idx, bucket_key, chunk_id) VALUES(?, ?, ?, ?)',
+      );
+      for (const r of missing) {
+        const vec = decodeVec(r.embedding);
+        if (!vec) continue;
+        const buckets = computeSimHashBuckets(vec);
+        for (let t = 0; t < buckets.length; t++) {
+          insAnn.run(workspaceId, t, buckets[t]!, String(r.id));
+        }
+      }
+      this.db.exec('COMMIT');
+    } catch (e) {
+      this.db.exec('ROLLBACK');
+      throw e;
+    }
   }
 
   async query(input: QueryKnowledgeInput): Promise<KnowledgeQueryResult> {
@@ -325,13 +376,75 @@ export class KnowledgeVaultService {
       }
     >();
 
+    let indexStrategy: 'exact' | 'ann-lsh' | 'bm25' = queryVec ? 'exact' : 'bm25';
     if (queryVec) {
-      const rows = this.db
+      const embCountRow = this.db
         .prepare(
-          `SELECT id, rel_path, start_line, end_line, heading, content, file_sha256, embedding
-           FROM knowledge_chunks WHERE workspace_id = ? AND isolated = ?`,
+          'SELECT COUNT(*) AS cnt FROM knowledge_chunks WHERE workspace_id = ? AND isolated = ? AND embedding IS NOT NULL',
         )
-        .all(ctx.workspaceId, isoFlag);
+        .get(ctx.workspaceId, isoFlag) as { cnt: number };
+      const embeddedCount = Number(embCountRow?.cnt ?? 0);
+      let rows: Array<Record<string, unknown>> = [];
+
+      if (shouldUseAnnIndex(embeddedCount)) {
+        this.ensureAnnBucketsBackfilled(ctx.workspaceId, isoFlag);
+        const queryBuckets = computeSimHashBuckets(queryVec);
+        const candidateIds = new Set<string>(bm25Scores.keys());
+        let annBucketHits = 0;
+        const exactStmt = this.db.prepare(
+          `SELECT DISTINCT chunk_id FROM knowledge_ann_buckets
+           WHERE workspace_id = ? AND table_idx = ? AND bucket_key = ?`,
+        );
+        // 第 1 轮：跨全 4 表优先召回精确桶命中，避免单表近邻挤占 400 候选上限
+        for (let t = 0; t < queryBuckets.length && candidateIds.size < 400; t++) {
+          const hitIds = exactStmt.all(ctx.workspaceId, t, queryBuckets[t]!) as Array<{ chunk_id: string }>;
+          for (const h of hitIds) {
+            candidateIds.add(String(h.chunk_id));
+            annBucketHits++;
+            if (candidateIds.size >= 400) break;
+          }
+        }
+        // 第 2 轮：对 4 张表执行 1-bit Hamming 多探测扩展
+        for (let t = 0; t < queryBuckets.length && candidateIds.size < 400; t++) {
+          const probeKeys = expandMultiProbeBuckets(queryBuckets[t]!).slice(1);
+          const placeholders = probeKeys.map(() => '?').join(',');
+          const hitIds = this.db
+            .prepare(
+              `SELECT DISTINCT chunk_id FROM knowledge_ann_buckets
+               WHERE workspace_id = ? AND table_idx = ? AND bucket_key IN (${placeholders})`,
+            )
+            .all(ctx.workspaceId, t, ...probeKeys) as Array<{ chunk_id: string }>;
+          for (const h of hitIds) {
+            candidateIds.add(String(h.chunk_id));
+            annBucketHits++;
+            if (candidateIds.size >= 400) break;
+          }
+        }
+        if (annBucketHits > 0 && candidateIds.size > 0) {
+          const ids = [...candidateIds];
+          const placeholders = ids.map(() => '?').join(',');
+          rows = this.db
+            .prepare(
+              `SELECT id, rel_path, start_line, end_line, heading, content, file_sha256, embedding
+               FROM knowledge_chunks WHERE workspace_id = ? AND isolated = ? AND id IN (${placeholders})`,
+            )
+            .all(ctx.workspaceId, isoFlag, ...ids) as Array<Record<string, unknown>>;
+          if (rows.length > 0) {
+            indexStrategy = 'ann-lsh';
+          }
+        }
+      }
+
+      if (rows.length === 0) {
+        rows = this.db
+          .prepare(
+            `SELECT id, rel_path, start_line, end_line, heading, content, file_sha256, embedding
+             FROM knowledge_chunks WHERE workspace_id = ? AND isolated = ?`,
+          )
+          .all(ctx.workspaceId, isoFlag) as Array<Record<string, unknown>>;
+        indexStrategy = 'exact';
+      }
+
       for (const r of rows) {
         const id = String(r.id);
         const bm25 = bm25Scores.get(id) ?? 0;
@@ -394,6 +507,7 @@ export class KnowledgeVaultService {
       workspaceId: ctx.workspaceId,
       clientProjectIsolated: ctx.isolated,
       modeUsed: queryVec ? 'hybrid' : 'bm25',
+      indexStrategy,
       hits,
     };
   }

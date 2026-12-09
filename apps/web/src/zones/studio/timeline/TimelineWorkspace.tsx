@@ -10,7 +10,7 @@ import { hasPortaDragPayload, readPortaDragData } from "../../../shared/drag-bus
 import type { StudioClient } from "../../../shared/studio-client";
 import { Button, Tag } from "../../../ui";
 import { blobToDataUrl } from "../tools/pixelCutTools";
-import { TimelineTracksBar } from "./TimelineTracksBar";
+import { TimelineTracksBar, findActiveCaption } from "./TimelineTracksBar";
 import "../studio-timeline.css";
 
 interface StoryShotDraft {
@@ -356,6 +356,7 @@ export function TimelineWorkspace({
             onChange={(e) => setSubtitleMode(e.target.value as TimelineSubtitleMode)}
           >
             <option value="soft_mov_text">内封软字幕流 (mov_text)</option>
+            <option value="hard_burn_in">烧录硬字幕进画面 (libass)</option>
             <option value="external_srt_only">仅输出外挂 .srt</option>
           </select>
           <Button
@@ -461,6 +462,47 @@ export function TimelineWorkspace({
           ))}
         </div>
       )}
+
+      {(() => {
+        const activeCap = findActiveCaption(timeline.captions, playheadSec);
+        let cursor = 0;
+        let activeClip: typeof timeline.videoClips[number] | undefined = timeline.videoClips.at(-1);
+        for (const c of timeline.videoClips) {
+          const dur =
+            c.kind === "image"
+              ? Math.max(0.5, c.durationSec || 3)
+              : Math.max(0.2, (c.trimEndSec > c.trimStartSec ? c.trimEndSec - c.trimStartSec : c.durationSec) || 2);
+          if (playheadSec >= cursor && playheadSec <= cursor + dur) {
+            activeClip = c;
+            break;
+          }
+          cursor += dur;
+        }
+        const stageUrl = activeClip ? mediaUrls[activeClip.assetId] : undefined;
+        return (
+          <section className="timeline-preview-stage" data-timeline-preview-stage="true" aria-label="时间线实时预监窗">
+            <div className="timeline-preview-frame">
+              {stageUrl ? (
+                activeClip?.kind === "video" ? (
+                  <video src={stageUrl} muted playsInline />
+                ) : (
+                  <img src={stageUrl} alt={activeClip?.label ?? "当前分镜预监"} />
+                )
+              ) : (
+                <span className="timeline-lane-placeholder">
+                  {activeClip ? `分镜 ${activeClip.label || activeClip.assetId.slice(0, 8)} @ ${playheadSec.toFixed(1)}s` : "入轨分镜后支持标尺拖拽与实时字幕预监"}
+                </span>
+              )}
+              {activeCap && (
+                <div className="timeline-caption-overlay" data-timeline-caption-overlay="true">
+                  {activeCap.speaker ? `${activeCap.speaker}：` : ""}
+                  {activeCap.text}
+                </div>
+              )}
+            </div>
+          </section>
+        );
+      })()}
 
       <TimelineTracksBar
         timeline={timeline}

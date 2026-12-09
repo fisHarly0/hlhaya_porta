@@ -1,5 +1,13 @@
 # 验证记录（Verification Log）
 
+## 036 · RAG 大库 ANN LSH 索引与代码分块、FFmpeg 硬字幕烧录及 Studio Pro 增强
+
+最终八包根 `typecheck`、`test` 均退出 `0`。总计 **315/315** 通过（`contracts` 2、`relay-gateway` 38、`media-channels` 16、`capability-bus` 55、`core` 120、`desktop` 41、`web` 35、`cli` 8），失败、取消与跳过均为 `0`。Vite 构建无任何 `> 500 kB` 单块告警（主 JS chunk `324.51 kB` / gzip `109.26 kB`，懒加载 `CodeMirrorEditor` `346.93 kB` / gzip `112.72 kB`）；`impeccable detect apps/web/src --json` 返回 `[]`，L2 门禁（`-MaxFileLines 800`）`PASS=9, WARN=0, FAIL=0`，2 轮独立只读对抗式代码审查收敛至 `BLOCKING FINDINGS: NONE`（首轮捕获并彻底修复 `ensureAnnBucketsBackfilled` 单行短路导致的局部增量同步漏建历史分块桶），`electron.exe` 残留进程为 `0`。证据见 `F:\dev\cache\hlhaya_porta\v3-036-sealed-test.log`。
+
+- `core` 专项 `packages/core/test/knowledge-ann-and-hardsub.test.mjs`（1 项测试）实证：`chunkDocumentText` 对 TS 嵌套花括号与 Python 顶层 `def`/`class` 按顶层边界分块；`> 256` 分块仓激活 `indexStrategy: 'ann-lsh'` 精确召回目标簇，清空桶表后单文件增量同步触发 `NOT EXISTS` 全量懒回填；`<= 256` 小仓保留 `indexStrategy: 'exact'`；内置 FFmpeg 实测 `hard_burn_in` 输出含烧录亮像素差分（无 `mov_text` 软字幕流且同步保留 `srtText`）。
+- `web` 专项 `apps/web/test/studio-036-matte-and-scrub.test.mjs`（1 项测试）实证：`smartEdgeMatteRgba` 在 24×24 合成画布精确抠除背景、对过渡边缘进行半透羽化去白边、受 Sobel 边缘护栏保护内部高光闭孔，且 `floodFillMatteRgba` 兼容保留；`pointerXToPlayheadSec` 与 `findActiveCaption` 边界换算准确。
+- 回归全绿：`desktop` 含 `e2e-027` 与 `e2e-029` 与 `e2e-035` 在内全部 `41/41` 实窗用例通过。
+
 ## 035 · 酒馆动态拼装、桌面端消息编辑与 Swipe、真 SSE 竞技场
 
 最终八包根 `typecheck`、`test` 均退出 `0`。总计 **313/313** 通过（`contracts` 2、`relay-gateway` 38、`media-channels` 16、`capability-bus` 55、`core` 119、`desktop` 41、`web` 34、`cli` 8），失败、取消与跳过均为 `0`。Vite 构建无任何 `> 500 kB` 单块告警（主 JS chunk `324.51 kB` / gzip `109.26 kB`，懒加载 `CodeMirrorEditor` `346.93 kB`）；`impeccable detect apps/web/src --json` 返回 `[]`，L2 门禁（`-MaxFileLines 800`）`PASS=9, WARN=0, FAIL=0`（最长修改文件 `arena-service.ts` 为 `753` 行），独立只读对抗式代码审查结论 `BLOCKING FINDINGS: NONE`，`electron.exe` 残留进程为 `0`。证据见 `F:\dev\cache\hlhaya_porta\v3-035-sealed-test.log`。

@@ -59,6 +59,7 @@ export interface KnowledgeQueryResult {
   workspaceId: string;
   clientProjectIsolated: boolean;
   modeUsed: 'hybrid' | 'bm25';
+  indexStrategy?: 'exact' | 'ann-lsh' | 'bm25';
   hits: KnowledgeCitation[];
 }
 

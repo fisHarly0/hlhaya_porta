@@ -15,6 +15,23 @@ interface TimelineTracksBarProps {
 
 const PX_PER_SEC = 72;
 
+export function findActiveCaption(
+  captions: TimelineCaptionItem[],
+  playheadSec: number,
+): TimelineCaptionItem | undefined {
+  return captions.find((c) => playheadSec >= c.startSec && playheadSec <= c.endSec);
+}
+
+export function pointerXToPlayheadSec(
+  offsetX: number,
+  totalSec: number,
+  pxPerSec = PX_PER_SEC,
+): number {
+  const safeTotal = Math.max(0.1, totalSec);
+  const raw = offsetX / Math.max(1, pxPerSec);
+  return Number(Math.max(0, Math.min(safeTotal, raw)).toFixed(2));
+}
+
 export function computeTimelineTotalSec(spec: StudioTimelineSpec): number {
   const videoSum = spec.videoClips.reduce((acc, c) => {
     const dur =
@@ -129,7 +146,36 @@ export function TimelineTracksBar({
         </div>
       </header>
 
-      <div className="timeline-ruler" style={{ minWidth: Math.max(520, totalSec * PX_PER_SEC) }}>
+      <div
+        className="timeline-ruler"
+        role="slider"
+        tabIndex={0}
+        aria-label="时间线播放头拖拽尺"
+        aria-valuemin={0}
+        aria-valuemax={Number(totalSec.toFixed(2))}
+        aria-valuenow={Number(playheadSec.toFixed(2))}
+        style={{ minWidth: Math.max(520, totalSec * PX_PER_SEC) }}
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          const rect = e.currentTarget.getBoundingClientRect();
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+          onPlayheadChange(pointerXToPlayheadSec(e.clientX - rect.left, totalSec));
+        }}
+        onPointerMove={(e) => {
+          if (e.buttons !== 1) return;
+          const rect = e.currentTarget.getBoundingClientRect();
+          onPlayheadChange(pointerXToPlayheadSec(e.clientX - rect.left, totalSec));
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+            e.preventDefault();
+            onPlayheadChange(Number(Math.max(0, playheadSec - 0.2).toFixed(2)));
+          } else if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+            e.preventDefault();
+            onPlayheadChange(Number(Math.min(totalSec, playheadSec + 0.2).toFixed(2)));
+          }
+        }}
+      >
         {rulerTicks.map((sec) => (
           <span key={sec} className="timeline-tick" style={{ left: sec * PX_PER_SEC }}>
             {sec}s

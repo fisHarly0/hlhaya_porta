@@ -4,8 +4,8 @@ import { writePortaDragData } from "../../../shared/drag-bus";
 import type { StudioClient } from "../../../shared/studio-client";
 import { Button, Icon, Tag } from "../../../ui";
 import {
-  FloodFillMatteToPng,
   blobToDataUrl,
+  smartEdgeMatteToPng,
   splitGridImageToBlobs,
 } from "../tools/pixelCutTools";
 
@@ -137,9 +137,9 @@ export function GalleryMasonry({
     setBusyAssetId(asset.id);
     try {
       const img = await loadImageElement(src);
-      const blob = await FloodFillMatteToPng(img, 38, 1);
+      const blob = await smartEdgeMatteToPng(img, { tolerance: 40, edgeSensitivity: 42, featherRadius: 2 });
       const dataUrl = await blobToDataUrl(blob);
-      await onSaveDerivedPng(asset, dataUrl, "一键连通域透明去底完成");
+      await onSaveDerivedPng(asset, dataUrl, "一键连通域透明去底完成 · 智能边缘去白边");
     } finally {
       setBusyAssetId(null);
     }

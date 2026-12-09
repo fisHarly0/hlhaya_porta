@@ -396,12 +396,20 @@ export class FfmpegService {
       }
 
       const attachSoftSub = subtitleMode === 'soft_mov_text' && srtText.trim().length > 0;
+      const burnHardSub = subtitleMode === 'hard_burn_in' && srtText.trim().length > 0;
       const subInputIndex = 2 + validAudioClips.length;
-      if (attachSoftSub) {
-        const srtPath = path.join(dir, 'captions.srt');
+      const srtPath = path.join(dir, 'captions.srt');
+      if (attachSoftSub || burnHardSub) {
         await writeFile(srtPath, srtText, 'utf8');
-        finalArgs.push('-i', srtPath);
+        if (attachSoftSub) {
+          finalArgs.push('-i', srtPath);
+        }
       }
+      const escapedSrt = srtPath
+        .replaceAll('\\', '/')
+        .replaceAll(':', '\\:')
+        .replaceAll("'", "'\\\\\\''");
+      const subFilter = `subtitles='${escapedSrt}':force_style='FontSize=20,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=2'`;
 
       if (validAudioClips.length > 0) {
         const filterParts: string[] = [`[1:a]aresample=44100[abase]`];
@@ -420,8 +428,16 @@ export class FfmpegService {
         filterParts.push(
           `${mixRefs.join('')}amix=inputs=${mixRefs.length}:duration=first:normalize=0[aout]`,
         );
-        finalArgs.push('-filter_complex', filterParts.join(';'), '-map', '0:v:0', '-map', '[aout]');
+        if (burnHardSub) {
+          filterParts.push(`[0:v]${subFilter}[vout]`);
+          finalArgs.push('-filter_complex', filterParts.join(';'), '-map', '[vout]', '-map', '[aout]');
+        } else {
+          finalArgs.push('-filter_complex', filterParts.join(';'), '-map', '0:v:0', '-map', '[aout]');
+        }
       } else {
+        if (burnHardSub) {
+          finalArgs.push('-vf', subFilter);
+        }
         finalArgs.push('-map', '0:v:0', '-map', '1:a:0');
       }
 
@@ -431,7 +447,7 @@ export class FfmpegService {
       const outMp4 = path.join(dir, 'timeline-out.mp4');
       finalArgs.push(
         '-c:v',
-        'copy',
+        ...(burnHardSub ? [info.videoEncoder, '-b:v', '4M', '-pix_fmt', 'yuv420p'] : ['copy']),
         '-c:a',
         'aac',
         '-b:a',

@@ -88,7 +88,7 @@ export const timelineRenderInputSchema = z.strictObject({
   width: z.number().int().min(320).max(1920).optional(),
   height: z.number().int().min(240).max(1920).optional(),
   fps: z.union([z.literal(24), z.literal(30), z.literal(60)]).optional(),
-  subtitleMode: z.enum(['soft_mov_text', 'external_srt_only']).optional(),
+  subtitleMode: z.enum(['soft_mov_text', 'hard_burn_in', 'external_srt_only']).optional(),
   timeline: z.strictObject({
     videoClips: z.array(timelineClipVideoSchema).min(1).max(64),
     audioClips: z.array(timelineClipAudioSchema).max(16),

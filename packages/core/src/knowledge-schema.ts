@@ -87,6 +87,18 @@ export function initKnowledgeSchema(db: DatabaseSync) {
       tokens,
       tokenize = 'unicode61 tokenchars ''_.-'''
     );
+    CREATE TABLE IF NOT EXISTS knowledge_ann_buckets (
+      workspace_id TEXT NOT NULL,
+      table_idx INTEGER NOT NULL,
+      bucket_key INTEGER NOT NULL,
+      chunk_id TEXT NOT NULL,
+      PRIMARY KEY (workspace_id, table_idx, bucket_key, chunk_id),
+      FOREIGN KEY (chunk_id) REFERENCES knowledge_chunks(id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS idx_knowledge_ann_lookup
+      ON knowledge_ann_buckets(workspace_id, table_idx, bucket_key);
+    CREATE INDEX IF NOT EXISTS idx_knowledge_ann_chunk
+      ON knowledge_ann_buckets(workspace_id, chunk_id);
     CREATE TABLE IF NOT EXISTS message_knowledge_citations (
       message_id TEXT PRIMARY KEY,
       session_id TEXT NOT NULL,

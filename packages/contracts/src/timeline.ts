@@ -37,7 +37,7 @@ export interface StudioTimelineSpec {
   captions: TimelineCaptionItem[];
 }
 
-export type TimelineSubtitleMode = "soft_mov_text" | "external_srt_only";
+export type TimelineSubtitleMode = "soft_mov_text" | "hard_burn_in" | "external_srt_only";
 
 export interface TailFrameLinkRequest {
   sessionId: string;

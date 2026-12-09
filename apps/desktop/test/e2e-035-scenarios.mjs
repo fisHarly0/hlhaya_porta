@@ -51,7 +51,7 @@ export async function exerciseTavernSwipeAndArenaSse(page, dir) {
   );
   await input('[aria-label="新会话工作区"]', repoPath);
   await click('新建');
-  await wait('Boolean(document.querySelector(".chat-header-title"))');
+  await wait('document.querySelector(".chat-header-title")?.innerText === "新会话 #2"');
 
   await click('并排对比');
   await wait('Boolean(document.querySelector("[data-arena-selector]"))');

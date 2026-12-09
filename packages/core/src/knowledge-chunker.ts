@@ -86,15 +86,59 @@ export async function scanAuthorizedFolders(
 }
 
 const HEADING_RE = /^(#{1,4})\s+(.+?)\s*$/;
-const CODE_DECL_RE = /^(?:export\s+)?(?:async\s+)?(?:function|class|interface|type|def|fn|func|struct)\s+([A-Za-z0-9_]+)/;
+const CODE_DECL_RE =
+  /^(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:function|class|interface|type|enum|def|fn|func|struct|const|let)\s+([A-Za-z0-9_]+)/;
+const CODE_FILE_RE = /\.(?:ts|tsx|js|jsx|mjs|cjs|py|go|rs|java|c|cpp|h|cs)$/i;
+
+function scanLineBraceDelta(line: string, inBlockComment: boolean): { delta: number; inBlockComment: boolean } {
+  let delta = 0;
+  let block = inBlockComment;
+  let quote: string | null = null;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]!;
+    const next = line[i + 1] ?? '';
+    if (block) {
+      if (ch === '*' && next === '/') {
+        block = false;
+        i++;
+      }
+      continue;
+    }
+    if (quote) {
+      if (ch === '\\') {
+        i++;
+      } else if (ch === quote) {
+        quote = null;
+      }
+      continue;
+    }
+    if (ch === '/' && next === '*') {
+      block = true;
+      i++;
+      continue;
+    }
+    if (ch === '/' && next === '/') break;
+    if (ch === '"' || ch === '\'' || ch === '`') {
+      quote = ch;
+      continue;
+    }
+    if (ch === '{') delta++;
+    else if (ch === '}') delta--;
+  }
+  return { delta, inBlockComment: block };
+}
 
 export function chunkDocumentText(relativePath: string, rawText: string): RawDocChunk[] {
   const lines = rawText.replace(/\r\n/g, '\n').split('\n');
+  const isCodeFile = CODE_FILE_RE.test(relativePath);
+  const isPython = /\.py$/i.test(relativePath);
   const chunks: RawDocChunk[] = [];
   let currentHeading = relativePath;
   let startLine = 1;
   let buffer: string[] = [];
   let bufferChars = 0;
+  let braceDepth = 0;
+  let inBlockComment = false;
 
   function flush(endLine: number) {
     if (buffer.length === 0) return;
@@ -113,29 +157,41 @@ export function chunkDocumentText(relativePath: string, rawText: string): RawDoc
   for (let i = 0; i < lines.length; i++) {
     const lineNo = i + 1;
     const line = lines[i]!;
-    const mdHeading = HEADING_RE.exec(line);
-    const codeDecl = !mdHeading ? CODE_DECL_RE.exec(line) : null;
+    const trimmed = line.trim();
+    const mdHeading = !isCodeFile ? HEADING_RE.exec(line) : null;
+    const topLevelBoundary = !isCodeFile || isPython ? !/^\s/.test(line) : braceDepth === 0;
+    const codeDecl = !mdHeading && topLevelBoundary ? CODE_DECL_RE.exec(trimmed) : null;
 
     if (mdHeading) {
       flush(lineNo - 1);
       currentHeading = mdHeading[2]!.trim();
       startLine = lineNo;
-    } else if (codeDecl && buffer.length >= 10) {
+    } else if (codeDecl && (buffer.length >= 14 || (isCodeFile && topLevelBoundary && buffer.length >= 4))) {
       flush(lineNo - 1);
       currentHeading = `${relativePath} · ${codeDecl[1]}`;
       startLine = lineNo;
     } else if (
-      (buffer.length >= CHUNK_TARGET_LINES && line.trim() === '') ||
-      buffer.length >= CHUNK_TARGET_LINES * 2 ||
-      bufferChars + line.length > CHUNK_MAX_CHARS
+      bufferChars + line.length > CHUNK_MAX_CHARS ||
+      (isCodeFile && !isPython && braceDepth === 0 && trimmed === '' && buffer.length >= 16) ||
+      (!isCodeFile && buffer.length >= CHUNK_TARGET_LINES && trimmed === '') ||
+      buffer.length >= CHUNK_TARGET_LINES * 2
     ) {
       flush(lineNo - 1);
       startLine = lineNo;
     }
 
-    if (buffer.length === 0 && line.trim() === '') {
+    if (isCodeFile && !isPython) {
+      const scan = scanLineBraceDelta(line, inBlockComment);
+      braceDepth = Math.max(0, braceDepth + scan.delta);
+      inBlockComment = scan.inBlockComment;
+    }
+
+    if (buffer.length === 0 && trimmed === '') {
       startLine = lineNo + 1;
       continue;
+    }
+    if (buffer.length === 0 && codeDecl && currentHeading === relativePath) {
+      currentHeading = `${relativePath} · ${codeDecl[1]}`;
     }
     buffer.push(line);
     bufferChars += line.length + 1;
