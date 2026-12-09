@@ -1,25 +1,14 @@
 import { app } from 'electron';
-import { fork } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
-import { readFile, mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import { workspaceGrants } from './workspace-grants.js';
+import { startCoreSupervisor } from './core-supervisor.js';
 import { savePickedEngine } from './picked-engine.js';
-import { managedRef, Vault } from './vault.js';
+import { createRollingLogger } from './rolling-log.js';
+import { Vault } from './vault.js';
 
-const request = z.strictObject({
-  type: z.literal('resolve-credential'),
-  id: z.uuid(),
-  ref: z.string().min(1).max(256),
-});
-const erase = z.strictObject({
-  type: z.literal('erase-managed-credential'),
-  id: z.uuid(),
-  ref: z.string().regex(managedRef),
-});
-const ready = z.strictObject({ type: z.literal('ready'), port: z.number().int().min(1).max(65535) });
 const configRefs = z.object({
   trustedRoots: z.array(z.string()).default([]),
   channels: z.array(z.object({ credentialRef: z.string().min(1).max(256), enabled: z.boolean() })).default([]),
@@ -27,7 +16,14 @@ const configRefs = z.object({
     .array(z.object({ credentialRef: z.string().min(1).max(256).optional(), enabled: z.boolean() }))
     .default([]),
 });
-export async function startHost(dataDir: string, configFile?: string) {
+
+export interface StartHostOptions {
+  maxRestartsInWindow?: number;
+  restartWindowMs?: number;
+  coreEntryPath?: string;
+}
+
+export async function startHost(dataDir: string, configFile?: string, options?: StartHostOptions) {
   await mkdir(dataDir, { recursive: true });
   const config = configFile
     ? configRefs.parse(JSON.parse(await readFile(configFile, 'utf8')))
@@ -39,6 +35,7 @@ export async function startHost(dataDir: string, configFile?: string) {
     c.credentialRef ? [c.credentialRef] : [],
   );
   const vault = new Vault(path.join(dataDir, 'credentials.sqlite'), new Set(refs), new Set(reservedRefs));
+  const rollingLog = createRollingLogger(path.join(dataDir, 'logs', 'host.log'));
   const token = randomBytes(32).toString('base64url');
   const allowed = new Set([
     'systemroot',
@@ -59,13 +56,20 @@ export async function startHost(dataDir: string, configFile?: string) {
     'hlhaya_porta_cli_home',
     'lang',
     'systemdrive',
+    'http_proxy',
+    'https_proxy',
+    'no_proxy',
+    'hlhaya_porta_proxy',
   ]);
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => allowed.has(k.toLowerCase())));
-  const cli = fileURLToPath(new URL('./cli.js', import.meta.resolve('@hlhaya-porta/core')));
-  const child = fork(cli, [], {
-    execPath: process.execPath,
-    execArgv: [],
-    silent: true,
+  const cli = options?.coreEntryPath ?? fileURLToPath(new URL('./cli.js', import.meta.resolve('@hlhaya-porta/core')));
+
+  const supervisor = await startCoreSupervisor({
+    coreEntryPath: cli,
+    trustedRoots: config.trustedRoots,
+    rollingLog,
+    maxRestartsInWindow: options?.maxRestartsInWindow,
+    restartWindowMs: options?.restartWindowMs,
     env: {
       ...env,
       ELECTRON_RUN_AS_NODE: '1',
@@ -88,61 +92,15 @@ export async function startHost(dataDir: string, configFile?: string) {
         : {}),
       ...(configFile ? { HLHAYA_PORTA_CONFIG: configFile } : {}),
     },
-  });
-  const grants = workspaceGrants(child, config.trustedRoots);
-  child.stdout?.resume();
-  child.stderr?.resume();
-  const exited = new Promise<void>((resolve) => {
-    child.once('close', async () => {
-      await vault.close();
-      resolve();
-    });
-  });
-  // Core may finish a persisted deletion during startup, before it announces its port.
-  child.on('message', async (raw) => {
-    const removing = erase.safeParse(raw);
-    if (removing.success) {
-      const { id, ref } = removing.data;
-      const ok = await vault.eraseManaged(ref).then(
+    onResolveCredential: (ref) => vault.resolve(ref),
+    onEraseManagedCredential: async (ref) =>
+      vault.eraseManaged(ref).then(
         () => true,
         () => false,
-      );
-      if (child.connected) child.send({ type: 'erase-managed-credential-result', id, ok }, () => {});
-      return;
-    }
-    const parsed = request.safeParse(raw);
-    if (!parsed.success) return;
-    const { id, ref } = parsed.data;
-    const value = await vault.resolve(ref).catch(() => null);
-    if (child.connected) child.send({ type: 'credential-result', id, value }, () => {});
+      ),
+    onFinalExit: () => vault.close(),
   });
-  let port: number;
-  try {
-    port = await new Promise<number>((resolve, reject) => {
-      const timer = setTimeout(() => finish(new Error('Core startup timed out')), 30000);
-      const fail = () => finish(new Error('Core exited before ready'));
-      function finish(error?: Error, value?: number) {
-        clearTimeout(timer);
-        child.off('close', fail);
-        child.off('error', fail);
-        child.off('message', receive);
-        if (error) reject(error);
-        else resolve(value!);
-      }
-      function receive(m: unknown) {
-        const r = ready.safeParse(m);
-        if (r.success) finish(undefined, r.data.port);
-      }
-      child.once('close', fail);
-      child.once('error', fail);
-      child.on('message', receive);
-    });
-  } catch (e) {
-    child.kill();
-    await exited;
-    throw e;
-  }
-  const origin = 'http://127.0.0.1:' + port;
+
   async function api(p: string, body?: unknown, methodOverride?: 'GET' | 'POST' | 'DELETE') {
     const inspection =
       /^\/api\/schedules\/[\da-f-]+\/actions$/i.test(p) &&
@@ -168,7 +126,7 @@ export async function startHost(dataDir: string, configFile?: string) {
               ? 75000
               : 10000;
     const method = methodOverride ?? (body === undefined ? 'GET' : 'POST');
-    const response = await fetch(origin + p, {
+    const response = await fetch(supervisor.origin + p, {
       method,
       headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -184,40 +142,33 @@ export async function startHost(dataDir: string, configFile?: string) {
     if (!envelope.ok) throw new Error(envelope.error.code);
     return envelope.data;
   }
-  let closing: Promise<void> | undefined;
-  function close() {
-    return (closing ??= (async () => {
-      if (child.connected) child.send('shutdown', () => {});
-      const timeout = setTimeout(() => child.kill(), 5000);
-      try {
-        await exited;
-      } finally {
-        clearTimeout(timeout);
-      }
-    })());
-  }
+
   const casRoot = process.env.HLHAYA_PORTA_MEDIA_DIR
     ? path.resolve(process.env.HLHAYA_PORTA_MEDIA_DIR)
     : path.join(dataDir, 'media');
   const dragStagingRoot = path.join(dataDir, 'drag-exports');
   return {
-    origin,
+    get origin() {
+      return supervisor.origin;
+    },
+    logFilePath: rollingLog.filePath,
     casRoot,
     dragStagingRoot,
     get trustedRoots() {
-      return [...grants.roots];
+      return supervisor.trustedRoots;
     },
-    registerWorkspace: grants.register,
-    setPickedEngine: (model: string, executable: string) => savePickedEngine(child, model, executable),
+    registerWorkspace: supervisor.registerWorkspace,
+    setPickedEngine: (model: string, executable: string) =>
+      savePickedEngine(supervisor.child, model, executable),
     stream: (runId: string, signal: AbortSignal) =>
-      fetch(origin + '/api/runs/' + runId + '/events', {
+      fetch(supervisor.origin + '/api/runs/' + runId + '/events', {
         headers: { Authorization: 'Bearer ' + token, Accept: 'text/event-stream' },
         redirect: 'error',
         signal,
       }),
     checkStream: (workspaceId: string, runId: string, signal: AbortSignal) =>
       fetch(
-        origin +
+        supervisor.origin +
           '/api/workspaces/' +
           encodeURIComponent(workspaceId) +
           '/checks/runs/' +
@@ -231,7 +182,7 @@ export async function startHost(dataDir: string, configFile?: string) {
       ),
     arenaStream: (sessionId: string, arenaGroupId: string, signal: AbortSignal) =>
       fetch(
-        origin +
+        supervisor.origin +
           '/api/sessions/' +
           encodeURIComponent(sessionId) +
           '/arena/' +
@@ -248,11 +199,14 @@ export async function startHost(dataDir: string, configFile?: string) {
     async mediaBytes(sessionId: string, id: string) {
       if (!z.uuid().safeParse(sessionId).success || !z.uuid().safeParse(id).success)
         throw Error('INVALID_MEDIA_ID');
-      const response = await fetch(origin + '/api/media/assets/' + id + '/bytes?sessionId=' + sessionId, {
-        headers: { Authorization: 'Bearer ' + token },
-        redirect: 'error',
-        signal: AbortSignal.timeout(30000),
-      });
+      const response = await fetch(
+        supervisor.origin + '/api/media/assets/' + id + '/bytes?sessionId=' + sessionId,
+        {
+          headers: { Authorization: 'Bearer ' + token },
+          redirect: 'error',
+          signal: AbortSignal.timeout(30000),
+        },
+      );
       if (!response.ok || !response.body) {
         await response.body?.cancel();
         throw Error('MEDIA_BYTES_UNAVAILABLE');
@@ -331,7 +285,7 @@ export async function startHost(dataDir: string, configFile?: string) {
     },
     saveRemoteBridgeToken: (value: string) => vault.saveManaged('remote-bridge/bot', value, async () => {}),
     save: (ref: string, value: string) => vault.save(ref, value),
-    close,
-    exited,
+    close: supervisor.close,
+    exited: supervisor.exited,
   };
 }

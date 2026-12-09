@@ -1,11 +1,12 @@
 import { lookup } from 'node:dns/promises';
-import { BlockList, isIP } from 'node:net';
-import { request as requestHttp } from 'node:http';
-import { request as requestHttps } from 'node:https';
+import { BlockList, isIP, type Socket } from 'node:net';
+import { Agent as HttpAgent, request as requestHttp } from 'node:http';
+import { Agent as HttpsAgent, request as requestHttps } from 'node:https';
 import type { TLSSocket } from 'node:tls';
 import { createGunzip, createBrotliDecompress, createInflate } from 'node:zlib';
 import { Readable } from 'node:stream';
 import { assertPreset, PresetFault, type PresetEndpoints } from './preset-types.js';
+import { openProxiedConnection, resolveProxyUrl } from './proxy-transport.js';
 
 const excluded = new BlockList();
 for (const [address, bits] of [
@@ -108,6 +109,7 @@ export interface PresetFetchInit {
   headers?: RequestInit['headers'];
   body?: string;
   signal?: AbortSignal;
+  proxyUrl?: string;
 }
 type WriteGate = {
   authorize(): Promise<void>;
@@ -130,23 +132,6 @@ export async function fetchRelay(
     'INVALID_ENDPOINT',
   );
   assertPreset(['GET', 'HEAD', 'POST'].includes(method), 'UNSUPPORTED_METHOD');
-  const signal = init.signal ?? AbortSignal.timeout(120000);
-  signal.throwIfAborted();
-  let address = u.hostname.replace(/^\[|\]$/g, '');
-  if (managed && u.hostname === 'localhost') address = '127.0.0.1';
-  else if (managed && !isIP(address)) {
-    const query = lookup(address, { all: true, verbatim: true });
-    const results = await new Promise<Awaited<typeof query>>((resolve, reject) => {
-      const stopped = () => reject(new PresetFault('REQUEST_CANCELLED'));
-      signal.addEventListener('abort', stopped, { once: true });
-      query
-        .then(resolve, () => reject(new PresetFault('PROVIDER_UNREACHABLE')))
-        .finally(() => signal.removeEventListener('abort', stopped));
-      if (signal.aborted) stopped();
-    });
-    signal.throwIfAborted();
-    address = verifiedAddress(results);
-  }
   const headers = new Headers(init.headers);
   // Node may flush Expect headers when constructing ClientRequest, ahead of the socket gate.
   if (gate) assertPreset(!headers.has('expect'), 'UNSAFE_HEADER');
@@ -165,8 +150,50 @@ export async function fetchRelay(
   }
   if (managed || !headers.has('accept-encoding')) headers.set('accept-encoding', 'identity');
   headers.set('host', u.host);
+
+  const signal = init.signal ?? AbortSignal.timeout(120000);
+  signal.throwIfAborted();
+  const proxy = resolveProxyUrl(u, init.proxyUrl, process.env);
+  let tunnelSocket: Socket | TLSSocket | undefined;
+  let address = u.hostname.replace(/^\[|\]$/g, '');
+  if (proxy) {
+    tunnelSocket = await openProxiedConnection(proxy, u, signal);
+    if (signal.aborted) {
+      tunnelSocket.destroy();
+      throw new PresetFault('REQUEST_CANCELLED');
+    }
+  } else if (managed && u.hostname === 'localhost') {
+    address = '127.0.0.1';
+  } else if (managed && !isIP(address)) {
+    const query = lookup(address, { all: true, verbatim: true });
+    const results = await new Promise<Awaited<typeof query>>((resolve, reject) => {
+      const stopped = () => reject(new PresetFault('REQUEST_CANCELLED'));
+      signal.addEventListener('abort', stopped, { once: true });
+      query
+        .then(resolve, () => reject(new PresetFault('PROVIDER_UNREACHABLE')))
+        .finally(() => signal.removeEventListener('abort', stopped));
+      if (signal.aborted) stopped();
+    });
+    signal.throwIfAborted();
+    address = verifiedAddress(results);
+  }
   const secure = u.protocol === 'https:';
+  let tunnelAgent: HttpAgent | HttpsAgent | undefined;
+  let onPreAttachError: (() => void) | undefined;
+  if (tunnelSocket) {
+    onPreAttachError = () => {
+      tunnelSocket?.destroy();
+    };
+    tunnelSocket.once('error', onPreAttachError);
+    tunnelAgent = secure ? new HttpsAgent({ keepAlive: false }) : new HttpAgent({ keepAlive: false });
+    tunnelAgent.createConnection = () => tunnelSocket!;
+  }
   return new Promise((resolve, reject) => {
+    const failAndCleanup = (err: unknown) => {
+      if (tunnelSocket && onPreAttachError) tunnelSocket.off('error', onPreAttachError);
+      tunnelSocket?.destroy();
+      reject(err);
+    };
     // Connect to the already validated address. Preserve the intended host for the HTTP Host field and TLS verification.
     const send = secure ? requestHttps : requestHttp;
     let sent = false;
@@ -177,7 +204,7 @@ export async function fetchRelay(
         path: u.pathname + u.search,
         method,
         headers: Object.fromEntries(headers),
-        agent: false,
+        agent: tunnelAgent ?? false,
         signal,
         ...(secure ? { rejectUnauthorized: true } : {}),
         ...(secure && !isIP(u.hostname.replace(/^\[|\]$/g, '')) ? { servername: u.hostname } : {}),
@@ -233,10 +260,14 @@ export async function fetchRelay(
       },
     );
     req.once('error', () =>
-      reject(new PresetFault(signal.aborted ? 'REQUEST_CANCELLED' : 'PROVIDER_UNREACHABLE')),
+      failAndCleanup(new PresetFault(signal.aborted ? 'REQUEST_CANCELLED' : 'PROVIDER_UNREACHABLE')),
     );
     // A new Agent-less request does not write HTTP until end(). HTTPS must also pass peer verification.
-    req.once('socket', (socket) => {
+    // Note: pre-connected tunnel sockets via createConnection may bind to req.socket synchronously inside send().
+    const attachSocket = (socket: Socket | TLSSocket) => {
+      if (tunnelSocket && onPreAttachError && socket === tunnelSocket) {
+        tunnelSocket.off('error', onPreAttachError);
+      }
       const write = async () => {
         try {
           signal.throwIfAborted();
@@ -246,16 +277,19 @@ export async function fetchRelay(
             throw new PresetFault('PROVIDER_UNREACHABLE');
           gate?.commit();
           sent = true;
+          if (tunnelSocket && socket.isPaused()) socket.resume();
           req.end(init.body);
         } catch (error) {
-          reject(error);
+          failAndCleanup(error);
           req.destroy();
         }
       };
       if (secure && !(socket as TLSSocket).authorized) socket.once('secureConnect', write);
       else if (!secure && socket.connecting) socket.once('connect', write);
       else void write();
-    });
+    };
+    if (req.socket) attachSocket(req.socket);
+    else req.once('socket', attachSocket);
   });
 }
 export async function boundedJson(response: Response, limit: number): Promise<unknown> {

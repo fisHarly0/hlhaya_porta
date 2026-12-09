@@ -44,9 +44,11 @@ class InlineThink {
   push(s: string, end = false): Out[] {
     this.pending += s;
     if (this.mode === 'initial') {
-      if (!end && '<think>'.startsWith(this.pending) && this.pending !== '<think>') return [];
-      if (this.pending.startsWith('<think>')) {
-        this.pending = this.pending.slice(7);
+      const stripped = this.pending.replace(/^\s+/, '');
+      if (!end && !stripped) return [];
+      if (!end && '<think>'.startsWith(stripped) && stripped !== '<think>') return [];
+      if (stripped.startsWith('<think>')) {
+        this.pending = stripped.slice(7);
         this.mode = 'thinking';
       } else this.mode = 'text';
     }
@@ -147,7 +149,61 @@ export class WireStream {
         this.usage.usageKnown = true;
       }
   }
+  private flushDone(): void {
+    if (this.channel.parseInlineThinkTag) {
+      for (const p of this.thinking.push('', true)) {
+        this.semantic(p.type === 'reasoning_delta' ? 'reasoning' : 'text');
+        this.emitted.push(p);
+      }
+    }
+    const validated: Out[] = [];
+    const ids = new Set<string>();
+    for (const c of this.calls.values()) {
+      try {
+        object.parse(JSON.parse(c.args));
+      } catch {
+        throw new RelayFault('INVALID_TOOL_ARGUMENTS');
+      }
+      if (!c.id || !c.name || ids.has(c.id)) throw new RelayFault('INVALID_TOOL_CALL');
+      ids.add(c.id);
+      validated.push({
+        type: 'tool_call',
+        toolCallId: c.id,
+        toolName: c.name,
+        argsJson: c.args,
+        providerMeta: c.meta,
+      });
+    }
+    if (validated.length && (this.reason === 'stop' || this.reason === 'unknown'))
+      this.reason = 'tool_calls';
+    this.emitted.push(...validated);
+    this.calls.clear();
+  }
+  private extractEmbeddedErrorStatus(w: Wire): number | undefined {
+    const err = record(w.error);
+    for (const raw of [err.status, err.status_code, err.code, w.status, w.status_code]) {
+      const parsed = typeof raw === 'number' ? raw : typeof raw === 'string' && /^\d{3}$/.test(raw) ? Number(raw) : undefined;
+      if (parsed !== undefined && parsed >= 400 && parsed <= 599) return parsed;
+    }
+    const hint = `${str(err.type)} ${str(err.code)} ${str(err.message)} ${str(w.message)}`.toLowerCase();
+    if (hint.includes('rate_limit') || hint.includes('too many requests')) return 429;
+    if (hint.includes('overloaded') || hint.includes('service_unavailable') || hint.includes('capacity')) return 503;
+    if (hint.includes('bad_gateway')) return 502;
+    if (hint.includes('gateway_timeout') || hint.includes('timed out')) return 504;
+    if (hint.includes('server_error') || hint.includes('internal_error')) return 500;
+    return undefined;
+  }
+  finalizeOnEof(): Out[] {
+    if (this.done) return [];
+    if (this.channel.protocol === 'openai-chat' && this.reason !== 'unknown') {
+      this.done = true;
+      this.flushDone();
+      return this.emitted.splice(0);
+    }
+    return [];
+  }
   feed(data: string): Out[] {
+    if (!data.trim()) return [];
     if (this.channel.protocol === 'openai-chat' && data.trim() === '[DONE]') this.done = true;
     else {
       let w: Wire;
@@ -157,7 +213,7 @@ export class WireStream {
         throw new RelayFault('INVALID_FRAME');
       }
       if (w.error || ['error', 'response.failed'].includes(str(w.type)))
-        throw new RelayFault('UPSTREAM_ERROR');
+        throw new RelayFault('UPSTREAM_ERROR', this.extractEmbeddedErrorStatus(w));
       const reported =
         this.channel.protocol === 'openai-chat'
           ? w.model
@@ -184,33 +240,7 @@ export class WireStream {
       }
     }
     if (this.done) {
-      if (this.channel.parseInlineThinkTag)
-        for (const p of this.thinking.push('', true)) {
-          this.semantic(p.type === 'reasoning_delta' ? 'reasoning' : 'text');
-          this.emitted.push(p);
-        }
-      const validated: Out[] = [];
-      const ids = new Set<string>();
-      for (const c of this.calls.values()) {
-        try {
-          object.parse(JSON.parse(c.args));
-        } catch {
-          throw new RelayFault('INVALID_TOOL_ARGUMENTS');
-        }
-        if (!c.id || !c.name || ids.has(c.id)) throw new RelayFault('INVALID_TOOL_CALL');
-        ids.add(c.id);
-        validated.push({
-          type: 'tool_call',
-          toolCallId: c.id,
-          toolName: c.name,
-          argsJson: c.args,
-          providerMeta: c.meta,
-        });
-      }
-      if (validated.length && (this.reason === 'stop' || this.reason === 'unknown'))
-        this.reason = 'tool_calls';
-      this.emitted.push(...validated);
-      this.calls.clear();
+      this.flushDone();
     }
     return this.emitted.splice(0);
   }
@@ -218,7 +248,8 @@ export class WireStream {
     this.metrics(w.usage);
     const ch = list(w.choices)[0] ?? {},
       d = record(ch.delta);
-    if (str(d.reasoning_content)) this.text(d.reasoning_content, true, this.metadata({}));
+    const reasoning = str(d.reasoning_content) || str(d.reasoning);
+    if (reasoning) this.text(reasoning, true, this.metadata({}));
     this.text(d.content);
     for (const t of list(d.tool_calls)) {
       const f = record(t.function);

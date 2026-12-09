@@ -1,5 +1,13 @@
 # 验证记录（Verification Log）
 
+## 037 · 代理传输、上游兼容与核心崩溃自愈
+
+最终八包根 `typecheck`、`test` 均退出 `0`。总计 **317/317** 通过（`contracts` 2、`relay-gateway` 39、`media-channels` 16、`capability-bus` 55、`core` 120、`desktop` 42、`web` 35、`cli` 8），失败、取消与跳过均为 `0`。`impeccable detect apps/web/src --json` 返回 `[]`，L2 门禁（`-MaxFileLines 800`）全部通过，2 轮独立只读对抗式代码审查收敛至 `BLOCKING FINDINGS: NONE`（首轮捕获并修复 `Agent({ keepAlive: false })` 与 `socket.pause()`/`resume()`、`startCoreSupervisor` 启动期竞态及 `NO_PROXY` IPv4-mapped IPv6/端口回环旁路等问题），`electron.exe` 残留进程为 `0`。证据见 `F:\dev\cache\hlhaya_porta\v3-037-sealed-test.log`。
+
+- `relay-gateway` 专项 `packages/relay-gateway/test/upstream-compat-matrix.test.mjs`（1 项测试）实证：真实 HTTP CONNECT 代理与 SOCKS5（含 `USER/PASS` 鉴权）隧道在 Node `http`/`https` 自定义代理下稳定直通，HTTP-200 载荷嵌入 `429 rate_limit`、`503 overloaded_error` 等异常帧触发 `RoutingGroup` 故障切换，`openai-chat` `delta.reasoning` 与前置空白 `<think>` 及 `finish_reason` EOF 正常落盘，`NO_PROXY` 与 `[::ffff:127.0.0.1]` 正确直连，日志与 `describeChannels()` 脱敏零明文凭据。
+- `desktop` 专项 `apps/desktop/test/rolling-log-and-restart.test.mjs`（1 项测试）实证：`redactLogLine` 对 `Bearer` / `Basic` / `sk-*` / `AIza*` / `gh*_*` / `x-api-key` / URL 口令全量脱敏；`createRollingLogger` 执行 `2 MiB x 3` 滚动轮转；`CoreRestartBudget` 限制 60 秒内最多 3 次自愈重启；`startCoreSupervisor` 验证核心子进程异常退出自动拉起并在配额耗尽后上报不可逆故障。
+- 回归全绿：`desktop` 含 `e2e-025`、`e2e-027`、`e2e-029`、`e2e-031`、`e2e-035` 在内全部 `42/42` 用例通过。
+
 ## 036 · RAG 大库 ANN LSH 索引与代码分块、FFmpeg 硬字幕烧录及 Studio Pro 增强
 
 最终八包根 `typecheck`、`test` 均退出 `0`。总计 **315/315** 通过（`contracts` 2、`relay-gateway` 38、`media-channels` 16、`capability-bus` 55、`core` 120、`desktop` 41、`web` 35、`cli` 8），失败、取消与跳过均为 `0`。Vite 构建无任何 `> 500 kB` 单块告警（主 JS chunk `324.51 kB` / gzip `109.26 kB`，懒加载 `CodeMirrorEditor` `346.93 kB` / gzip `112.72 kB`）；`impeccable detect apps/web/src --json` 返回 `[]`，L2 门禁（`-MaxFileLines 800`）`PASS=9, WARN=0, FAIL=0`，2 轮独立只读对抗式代码审查收敛至 `BLOCKING FINDINGS: NONE`（首轮捕获并彻底修复 `ensureAnnBucketsBackfilled` 单行短路导致的局部增量同步漏建历史分块桶），`electron.exe` 残留进程为 `0`。证据见 `F:\dev\cache\hlhaya_porta\v3-036-sealed-test.log`。

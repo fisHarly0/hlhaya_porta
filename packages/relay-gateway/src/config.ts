@@ -19,6 +19,19 @@ export const channelSchema = z
           (u.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)))
       );
     }),
+    proxyUrl: z
+      .url()
+      .max(2048)
+      .refine((s) => {
+        const u = new URL(s);
+        return (
+          ['http:', 'https:', 'socks5:', 'socks5h:'].includes(u.protocol) &&
+          Boolean(u.hostname) &&
+          !u.search &&
+          !u.hash
+        );
+      })
+      .optional(),
     optionalLocalKey:z.boolean().optional(),managed:z.boolean().optional(),noKey:z.boolean().optional(),localMagpie:z.boolean().optional(),
     credentialRef: z.string().min(1),
     balanceEndpoint: z.string().min(1).max(2048).optional(),

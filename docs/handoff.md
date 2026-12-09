@@ -1,5 +1,13 @@
 # 工程交接
 
+## 037 · 出站代理传输（HTTP CONNECT / SOCKS5）、上游流式兼容矩阵与桌面端日志自愈
+
+完成 `037` 阶段出站代理隧道支持、真实中转站常见异常流式兼容及桌面宿主脱敏滚动日志与 Core 崩溃限流自愈，见 [规格 037](specs/037-proxy-upstream-compat-and-resilience.md)：
+
+- **纯 Node 出站代理与凭据隔离**（`contracts/relay.ts`、`relay-gateway/src/{config,proxy-transport,preset-network,index}.ts`）：`RelayChannelConfig` 新增校验后可选 `proxyUrl`（`http/https/socks5/socks5h`，`describeChannels` 经 `maskProxyUrl` 剥离密码）；`resolveProxyUrl` 严格保留 `localhost`/`127.0.0.1`/`::1` 直连与 `NO_PROXY` 旁路并按 `channel > HLHAYA_PORTA_PROXY > HTTPS_PROXY/HTTP_PROXY` 优先选用；支持 HTTP `CONNECT`（含 Basic `Proxy-Authorization`）及 SOCKS5 RFC 1928/1929，经独立单次 `Agent.createConnection` + `socket.resume()` 接入 `fetchRelay`，无损保留 `WriteGate` 与 `AbortSignal`。
+- **上游 `new-api` / `one-api` 流式兼容矩阵**（`relay-gateway/src/{stream,index}.ts`）：忽略纯空白 `data:` 心跳帧；从 HTTP 200 SSE 内嵌 `error` 提取 `429/500/502/503/504`、`overloaded_error` 与 `rate_limit` 状态码驱动首字前故障切换；兼容 `delta.reasoning` 与 `<think>` 前导空白；为携带 `finish_reason` 的规范无 `[DONE]` EOF 提供 `finalizeOnEof()` 正常结算（无 `finish_reason` 仍判 `PREMATURE_EOF`）。
+- **桌面端脱敏滚动日志与 Core 限流自愈**（`apps/desktop/src/{rolling-log,core-supervisor,host}.ts`）：新增 `redactLogLine` 脱敏、`createRollingLogger`（`2 MiB × 3` 滚动 `{dataDir}/logs/host.log`）、代理环境变量白名单透传，以及 `CoreRestartBudget`（60s 内最多 3 次自动拉起并重放动态工作区授权）。
+
 ## 036 · RAG 大库 ANN LSH 索引与代码分块、FFmpeg 硬字幕烧录及 Studio Pro 增强
 
 完成 `036` 阶段本地知识库高基数检索加速、代码结构感知切块、FFmpeg 画面内硬字幕烧录与创作工坊时间线/抠图增强改造，见 [规格 036](specs/036-rag-ann-and-studio-pro.md)：

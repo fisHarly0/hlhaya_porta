@@ -48,6 +48,8 @@ export interface RelayChannelConfig {
   name: string;
   protocol: RelayProtocol;
   baseUrl: string;
+  /** 可选通道级代理地址（支持 http/https/socks5/socks5h），优先级高于环境变量代理 */
+  proxyUrl?: string;
   /** 与此渠道同源的只读余额 API，由宿主登记。 */
   balanceEndpoint?: string;
   /** 凭据保险库引用 ID，严禁在此存明文 Key */

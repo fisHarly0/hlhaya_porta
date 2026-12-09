@@ -13,6 +13,8 @@ import { RoutingGroups, groupSchema } from './routing-groups.js';
 import { presetFetch } from './preset-catalog.js';
 import { fetchRelay } from './preset-network.js';
 export * from './preset-catalog.js';
+export { maskProxyUrl, resolveProxyUrl } from './proxy-transport.js';
+import { maskProxyUrl } from './proxy-transport.js';
 export { groupSchema };
 export { clientInput } from './client-input.js';
 export { ClientOutput } from './client-output.js';
@@ -113,7 +115,7 @@ export class RelayGateway {
       enabled: c.enabled,
       protocol: c.protocol,
       credentialRef: c.noKey ? undefined : c.credentialRef,
-      baseUrl:c.baseUrl, managed:!!c.managed, modelMapping:c.modelMapping ? {...c.modelMapping}:undefined,
+      baseUrl:c.baseUrl, proxyUrl: maskProxyUrl(c.proxyUrl), managed:!!c.managed, modelMapping:c.modelMapping ? {...c.modelMapping}:undefined,
       models: [...new Set([...(c.supportedModels ?? []), ...Object.keys(c.modelMapping ?? {})])],
     }));
   }
@@ -378,7 +380,7 @@ export class RelayGateway {
           if (group && pinned && this.resolvePin(r.model, r.model) !== pinned) throw new RelayFault('PIN_CHANGED');
         };
         connecting = true;
-        const response = await fetchRelay(req.url, {method:'POST',headers:req.headers,body:req.body,signal},
+        const response = await fetchRelay(req.url, {method:'POST',headers:req.headers,body:req.body,signal,proxyUrl:c.proxyUrl},
           Boolean(c.managed || options.capabilityProbe), {
             authorize: async () => {
               try {
@@ -440,6 +442,9 @@ export class RelayGateway {
           void reader.cancel().catch(() => {});
           reader.releaseLock();
         }
+        if (!stream.done) {
+          for (const event of stream.finalizeOnEof()) await options.onEvent(event);
+        }
         if (!stream.done) throw new RelayFault('PREMATURE_EOF');
       } catch (e) {
         failure = options.signal?.aborted
@@ -490,8 +495,13 @@ export class RelayGateway {
       if (!cancelled && !finalGateEntered && (code === 'BUDGET_HARD_STOP' || code === 'BUDGET_IN_FLIGHT') && (!r.strictPin || group)) continue;
       if (cancelled || gateDenied) return error(false);
       if (group) {
-        const refused = httpStatus === 429 || httpStatus === 402;
-        if (!refused && (r.strictPin || !connecting || (!!httpStatus && httpStatus < 500))) return error(false);
+        const effectiveStatus = failure.httpStatus ?? httpStatus;
+        const refused =
+          effectiveStatus === 429 ||
+          effectiveStatus === 402 ||
+          (effectiveStatus !== undefined && this.policy.retryOnStatusCodes.includes(effectiveStatus));
+        if (!refused && (r.strictPin || !connecting || (!!effectiveStatus && effectiveStatus < 500)))
+          return error(false);
       } else if (r.strictPin || !retryable) return error(false);
     }
     await error(!r.strictPin && code !== 'NO_MATCHING_CHANNEL' && code !== 'BUDGET_HARD_STOP');
