@@ -18,6 +18,7 @@ export type * from "./pipelines.js";
 export type * from "./remote-bridge.js";
 export * from "./mcp-config.js";
 export * from "./redact.js";
+export * from "./error-catalog.js";
 export type * from "./budgets.js";
 export type * from "./collaboration.js";
 export type * from "./team.js";

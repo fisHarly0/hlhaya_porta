@@ -352,6 +352,7 @@ export function applyThemeToDocument(state: ThemeState): void {
   root.dataset.siteTheme = family === "terminal" ? "terminal" : "minimal";
   root.dataset.styleFamily = family;
   root.dataset.termMode = state.mode;
+  root.dataset.termScheme = scheme;
   root.dataset.scanlines =
     state.mode === "terminal-night" && state.nightScanlines ? "on" : "off";
   root.style.colorScheme = scheme;

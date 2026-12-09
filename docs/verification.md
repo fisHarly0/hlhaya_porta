@@ -1,5 +1,14 @@
 # 验证记录（Verification Log）
 
+## 038 · 错误归因清单、脱敏支持包、三步引导与暗色自定义主题 `--cm-*` 修复
+
+最终八包根 `typecheck`、`test` 均退出 `0`。总计 **320/320** 通过（`contracts` 3、`relay-gateway` 39、`media-channels` 16、`capability-bus` 55、`core` 120、`desktop` 43、`web` 36、`cli` 8），失败、取消与跳过均为 `0`。Vite 构建无任何 `> 500 kB` 单块告警（主 JS chunk `325.52 kB` / gzip `109.58 kB`，懒加载 `OnboardingModal` `4.10 kB` / gzip `2.05 kB`，`CodeMirrorEditor` `346.93 kB`）；`impeccable detect apps/web/src --json` 返回 `[]`，L2 门禁（`-MaxFileLines 800`）`PASS=9, WARN=0, FAIL=0`，2 轮独立只读对抗式代码审查收敛至 `BLOCKING FINDINGS: NONE`（首轮捕获并彻底修复 `pickJsonSaveTarget` `exporting` 先置锁定、`DiagnosticsPanel` 标题保留及 `sanitizeText`/`redactRecursive` 深层脱敏），`electron.exe` 残留进程为 `0`。证据见 `F:\dev\cache\hlhaya_porta\v3-038-sealed-test.log`。
+
+- `contracts` 专项 `packages/contracts/test/error-catalog.test.mjs`（1 项测试）实证：25+ 类错误码（含 Electron IPC 包装串）精确归因，`UNKNOWN_ERROR` 兜底自动屏蔽 `sk-*`、URL 口令、独立 `Bearer` 及 `HLHAYA_PORTA_BOOT_TOKEN`。
+- `desktop` 专项 `apps/desktop/test/support-bundle.test.mjs`（1 项测试）实证：`readRedactedLogTail` 缺失文件安全返回空、超限尾部截断与双重脱敏；`buildSupportBundlePayload` 对嵌套敏感键名及凭据全量脱敏且原子写入 `<= 2 MiB`。
+- `web` 专项 `apps/web/test/onboarding-and-errors.test.mjs`（1 项测试）实证：`presentPortaError`/`formatPortaErrorMessage`、`computeOnboardingChecklist` 阶段统计与 `applyThemeToDocument` 对暗色/浅色自定义主题准确打标 `data-term-scheme`。
+- 回归全绿：`desktop` 含 `desktop.test.mjs` 172 项 `window.porta` 键白名单核验、`phase3-diagnostics` 与 `e2e-035` 在内全部 `43/43` 用例通过。
+
 ## 037 · 代理传输、上游兼容与核心崩溃自愈
 
 最终八包根 `typecheck`、`test` 均退出 `0`。总计 **317/317** 通过（`contracts` 2、`relay-gateway` 39、`media-channels` 16、`capability-bus` 55、`core` 120、`desktop` 42、`web` 35、`cli` 8），失败、取消与跳过均为 `0`。`impeccable detect apps/web/src --json` 返回 `[]`，L2 门禁（`-MaxFileLines 800`）全部通过，2 轮独立只读对抗式代码审查收敛至 `BLOCKING FINDINGS: NONE`（首轮捕获并修复 `Agent({ keepAlive: false })` 与 `socket.pause()`/`resume()`、`startCoreSupervisor` 启动期竞态及 `NO_PROXY` IPv4-mapped IPv6/端口回环旁路等问题），`electron.exe` 残留进程为 `0`。证据见 `F:\dev\cache\hlhaya_porta\v3-037-sealed-test.log`。

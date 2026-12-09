@@ -1,5 +1,13 @@
 # 工程交接
 
+## 038 · 错误归因清单、脱敏支持包、三步引导与暗色自定义主题 `--cm-*` 修复
+
+完成 `038` 阶段商业分发体验与排查基础建设，见 [规格 038](specs/038-onboarding-diagnostics-and-user-errors.md)：
+
+- **统一错误归因与脱敏兜底**（`contracts/error-catalog.ts`、`contracts/index.ts`、`web/shared/error-presenter.ts`）：`extractPortaErrorCode` 与 `describePortaError` 覆盖 30 余类鉴权/代理/限流/前像冲突/工作区越界/Core 崩溃熔断码并输出中文归因与引导动作，`sanitizeText` 同步清理 URL `user:pass@`、独立 `Bearer`/`Basic` 令牌、`HLHAYA_PORTA_*` 环境变量与 `redactSecrets` 模式；已接入 `DiagnosticsPanel.tsx` 与 `OnboardingModal.tsx`。
+- **桌面端完整脱敏支持包**（`contracts/desktop.ts`、`desktop/support-bundle.ts`、`host.ts`、`bridge.ts`、`preload.cjs`、`electron-runner.mjs`、`DiagnosticsPanel.tsx`）：在保留 `exportDiagnostics` 与 `本地诊断包` 文案完全兼容前提下新增 `exportSupportBundle`（单一 `exporting` 门禁），通过 `fh.stat()` 无 TOCTOU 读取 `host.log` 尾部并按字段键名与循环引用防护双重脱敏，结合版本、受信任工作区数、Core 重启统计与诊断/健康载荷打包为 `porta-support-bundle/v1`（`<= 2 MiB` 原子写入）。
+- **按需三步快速引导与暗色自定义 `--cm-*` 修复**（`web/shared/OnboardingModal.tsx`、`ShellRail.tsx`、`App.tsx`、`theme/tokens.ts`、`workspace-dock.css`）：`OnboardingModal` 懒加载并默认关闭，由左下角「快速引导」触发覆盖连接检测、渠道密钥与代理跳转、工作区授权三步检查；`applyThemeToDocument` 写入 `data-term-scheme` 使暗色自定义主题命中深色 `--cm-*` 变量且浅色自定义不被系统深色偏好覆盖。
+
 ## 037 · 出站代理传输（HTTP CONNECT / SOCKS5）、上游流式兼容矩阵与桌面端日志自愈
 
 完成 `037` 阶段出站代理隧道支持、真实中转站常见异常流式兼容及桌面宿主脱敏滚动日志与 Core 崩溃限流自愈，见 [规格 037](specs/037-proxy-upstream-compat-and-resilience.md)：

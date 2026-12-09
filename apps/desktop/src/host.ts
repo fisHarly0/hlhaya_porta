@@ -152,6 +152,11 @@ export async function startHost(dataDir: string, configFile?: string, options?: 
       return supervisor.origin;
     },
     logFilePath: rollingLog.filePath,
+    restartStats: () => ({
+      recentRestarts: supervisor.restartCount,
+      maxRestartsInWindow: options?.maxRestartsInWindow ?? 3,
+      windowMs: options?.restartWindowMs ?? 60_000,
+    }),
     casRoot,
     dragStagingRoot,
     get trustedRoots() {

@@ -443,6 +443,7 @@
   --cm-match: rgba(234, 179, 8, 0.28);
 }
 
+html[data-term-scheme="dark"],
 html[data-term-mode="night"],
 html[data-term-mode="terminal-night"] {
   --cm-kw: #c084fc;
@@ -458,7 +459,7 @@ html[data-term-mode="terminal-night"] {
 }
 
 @media (prefers-color-scheme: dark) {
-  html[data-term-mode="system"] {
+  html[data-term-mode="system"]:not([data-term-scheme="light"]) {
     --cm-kw: #c084fc;
     --cm-str: #6ee7b7;
     --cm-cmt: #6f7787;

@@ -31,6 +31,7 @@ const bindings = {
   switchboardSaveProfile: 'switchboardSaveProfile',
   switchboardPreviewProfile: 'switchboardPreviewProfile',
   exportDiagnostics: 'exportDiagnostics',
+  exportSupportBundle: 'exportSupportBundle',
   schedules: 'schedules',
   createSchedule: 'createSchedule',
   scheduleAction: 'scheduleAction',

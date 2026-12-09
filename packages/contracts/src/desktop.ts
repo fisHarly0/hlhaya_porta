@@ -248,6 +248,10 @@ export interface PortaDesktopBridge extends WorkspaceFileBridge, InsightsBridge,
   pickWorkspace(): Promise<{ path: string } | null>;
   status(): Promise<DesktopHostStatus>;
   exportDiagnostics(sessionId:string,limit?:number):Promise<{saved:boolean;filename?:string}>;
+  exportSupportBundle(
+    sessionId: string,
+    options?: { limit?: number; maxLogBytes?: number },
+  ): Promise<{ saved: boolean; filename?: string; logLines?: number }>;
   schedules(sessionId:string):Promise<{rules:ScheduleRule[];proposals:ScheduleProposal[]}>;
   createSchedule(input:ScheduleInput):Promise<ScheduleRule>;
   scheduleAction(sessionId:string,id:string,action:'pause'|'resume'|'run',requestId?:string):Promise<ScheduleRule>;

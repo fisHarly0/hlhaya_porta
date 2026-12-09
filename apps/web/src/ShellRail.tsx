@@ -24,6 +24,7 @@ interface ShellRailProps {
   onCycleDailyMode: () => void;
   onOpenThemeDrawer: () => void;
   onOpenCredits: () => void;
+  onOpenOnboarding: () => void;
   onToggleConnBar: () => void;
 }
 
@@ -41,6 +42,7 @@ export function ShellRail({
   onCycleDailyMode,
   onOpenThemeDrawer,
   onOpenCredits,
+  onOpenOnboarding,
   onToggleConnBar,
 }: ShellRailProps) {
   const normalizedActive = normalizeZoneId(activeZone);
@@ -101,6 +103,17 @@ export function ShellRail({
         >
           <Icon name="search" size={14} />
           <span className="rail-util-text">命令面板</span>
+        </button>
+
+        <button
+          type="button"
+          className="rail-util-btn"
+          title="Porta 三步快速上手引导"
+          aria-label="新手引导"
+          onClick={onOpenOnboarding}
+        >
+          <Icon name="sparkles" size={14} />
+          <span className="rail-util-text">快速引导</span>
         </button>
 
         <button

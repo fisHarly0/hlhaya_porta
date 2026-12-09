@@ -65,6 +65,9 @@ const IconPickerModal = lazy(() =>
 const QuickAskBar = lazy(() =>
   import("./quick-ask/QuickAskBar").then((m) => ({ default: m.QuickAskBar })),
 );
+const OnboardingModal = lazy(() =>
+  import("./shared/OnboardingModal").then((m) => ({ default: m.OnboardingModal })),
+);
 
 const ZoneLoadingFallback = (
   <div className="porta-zone-loading" role="status" aria-live="polite">
@@ -79,6 +82,7 @@ export function App() {
   const [hexPalette, setHexPalette] = useState<HexGatePalette>(() => loadHexGatePalette());
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [creditsOpen, setCreditsOpen] = useState(false);
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [railCollapsed, setRailCollapsed] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem("porta:rail-collapsed-v2");
@@ -208,6 +212,7 @@ export function App() {
   useEffect(() => {
     const onOpenPicker = () => setIconPickerOpen(true);
     const onOpenCredits = () => setCreditsOpen(true);
+    const onOpenOnboarding = () => setOnboardingOpen(true);
     const onActivateSession = (ev: Event) => {
       const sid = (ev as CustomEvent<string>).detail;
       if (typeof sid === "string" && sid) {
@@ -217,10 +222,12 @@ export function App() {
     };
     window.addEventListener("porta:open-icon-picker", onOpenPicker);
     window.addEventListener("porta:open-credits", onOpenCredits);
+    window.addEventListener("porta:open-onboarding", onOpenOnboarding);
     window.addEventListener("porta:activate-session", onActivateSession);
     return () => {
       window.removeEventListener("porta:open-icon-picker", onOpenPicker);
       window.removeEventListener("porta:open-credits", onOpenCredits);
+      window.removeEventListener("porta:open-onboarding", onOpenOnboarding);
       window.removeEventListener("porta:activate-session", onActivateSession);
     };
   }, []);
@@ -232,6 +239,7 @@ export function App() {
         setCreditsOpen(false);
         setIconPickerOpen(false);
         setConnBarOpen(false);
+        setOnboardingOpen(false);
         return;
       }
       if (e.altKey && !e.ctrlKey && !e.metaKey && /^[1-5]$/.test(e.key)) {
@@ -328,6 +336,7 @@ export function App() {
             onCycleDailyMode={cycleDailyMode}
             onOpenThemeDrawer={() => setDrawerOpen(true)}
             onOpenCredits={() => setCreditsOpen(true)}
+            onOpenOnboarding={() => setOnboardingOpen(true)}
             onToggleConnBar={() => setConnBarOpen((v) => !v)}
           />
 
@@ -483,6 +492,25 @@ export function App() {
                 onHexPaletteChange={setHexPalette}
                 onSelectMode={applySelectMode}
                 onClose={() => setIconPickerOpen(false)}
+              />
+            </Suspense>
+          </ZoneErrorBoundary>
+        )}
+        {onboardingOpen && (
+          <ZoneErrorBoundary zoneName="快速引导">
+            <Suspense fallback={null}>
+              <OnboardingModal
+                open={onboardingOpen}
+                conn={conn}
+                daemonStatus={daemonStatus}
+                channelCount={desktopRefs.length}
+                workspaceCount={roots.length}
+                onRootsAdded={(nextRoot) =>
+                  setRoots((prev) => (prev.includes(nextRoot) ? prev : [...prev, nextRoot]))
+                }
+                onOpenConnBar={() => setConnBarOpen(true)}
+                onJumpZone={(z) => selectZone(z)}
+                onClose={() => setOnboardingOpen(false)}
               />
             </Suspense>
           </ZoneErrorBoundary>

@@ -9,8 +9,6 @@ import {
 } from 'electron';
 import { z } from 'zod';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
-import { open, rename, unlink } from 'node:fs/promises';
 import {
   workspaceInputs,
   previewProviderImport,
@@ -34,6 +32,7 @@ import { installPipelineBridge } from './pipeline-bridge.js';
 import { installRemoteBridge, type SupershellControls } from './remote-bridge.js';
 import { installSessionBridge } from './session-bridge.js';
 import { installStudioBridge } from './studio-bridge.js';
+import { buildSupportBundlePayload, writeJsonAtomicStrict } from './support-bundle.js';
 
 export function installBridge(
   contents: WebContents,
@@ -302,45 +301,40 @@ export function installBridge(
     trustedRoots: host.trustedRoots,
   }));
   let exporting = false;
-  bind('exportDiagnostics', z.tuple([id, z.int().min(1).max(100).optional()]), async (s, limit = 20) => {
+  const pickJsonSaveTarget = async (title: string, prefix: string) => {
     const window = BrowserWindow.fromWebContents(contents);
-    if (!window || exporting) throw Error('DIAGNOSTIC_DIALOG_BUSY');
+    if (!window) return { busy: true as const };
+    const result = await dialog.showSaveDialog(window, {
+      title,
+      defaultPath: path.join(app.getPath('documents'), prefix + new Date().toISOString().replace(/[:.]/g, '-') + '.json'),
+      filters: [{ name: 'JSON 诊断包', extensions: ['json'] }],
+      properties: ['dontAddToRecent', 'showOverwriteConfirmation'],
+    });
+    if (result.canceled || !result.filePath) return { canceled: true as const };
+    const file = result.filePath;
+    if (!path.isAbsolute(file) || path.extname(file).toLowerCase() !== '.json') {
+      throw Error('DIAGNOSTIC_JSON_REQUIRED');
+    }
+    return { canceled: false as const, file };
+  };
+  bind('exportDiagnostics', z.tuple([id, z.int().min(1).max(100).optional()]), async (s, limit = 20) => {
+    if (exporting) throw Error('DIAGNOSTIC_DIALOG_BUSY');
     exporting = true;
     try {
-      const result = await dialog.showSaveDialog(window, {
-        title: '保存脱敏诊断包',
-        defaultPath: path.join(app.getPath('documents'), 'porta-diagnostics-' + new Date().toISOString().replace(/[:.]/g, '-') + '.json'),
-        filters: [{ name: 'JSON 诊断包', extensions: ['json'] }],
-        properties: ['dontAddToRecent', 'showOverwriteConfirmation'],
-      });
-      if (result.canceled || !result.filePath) return { saved: false };
-      const file = result.filePath;
-      if (!path.isAbsolute(file) || path.extname(file).toLowerCase() !== '.json')
-        throw Error('DIAGNOSTIC_JSON_REQUIRED');
+      const target = await pickJsonSaveTarget('保存脱敏诊断包', 'porta-diagnostics-');
+      if ('busy' in target) throw Error('DIAGNOSTIC_DIALOG_BUSY');
+      if (target.canceled) return { saved: false };
       const data = await host.api(
         '/api/diagnostics?' + new URLSearchParams({ sessionId: s, limit: String(limit) }),
       );
-      const payload = JSON.stringify(data, null, 2);
-      if (!payload || Buffer.byteLength(payload) > 2 * 1024 * 1024) throw Error('DIAGNOSTIC_SIZE_LIMIT');
-      const temp = path.join(path.dirname(file), '.porta-diagnostics-' + randomUUID() + '.tmp');
-      const handle = await open(temp, 'wx', 0o600);
-      try {
-        try {
-          await handle.writeFile(payload + '\n', 'utf8');
-          await handle.sync();
-        } finally {
-          await handle.close();
-        }
-        await rename(temp, file);
-      } catch (e) {
-        await unlink(temp).catch((cleanupError) => { if (cleanupError.code !== 'ENOENT') throw cleanupError; });
-        throw e;
-      }
-      return { saved: true, filename: path.basename(file) };
+      await writeJsonAtomicStrict(target.file, data);
+      return { saved: true, filename: path.basename(target.file) };
     } catch (e) {
       if (
         e instanceof Error &&
-        ['DIAGNOSTIC_JSON_REQUIRED', 'DIAGNOSTIC_SIZE_LIMIT', 'WORKSPACE_NOT_AUTHORIZED'].includes(e.message)
+        ['DIAGNOSTIC_DIALOG_BUSY', 'DIAGNOSTIC_JSON_REQUIRED', 'DIAGNOSTIC_SIZE_LIMIT', 'WORKSPACE_NOT_AUTHORIZED'].includes(
+          e.message,
+        )
       )
         throw e;
       throw Error('DIAGNOSTIC_EXPORT_FAILED');
@@ -348,6 +342,61 @@ export function installBridge(
       exporting = false;
     }
   });
+  bind(
+    'exportSupportBundle',
+    z.tuple([
+      id,
+      z
+        .object({
+          limit: z.int().min(1).max(100).optional(),
+          maxLogBytes: z.int().min(4096).max(524288).optional(),
+        })
+        .optional(),
+    ]),
+    async (s, opts?: { limit?: number; maxLogBytes?: number }) => {
+      if (exporting) throw Error('SUPPORT_BUNDLE_BUSY');
+      exporting = true;
+      try {
+        const target = await pickJsonSaveTarget('导出完整支持包', 'porta-support-bundle-');
+        if ('busy' in target) throw Error('SUPPORT_BUNDLE_BUSY');
+        if (target.canceled) return { saved: false };
+        let diagnostics: unknown = null;
+        let diagnosticsError: string | undefined;
+        try {
+          diagnostics = await host.api(
+            '/api/diagnostics?' + new URLSearchParams({ sessionId: s, limit: String(opts?.limit ?? 20) }),
+          );
+        } catch (err) {
+          diagnosticsError = err instanceof Error ? err.message : String(err);
+        }
+        const health = await host.api('/health').catch(() => null);
+        const payload = await buildSupportBundlePayload({
+          appVersion: app.getVersion(),
+          platform: `${process.platform}-${process.arch}`,
+          nodeVersion: process.version,
+          electronVersion: process.versions.electron,
+          logPath: host.logFilePath,
+          maxLogBytes: opts?.maxLogBytes,
+          diagnostics,
+          diagnosticsError,
+          health,
+          trustedRootCount: host.trustedRoots.length,
+          restartHistory: host.restartStats(),
+        });
+        await writeJsonAtomicStrict(target.file, payload);
+        return { saved: true, filename: path.basename(target.file), logLines: payload.hostLog.lineCount };
+      } catch (e) {
+        if (
+          e instanceof Error &&
+          ['SUPPORT_BUNDLE_BUSY', 'DIAGNOSTIC_JSON_REQUIRED', 'DIAGNOSTIC_SIZE_LIMIT'].includes(e.message)
+        )
+          throw e;
+        throw Error('SUPPORT_BUNDLE_EXPORT_FAILED');
+      } finally {
+        exporting = false;
+      }
+    },
+  );
   let picking = false;
   bind('pickWorkspace', z.tuple([]), async () => {
     const window = BrowserWindow.fromWebContents(contents);
