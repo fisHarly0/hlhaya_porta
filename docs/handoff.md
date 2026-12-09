@@ -1,5 +1,13 @@
 # 工程交接
 
+## 035 · 酒馆动态拼装、桌面端消息编辑与 Swipe、真 SSE 竞技场
+
+完成 `035` 阶段酒馆拼装链路彻底净化、桌面端消息编辑/多版本 Swipe 持久化与多模同屏竞技场真 SSE 流式与只读工具协同改造，见 [规格 035](specs/035-tavern-assembly-and-arena-sse.md)：
+
+- **酒馆动态拼装与真 `@Depth N` 消息插槽**（`contracts/arena.ts`、`lorebook-engine.ts`、`relay-gateway/request.ts`、`core/tool-loop.ts`、`web/tavernTypes.ts`、`ChatZone.tsx`）：新增 `TurnPromptContext`（`systemPrefix`、`depthInjections`、`assistantPrefill`、`temperature`）与纯函数 `applyDepthInjections`；非 mock 模式下 `ChatZone` 直接发送干净原文 + `buildTavernTurnContext`，彻底移除 `[TAVERN_MODE]` 信封重复落库；`makeRequest` 仅提升非 `depth-inj-` 前缀的 `system` 消息至顶层系统提示词，确保四协议（`openai-chat` / `openai-responses` / `anthropic-messages` / `gemini-native`）精确保留 `@Depth N` 插入槽位且 `codex-app-server` 拦截 `promptContext`。
+- **桌面端消息编辑与多版本 Swipe**（`core/message-swipes.ts`、`session-workbench.ts`、`store.ts`、`turn-routes.ts`、`desktop/session-bridge.ts`、`preload.cjs`、`MessageStream.tsx`、`useChatWorkspace.ts`）：新增独立 `message_swipes` 表（保持 `messages` 6 列物理结构兼容全仓既有写入，`purge` 同步级联清理）与 `editSessionMessage` / `swipeSessionMessage`（支持 `prev | next | select | regenerate`，单消息上限 `20` 版本，同步更新 `arena_candidates.text` 与 FTS5 全文索引）；前端消息流新增内联编辑持久化、「重写」与 `‹ k/N ›` 翻页器。
+- **竞技场真 SSE 流与只读工具协同**（`core/arena-service.ts`、`turn-routes.ts`、`desktop/studio-bridge.ts`、`bridge.ts`、`host.ts`、`web/studio-client.ts`、`useArenaSession.ts`、`ArenaComparisonRow.tsx`）：新增 `/api/sessions/:sid/arena/:groupId/events` 真 SSE（绕过 `activeFileRequests`，单组 `8` 路上限、`256 KiB` 写水位保护、`close()` 全量回收）与 `/cancel`；`ArenaService` 支持最多 `6` 步非 `mcp_` 只读工具迭代并严拒写提案（`ARENA_READ_ONLY_TOOLS`）与持久化 `tool_steps`；桌面与前端淘汰 180ms 轮询并固定 `refreshSessionRef` 防止组件重渲染打断 SSE 流。
+
 ## 034 · CodeMirror 6 懒加载代码编辑器与验证台受控交互式流式终端
 
 经用户确认方案 `1a2a`，按零原生依赖与受控安全边界完成右侧工作台两大核心体验升级，见 [规格 034](specs/034-codemirror6-and-interactive-terminal.md)：

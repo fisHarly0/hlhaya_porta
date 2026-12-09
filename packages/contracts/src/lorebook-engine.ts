@@ -4,10 +4,12 @@
  */
 
 import type {
+  DepthInjectedMessage,
   LorebookEvaluationResult,
   LorebookInjectedBlock,
 } from "./arena.js";
 import type { LorebookEntryRecord } from "./persona.js";
+import type { ChatMessage } from "./relay.js";
 
 const MAX_SCAN_CHARS = 8000;
 const MAX_RECURSION_DEPTH = 3;
@@ -410,4 +412,50 @@ export function applyDisplayRegexRules(
     }
   }
   return out + tail;
+}
+
+export function applyDepthInjections(
+  messages: ChatMessage[],
+  injections?: DepthInjectedMessage[],
+  assistantPrefill?: string,
+): ChatMessage[] {
+  const activeInjections = (injections ?? []).filter((inj) => inj.content.trim().length > 0);
+  const prefill = assistantPrefill?.trim() ?? "";
+  if (activeInjections.length === 0 && !prefill) return messages;
+
+  const baseLen = messages.length;
+  const buckets = new Map<number, ChatMessage[]>();
+  activeInjections.forEach((inj, idx) => {
+    const rawDepth = Number.isFinite(inj.depth) ? Math.trunc(inj.depth) : 0;
+    const clamped = Math.max(0, Math.min(baseLen, rawDepth));
+    const slot = baseLen - clamped;
+    const list = buckets.get(slot) ?? [];
+    list.push({
+      id: `depth-inj-${idx}`,
+      ordinal: 0,
+      role: inj.role,
+      commitState: "committed",
+      createdAt: "",
+      parts: [{ type: "text", text: inj.content.trim() }],
+    });
+    buckets.set(slot, list);
+  });
+
+  const out: ChatMessage[] = [];
+  for (let i = 0; i <= baseLen; i++) {
+    const slotted = buckets.get(i);
+    if (slotted) out.push(...slotted);
+    if (i < baseLen) out.push(messages[i]!);
+  }
+  if (prefill) {
+    out.push({
+      id: "depth-inj-prefill",
+      ordinal: 0,
+      role: "user",
+      commitState: "committed",
+      createdAt: "",
+      parts: [{ type: "text", text: `[回复起始引导]\n请自然承接以下开头展开：${prefill}` }],
+    });
+  }
+  return out;
 }

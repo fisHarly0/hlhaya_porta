@@ -1,4 +1,5 @@
 import {
+  applyDepthInjections,
   redactSecrets,
   type ApprovalRequest,
   type ChatMessage,
@@ -278,7 +279,15 @@ export class ToolLoop {
         failed = false;
       const requestId = step === 1 ? r.runId : r.runId + '/' + step;
       const rawMessages = this.store.workbench.modelMessages(r.sessionId);
-      const modelMessages = this.hydrateMessages ? await this.hydrateMessages(rawMessages) : rawMessages;
+      const hydratedMessages = this.hydrateMessages ? await this.hydrateMessages(rawMessages) : rawMessages;
+      const modelMessages = applyDepthInjections(
+        hydratedMessages,
+        input.promptContext?.depthInjections,
+        input.promptContext?.assistantPrefill,
+      );
+      const basePrefix = await this.memoryPrefix?.(r.sessionId);
+      const staticSystemPrefix =
+        [basePrefix, input.promptContext?.systemPrefix].filter(Boolean).join('\n\n') || undefined;
       await this.gateway.invoke(
         {
           requestId,
@@ -286,7 +295,8 @@ export class ToolLoop {
           runId: r.runId,
           model: r.model,
           messages: modelMessages,
-          staticSystemPrefix: await this.memoryPrefix?.(r.sessionId),
+          staticSystemPrefix,
+          temperature: input.promptContext?.temperature,
           preferredChannelId: input.preferredChannelId,
           enableReasoning: input.enableReasoning,
           tools: available?.tools(loaded),

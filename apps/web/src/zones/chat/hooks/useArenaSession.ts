@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ArenaGroupSummary } from "@hlhaya-porta/contracts";
+import type { ArenaGroupSummary, ArenaStreamEvent, TurnPromptContext } from "@hlhaya-porta/contracts";
 import type { DaemonConnectionConfig } from "../../../shared/daemon-client";
 import { studioClient } from "../../../shared/studio-client";
 
@@ -13,18 +13,25 @@ export function useArenaSession(opts: {
   const { conn, sessionId, availableModels, refreshSession, setStatusNotice } = opts;
   const connRef = useRef(conn);
   connRef.current = conn;
+  const refreshSessionRef = useRef(refreshSession);
+  refreshSessionRef.current = refreshSession;
   const api = useMemo(() => studioClient(conn), [conn.mode, conn.baseUrl, conn.bootToken]);
 
   const [arenaMode, setArenaMode] = useState(false);
   const [arenaModels, setArenaModels] = useState<string[]>([]);
   const [groupsBySession, setGroupsBySession] = useState<Record<string, ArenaGroupSummary[]>>({});
+  const [toolBadgeByMsg, setToolBadgeByMsg] = useState<
+    Record<string, { toolName: string; status: string; summary: string }>
+  >({});
   const [submitting, setSubmitting] = useState(false);
   const [selectingId, setSelectingId] = useState<string | null>(null);
 
   const groups = sessionId ? (groupsBySession[sessionId] ?? []) : [];
-  const hasRunning = groups.some((g) =>
+  const activeGroup = groups.find((g) =>
     g.candidates.some((c) => c.status === "running" || c.status === "queued"),
   );
+  const activeGroupId = activeGroup?.arenaGroupId;
+  const hasRunning = Boolean(activeGroupId);
 
   const loadGroups = useCallback(
     async (sid: string) => {
@@ -42,26 +49,70 @@ export function useArenaSession(opts: {
   }, [sessionId, conn.mode, loadGroups]);
 
   useEffect(() => {
-    if (!sessionId || !hasRunning || conn.mode === "mock") return;
-    let cancelled = false;
-    const timer = setInterval(() => {
-      void loadGroups(sessionId)
-        .then((next) => {
-          if (cancelled) return;
-          const stillActive = next.some((g) =>
-            g.candidates.some((c) => c.status === "running" || c.status === "queued"),
-          );
-          if (!stillActive) {
-            void refreshSession(sessionId).catch(() => {});
-          }
-        })
-        .catch(() => {});
-    }, 180);
-    return () => {
-      cancelled = true;
-      clearInterval(timer);
+    if (!sessionId || !activeGroupId || conn.mode === "mock") return;
+    const ctrl = new AbortController();
+    const applyEvent = (ev: ArenaStreamEvent) => {
+      if (ctrl.signal.aborted) return;
+      if (ev.type === "snapshot" || ev.type === "group_done") {
+        setGroupsBySession((prev) => ({
+          ...prev,
+          [sessionId]: (prev[sessionId] ?? []).map((g) =>
+            g.arenaGroupId === ev.group.arenaGroupId ? ev.group : g,
+          ),
+        }));
+        if (ev.type === "group_done") {
+          void refreshSessionRef.current(sessionId).catch(() => {});
+        }
+        return;
+      }
+      if (ev.type === "candidate_tool") {
+        setToolBadgeByMsg((prev) => ({
+          ...prev,
+          [ev.assistantMessageId]: {
+            toolName: ev.toolName,
+            status: ev.status,
+            summary: ev.summary,
+          },
+        }));
+        return;
+      }
+      setGroupsBySession((prev) => ({
+        ...prev,
+        [sessionId]: (prev[sessionId] ?? []).map((g) => {
+          if (g.arenaGroupId !== ev.arenaGroupId) return g;
+          return {
+            ...g,
+            candidates: g.candidates.map((c) => {
+              if (ev.type === "candidate_done") {
+                return c.assistantMessageId === ev.candidate.assistantMessageId ? ev.candidate : c;
+              }
+              if (c.assistantMessageId !== ev.assistantMessageId) return c;
+              if (ev.type === "candidate_reset") return { ...c, text: "" };
+              if (ev.type === "candidate_delta") {
+                return {
+                  ...c,
+                  text: c.text + ev.delta,
+                  ...(ev.ttftMs !== undefined && c.ttftMs === undefined ? { ttftMs: ev.ttftMs } : {}),
+                };
+              }
+              return c;
+            }),
+          };
+        }),
+      }));
     };
-  }, [sessionId, hasRunning, conn.mode, loadGroups, refreshSession]);
+
+    void api.subscribeArena(sessionId, activeGroupId, applyEvent, ctrl.signal).catch(() => {
+      if (!ctrl.signal.aborted) {
+        void loadGroups(sessionId)
+          .then(() => refreshSessionRef.current(sessionId))
+          .catch(() => {});
+      }
+    });
+    return () => {
+      ctrl.abort();
+    };
+  }, [sessionId, activeGroupId, conn.mode, api, loadGroups]);
 
   const toggleArenaMode = () => {
     setArenaMode((prev) => {
@@ -88,6 +139,7 @@ export function useArenaSession(opts: {
     rawText: string,
     ensureSession: () => Promise<string | undefined>,
     onClearInput: () => void,
+    options?: { promptContext?: TurnPromptContext; enableTools?: boolean },
   ) => {
     const trimmed = rawText.trim();
     if (!trimmed || submitting || arenaModels.length < 2) return;
@@ -101,6 +153,8 @@ export function useArenaSession(opts: {
         clientTurnId: crypto.randomUUID(),
         text: trimmed,
         models: arenaModels.slice(0, 3),
+        ...(options?.promptContext ? { promptContext: options.promptContext } : {}),
+        ...(options?.enableTools !== undefined ? { enableTools: options.enableTools } : {}),
       });
       setGroupsBySession((prev) => {
         const cur = prev[sid] ?? [];
@@ -145,6 +199,7 @@ export function useArenaSession(opts: {
     toggleArenaMode,
     toggleModel,
     groups,
+    toolBadgeByMsg,
     hasRunning,
     submitting,
     selectingId,

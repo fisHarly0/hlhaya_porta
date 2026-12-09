@@ -1,5 +1,14 @@
 # 验证记录（Verification Log）
 
+## 035 · 酒馆动态拼装、桌面端消息编辑与 Swipe、真 SSE 竞技场
+
+最终八包根 `typecheck`、`test` 均退出 `0`。总计 **313/313** 通过（`contracts` 2、`relay-gateway` 38、`media-channels` 16、`capability-bus` 55、`core` 119、`desktop` 41、`web` 34、`cli` 8），失败、取消与跳过均为 `0`。Vite 构建无任何 `> 500 kB` 单块告警（主 JS chunk `324.51 kB` / gzip `109.26 kB`，懒加载 `CodeMirrorEditor` `346.93 kB`）；`impeccable detect apps/web/src --json` 返回 `[]`，L2 门禁（`-MaxFileLines 800`）`PASS=9, WARN=0, FAIL=0`（最长修改文件 `arena-service.ts` 为 `753` 行），独立只读对抗式代码审查结论 `BLOCKING FINDINGS: NONE`，`electron.exe` 残留进程为 `0`。证据见 `F:\dev\cache\hlhaya_porta\v3-035-sealed-test.log`。
+
+- `relay-gateway` 专项 `packages/relay-gateway/test/depth-injection-protocols.test.mjs`（1 项测试）实证：`applyDepthInjections` 不篡改原数组、正确钳制深度与末尾附加 `depth-inj-prefill`；`openai-chat`、`openai-responses`、`anthropic-messages` 与 `gemini-native` 四协议均在保留顶层 `system` 的同时将 `depth-inj-*` 保留在准确上下文槽位。
+- `core` 专项 `packages/core/test/tavern-assembly-and-arena-sse.test.mjs`（1 项测试）实证：用户消息干净落盘无 `[TAVERN_MODE]` 污染而上游真实收到 `systemPrefix` 与 `@Depth 1 / @Depth 0`；消息编辑落盘并更新 FTS5 索引；`swipe(regenerate -> prev -> next)` 保持多版本切换；`ArenaService` `/events` SSE 实时推送 `snapshot / candidate_tool / candidate_delta / candidate_done / group_done`，只读 `list_directory` 正常执行、越权 `propose_file` 被拦截为 `ARENA_READ_ONLY_TOOLS` 且 `daemon.close()` 零阻塞退出。
+- `web` 专项 `apps/web/test/tavern-dynamic-assembly.test.mjs`（1 项测试）实证：`buildTavernTurnContext` 提取宏展开后的 `systemPrefix`、`@Depth N` 注入与 `assistantPrefill`。
+- `desktop` 专项 `apps/desktop/test/e2e-035-tavern-swipe-arena-sse.test.mjs` 与全量回归（含 `desktop.test.mjs` 白名单核验、`e2e-025`、`e2e-031`）在真实 Windows Electron 窗口实证：酒馆模式发送干净原文并由上游收到角色卡上下文、内联编辑落盘、助手消息「重写」与 `1/2 <-> 2/2` Swipe 翻页，以及工程模式下竞技场通过真 SSE 实时渲染 `list_directory` 只读工具徽标、双方回答与采纳主线回复（本次 5 个 PID 全部退出）。
+
 ## 034 · CodeMirror 6 懒加载代码编辑器与验证台受控交互式流式终端
 
 最终八包根 `typecheck`、`test` 均退出 `0`。总计 **309/309** 通过（`contracts` 2、`relay-gateway` 37、`media-channels` 16、`capability-bus` 55、`core` 118、`desktop` 40、`web` 33、`cli` 8），失败、取消与跳过均为 `0`。Vite 构建无任何 `> 500 kB` 单块告警（主 JS chunk `318.04 kB` / gzip `107.67 kB`，独立懒加载 `CodeMirrorEditor` chunk `346.91 kB` / gzip `112.72 kB`，8 套语言包分块 `2.50–87.15 kB`）；`impeccable detect apps/web/src --json` 返回 `[]`，L2 门禁（`-MaxFileLines 800`）`PASS=9, WARN=0, FAIL=0`，2 轮独立对抗式只读代码审查收敛至 `BLOCKING FINDINGS: NONE`（首轮捕获并彻底修复 `sanitizeAnsiSgrOnly` 在 SGR `...m` 紧邻密钥时的词边界漏脱敏阻塞项），`electron.exe` 残留进程为 `0`。证据见 `F:\dev\cache\hlhaya_porta\v3-034-{typecheck,sealed-test}.log`。

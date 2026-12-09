@@ -229,6 +229,20 @@ export async function startHost(dataDir: string, configFile?: string) {
           signal,
         },
       ),
+    arenaStream: (sessionId: string, arenaGroupId: string, signal: AbortSignal) =>
+      fetch(
+        origin +
+          '/api/sessions/' +
+          encodeURIComponent(sessionId) +
+          '/arena/' +
+          encodeURIComponent(arenaGroupId) +
+          '/events',
+        {
+          headers: { Authorization: 'Bearer ' + token, Accept: 'text/event-stream' },
+          redirect: 'error',
+          signal,
+        },
+      ),
     refs: [...new Set(refs)],
     api,
     async mediaBytes(sessionId: string, id: string) {

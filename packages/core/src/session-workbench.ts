@@ -67,7 +67,25 @@ export class SessionWorkbench {
     ensureColumn(this.db, 'compactions', 'from_ordinal', 'INTEGER');
     ensureColumn(this.db, 'compactions', 'to_ordinal', 'INTEGER');
     ensureColumn(this.db, 'compactions', 'summary_sha256', 'TEXT');
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS message_swipes (
+        id TEXT PRIMARY KEY,
+        session_id TEXT NOT NULL,
+        message_id TEXT NOT NULL,
+        swipe_index INTEGER NOT NULL,
+        text TEXT NOT NULL,
+        model TEXT,
+        is_active INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        UNIQUE(message_id, swipe_index)
+      );
+      CREATE INDEX IF NOT EXISTS idx_message_swipes_msg ON message_swipes(message_id, swipe_index);
+    `);
     this.fts.initAndBackfill();
+  }
+
+  isBusy(sessionId: string): boolean {
+    return this.isSessionBusyOrPending(sessionId);
   }
 
   assertNotDeleted(sessionId: string) {
@@ -162,6 +180,7 @@ export class SessionWorkbench {
           this.db
             .prepare('DELETE FROM message_parts WHERE message_id IN (SELECT id FROM messages WHERE session_id = ?)')
             .run(sessionId);
+          this.db.prepare('DELETE FROM message_swipes WHERE session_id = ?').run(sessionId);
           this.db.prepare('DELETE FROM messages WHERE session_id = ?').run(sessionId);
           this.db.prepare('DELETE FROM session_workspaces WHERE session_id = ?').run(sessionId);
           this.db.prepare('DELETE FROM sessions WHERE id = ?').run(sessionId);

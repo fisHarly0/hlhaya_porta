@@ -38,6 +38,7 @@ function restore(raw: string | null): Request | undefined {
         ...(p.images !== undefined ? {images: p.images} : {}),
         ...(p.documents !== undefined ? {documents: p.documents} : {}),
         ...(p.useKnowledgeVault !== undefined ? {useKnowledgeVault: Boolean(p.useKnowledgeVault)} : {}),
+        ...(p.promptContext !== undefined ? {promptContext: p.promptContext} : {}),
       },
     };
   }

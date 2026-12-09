@@ -70,7 +70,13 @@ export { loadWorkspaceDesignContract } from './design-contract.js';
 export { HyperFramesService } from './hyperframes-service.js';
 export { DesignContractSettings, hyperFramesRenderInputSchema } from './hyperframes-routes.js';
 export { ArenaService } from './arena-service.js';
-export { arenaSelectInputSchema, arenaStartInputSchema } from './turn-routes.js';
+export {
+  arenaSelectInputSchema,
+  arenaStartInputSchema,
+  editMessageInputSchema,
+  promptContextInputSchema,
+  swipeMessageInputSchema,
+} from './turn-routes.js';
 export {
   TWEAKS_SANDBOX_CSP,
   bakeTweaksValuesIntoHtml,
@@ -103,7 +109,7 @@ import { RemoteBridgeService } from './remote-bridge.js';
 import { dispatchPhase4Routes } from './phase4-routes.js';
 export { AttachmentService, uploadChatImageInput, prepareChatDocInput, chatImagesInput, chatDocsInput } from './attachment-service.js';
 import { AttachmentService, chatImagesInput, chatDocsInput } from './attachment-service.js';
-import { handleSessionAndRunRoutes } from './turn-routes.js';
+import { handleSessionAndRunRoutes, promptContextInputSchema } from './turn-routes.js';
 import { gitContextsInput, selectionsInput } from './file-inputs.js';
 import { WorkspaceFiles, workspaceId } from './workspace-files.js';
 const version: string = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
@@ -124,6 +130,7 @@ const turnInput = z.strictObject({
   images: chatImagesInput.optional(),
   documents: chatDocsInput.optional(),
   useKnowledgeVault: z.boolean().optional(),
+  promptContext: promptContextInputSchema.optional(),
   engine:z.enum(['porta-native','codex-app-server']).optional(),
   billingFingerprint:z.string().regex(/^[a-f0-9]{64}$/).optional(),
   maxSteps: z.number().int().min(1).max(40).optional(),
@@ -259,7 +266,15 @@ export async function startDaemon(options: DaemonOptions) {
     return parts.length ? parts.join('\n\n') : undefined;
   };
   const runs = new Runs(store, options.gateway, busFor, systemPrefixFor, engines, (m) => attachments.hydrateMessages(m));
-  const arena = new ArenaService(store.rawDb(), store, options.gateway, systemPrefixFor, (m) => attachments.hydrateMessages(m), (sid) => runs.pump(sid));
+  const arena = new ArenaService(
+    store.rawDb(),
+    store,
+    options.gateway,
+    systemPrefixFor,
+    (m) => attachments.hydrateMessages(m),
+    (sid) => runs.pump(sid),
+    busFor,
+  );
   const studio = new StudioService(
     store.studio,
     cas,
@@ -428,7 +443,7 @@ export async function startDaemon(options: DaemonOptions) {
         }
       }
       if (method === 'GET' && p === '/api/sessions/tree') return ok(200, store.tree());
-      if (await handleSessionAndRunRoutes({ req, res, pathname: p, parse, turnInput, forkInput, store, runs, arena, engines, files, attachments, knowledge, busFor, ok })) return;
+      if (await handleSessionAndRunRoutes({ req, res, pathname: p, parse, turnInput, forkInput, store, runs, arena, gateway: options.gateway, systemPrefixFor, hydrateMessages: (m) => attachments.hydrateMessages(m), engines, files, attachments, knowledge, busFor, ok })) return;
       if (method === 'GET') {
         const checkEvents = /^\/api\/workspaces\/([^/]+)\/checks\/runs\/([^/]+)\/events$/.exec(p);
         if (checkEvents) {

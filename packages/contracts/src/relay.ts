@@ -141,6 +141,8 @@ export interface ChatMessage {
   commitState: MessageCommitState;
   createdAt: string;
   knowledgeCitations?: import("./knowledge.js").KnowledgeCitation[];
+  swipeCount?: number;
+  activeSwipeIndex?: number;
 }
 
 export interface ModelToolDefinition {

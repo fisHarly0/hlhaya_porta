@@ -3,12 +3,15 @@ import {
   chatDocsInput,
   chatImagesInput,
   compactInput,
+  editMessageInputSchema,
   gitContextsInput,
   lifecycleInput,
   prepareChatDocInput,
+  promptContextInputSchema,
   promptTemplateSchema,
   rewindExecuteInput,
   selectionsInput,
+  swipeMessageInputSchema,
   uploadChatImageInput,
   workspaceKey,
 } from '@hlhaya-porta/core';
@@ -55,6 +58,7 @@ export function installSessionBridge(
           images: chatImagesInput.optional(),
           documents: chatDocsInput.optional(),
           useKnowledgeVault: z.boolean().optional(),
+          promptContext: promptContextInputSchema.optional(),
           engine: z.enum(['porta-native', 'codex-app-server']).optional(),
           billingFingerprint: z.string().min(1).max(256).optional(),
         })
@@ -70,6 +74,16 @@ export function installSessionBridge(
   bind('sessionDetail', z.tuple([id]), (s) => host.api(session(s)));
   bind('forkSession', z.tuple([id, z.strictObject({ fromMessageId: id, title: label.optional() })]), (s, p) =>
     host.api(session(s) + '/fork', p),
+  );
+  bind(
+    'editSessionMessage',
+    z.tuple([id, id, editMessageInputSchema.shape.text]),
+    (s, msgId, msgText) => host.api(session(s) + '/messages/' + msgId + '/edit', { text: msgText }),
+  );
+  bind(
+    'swipeSessionMessage',
+    z.tuple([id, id, swipeMessageInputSchema]),
+    (s, msgId, payload) => host.api(session(s) + '/messages/' + msgId + '/swipe', payload),
   );
   bind('sessionAction', z.tuple([id, lifecycleInput]), (s, cmd) =>
     host.api(session(s) + '/lifecycle', cmd),

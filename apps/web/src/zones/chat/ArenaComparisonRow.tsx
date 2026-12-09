@@ -5,6 +5,7 @@ import { Button, Tag } from "../../ui";
 interface ArenaComparisonRowProps {
   group: ArenaGroupSummary;
   selectingId?: string | null;
+  toolBadgeByMsg?: Record<string, { toolName: string; status: string; summary: string }>;
   onSelectWinner: (arenaGroupId: string, assistantMessageId: string) => void;
   onForkCandidate?: (assistantMessageId: string) => void;
 }
@@ -12,6 +13,7 @@ interface ArenaComparisonRowProps {
 export function ArenaComparisonRow({
   group,
   selectingId = null,
+  toolBadgeByMsg,
   onSelectWinner,
   onForkCandidate,
 }: ArenaComparisonRowProps) {
@@ -63,6 +65,17 @@ export function ArenaComparisonRow({
 
               {showArchivedBody ? (
                 <div className="arena-col-body">
+                  {toolBadgeByMsg?.[cand.assistantMessageId] ? (
+                    <div className="arena-col-tool" data-arena-tool={toolBadgeByMsg[cand.assistantMessageId].toolName}>
+                      <Tag tone={toolBadgeByMsg[cand.assistantMessageId].status === "failed" ? "warn" : "info"}>
+                        {toolBadgeByMsg[cand.assistantMessageId].toolName}
+                      </Tag>
+                    </div>
+                  ) : (cand.toolSteps ?? 0) > 0 ? (
+                    <div className="arena-col-tool" data-arena-tool-steps={cand.toolSteps}>
+                      <Tag tone="info">只读工具 {cand.toolSteps} 步</Tag>
+                    </div>
+                  ) : null}
                   {cand.error ? (
                     <p className="arena-col-err">{cand.error}</p>
                   ) : (

@@ -19,6 +19,7 @@ import { MessageStream } from "./components/MessageStream";
 import { QueueBar } from "./components/QueueBar";
 import { SessionGraphPane } from "./components/SessionGraphPane";
 import {
+  buildTavernTurnContext,
   composeTavernPrompt,
   extractRecentSessionTexts,
   findMatchedLore,
@@ -231,17 +232,22 @@ export function ChatZone({
     const docsToSend = att.documents;
     const openingGreeting =
       isTavern && current && committedCount === 0 ? loadSessionGreetingText(current.id) : undefined;
+    const promptContext =
+      isTavern && ws.input.trim() && conn.mode !== "mock"
+        ? buildTavernTurnContext(activePreset, ws.input, openingGreeting, recentLoreHistory)
+        : undefined;
     const textOverride =
-      isTavern && ws.input.trim()
+      isTavern && ws.input.trim() && conn.mode === "mock"
         ? composeTavernPrompt(activePreset, ws.input, openingGreeting, recentLoreHistory)
         : undefined;
     if (arena.arenaMode && !ws.engineChoice.codex && conn.mode !== "mock") {
       void arena.sendArenaTurn(
-        textOverride ?? ws.input,
+        ws.input,
         async () =>
           (await (isTavern ? startTavernGreetingSession(activePreset) : ws.createRootSession()))
             ?.id,
         () => ws.setInput(""),
+        { promptContext, enableTools: !isTavern },
       );
       return;
     }
@@ -249,6 +255,7 @@ export function ChatZone({
     if (imgsToSend.length > 0 || docsToSend.length > 0) att.clearAttachments();
     void ws.sendTurn({
       ...(textOverride ? { textOverride } : {}),
+      ...(promptContext ? { promptContext } : {}),
       ...(gitToSend.length ? { gitContexts: gitToSend } : {}),
       ...(imgsToSend.length ? { images: imgsToSend } : {}),
       ...(docsToSend.length ? { documents: docsToSend } : {}),
@@ -421,25 +428,33 @@ export function ChatZone({
           <>
             <MessageStream
               messages={hydrateSessionMessagesWithGreeting(current)} compactions={current.compactions}
-              arenaGroups={arena.groups} selectingArenaId={arena.selectingId} onSelectArenaWinner={(gid, mid) => void arena.selectWinner(gid, mid)}
+              arenaGroups={arena.groups} selectingArenaId={arena.selectingId} toolBadgeByMsg={arena.toolBadgeByMsg} onSelectArenaWinner={(gid, mid) => void arena.selectWinner(gid, mid)}
               displayRegexRules={isTavern ? activePreset.displayRegexRules : undefined}
               root={isTavern ? undefined : current.workspacePath} isTavernMode={isTavern}
               assistantLabel={isTavern ? activePreset.characterName || "伴谈者" : "Porta"}
               userLabel={isTavern ? activePreset.userName || "你" : "你"}
               highlightMessage={effectiveHighlight} isRunning={isRunning}
+              swipingMessageId={ws.swipingMessageId}
               onLocation={!isTavern && conn.mode !== "mock" && current.workspacePath ? (path, line) => panel.show(current.workspacePath, path, line) : undefined}
               onPreviewArtifact={conn.mode !== "mock" ? (artifact) => panel.openArtifact(artifact) : undefined}
               onForkFromMessage={ws.forkFromMessage}
               onRewindFromMessage={isTavern ? undefined : (msg) => void ctx.openRewind(msg)}
-              onEditMessage={conn.mode === "mock" ? (msgId, nextText) => {
-                if (!current) return;
-                ws.setSessions((prev) => {
-                  const s = prev[current.id];
-                  if (!s) return prev;
-                  return { ...prev, [current.id]: { ...s, messages: s.messages.map((m) => m.id === msgId
-                    ? { ...m, parts: [...m.parts.filter((p) => p.type !== "text"), { type: "text" as const, text: nextText }] } : m) } };
-                });
-              } : undefined}
+              onEditMessage={(msgId, nextText) => void ws.editMessage(msgId, nextText)}
+              onSwipeMessage={conn.mode !== "mock" && !ws.engineChoice.codex ? (msgId, action) =>
+                void ws.swipeMessage(msgId, {
+                  action,
+                  ...(action === "regenerate" && isTavern
+                    ? {
+                        promptContext: buildTavernTurnContext(
+                          activePreset,
+                          "",
+                          loadSessionGreetingText(current.id),
+                          recentLoreHistory,
+                        ),
+                      }
+                    : {}),
+                })
+              : undefined}
             />
 
             <ApprovalList

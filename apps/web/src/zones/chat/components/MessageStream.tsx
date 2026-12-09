@@ -19,9 +19,11 @@ interface MessageStreamProps {
   compactions?: CompactionRecord[];
   arenaGroups?: ArenaGroupSummary[];
   selectingArenaId?: string | null;
+  toolBadgeByMsg?: Record<string, { toolName: string; status: string; summary: string }>;
   onSelectArenaWinner?: (arenaGroupId: string, assistantMessageId: string) => void;
   displayRegexRules?: Array<{ id: string; pattern: string; replacement: string; enabled: boolean }>;
   isRunning: boolean;
+  swipingMessageId?: string | null;
   highlightMessage?: string;
   root?: string;
   isTavernMode?: boolean;
@@ -32,6 +34,7 @@ interface MessageStreamProps {
   onForkFromMessage: (msg: ChatMessage) => void;
   onRewindFromMessage?: (msg: ChatMessage) => void;
   onEditMessage?: (msgId: string, nextText: string) => void;
+  onSwipeMessage?: (msgId: string, action: "prev" | "next" | "regenerate") => void;
 }
 
 function coalesceDisplayParts(
@@ -66,9 +69,11 @@ export function MessageStream({
   compactions = [],
   arenaGroups = [],
   selectingArenaId = null,
+  toolBadgeByMsg,
   onSelectArenaWinner,
   displayRegexRules,
   isRunning,
+  swipingMessageId = null,
   highlightMessage,
   root,
   isTavernMode = false,
@@ -79,6 +84,7 @@ export function MessageStream({
   onForkFromMessage,
   onRewindFromMessage,
   onEditMessage,
+  onSwipeMessage,
 }: MessageStreamProps) {
   const [expandedTools, setExpandedTools] = useState<Record<string, boolean>>({});
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -209,10 +215,11 @@ export function MessageStream({
                       <Icon name={copiedId === msg.id ? "check" : "copy"} size={12} />
                       {copiedId === msg.id ? "已复制" : "复制"}
                     </Button>
-                    {onEditMessage && (
+                    {onEditMessage && !msg.id.startsWith("msg-greet-") && (
                       <Button
                         size="sm"
                         variant="quiet"
+                        data-edit-msg={msg.id}
                         onClick={() => {
                           const plain = displayParts
                             .map((p) => (p.type === "text" ? p.text : ""))
@@ -225,6 +232,49 @@ export function MessageStream({
                         <Icon name="edit" size={12} />
                         编辑
                       </Button>
+                    )}
+                    {onSwipeMessage && msg.role === "assistant" && !msg.id.startsWith("msg-greet-") && (
+                      <>
+                        {(msg.swipeCount ?? 0) > 1 && (
+                          <span className="chat-swipe-pager" data-swipe-pager={msg.id}>
+                            <Button
+                              size="sm"
+                              variant="quiet"
+                              data-swipe-prev={msg.id}
+                              disabled={isRunning || swipingMessageId === msg.id || (msg.activeSwipeIndex ?? 0) <= 0}
+                              onClick={() => onSwipeMessage(msg.id, "prev")}
+                            >
+                              ‹
+                            </Button>
+                            <span className="mono" data-swipe-count={msg.id}>
+                              {(msg.activeSwipeIndex ?? 0) + 1}/{msg.swipeCount}
+                            </span>
+                            <Button
+                              size="sm"
+                              variant="quiet"
+                              data-swipe-next={msg.id}
+                              disabled={
+                                isRunning ||
+                                swipingMessageId === msg.id ||
+                                (msg.activeSwipeIndex ?? 0) >= (msg.swipeCount ?? 1) - 1
+                              }
+                              onClick={() => onSwipeMessage(msg.id, "next")}
+                            >
+                              ›
+                            </Button>
+                          </span>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="quiet"
+                          data-swipe-regen={msg.id}
+                          disabled={isRunning || swipingMessageId === msg.id}
+                          onClick={() => onSwipeMessage(msg.id, "regenerate")}
+                        >
+                          <Icon name="refresh" size={12} />
+                          {swipingMessageId === msg.id ? "重写中" : "重写"}
+                        </Button>
+                      </>
                     )}
                     {onRewindFromMessage && !isTavernMode && (
                       <Button
@@ -442,6 +492,7 @@ export function MessageStream({
               <ArenaComparisonRow
                 group={attachedArena}
                 selectingId={selectingArenaId}
+                toolBadgeByMsg={toolBadgeByMsg}
                 onSelectWinner={onSelectArenaWinner}
                 onForkCandidate={(candMsgId) => {
                   const candMsg = messages.find((m) => m.id === candMsgId);

@@ -10,6 +10,7 @@ import type {
 } from "./tweaks.js";
 import type {
   ArenaGroupSummary,
+  ArenaStreamEvent,
   ArenaTurnRequest,
   CacheSavingsSummary,
 } from "./arena.js";
@@ -26,6 +27,7 @@ import type {
   RunRecord,
   SessionDetail,
   SessionSummary,
+  SwipeMessageRequest,
   TurnAcceptedResponse,
 } from "./index.js";
 
@@ -210,6 +212,14 @@ export interface PortaDesktopBridge extends WorkspaceFileBridge, InsightsBridge,
   arenaStart(input:ArenaTurnRequest):Promise<ArenaGroupSummary>;
   arenaWait(sessionId:string,arenaGroupId:string):Promise<ArenaGroupSummary>;
   arenaSelectWinner(input:{sessionId:string;arenaGroupId:string;winnerMessageId:string}):Promise<ArenaGroupSummary>;
+  subscribeArenaEvents(
+    sessionId: string,
+    arenaGroupId: string,
+    onEvent: (ev: ArenaStreamEvent) => void,
+    onClose?: (error?: string) => void,
+  ): () => void;
+  editSessionMessage(sessionId: string, messageId: string, text: string): Promise<SessionDetail>;
+  swipeSessionMessage(sessionId: string, messageId: string, payload: SwipeMessageRequest): Promise<SessionDetail>;
   relayCacheSavings(days?:number):Promise<CacheSavingsSummary>;
   collaborationOverview(query?: OverviewQuery): Promise<CollaborationOverviewRow[]>;
   teamCreate(spec: TeamSpec): Promise<TeamCard>;

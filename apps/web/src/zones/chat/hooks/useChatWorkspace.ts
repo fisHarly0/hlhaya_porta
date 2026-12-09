@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import type { ChatDocAttachment, ChatImageAttachment, ChatMessage, GitContextTarget, SessionDetail } from "@hlhaya-porta/contracts";
+import type {
+  ChatDocAttachment,
+  ChatImageAttachment,
+  ChatMessage,
+  GitContextTarget,
+  SessionDetail,
+  SwipeMessageRequest,
+  TurnPromptContext,
+} from "@hlhaya-porta/contracts";
 import {
   normalizeQueueItem,
   portaClient,
@@ -35,6 +43,7 @@ export function useChatWorkspace(
   const [selectedModel, setSelectedModel] = useState("gpt-6-astra");
   const [statusNotice, setStatusNotice] = useState("");
   const [decidingApprovalId, setDecidingApprovalId] = useState<string | null>(null);
+  const [swipingMessageId, setSwipingMessageId] = useState<string | null>(null);
   const mockAbortRef = useRef<AbortController | null>(null);
   const selection = useRef(activeId);
   const selectionVersion = useRef(0);
@@ -243,7 +252,14 @@ export function useChatWorkspace(
   }, refreshRemoteSession, setStatusNotice, text => setInput(prev => prev || text));
 
   const firstSend = useFirstSend();
-  const sendTurn = (extra?: { textOverride?: string; gitContexts?: GitContextTarget[]; images?: ChatImageAttachment[]; documents?: ChatDocAttachment[]; useKnowledgeVault?: boolean }) => firstSend.submit(!current, async () => {
+  const sendTurn = (extra?: {
+    textOverride?: string;
+    promptContext?: TurnPromptContext;
+    gitContexts?: GitContextTarget[];
+    images?: ChatImageAttachment[];
+    documents?: ChatDocAttachment[];
+    useKnowledgeVault?: boolean;
+  }) => firstSend.submit(!current, async () => {
     const promptText = input.trim();
     const wireText = extra?.textOverride?.trim() || promptText;
     if (!promptText || isBusy || !engineChoice.ready || submission.pending) return;
@@ -275,7 +291,19 @@ export function useChatWorkspace(
         ? {engine: "codex-app-server" as const, billingFingerprint:engineChoice.info?.billingFingerprint}
         : {model:selectedModel,enableReasoning:true};
       if (engineChoice.codex) engineChoice.confirm(false);
-      await submission.submit({ kind: "turn", payload: { text: wireText, ...options, ...(quotes.length ? { selections: quotes } : {}), ...(extra?.gitContexts?.length ? { gitContexts: extra.gitContexts } : {}), ...(extra?.images?.length ? { images: extra.images } : {}), ...(extra?.documents?.length ? { documents: extra.documents } : {}), ...(extra?.useKnowledgeVault ? { useKnowledgeVault: true } : {}) } }, sid);
+      await submission.submit({
+        kind: "turn",
+        payload: {
+          text: wireText,
+          ...options,
+          ...(extra?.promptContext ? { promptContext: extra.promptContext } : {}),
+          ...(quotes.length ? { selections: quotes } : {}),
+          ...(extra?.gitContexts?.length ? { gitContexts: extra.gitContexts } : {}),
+          ...(extra?.images?.length ? { images: extra.images } : {}),
+          ...(extra?.documents?.length ? { documents: extra.documents } : {}),
+          ...(extra?.useKnowledgeVault ? { useKnowledgeVault: true } : {}),
+        },
+      }, sid);
       return;
     }
 
@@ -466,6 +494,59 @@ export function useChatWorkspace(
     setStatusNotice(`已导入只读外部会话「${imported.title}」（来源：${imported.origin}）。`);
   };
 
+  const editMessage = async (msgId: string, nextText: string) => {
+    if (!current || !nextText.trim()) return;
+    if (conn.mode === "mock") {
+      setSessions((prev) => {
+        const s = prev[current.id];
+        if (!s) return prev;
+        return {
+          ...prev,
+          [current.id]: {
+            ...s,
+            messages: s.messages.map((m) =>
+              m.id === msgId
+                ? {
+                    ...m,
+                    parts: [
+                      { type: "text" as const, text: nextText },
+                      ...m.parts.filter((p) => p.type !== "text"),
+                    ],
+                  }
+                : m,
+            ),
+          },
+        };
+      });
+      return;
+    }
+    try {
+      const updated = await portaClient.editMessage(conn, current.id, msgId, nextText);
+      latestRead.current.set(current.id, ++readOrder.current);
+      setSessions((prev) => ({ ...prev, [current.id]: updated }));
+      setStatusNotice("已保存消息修改。");
+    } catch (err) {
+      setStatusNotice(`编辑失败：${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
+  const swipeMessage = async (msgId: string, payload: SwipeMessageRequest) => {
+    if (!current || conn.mode === "mock" || swipingMessageId) return;
+    setSwipingMessageId(msgId);
+    try {
+      const updated = await portaClient.swipeMessage(conn, current.id, msgId, {
+        ...payload,
+        ...(payload.action === "regenerate" && !payload.model ? { model: selectedModel } : {}),
+      });
+      latestRead.current.set(current.id, ++readOrder.current);
+      setSessions((prev) => ({ ...prev, [current.id]: updated }));
+    } catch (err) {
+      setStatusNotice(`重写/切换失败：${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setSwipingMessageId(null);
+    }
+  };
+
   return {
     sessions, setSessions, refreshRemoteSession,
     treeNodes: buildTreeFromSessions(sessions),
@@ -476,6 +557,7 @@ export function useChatWorkspace(
     engineChoice,
     queueItems,
     decidingApprovalId,
+    swipingMessageId,
     input,
     setInput,
     selectedModel,
@@ -486,6 +568,8 @@ export function useChatWorkspace(
     createRootSession,
     forkFromMessage,
     importLocalSession,
+    editMessage,
+    swipeMessage,
     submission,
     sendTurn, startingFirstTurn: firstSend.starting,
     enqueueInput,

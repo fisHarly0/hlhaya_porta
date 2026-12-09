@@ -11,6 +11,7 @@ import type {
   RunRecord,
   SessionDetail,
   SessionSummary,
+  SwipeMessageRequest,
   TurnAcceptedResponse,
 } from "@hlhaya-porta/contracts";
 import {
@@ -146,11 +147,44 @@ export const portaClient = {
         ...(payload.images?.length ? { images: payload.images } : {}),
         ...(payload.documents?.length ? { documents: payload.documents } : {}),
         ...(payload.useKnowledgeVault ? { useKnowledgeVault: true } : {}),
+        ...(payload.promptContext ? { promptContext: payload.promptContext } : {}),
       });
     }
     return requestEnvelope<TurnAcceptedResponse>(
       cfg,
       `/api/sessions/${encodeURIComponent(sessionId)}/turns`,
+      { method: "POST", body: JSON.stringify(payload) },
+    );
+  },
+
+  async editMessage(
+    cfg: DaemonConnectionConfig,
+    sessionId: string,
+    messageId: string,
+    text: string,
+  ): Promise<SessionDetail> {
+    if (cfg.mode === "desktop") {
+      return requireBridge().editSessionMessage(sessionId, messageId, text);
+    }
+    return requestEnvelope<SessionDetail>(
+      cfg,
+      `/api/sessions/${encodeURIComponent(sessionId)}/messages/${encodeURIComponent(messageId)}/edit`,
+      { method: "POST", body: JSON.stringify({ text }) },
+    );
+  },
+
+  async swipeMessage(
+    cfg: DaemonConnectionConfig,
+    sessionId: string,
+    messageId: string,
+    payload: SwipeMessageRequest,
+  ): Promise<SessionDetail> {
+    if (cfg.mode === "desktop") {
+      return requireBridge().swipeSessionMessage(sessionId, messageId, payload);
+    }
+    return requestEnvelope<SessionDetail>(
+      cfg,
+      `/api/sessions/${encodeURIComponent(sessionId)}/messages/${encodeURIComponent(messageId)}/swipe`,
       { method: "POST", body: JSON.stringify(payload) },
     );
   },

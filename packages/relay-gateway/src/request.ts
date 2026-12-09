@@ -79,16 +79,17 @@ export function makeRequest(
   const headers = new Headers(c.extraHeaders);
   headers.set('content-type', 'application/json');
   const history = asMessages(r);
+  const isDepthInjected = (m: (typeof history)[number]) => m.id.startsWith('depth-inj-');
   const system = [
     r.staticSystemPrefix,
     ...history
-      .filter((m) => m.role === 'system')
+      .filter((m) => m.role === 'system' && !isDepthInjected(m))
       .flatMap((m) => m.parts.flatMap((p) => (p.type === 'text' ? [p.text] : []))),
     r.dynamicContextSuffix,
   ]
     .filter(Boolean)
     .join('\n\n');
-  const messages = history.filter((m) => m.role !== 'system');
+  const messages = history.filter((m) => m.role !== 'system' || isDepthInjected(m));
   const tools = r.tools?.map((t) => ({
     name: t.name,
     description: t.description,

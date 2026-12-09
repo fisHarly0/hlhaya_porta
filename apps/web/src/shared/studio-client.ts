@@ -1,5 +1,6 @@
 import type {
   ArenaGroupSummary,
+  ArenaStreamEvent,
   ArenaTurnRequest,
   CacheSavingsSummary,
   CanvasApplyRequest,
@@ -311,6 +312,76 @@ export function studioClient(cfg: DaemonConnectionConfig) {
               '/select',
             { method: 'POST', body: JSON.stringify({ winnerMessageId: input.winnerMessageId }) },
           ),
+    subscribeArena: async (
+      sessionId: string,
+      arenaGroupId: string,
+      onEvent: (ev: ArenaStreamEvent) => void,
+      signal: AbortSignal,
+    ): Promise<void> => {
+      if (signal.aborted) return;
+      if (cfg.mode === 'desktop') {
+        await new Promise<void>((resolve, reject) => {
+          const dispose = requireBridge().subscribeArenaEvents(
+            sessionId,
+            arenaGroupId,
+            onEvent,
+            (error) => {
+              signal.removeEventListener('abort', onAbort);
+              if (error) reject(new Error(error));
+              else resolve();
+            },
+          );
+          function onAbort() {
+            dispose();
+            signal.removeEventListener('abort', onAbort);
+            resolve();
+          }
+          signal.addEventListener('abort', onAbort, { once: true });
+          if (signal.aborted) onAbort();
+        });
+        return;
+      }
+      if (cfg.mode !== 'live') return;
+      const res = await fetch(
+        cfg.baseUrl.replace(/\/$/, '') +
+          '/api/sessions/' +
+          encodeURIComponent(sessionId) +
+          '/arena/' +
+          encodeURIComponent(arenaGroupId) +
+          '/events',
+        {
+          headers: {
+            Accept: 'text/event-stream',
+            ...(cfg.bootToken.trim() ? { 'X-Porta-Token': cfg.bootToken.trim() } : {}),
+          },
+          signal,
+        },
+      );
+      if (!res.ok || !res.body) throw new Error('ARENA_SSE_UNAVAILABLE');
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let buf = '';
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          const frames = buf.split('\n\n');
+          buf = frames.pop() ?? '';
+          for (const f of frames) {
+            for (const ln of f.split('\n')) {
+              if (ln.startsWith('data:')) {
+                const raw = ln.slice(5).trim();
+                if (raw) onEvent(JSON.parse(raw) as ArenaStreamEvent);
+              }
+            }
+          }
+        }
+      } finally {
+        await reader.cancel().catch(() => {});
+        reader.releaseLock();
+      }
+    },
     relayCacheSavings: (days = 90): Promise<CacheSavingsSummary> =>
       cfg.mode === 'desktop'
         ? requireBridge().relayCacheSavings(days)

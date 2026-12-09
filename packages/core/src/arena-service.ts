@@ -1,20 +1,40 @@
 import { createHash, randomUUID } from 'node:crypto';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { DatabaseSync } from 'node:sqlite';
-import type {
-  ArenaCandidateState,
-  ArenaGroupSummary,
-  ArenaTurnRequest,
-  ChatMessage,
-  RelayAttemptTelemetry,
+import type { CapabilityBus } from '@hlhaya-porta/capability-bus';
+import {
+  applyDepthInjections,
+  type ArenaCandidateState,
+  type ArenaGroupSummary,
+  type ArenaStreamEvent,
+  type ArenaTurnRequest,
+  type ChatMessage,
+  type ChatMessagePart,
+  type RelayAttemptTelemetry,
+  type RelayStreamEvent,
+  type ToolExecutionOutput,
+  type TurnPromptContext,
 } from '@hlhaya-porta/contracts';
 import type { RelayGateway } from '@hlhaya-porta/relay-gateway';
 import { builtInRates, estimate } from './model-rates.js';
 import { ApiFault, type Store } from './store.js';
 import { persist } from './tool-loop.js';
 
+const MAX_ARENA_TOOL_STEPS = 6;
+const MAX_ARENA_SSE_LISTENERS = 8;
+const ARENA_SSE_HIGH_WATER = 256 * 1024;
+
+function ensureArenaColumn(db: DatabaseSync, col: string, ddl: string): void {
+  const cols = db.prepare('PRAGMA table_info(arena_candidates)').all() as Array<{ name: string }>;
+  if (!cols.some((c) => c.name === col)) {
+    db.exec(`ALTER TABLE arena_candidates ADD COLUMN ${col} ${ddl}`);
+  }
+}
+
 export class ArenaService {
   private readonly inflight = new Map<string, Promise<void>>();
   private readonly controllers = new Map<string, AbortController>();
+  private readonly streams = new Map<string, Set<ServerResponse>>();
 
   constructor(
     private readonly db: DatabaseSync,
@@ -23,6 +43,7 @@ export class ArenaService {
     private readonly systemPrefix?: (sessionId: string) => Promise<string | undefined>,
     private readonly hydrateMessages?: (messages: ChatMessage[]) => Promise<ChatMessage[]>,
     private readonly onSettled?: (sessionId: string) => void,
+    private readonly busFor?: (sessionId: string) => CapabilityBus | undefined,
   ) {
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS arena_groups (
@@ -54,15 +75,90 @@ export class ArenaService {
       CREATE INDEX IF NOT EXISTS idx_arena_cands_group ON arena_candidates(arena_group_id);
       CREATE INDEX IF NOT EXISTS idx_arena_cands_session_status ON arena_candidates(session_id, status);
     `);
+    ensureArenaColumn(this.db, 'tool_steps', 'INTEGER NOT NULL DEFAULT 0');
     // 启动恢复：将进程重启遗留的 running 竞技场候选统一收敛为 failed
     this.db
       .prepare(`UPDATE arena_candidates SET status = 'failed', error = 'DAEMON_RESTART' WHERE status = 'running'`)
       .run();
   }
 
+  private writeSse(res: ServerResponse, ev: ArenaStreamEvent): void {
+    if (res.destroyed || res.writableEnded) return;
+    const frame = `data: ${JSON.stringify(ev)}\n\n`;
+    if (res.writableLength + Buffer.byteLength(frame) > ARENA_SSE_HIGH_WATER) {
+      res.destroy();
+      return;
+    }
+    res.write(frame);
+    if (ev.type === 'group_done') res.end();
+  }
+
+  private emitStream(arenaGroupId: string, ev: ArenaStreamEvent): void {
+    const listeners = this.streams.get(arenaGroupId);
+    if (!listeners) return;
+    for (const res of [...listeners]) {
+      this.writeSse(res, ev);
+      if (ev.type === 'group_done' || res.destroyed) listeners.delete(res);
+    }
+    if (listeners.size === 0) this.streams.delete(arenaGroupId);
+  }
+
+  subscribeGroup(sessionId: string, arenaGroupId: string, req: IncomingMessage, res: ServerResponse): void {
+    const group = this.getGroup(arenaGroupId);
+    if (group.sessionId !== sessionId) throw new ApiFault(403, 'ARENA_SESSION_MISMATCH');
+
+    const listeners = this.streams.get(arenaGroupId) ?? new Set<ServerResponse>();
+    if (listeners.size >= MAX_ARENA_SSE_LISTENERS) {
+      throw new ApiFault(429, 'TOO_MANY_ARENA_STREAMS');
+    }
+
+    res.writeHead(200, {
+      'content-type': 'text/event-stream; charset=utf-8',
+      'cache-control': 'no-store',
+    });
+    res.flushHeaders();
+    this.writeSse(res, { type: 'snapshot', group });
+
+    const stillActive =
+      this.inflight.has(arenaGroupId) ||
+      group.candidates.some((c) => c.status === 'running' || c.status === 'queued');
+    if (!stillActive) {
+      this.writeSse(res, { type: 'group_done', group });
+      return;
+    }
+
+    listeners.add(res);
+    this.streams.set(arenaGroupId, listeners);
+    const keepalive = setInterval(() => {
+      if (res.destroyed || res.writableEnded) return;
+      if (res.writableLength > ARENA_SSE_HIGH_WATER) res.destroy();
+      else res.write(': keepalive\n\n');
+    }, 15_000);
+    const cleanup = () => {
+      clearInterval(keepalive);
+      listeners.delete(res);
+      if (listeners.size === 0) this.streams.delete(arenaGroupId);
+    };
+    req.once('close', cleanup);
+    res.once('close', cleanup);
+  }
+
+  cancelGroup(sessionId: string, arenaGroupId: string): ArenaGroupSummary {
+    const group = this.getGroup(arenaGroupId);
+    if (group.sessionId !== sessionId) throw new ApiFault(403, 'ARENA_SESSION_MISMATCH');
+    this.controllers.get(arenaGroupId)?.abort();
+    return this.getGroup(arenaGroupId);
+  }
+
   async close(): Promise<void> {
     for (const ctl of this.controllers.values()) ctl.abort();
     await Promise.allSettled(this.inflight.values());
+    for (const listeners of this.streams.values()) {
+      for (const res of listeners) {
+        if (!res.destroyed && !res.writableEnded) res.end();
+      }
+    }
+    this.streams.clear();
   }
 
   hasActiveSessionArena(sessionId: string): boolean {
@@ -111,6 +207,8 @@ export class ArenaService {
           models,
           req.preferredChannelIds ?? null,
           req.enableReasoning ?? false,
+          req.enableTools ?? true,
+          req.promptContext ?? null,
         ]),
       )
       .digest('hex');
@@ -225,16 +323,26 @@ export class ArenaService {
     const allDone = (async () => {
       try {
         const rawMessages = this.store.workbench.modelMessages(req.sessionId);
-        const modelMessages = this.hydrateMessages ? await this.hydrateMessages(rawMessages) : rawMessages;
-        const staticSystemPrefix = await this.systemPrefix?.(req.sessionId);
+        const hydrated = this.hydrateMessages ? await this.hydrateMessages(rawMessages) : rawMessages;
+        const modelMessages = applyDepthInjections(
+          hydrated,
+          req.promptContext?.depthInjections,
+          req.promptContext?.assistantPrefill,
+        );
+        const basePrefix = await this.systemPrefix?.(req.sessionId);
+        const staticSystemPrefix =
+          [basePrefix, req.promptContext?.systemPrefix].filter(Boolean).join('\n\n') || undefined;
         await Promise.allSettled(
           candidateSeeds.map((seed) =>
             this.runSingleCandidate({
+              arenaGroupId,
               sessionId: req.sessionId,
               seed,
               modelMessages,
               staticSystemPrefix,
+              promptContext: req.promptContext,
               enableReasoning: req.enableReasoning,
+              enableTools: req.enableTools ?? true,
               signal: groupCtl.signal,
             }),
           ),
@@ -255,6 +363,11 @@ export class ArenaService {
       } finally {
         this.controllers.delete(arenaGroupId);
         this.inflight.delete(arenaGroupId);
+        try {
+          this.emitStream(arenaGroupId, { type: 'group_done', group: this.getGroup(arenaGroupId) });
+        } catch {
+          // 忽略关闭阶段状态读取异常
+        }
         this.onSettled?.(req.sessionId);
       }
     })();
@@ -263,7 +376,19 @@ export class ArenaService {
     return { group: this.getGroup(arenaGroupId), deduplicated: false };
   }
 
+  private computeAttemptCost(attempt: RelayAttemptTelemetry, fallbackModel: string): number {
+    const targetModel = attempt.reportedModel ?? attempt.upstreamModel ?? fallbackModel;
+    const customRow = this.db
+      .prepare('SELECT rate FROM budget_rates WHERE channel = ? AND model = ?')
+      .get(attempt.channelId, targetModel) as { rate?: string } | undefined;
+    const customRate = customRow?.rate ? JSON.parse(String(customRow.rate)) : undefined;
+    const rate = customRate ?? builtInRates.find((r) => r.model === targetModel) ?? builtInRates[0];
+    const charge = estimate(attempt, rate);
+    return charge.kind === 'priced' ? Number(charge.pico) / 1e12 : 0;
+  }
+
   private async runSingleCandidate(opts: {
+    arenaGroupId: string;
     sessionId: string;
     seed: {
       runId: string;
@@ -273,82 +398,239 @@ export class ArenaService {
     };
     modelMessages: ChatMessage[];
     staticSystemPrefix?: string;
+    promptContext?: TurnPromptContext;
     enableReasoning?: boolean;
+    enableTools: boolean;
     signal: AbortSignal;
   }): Promise<void> {
-    const { sessionId, seed, modelMessages, staticSystemPrefix, enableReasoning, signal } = opts;
+    const {
+      arenaGroupId,
+      sessionId,
+      seed,
+      modelMessages,
+      staticSystemPrefix,
+      promptContext,
+      enableReasoning,
+      enableTools,
+      signal,
+    } = opts;
     let textAcc = '';
     let ttftMs: number | undefined;
-    let lastAttempt: RelayAttemptTelemetry | undefined;
+    let totalCostUsd = 0;
+    let hasPricedCost = false;
+    let lastChannelId: string | undefined;
     let streamErr: string | undefined;
+    let toolSteps = 0;
+
+    const available = enableTools ? this.busFor?.(sessionId) : undefined;
+    const loaded = new Set<string>();
+    const candidateMessages: ChatMessage[] = modelMessages.map((m) => ({
+      ...m,
+      parts: [...m.parts],
+    }));
 
     try {
-      await this.gateway.invoke(
-        {
-          requestId: seed.runId,
-          sessionId,
-          model: seed.model,
-          messages: modelMessages,
-          staticSystemPrefix,
-          preferredChannelId: seed.preferredChannelId,
-          enableReasoning,
-        },
-        {
-          signal,
-          onDispatch: (l) => persist(() => this.store.log({ ...l, runId: undefined })),
-          onAttempt: (l) => {
-            lastAttempt = l;
-            return persist(() => this.store.log({ ...l, runId: undefined }));
+      for (let step = 1; step <= MAX_ARENA_TOOL_STEPS; step++) {
+        signal.throwIfAborted();
+        const requestId = step === 1 ? seed.runId : `${seed.runId}/${step}`;
+        const toolCalls: Array<Extract<RelayStreamEvent, { type: 'tool_call' }>> = [];
+        let finishReason: string | undefined;
+        let lastAttempt: RelayAttemptTelemetry | undefined;
+        const readOnlyTools = available
+          ? available.tools(loaded).filter((t) => !t.name.startsWith('mcp_') && available.isReadOnlyTool(t.name))
+          : undefined;
+
+        await this.gateway.invoke(
+          {
+            requestId,
+            sessionId,
+            model: seed.model,
+            messages: candidateMessages,
+            staticSystemPrefix,
+            temperature: promptContext?.temperature,
+            preferredChannelId: seed.preferredChannelId,
+            enableReasoning,
+            tools: readOnlyTools?.length ? readOnlyTools : undefined,
           },
-          onEvent: async (e) => {
-            if (e.type === 'output_started') {
-              ttftMs = e.ttftMs;
-              await persist(() => this.store.markOutput(seed.runId, e.attempt, e.ttftMs));
-            } else if (e.type === 'stream_reset') {
-              textAcc = '';
-              await persist(() =>
-                this.db
-                  .prepare(`UPDATE arena_candidates SET text = '' WHERE run_id = ?`)
-                  .run(seed.runId),
-              );
-            } else if (e.type === 'text_delta') {
-              textAcc += e.delta;
-              await persist(() =>
-                this.db
-                  .prepare(`UPDATE arena_candidates SET text = ?, ttft_ms = coalesce(?, ttft_ms) WHERE run_id = ?`)
-                  .run(textAcc, ttftMs ?? null, seed.runId),
-              );
-            } else if (e.type === 'error') {
-              streamErr = e.message || e.code;
+          {
+            signal,
+            onDispatch: (l) => persist(() => this.store.log({ ...l, runId: undefined })),
+            onAttempt: (l) => {
+              lastAttempt = l;
+              lastChannelId = l.channelId;
+              return persist(() => this.store.log({ ...l, runId: undefined }));
+            },
+            onEvent: async (e) => {
+              if (e.type === 'output_started') {
+                if (ttftMs === undefined) ttftMs = e.ttftMs;
+                await persist(() => this.store.markOutput(requestId, e.attempt, e.ttftMs));
+              } else if (e.type === 'stream_reset') {
+                textAcc = '';
+                this.emitStream(arenaGroupId, {
+                  type: 'candidate_reset',
+                  arenaGroupId,
+                  runId: seed.runId,
+                  assistantMessageId: seed.assistantMessageId,
+                });
+                await persist(() =>
+                  this.db
+                    .prepare(`UPDATE arena_candidates SET text = '' WHERE run_id = ?`)
+                    .run(seed.runId),
+                );
+              } else if (e.type === 'text_delta') {
+                textAcc += e.delta;
+                this.emitStream(arenaGroupId, {
+                  type: 'candidate_delta',
+                  arenaGroupId,
+                  runId: seed.runId,
+                  assistantMessageId: seed.assistantMessageId,
+                  model: seed.model,
+                  delta: e.delta,
+                  ...(ttftMs !== undefined ? { ttftMs } : {}),
+                });
+                await persist(() =>
+                  this.db
+                    .prepare(`UPDATE arena_candidates SET text = ?, ttft_ms = coalesce(?, ttft_ms) WHERE run_id = ?`)
+                    .run(textAcc, ttftMs ?? null, seed.runId),
+                );
+              } else if (e.type === 'tool_call') {
+                toolCalls.push(e);
+              } else if (e.type === 'completed') {
+                finishReason = e.finishReason;
+              } else if (e.type === 'error') {
+                streamErr = e.message || e.code;
+              }
+            },
+          },
+        );
+
+        if (lastAttempt) {
+          if (ttftMs === undefined && lastAttempt.ttftMs !== undefined) ttftMs = lastAttempt.ttftMs;
+          const stepCost = this.computeAttemptCost(lastAttempt, seed.model);
+          if (stepCost > 0) {
+            totalCostUsd += stepCost;
+            hasPricedCost = true;
+          }
+        }
+
+        if (streamErr || toolCalls.length === 0 || finishReason !== 'tool_calls') break;
+        if (!available || step === MAX_ARENA_TOOL_STEPS) {
+          streamErr = !available ? 'WORKSPACE_NOT_AUTHORIZED' : 'STEP_LIMIT';
+          break;
+        }
+
+        const assistantToolParts: ChatMessagePart[] = toolCalls.map((tc) => ({
+          type: 'tool_call',
+          toolCallId: tc.toolCallId,
+          toolName: tc.toolName,
+          toolArgsJson: tc.argsJson,
+          providerMeta: tc.providerMeta,
+        }));
+        const resultParts: ChatMessagePart[] = [];
+
+        for (const tc of toolCalls) {
+          signal.throwIfAborted();
+          const allowed = !tc.toolName.startsWith('mcp_') && available.isReadOnlyTool(tc.toolName);
+          let out: ToolExecutionOutput;
+          if (!allowed) {
+            out = {
+              isError: true,
+              summary: 'ARENA_READ_ONLY_TOOLS',
+              content: '竞技场并发模式仅允许只读工具调用。',
+            };
+            this.emitStream(arenaGroupId, {
+              type: 'candidate_tool',
+              arenaGroupId,
+              runId: seed.runId,
+              assistantMessageId: seed.assistantMessageId,
+              toolName: tc.toolName,
+              status: 'failed',
+              summary: out.summary,
+            });
+          } else {
+            this.emitStream(arenaGroupId, {
+              type: 'candidate_tool',
+              arenaGroupId,
+              runId: seed.runId,
+              assistantMessageId: seed.assistantMessageId,
+              toolName: tc.toolName,
+              status: 'started',
+              summary: `正在只读执行 ${tc.toolName}`,
+            });
+            try {
+              const args: unknown = JSON.parse(tc.argsJson);
+              const execRes = await available.execute(tc.toolName, args, seed.assistantMessageId, loaded, signal);
+              if ('proposal' in execRes) {
+                out = {
+                  isError: true,
+                  summary: 'ARENA_READ_ONLY_TOOLS',
+                  content: '竞技场并发模式不允许产生文件变更或命令审批提案。',
+                };
+              } else {
+                for (const n of execRes.loaded ?? []) loaded.add(n);
+                out = execRes.output;
+              }
+            } catch (err) {
+              signal.throwIfAborted();
+              out = {
+                isError: true,
+                summary: err instanceof Error ? err.message : 'TOOL_FAILED',
+                content: err instanceof Error ? err.message : String(err),
+              };
             }
-          },
-        },
-      );
+            this.emitStream(arenaGroupId, {
+              type: 'candidate_tool',
+              arenaGroupId,
+              runId: seed.runId,
+              assistantMessageId: seed.assistantMessageId,
+              toolName: tc.toolName,
+              status: out.isError ? 'failed' : 'completed',
+              summary: out.summary,
+            });
+          }
+          resultParts.push({
+            type: 'tool_result',
+            toolName: tc.toolName,
+            toolCallId: tc.toolCallId,
+            toolResult: out,
+            isError: out.isError,
+          });
+        }
+
+        toolSteps += 1;
+        await persist(() =>
+          this.db.prepare('UPDATE arena_candidates SET tool_steps = ? WHERE run_id = ?').run(toolSteps, seed.runId),
+        );
+        candidateMessages.push({
+          id: `arena-tc-${seed.runId}-${step}`,
+          ordinal: 0,
+          role: 'assistant',
+          commitState: 'committed',
+          createdAt: '',
+          parts: assistantToolParts,
+        });
+        candidateMessages.push({
+          id: `arena-tr-${seed.runId}-${step}`,
+          ordinal: 0,
+          role: 'tool',
+          commitState: 'committed',
+          createdAt: '',
+          parts: resultParts,
+        });
+      }
     } catch (err) {
-      streamErr = err instanceof Error ? err.message : String(err);
+      streamErr = signal.aborted ? 'CANCELLED' : err instanceof Error ? err.message : String(err);
     }
 
-    let costUsd: number | undefined;
-    if (lastAttempt) {
-      const targetModel = lastAttempt.reportedModel ?? lastAttempt.upstreamModel ?? seed.model;
-      const customRow = this.db
-        .prepare('SELECT rate FROM budget_rates WHERE channel = ? AND model = ?')
-        .get(lastAttempt.channelId, targetModel) as { rate?: string } | undefined;
-      const customRate = customRow?.rate ? JSON.parse(String(customRow.rate)) : undefined;
-      const rate = customRate ?? builtInRates.find((r) => r.model === targetModel) ?? builtInRates[0];
-      const charge = estimate(lastAttempt, rate);
-      if (charge.kind === 'priced') {
-        costUsd = Number(charge.pico) / 1e12;
-      }
-    }
+    const finalStatus: ArenaCandidateState['status'] = signal.aborted
+      ? 'cancelled'
+      : streamErr
+        ? 'failed'
+        : 'completed';
+    const finalCost = hasPricedCost ? totalCostUsd : undefined;
 
     await persist(() =>
       this.store.write(() => {
-        const finalStatus = signal.aborted
-          ? 'cancelled'
-          : streamErr
-            ? 'failed'
-            : 'completed';
         if (textAcc && finalStatus === 'completed') {
           this.db
             .prepare(`DELETE FROM message_parts WHERE message_id = ?`)
@@ -360,20 +642,39 @@ export class ArenaService {
         this.db
           .prepare(
             `UPDATE arena_candidates
-             SET status = ?, text = ?, channel_id = coalesce(?, channel_id), ttft_ms = coalesce(?, ttft_ms), cost_usd = ?, error = ?
+             SET status = ?, text = ?, channel_id = coalesce(?, channel_id), ttft_ms = coalesce(?, ttft_ms), cost_usd = ?, tool_steps = ?, error = ?
              WHERE run_id = ?`,
           )
           .run(
             finalStatus,
             textAcc,
-            lastAttempt?.channelId ?? null,
-            ttftMs ?? lastAttempt?.ttftMs ?? null,
-            costUsd ?? null,
+            lastChannelId ?? null,
+            ttftMs ?? null,
+            finalCost ?? null,
+            toolSteps,
             streamErr ?? null,
             seed.runId,
           );
       }),
     );
+
+    this.emitStream(arenaGroupId, {
+      type: 'candidate_done',
+      arenaGroupId,
+      candidate: {
+        runId: seed.runId,
+        assistantMessageId: seed.assistantMessageId,
+        model: seed.model,
+        ...(lastChannelId ? { channelId: lastChannelId } : {}),
+        status: finalStatus,
+        text: textAcc,
+        ...(ttftMs !== undefined ? { ttftMs } : {}),
+        ...(finalCost !== undefined ? { costUsd: finalCost } : {}),
+        ...(toolSteps > 0 ? { toolSteps } : {}),
+        selectedInArena: false,
+        ...(streamErr ? { error: streamErr } : {}),
+      },
+    });
   }
 
   selectArenaWinner(input: {
@@ -434,6 +735,7 @@ export class ArenaService {
       text: String(r.text ?? ''),
       ...(typeof r.ttft_ms === 'number' ? { ttftMs: r.ttft_ms } : {}),
       ...(typeof r.cost_usd === 'number' ? { costUsd: r.cost_usd } : {}),
+      ...(typeof r.tool_steps === 'number' && r.tool_steps > 0 ? { toolSteps: r.tool_steps } : {}),
       selectedInArena: Boolean(r.selected_in_arena),
       ...(r.error ? { error: String(r.error) } : {}),
     }));

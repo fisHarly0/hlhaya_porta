@@ -1,3 +1,4 @@
+import { createParser } from 'eventsource-parser';
 import type { WebContents } from 'electron';
 import { z } from 'zod';
 import { extractAndInstrumentTweaksHtml } from '@hlhaya-porta/contracts';
@@ -38,11 +39,75 @@ const comfyNodeSchema = z.strictObject({
   _meta: z.record(z.string(), z.unknown()).optional(),
 });
 
+class ArenaStreamSubscriptions {
+  private active = new Map<string, AbortController>();
+  constructor(private stream: (sessionId: string, arenaGroupId: string, signal: AbortSignal) => Promise<Response>) {}
+
+  start(id: string, sid: string, gid: string, target: WebContents) {
+    if (this.active.size >= 16 || this.active.has(id)) throw new Error('SUBSCRIPTION_LIMIT');
+    const ctrl = new AbortController();
+    this.active.set(id, ctrl);
+    const emit = (payload: object) => {
+      if (!ctrl.signal.aborted && !target.isDestroyed()) {
+        target.send('porta:arena-stream', id, payload);
+      }
+    };
+    void (async () => {
+      try {
+        const res = await this.stream(sid, gid, ctrl.signal);
+        if (ctrl.signal.aborted) {
+          await res.body?.cancel();
+          return;
+        }
+        if (!res.ok || !res.body || !res.headers.get('content-type')?.startsWith('text/event-stream')) {
+          throw new Error('STREAM_UNAVAILABLE');
+        }
+        let finished = false;
+        const parser = createParser({
+          onEvent: ({ data }) => {
+            const ev = JSON.parse(data) as { type?: string };
+            emit({ kind: 'event', value: ev });
+            if (ev.type === 'group_done') finished = true;
+          },
+        });
+        const decoder = new TextDecoder();
+        const reader = res.body.getReader();
+        try {
+          while (!ctrl.signal.aborted) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            parser.feed(decoder.decode(value, { stream: true }));
+          }
+        } finally {
+          reader.releaseLock();
+        }
+        parser.feed(decoder.decode());
+        emit({ kind: 'closed', ...(finished ? {} : { error: 'STREAM_INTERRUPTED' }) });
+      } catch {
+        emit({ kind: 'closed', error: 'SSE_DISCONNECTED' });
+      } finally {
+        ctrl.abort();
+        if (this.active.get(id) === ctrl) this.active.delete(id);
+      }
+    })();
+  }
+
+  stop(id: string) {
+    this.active.get(id)?.abort();
+    this.active.delete(id);
+  }
+
+  clear() {
+    for (const id of [...this.active.keys()]) this.stop(id);
+  }
+}
+
 export function installStudioBridge(
   bind: Bind,
   host: Awaited<ReturnType<typeof startHost>>,
   getSender?: () => WebContents,
 ) {
+  const arenaStreams = new ArenaStreamSubscriptions(host.arenaStream);
   bind('studioCatalog', z.tuple([]), () => host.api(media + 'catalog'));
   bind('studioPreview', z.tuple([studioInput]), (payload) => host.api(media + 'preview', payload));
   bind(
@@ -308,4 +373,13 @@ export function installStudioBridge(
     (days?: number) =>
       host.api('/api/insights/cache-savings' + (days ? '?days=' + days : '')),
   );
+  bind('arenaSubscribe', z.tuple([id, id, id]), (subId, sessionId, arenaGroupId) => {
+    const sender = getSender?.();
+    if (!sender || sender.isDestroyed()) throw new Error('STREAM_UNAVAILABLE');
+    arenaStreams.start(subId, sessionId, arenaGroupId, sender);
+  });
+  bind('arenaUnsubscribe', z.tuple([id]), (subId) => {
+    arenaStreams.stop(subId);
+  });
+  return () => arenaStreams.clear();
 }

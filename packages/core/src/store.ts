@@ -239,10 +239,26 @@ export class Store {
   messages(id: string, committedOnly = false): ChatMessage[] {
     const filter = committedOnly ? " AND m.commit_state='committed'" : '';
     const rows = this.all<Omit<ChatMessage, 'parts'>>(
-      `SELECT m.id,m.ordinal,m.role,m.commit_state AS commitState,m.created_at AS createdAt FROM messages m WHERE m.session_id=?${filter} ORDER BY m.ordinal`,
+      `SELECT m.id,m.ordinal,m.role,m.commit_state AS commitState,m.created_at AS createdAt
+       FROM messages m WHERE m.session_id=?${filter} ORDER BY m.ordinal`,
       id,
     );
-    const messages = rows.map((m) => ({ ...m, parts: [] as ChatMessagePart[] }));
+    const swipeMeta = new Map<string, { count: number; activeIndex: number }>();
+    for (const r of this.db
+      .prepare(
+        'SELECT message_id, COUNT(*) AS cnt, MAX(CASE WHEN is_active = 1 THEN swipe_index ELSE 0 END) AS activeIdx FROM message_swipes WHERE session_id = ? GROUP BY message_id',
+      )
+      .all(id) as Array<{ message_id: string; cnt: number; activeIdx: number }>) {
+      swipeMeta.set(String(r.message_id), { count: Number(r.cnt), activeIndex: Number(r.activeIdx) });
+    }
+    const messages = rows.map((m) => {
+      const sw = swipeMeta.get(m.id);
+      return {
+        ...m,
+        ...(sw && sw.count > 0 ? { swipeCount: sw.count, activeSwipeIndex: sw.activeIndex } : {}),
+        parts: [] as ChatMessagePart[],
+      };
+    });
     const byId = new Map(messages.map((m) => [m.id, m]));
     const parts = this.db
       .prepare(
@@ -353,6 +369,7 @@ export class Store {
     if (input.images?.length) identity.push(input.images.map((i) => i.sha256));
     if (input.documents?.length) identity.push(input.documents.map((d) => d.sha256));
     if (input.useKnowledgeVault) identity.push('kv');
+    if (input.promptContext) identity.push(input.promptContext);
     if (input.maxSteps !== undefined) identity.push(input.maxSteps);
     return createHash('sha256').update(JSON.stringify(identity)).digest('hex');
   }

@@ -88,6 +88,7 @@ export interface CreateTurnRequest {
   images?: import("./multimodal.js").ChatImageAttachment[];
   documents?: import("./multimodal.js").ChatDocAttachment[];
   useKnowledgeVault?: boolean;
+  promptContext?: import("./arena.js").TurnPromptContext;
   /** 客户端生成的幂等键（UUID），网络抖动重发时必须复用同一键 */
   clientTurnId: string;
   text: string;
@@ -96,6 +97,17 @@ export interface CreateTurnRequest {
   enableReasoning?: boolean;
   /** 原生工具循环最大步数（1..40，默认 32） */
   maxSteps?: number;
+}
+
+export interface EditMessageRequest {
+  text: string;
+}
+
+export interface SwipeMessageRequest {
+  action: "prev" | "next" | "select" | "regenerate";
+  index?: number;
+  model?: string;
+  promptContext?: import("./arena.js").TurnPromptContext;
 }
 
 export interface TurnAcceptedResponse {

@@ -165,6 +165,8 @@ const bindings = {
   arenaStart: 'arenaStart',
   arenaWait: 'arenaWait',
   arenaSelectWinner: 'arenaSelectWinner',
+  editSessionMessage: 'editSessionMessage',
+  swipeSessionMessage: 'swipeSessionMessage',
   relayCacheSavings: 'relayCacheSavings',
 };
 const api = Object.fromEntries(
@@ -222,6 +224,27 @@ api.subscribeCheckRunEvents = (workspaceId, runId, onEvent, onClose) => {
   });
   void ipcRenderer.invoke('porta:checkSubscribe', id, workspaceId, runId).catch(() => {
     if (checkStreams.delete(id)) onClose?.('SUBSCRIBE_FAILED');
+  });
+  return stop;
+};
+const arenaStreams = new Map();
+ipcRenderer.on('porta:arena-stream', (_event, id, msg) => arenaStreams.get(id)?.(msg));
+api.subscribeArenaEvents = (sessionId, arenaGroupId, onEvent, onClose) => {
+  if (typeof onEvent !== 'function') throw new TypeError('Missing event callback');
+  const id = crypto.randomUUID();
+  function stop() {
+    if (arenaStreams.delete(id)) void ipcRenderer.invoke('porta:arenaUnsubscribe', id).catch(() => {});
+  }
+  arenaStreams.set(id, (msg) => {
+    if (msg.kind === 'event') {
+      onEvent(msg.value);
+    } else if (msg.kind === 'closed') {
+      arenaStreams.delete(id);
+      onClose?.(msg.error);
+    }
+  });
+  void ipcRenderer.invoke('porta:arenaSubscribe', id, sessionId, arenaGroupId).catch(() => {
+    if (arenaStreams.delete(id)) onClose?.('SUBSCRIBE_FAILED');
   });
   return stop;
 };

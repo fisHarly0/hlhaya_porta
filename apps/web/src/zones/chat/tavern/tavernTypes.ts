@@ -4,7 +4,12 @@
  * 与用户自定义前置/预填模板槽位，纯本地持久化并按轮组装请求。
  */
 
-import { evaluateLorebook, type LorebookEvaluationResult } from "@hlhaya-porta/contracts";
+import {
+  evaluateLorebook,
+  type DepthInjectedMessage,
+  type LorebookEvaluationResult,
+  type TurnPromptContext,
+} from "@hlhaya-porta/contracts";
 
 export type ChatExperienceMode = "agent" | "tavern";
 
@@ -301,4 +306,77 @@ export function composeTavernPrompt(
     blocks.push(`[回复起始引导]\n请自然承接以下开头展开：${replaceMacros(preset.assistantPrefill.trim())}`);
   }
   return `[TAVERN_MODE]\n` + blocks.join("\n\n");
+}
+
+export function buildTavernTurnContext(
+  preset: TavernCardPreset,
+  rawInput: string,
+  openingGreeting?: string,
+  historyTexts: string[] = [],
+): TurnPromptContext {
+  const replaceMacros = (s: string) => expandTavernMacros(s, preset);
+  const enabledSlots = (preset.promptBlocks ?? []).filter((b) => b.enabled && b.content.trim());
+  const loreRes = evaluatePresetLorebook(preset, rawInput, historyTexts);
+
+  const prefixParts: string[] = [];
+  for (const slot of enabledSlots.filter((b) => b.position === "before_input")) {
+    prefixParts.push(`[预设条目 · ${slot.name}]\n${replaceMacros(slot.content.trim())}`);
+  }
+  if (preset.systemFraming.trim()) {
+    prefixParts.push(`[全局创作框架]\n${replaceMacros(preset.systemFraming.trim())}`);
+  }
+  if (loreRes.beforeCharBlocks.length > 0) {
+    prefixParts.push(
+      `[世界书设定 · 前置]\n` +
+        loreRes.beforeCharBlocks.map((l) => `- ${l.title}：${replaceMacros(l.content)}`).join("\n"),
+    );
+  }
+  if (preset.characterPersona.trim()) {
+    prefixParts.push(`[角色与叙事设定 · ${preset.characterName || "AI"}]\n${replaceMacros(preset.characterPersona.trim())}`);
+  }
+  if (loreRes.afterCharBlocks.length > 0) {
+    prefixParts.push(
+      `[世界书设定 · 补充]\n` +
+        loreRes.afterCharBlocks.map((l) => `- ${l.title}：${replaceMacros(l.content)}`).join("\n"),
+    );
+  }
+  if (preset.userPersona.trim()) {
+    prefixParts.push(`[对话对象设定 · ${preset.userName || "用户"}]\n${replaceMacros(preset.userPersona.trim())}`);
+  }
+  if (openingGreeting?.trim()) {
+    prefixParts.push(`[开场白前情 · ${preset.characterName || "AI"}]\n${openingGreeting.trim()}`);
+  }
+
+  const depthInjections: DepthInjectedMessage[] = [];
+  for (const b of loreRes.depthBlocks) {
+    depthInjections.push({
+      role: "system",
+      depth: b.depth,
+      content: `[${b.title}] ${replaceMacros(b.content)}`,
+    });
+  }
+  for (const slot of enabledSlots.filter((b) => b.position === "after_input")) {
+    depthInjections.push({
+      role: slot.role,
+      depth: 0,
+      content: `[${slot.name}] ${replaceMacros(slot.content.trim())}`,
+    });
+  }
+  if (loreRes.authorsNoteBlock) {
+    depthInjections.push({
+      role: "system",
+      depth: loreRes.authorsNoteBlock.depth,
+      content: `[文风与演进锚点]\n${replaceMacros(loreRes.authorsNoteBlock.content)}`,
+    });
+  }
+
+  const assistantPrefill = preset.assistantPrefill.trim()
+    ? replaceMacros(preset.assistantPrefill.trim())
+    : undefined;
+  return {
+    ...(prefixParts.length > 0 ? { systemPrefix: prefixParts.join("\n\n") } : {}),
+    ...(depthInjections.length > 0 ? { depthInjections } : {}),
+    ...(assistantPrefill ? { assistantPrefill } : {}),
+    ...(typeof preset.temperature === "number" ? { temperature: preset.temperature } : {}),
+  };
 }

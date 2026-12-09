@@ -95,7 +95,7 @@ export function installBridge(
   installPipelineBridge(bind, host);
   installRemoteBridge(bind, host, controls ?? { openQuickAsk() {}, expandQuickAskSession() {} });
   installSessionBridge(bind, host);
-  installStudioBridge(bind, host, () => activeSender);
+  const closeArenaSubs = installStudioBridge(bind, host, () => activeSender);
   const confirmReceipt = z.object({
     channelId: channel,
     credentialRef: label.optional(),
@@ -381,18 +381,21 @@ export function installBridge(
     if (details.isMainFrame && !details.isSameDocument) {
       subs.clear();
       closeCheckSubs();
+      closeArenaSubs();
       clearImport();
     }
   });
   contents.on('render-process-gone', () => {
     subs.clear();
     closeCheckSubs();
+    closeArenaSubs();
     clearImport();
   });
   const close = () => {
     clearImport();
     subs.clear();
     closeCheckSubs();
+    closeArenaSubs();
     for (const topic of installed.splice(0)) ipcMain.removeHandler(topic);
   };
   contents.once('destroyed', close);

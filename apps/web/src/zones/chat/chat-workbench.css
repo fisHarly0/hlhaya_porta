@@ -396,3 +396,16 @@
   color: var(--term-dim);
   font-variant-numeric: tabular-nums;
 }
+
+.chat-swipe-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: var(--fs-2xs);
+  color: var(--term-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.arena-col-tool {
+  margin-bottom: 6px;
+}
