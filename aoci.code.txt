@@ -29,7 +29,7 @@ tsconfig.json[FV4T]: F:配置桌面主程序 TypeScript 输入、输出与 DOM �
 
 ===/<repository>/apps/desktop/src/===
 bridge.ts[IS9L]: F:校验主工作台与速问小窗主框架来源与入参，追踪活动 WebContents 并装配各领域窄桥及检查与竞技场 SSE 清理钩子 | R:code:apps/desktop/src/check-bridge.ts,code:apps/desktop/src/session-bridge.ts,code:apps/desktop/src/studio-bridge.ts | A:installBridge | S:仅信任已登记窗口主 frame 精确地址，导航或销毁时联动清理检查流与最多16条竞技场 SSE 订阅
-host.ts[AI9M]: F:启动并监管 Core 子进程，暴露 CAS 与拖拽暂存根路径，代理本机 API、检查流、竞技场 SSE 流、媒体字节与 DPAPI 凭据 | R:code:apps/desktop/src/vault.ts,code:apps/desktop/src/check-bridge.ts,code:apps/desktop/src/studio-bridge.ts | A:startHost | S:按显式白名单透传环境变量（含 PATHEXT/COMSPEC），媒体字节按白名单与 SHA-256 核对，SSE 通过 stream 独立分发
+host.ts[AI9M]: F:启动并监管 Core 子进程，接入脱敏滚动日志，暴露 CAS 与拖拽暂存根路径，代理本机 API、检查流、竞技场 SSE 与凭据 | R:code:apps/desktop/src/core-supervisor.ts,code:apps/desktop/src/rolling-log.ts,code:apps/desktop/src/vault.ts | A:startHost | S:按显式白名单透传环境（含代理变量与 PATHEXT/COMSPEC），异常输出先脱敏再写日志
 main.ts[EU7T]: F:建立桌面单实例、配置发行用户目录及会话数据目录，启动正式工作台并支持 --quit 单实例优雅回收宿主 | R:code:apps/desktop/src/shell.ts | A:- | S:显式覆盖用户目录须采用绝对路径；第二个实例携带 --quit 时触发主实例优雅退出，否则唤回已有工作台
 shell.ts[RU8S]: F:启动受隔离主工作台与按需速问悬浮小窗，注册 porta-sandbox 内存沙盒协议、窄桥与二级菜单托盘并协调优雅退出 | R:code:apps/desktop/src/bridge.ts,code:apps/desktop/src/tray.ts,code:packages/contracts/src/tweaks-html.ts | A:startShell | S:porta-sandbox 仅携带 TWEAKS_SANDBOX_CSP 供 null 源微调子帧使用，不降低主窗口严格 script-src 'self' CSP
 subscriptions.ts[IM8T]: F:将经授权的 Run SSE 帧定向送达发起订阅的目标窗口（主工作台或速问小窗），维护背压与取消清理 | R:code:apps/desktop/assets/preload.cjs,code:apps/desktop/src/bridge.ts | A:Subscriptions | S:起始序号来自响应头，背压溢出仅关闭对应订阅流
@@ -47,6 +47,8 @@ pipeline-bridge.ts[IS6T]: F:将桌面渲染层的五阶段受控流水线启停�
 remote-bridge.ts[IS6T]: F:将桌面渲染层的受控远程审批桥配置、配对码签发、轮询同步、DPAPI 凭据保存及速问小窗唤起展开请求桥接至宿主与 Core | R:code:apps/desktop/src/bridge.ts,code:packages/core/src/remote-bridge.ts | A:installRemoteBridge | S:Bot 凭据写入严格校验非空长度上限并直接存入系统 DPAPI 保险库
 native-drag.ts[IS7S]: F:通过 lstat 与 realpath 严格核验导出图像、视频与音频资产位于 StudioCas 根目录内，暂存带扩展名副本并触发系统级文件拖出 | R:code:apps/desktop/src/studio-bridge.ts,code:apps/desktop/src/host.ts | A:verifyCasAssetPath,stageExportableDragFile,handleNativeAssetDrag | S:符号链接、重解析点或越界路径一律抛出 UNSAFE_DRAG_PATH；生产态 setImmediate 脱钩防阻塞 IPC
 offscreen-hyperframes.ts[RS7S]: F:在独立断网 Electron 离屏渲染分区逐帧执行确定性寻位并截取 PNG 序列帧，拦截并记录全部外联请求 | R:code:apps/desktop/src/studio-bridge.ts,code:packages/core/src/hyperframes-service.ts | A:renderHtmlFramesOffscreen | S:仅放行初始文档与 data: 资源，其余协议 100% 拒绝并限制 blockedRequests 记录条数与单条长度，严禁导航跳转或弹窗
+core-supervisor.ts[AR7M]: F:监管并拉起核心后台子进程，执行 60 秒 3 次重启熔断配额自愈，并在就绪后回放动态工作区授权根路径 | R:code:apps/desktop/src/host.ts,code:apps/desktop/src/rolling-log.ts,code:apps/desktop/src/workspace-grants.ts | A:CoreRestartBudget,startCoreSupervisor | S:生命周期监听须在动态根目录回放前挂载，close 时中止正在拉起的子进程
+rolling-log.ts[RO7S]: F:对桌面宿主输出中的认证头、API 密钥与代理凭据执行正则脱敏，并按 2 MiB 三代轮转写入本地日志 | R:code:apps/desktop/src/host.ts,code:apps/desktop/src/core-supervisor.ts | A:redactLogLine,createRollingLogger | S:屏蔽 Proxy-Authorization/Authorization 整段凭据、sk-/AIza/gh*/x-api-key 及 URL 口令
 
 ===/<repository>/apps/desktop/test/===
 desktop.test.mjs[TI7S]: F:启动真实宿主并验证 DPAPI、重启鉴权及隔离界面 | R:code:apps/desktop/test/electron-runner.mjs | A:- | S:用测试专属数据目录与模拟中转
@@ -143,6 +145,7 @@ e2e-034-editor-and-terminal.test.mjs[TU5T]: F:配置隔离工作区夹具并启�
 e2e-034-scenarios.mjs[TU5T]: F:在正式 Electron 窗口驱动 CodeMirror 6 Ctrl+F 检索、粘贴、Ctrl+S 保存及验证台高危确认、ANSI 染色与 stdin 交互收尾 | R:code:apps/desktop/test/e2e-034-editor-and-terminal.test.mjs,code:apps/desktop/test/page-driver.mjs | A:exerciseEditorAndTerminal | S:修改 CM6 内容需先等候 .cm-content 获焦并发送真实 Ctrl+A 再触发粘贴事件
 e2e-035-scenarios.mjs[TU7T]: F:桌面真窗集成场景脚本，依次验收酒馆无信封干净落盘、Swipe 重写切版、消息编辑持久化及真 SSE 工具竞技场 | R:code:apps/desktop/test/e2e-035-tavern-swipe-arena-sse.test.mjs,code:apps/desktop/test/electron-runner.mjs | A:exerciseTavernSwipeAndArenaSse | S:切换到工程新会话时精确等待 .chat-header-title === "新会话 #2" 再触发并排对比与竞技场断言
 e2e-035-tavern-swipe-arena-sse.test.mjs[TU7S]: F:拉起正式 Electron 窗口与本地 mock 上游，验证酒馆动态拼装、Swipe 多版本及竞技场真 SSE 工具流端到端闭环 | R:code:apps/desktop/test/e2e-035-scenarios.mjs,code:apps/desktop/test/run-test-electron.mjs | A:- | S:验证用户消息零 [TAVERN_MODE] 前缀且 system 深度注入槽位紧邻末条用户消息之前
+rolling-log-and-restart.test.mjs[TQ7S]: F:验证宿主日志脱敏正则、2 MiB 滚动轮转、CoreRestartBudget 限流配额与核心崩溃自愈 | R:code:apps/desktop/src/rolling-log.ts,code:apps/desktop/src/core-supervisor.ts | A:- | S:真实子进程退出仿真检验配额耗尽停止拉起且关闭零残留
 
 ===/<repository>/apps/web/===
 .gitignore[FV2T]: F:忽略 Web 本地依赖、静态产物及 Vite 缓存 | R:- | A:- | S:-
@@ -332,10 +335,10 @@ studio-036-matte-and-scrub.test.mjs[TU7T]: F:借 Vite SSR 验证 smartEdgeMatteR
 
 ===/<repository>/docs/===
 design.md[SG8S]: F:规定 2.0.0 旗舰产品架构、按步授权原生协作、高负载窗口化渲染、知识库与远程审批桥阶段路线 | R:code:docs/adr/0001-architecture-and-stack.md,code:docs/specs/024-perf-polish-and-v2-release.md | A:- | S:未知派单或提交保持预算占用直到核销
-handoff.md[SG7M]: F:维护跨会话工程交接脉络，登记至 036 RAG SimHash ANN、代码分块、FFmpeg 硬字幕烧录与 Studio Pro 增强 | R:code:docs/verification.md,code:docs/specs/036-rag-ann-and-studio-pro.md | A:- | S:遵守500/800/1000分级行限、F盘测试隔离与独立审查门禁
+handoff.md[SG7M]: F:维护跨会话工程交接脉络，登记至 037 代理传输、上游流兼容与核心崩溃自愈实现详情 | R:code:docs/verification.md,code:docs/specs/037-proxy-upstream-compat-and-resilience.md | A:- | S:遵守500/800/1000分级行限、F盘测试隔离与独立审查门禁
 reuse-registry.md[SG5T]: F:按阶段登记外部开源模块移植、协议参考与净室重写边界（完整覆盖至 034 CodeMirror 6、竞技场与热力图） | R:code:THIRD_PARTY_NOTICES.md,code:docs/ACKNOWLEDGMENTS.md | A:- | S:严禁将 GPL/AGPL 强传染许可证代码引入 MIT 核心包
 standards.md[SQ6T]: F:约束依赖方向、分区物理隔离、分级行限（推荐500/软800/硬1000）、输入校验与实测证据 | R:code:AGENTS.md | A:- | S:禁止纯透传碎文件或为凑行数压缩排版
-verification.md[SQ8L]: F:记录各阶段实测验收证据，覆盖至 036 八包 315/315 全绿、impeccable 零告警、L2 通过与两轮独立审查无阻塞 | R:code:packages/core/test/knowledge-ann-and-hardsub.test.mjs,code:apps/web/test/studio-036-matte-and-scrub.test.mjs,code:scripts/release-verify.ps1 | A:- | S:缺实测日志证据禁宣称通过，全部临时测试目录隔离在F盘且 0 electron.exe 残留
+verification.md[SQ8L]: F:记录各阶段实测验收证据，覆盖至 037 八包 317/317 全绿、impeccable 零告警、L2 通过与两轮独立审查无阻塞 | R:code:packages/relay-gateway/test/upstream-compat-matrix.test.mjs,code:apps/desktop/test/rolling-log-and-restart.test.mjs,code:scripts/release-verify.ps1 | A:- | S:缺实测日志证据禁宣称通过，全部临时测试目录隔离在F盘且 0 electron.exe 残留
 mcp-clients.md[SE5T]: F:说明将 Porta 挂接到五种客户端的步骤、各自配置位置、JSON 或 TOML 结构以及工具列表验证方法 | R:code:packages/contracts/src/mcp-config.ts,code:apps/web/src/zones/extensions/McpMount.tsx | A:- | S:OpenCode 2 采用 mcp.servers；桌面片段带真实入口，浏览器样例要求 PATH 已登记 Porta CLI
 resume-after-015.md[SW7T]: F:保存 015 暂停点，汇总已交付阶段、后续恢复时的基线检查、下一阶段源码入口、验收经验与空间需求 | R:code:docs/handoff.md,code:docs/verification.md | A:- | S:恢复前重新核对本地主线与四类漂移，后续工作树从届时验证过的基线另开；旧发行包不能凭同名清理
 ACKNOWLEDGMENTS.md[SG5T]: F:分层登记自有前置移植、MIT/Apache-2.0 模块移植及 025–034 开放协议与 CodeMirror 6/竞技场/热力图上游来源 | R:code:THIRD_PARTY_NOTICES.md,code:docs/reuse-registry.md,code:apps/web/src/theme/AcknowledgmentsModal.tsx | A:- | S:新增开源借鉴须同步维护本文件、THIRD_PARTY_NOTICES.md、reuse-registry.md 与前端致谢弹窗
@@ -384,6 +387,7 @@ phase4-00-brand-baseline.md[SG6T]: F:规定暖白默认主题、六号品牌、�
 034-codemirror6-and-interactive-terminal.md[SG6T]: F:定义 Stage 034 纯 JS MIT CodeMirror 6 懒加载编辑与零原生依赖 SSE 交互式流式终端规格、验收条件与安全边界 | R:code:docs/handoff.md,code:apps/web/src/workspace-dock/components/CodeMirrorEditor.tsx,code:packages/core/src/check-service.ts | A:- | S:严禁引入 node-pty 等原生编译依赖，须兼容 Porta 日夜与系统主题变量
 035-tavern-assembly-and-arena-sse.md[SD6T]: F:沉淀 035 酒馆零信封动态拼装、四协议 @Depth 保留、消息编辑/Swipe 与真 SSE 只读工具竞技场规格 | R:code:packages/contracts/src/arena.ts,code:packages/core/src/message-swipes.ts,code:packages/core/src/arena-service.ts | A:- | S:约定 codex-app-server 拒收 promptContext 且竞技场严格只放行非 mcp_ 只读工具
 036-rag-ann-and-studio-pro.md[SD6T]: F:沉淀 036 阶段 RAG 4×8-bit SimHash Multi-Probe ANN、代码嵌套感知分块与 FFmpeg 硬字幕/Studio Pro 规格 | R:code:packages/core/src/knowledge-ann.ts,code:packages/core/src/knowledge-vault.ts,code:packages/core/src/ffmpeg-service.ts | A:- | S:规定已嵌分块 >256 切 ANN 检索、<=256 保持精确扫描，且 hard_burn_in 禁挂 mov_text
+037-proxy-upstream-compat-and-resilience.md[SQ6T]: F:定义阶段 037 HTTP/SOCKS5 代理隧道、伪 200 SSE 故障切换、推理兼容与核心崩溃自愈规格 | R:code:packages/relay-gateway/src/proxy-transport.ts,code:apps/desktop/src/core-supervisor.ts | A:- | S:纯 Node net/tls 实现避免引入重型第三方依赖
 
 ===/<repository>/packages/capability-bus/===
 package.json[FV6T]: F:登记 3.0.0 能力总线契约、流式解析、校验与固定版本 YAML 依赖，使用六路文件并发执行整包测试 | R:code:packages/capability-bus/src/cli-switch/yaml.ts,code:packages/capability-bus/src/index.ts | A:build,typecheck,test | S:解析库随正式运行时装配，完整用例集在高核 Windows 宿主上有界启动系统进程
@@ -445,7 +449,7 @@ git.ts[CD6T]: F:定义提交节点、分页图、修改统计和可区分原因�
 index.ts[CG6T]: F:统一导出桌面协议、会话深水区、多模竞技场、高阶世界书、逐块 Diff、ComfyUI、无限画布、三轨时间线及 Tweaks/HyperFrames 共享契约与纯函数 | R:code:packages/contracts/src/arena.ts,code:packages/contracts/src/lorebook-engine.ts,code:packages/contracts/src/diff-hunks.ts | A:- | S:含运行时常量与纯函数的模块必须使用值导出以供编译后前后端直接引用
 media.ts[CW8S]: F:规定图像、视频、ComfyUI 与自定义 HTTP 生图渠道的模型映射、Batch 数量、参数吸附备注、配方快照与作业记录 | R:code:packages/contracts/src/comfy.ts,code:packages/media-channels/src/studio-types.ts | A:MediaChannelDriver,MediaChannelConfig,MediaSubmitRequest,MediaRecipeSnapshot,MediaJobRecord | S:本地停轮询不等于远端确认取消，submit_uncertain 严禁自动重提双扣费
 memory.ts[CD5T]: F:声明记忆作用域、条目状态与工作区记忆策略 | R:- | A:MemoryItem,WorkspaceMemoryPolicy | S:-
-relay.ts[CN8M]: F:定义四协议渠道配置、路由政策、多模态分片、消息提交态、swipeCount/activeSwipeIndex 与流式事件契约 | R:code:packages/relay-gateway/src/request.ts,code:packages/core/src/arena-service.ts,code:packages/core/src/message-swipes.ts | A:- | S:knowledgeCitations 与 swipe 元数据挂在消息顶层不混入 parts，保证出站协议结构零污染
+relay.ts[CN8M]: F:定义四协议渠道配置（含可选 proxyUrl）、路由政策、多模态分片、消息提交态、swipe 元数据与流式事件契约 | R:code:packages/relay-gateway/src/config.ts,code:packages/relay-gateway/src/proxy-transport.ts,code:packages/core/src/arena-service.ts | A:- | S:knowledgeCitations 与 swipe 元数据挂顶层不混入 parts，proxyUrl 展示须脱敏
 security.ts[CS7T]: F:定义启动握手、健康探针和统一成功或错误响应封套 | R:code:packages/core/src/security.ts | A:DaemonRuntimeHandshake,ApiEnvelope | S:握手材料只交给受信客户端
 session.ts[CM8M]: F:规定会话、消息、CreateTurnRequest（含 promptContext）、Edit/Swipe 请求、工作区上下文与压缩记录契约 | R:code:packages/contracts/src/arena.ts,code:packages/core/src/turn-routes.ts,code:packages/core/src/message-swipes.ts | A:CreateTurnRequest,EditMessageRequest,SwipeMessageRequest,SessionDetail | S:fromOrdinal/toOrdinal/summarySha256 保持可选以无损兼容旧库记录
 zone.ts[CU6T]: F:定义五栏主分区与旧版兼容标识、创作工坊子视图枚举、支持图像视频音频的跨区拖拽实体载荷及跨区联动动作契约 | R:code:apps/web/src/shared/drag-bus.ts,code:apps/web/src/zones/registry.ts | A:ZoneId,StudioSubView,DragEntityPayload,CrossZoneAction | S:-
@@ -638,10 +642,10 @@ tsconfig.json[FV3T]: F:指定网关编译源码根与发行目录 | R:code:tscon
 
 ===/<repository>/packages/relay-gateway/src/===
 breaker.ts[DR7T]: F:按失败计数与冷却周期发放渠道尝试及半开探针 | R:code:packages/relay-gateway/src/index.ts | A:Breaker | S:半开探针限制并发，中性结果不当作成功
-config.ts[FC7S]: F:校验协议、端点、密钥引用与路由策略，根据模型和启用状态计算可用候选渠道 | R:code:packages/contracts/src/relay.ts,code:packages/relay-gateway/src/index.ts | A:channelSchema,policySchema,candidates | S:省略本地密钥仅适用于回环端点，隐式路由可纳入已启用受管渠道并应用显式模型映射
-index.ts[AN9L]: F:编排四协议对话推理、流式遥测、余额读取与文本向量生成，对实际外发统一执行预算与熔断检查 | R:code:packages/relay-gateway/src/embeddings.ts,code:packages/relay-gateway/src/budget-gate.ts | A:RelayGateway,CredentialResolver | S:取密前筛除已超额候选，取密后占用限额并在发出前消费许可；首段输出之后不换站
+config.ts[FC7S]: F:校验协议、端点、proxyUrl、密钥引用与路由策略，根据模型和启用状态计算可用候选渠道 | R:code:packages/contracts/src/relay.ts,code:packages/relay-gateway/src/proxy-transport.ts,code:packages/relay-gateway/src/index.ts | A:channelSchema,policySchema,candidates | S:proxyUrl 仅允许 http/https/socks5/socks5h 且禁带 query/hash；本地免密限回环
+index.ts[AN9L]: F:编排四协议对话推理、流式遥测、余额读取与文本向量生成，支持伪 200 异常帧故障切换与掩码代理展示 | R:code:packages/relay-gateway/src/embeddings.ts,code:packages/relay-gateway/src/budget-gate.ts,code:packages/relay-gateway/src/stream.ts | A:RelayGateway,CredentialResolver | S:取密前筛超额并按 httpStatus??embedded 切换；首段输出后不换站
 request.ts[IN8M]: F:将文本、@Depth 槽位消息、图像分片、工具与推理档位序列化为四协议请求体并选择渠道鉴权 | R:code:packages/contracts/src/relay.ts,code:packages/contracts/src/lorebook-engine.ts,code:packages/relay-gateway/src/index.ts | A:makeRequest | S:仅非 depth-inj- 前缀系统消息提升至顶层 system；四协议均精确保留 depth-inj- 原位槽位与纯文本 content
-stream.ts[IM8M]: F:将四类协议的流式文字、推理、工具、模型回报及缓存读写计数归一为共享事件 | R:code:packages/contracts/src/relay.ts | A:WireStream | S:工具参数与思考标记可跨帧，模型身份和缓存创建数未提供时保持未知
+stream.ts[IM8M]: F:将四类协议流式文字、delta.reasoning/思考、工具、伪 200 嵌入错误码、模型与结束态归一为共享事件 | R:code:packages/contracts/src/relay.ts,code:packages/relay-gateway/src/index.ts | A:WireStream | S:容忍空帧与 think 前置空白；openai-chat 含 finish_reason 于 EOF 收尾，缺则报 PREMATURE_EOF
 balance.ts[IN7T]: F:验证登记渠道的同源余额地址，使用协议对应鉴权读取有界 JSON，仅向调用方返回金额和币种 | R:code:packages/relay-gateway/src/config.ts,code:packages/relay-gateway/src/index.ts | A:balanceUrl,readBalance | S:禁用或未登记端点不可查，不允许重定向、查询参数或携带用户信息的地址
 client-input.ts[IN8M]: F:将外部四协议的文本与图像多模态消息、工具往返、指令和推理档位归一为带来源与会话身份的调用请求 | R:code:packages/contracts/src/relay.ts,code:packages/core/src/inference-server.ts | A:clientInput | S:拒绝外部 image_url 远程拉取链接仅接受内联 base64 或 data URI，防止服务端请求伪造
 client-output.ts[IN8M]: F:把网关事件包装为四种客户端的 SSE 帧或最终对象，重建推理与工具内容并换算目标计量单位 | R:code:packages/contracts/src/relay.ts,code:packages/core/src/inference-server.ts | A:ClientOutput | S:根据实际选中的上游协议计算缓存输入与思考输出，缺少计算所需的原始计数时保留未知
@@ -649,13 +653,14 @@ preset-catalog.ts[LI5T]: F:集中公开供应商预设、导入、模型补全�
 preset-import.ts[IS8T]: F:解析本地渠道导入链接和片段，核验协议端点并分离目标预览与宿主暂存的新凭据 | R:code:packages/relay-gateway/src/preset-network.ts,code:packages/relay-gateway/src/preset-table.ts | A:previewProviderImport | S:查询与片段的参数不可重复，目标源来自规范化端点；预览对象不持有密钥
 preset-metadata.ts[ID7S]: F:读取和手动同步 models.dev 模型元数据，提取明确支持的推理档位并原子更新本地缓存 | R:code:packages/relay-gateway/src/preset-network.ts,code:packages/relay-gateway/src/preset-types.ts | A:readModelMetadata,syncModelMetadata,parseModelMetadata | S:只接收固定官方目录或显式回环夹具；无效元数据不覆盖已有缓存，读取检查单链接文件与句柄身份
 preset-models.ts[IN8S]: F:从受信渠道发现并分页投影模型能力，用内置目录支持免查询套餐，读取本机 Magpie 的模型与配额窗口 | R:code:packages/relay-gateway/src/preset-network.ts,code:packages/relay-gateway/src/preset-metadata.ts | A:providerModels,probeMagpieLocal,presetExtraHeaders | S:仅按渠道许可转发可选头；本机配额仅公开使用比例和重置时刻等白名单字段
-preset-network.ts[IN9M]: F:为受管渠道固定已核准的网络目的地，在 TCP 或 TLS 可用后执行外发授权并发出请求，兼容宿主直配渠道的压缩响应 | R:code:packages/relay-gateway/src/index.ts,code:packages/relay-gateway/src/budget-gate.ts | A:presetFetch,fetchRelay,boundedJson,presetUrl,verifiedAddress | S:有授权门时禁止提前发送 Expect；连接、证书、取消与最后授权失败均不消费一次许可
+preset-network.ts[IN9M]: F:为受管渠道固定核准目的地与显式代理隧道，TCP/TLS 可用后执行外发授权并安全恢复暂停套接字 | R:code:packages/relay-gateway/src/index.ts,code:packages/relay-gateway/src/proxy-transport.ts,code:packages/relay-gateway/src/budget-gate.ts | A:presetFetch,fetchRelay,boundedJson,presetUrl,verifiedAddress | S:先验头后建连；每请求 keepAlive=false Agent 挂隧道并于提交后 resume http 套接字
 preset-table.ts[FC7M]: F:登记官方供应商、中转与本机服务的区域、套餐、协议端点、静态模型及可选头提示 | R:code:packages/relay-gateway/src/preset-types.ts,code:THIRD_PARTY_NOTICES.md | A:providerPresets,resolvePreset | S:千帆按量请求 v2 模型目录，个人与企业套餐和 Bedrock 按内置模型表运行
 preset-types.ts[CI6T]: F:声明供应商目录、渠道端点、模型能力、导入预览、缓存及配额窗口类型和错误码 | R:code:packages/relay-gateway/src/preset-catalog.ts | A:ProviderPreset,ResolvedPreset,ProviderImportDraft,ProviderModel,PresetFault | S:-
 routing-groups.ts[KW9M]: F:按顺序、轮转、衰减用量或配额重置时间选取组内成员，计算成功回答亲和与分类冷却 | R:code:packages/contracts/src/switchboard.ts,code:packages/relay-gateway/src/index.ts | A:RoutingGroups,groupSchema,CACHE_WORTH_TOKENS,CACHE_COLD_MS | S:配额耗尽或冷却优先释放亲和；共享池限速只冷却该模型，工具回传可保留同一成员
 budget-gate.ts[CW8T]: F:为真实中转调用定义出站前拒绝判定、在途占用、最终发出确认与释放的预算接口 | R:code:packages/core/src/budget-book.ts,code:packages/relay-gateway/src/index.ts | A:BudgetAccess | S:释放在途占用与实际消费一次许可是两个独立时点
 credential.ts[II7T]: F:在调用者信号约束下等待宿主解析已登记的渠道密钥，并在结束后清理取消监听 | R:code:packages/relay-gateway/src/index.ts | A:credential,CredentialResolver | S:外部解析尚未返回时，取消可提前结束当前中转等待
 embeddings.ts[IN7T]: F:调用已启用渠道的 /v1/embeddings 接口批量生成文本浮点向量并校验维度与数值合法性 | R:code:packages/relay-gateway/src/index.ts,code:packages/relay-gateway/src/credential.ts | A:createEmbeddings | S:回环免密渠道不强制读取密钥，非免密渠道缺失密钥或返回维度不符时立即抛出受控异常
+proxy-transport.ts[IN8M]: F:使用纯 Node net/tls 实现 HTTP CONNECT 与 SOCKS5 代理建连、NO_PROXY/回环旁路与 URL 凭据掩码 | R:code:packages/relay-gateway/src/preset-network.ts,code:packages/relay-gateway/src/index.ts | A:maskProxyUrl,resolveProxyUrl,openProxiedConnection | S:优先级 channelProxyUrl > HLHAYA_PORTA_PROXY > HTTPS_PROXY/HTTP_PROXY；回环含 ::ffff:127.0.0.1 直连
 
 ===/<repository>/packages/relay-gateway/test/===
 mock.mjs[TQ5T]: F:提供回环模拟中转、SSE 编码和尝试事件收集器 | R:code:packages/relay-gateway/src/index.ts | A:mock,invoke | S:-
@@ -669,6 +674,7 @@ routing-groups.test.mjs[TR8S]: F:用受控时钟和实际回环中转验证冷�
 health-probe.test.mjs[TN7T]: F:使用真实回环 HTTP 记录巡检方法与请求头，核实服务返回认证挑战仍按网络可达计数 | R:code:packages/relay-gateway/src/index.ts | A:- | S:探测必须使用无凭据 HEAD
 multimodal-four-protocols.test.mjs[TN6S]: F:验证四套模型协议的图像多模态出站序列化、入站内联图片解析与远程链接拦截及纯文本结构保持 | R:code:packages/relay-gateway/src/request.ts,code:packages/relay-gateway/src/client-input.ts | A:- | S:-
 depth-injection-protocols.test.mjs[TN7S]: F:验证 applyDepthInjections 与 makeRequest 在四类模型协议下的 @Depth N 槽位精确顺位及角色映射 | R:code:packages/contracts/src/lorebook-engine.ts,code:packages/relay-gateway/src/request.ts | A:- | S:断言 depth-inj- 消息在 OpenAI/Responses/Anthropic/Gemini 中绝不上提至顶层 system
+upstream-compat-matrix.test.mjs[TQ7M]: F:以真实本地 HTTP CONNECT 与 SOCKS5 代理服务验证隧道、伪 200 故障切换、推理与 EOF 兼容及零泄露 | R:code:packages/relay-gateway/src/proxy-transport.ts,code:packages/relay-gateway/src/stream.ts,code:packages/relay-gateway/src/preset-network.ts | A:- | S:覆 NO_PROXY 端口/IPv4-mapped IPv6 回环直连与代理鉴权失败清理
 
 ===/<repository>/scripts/===
 build-package.mjs[OV7T]: F:编译各工作树的包并为裸 Node 分发物复制运行依赖，按依赖版本和锁文件摘要复用复制收据 | R:code:package.json | A:- | S:目标须有包入口且收据匹配才跳过复制，Windows 接受 robocopy 成功状态区间
