@@ -1,5 +1,12 @@
 # 工程交接
 
+## 039 · 引用查找、工作区诊断、内联 AI Diff 审批与问题面板
+
+完成 `039` 阶段核心 Coding IDE 能力扩展与受控审批体验升级，见 [规格 039](specs/039-inline-ai-diff-and-editor-diagnostics.md)：
+
+- **跨仓只读引用查找与受控 `tsc` + JSON 诊断**（`contracts/workspace-files.ts`、`capability-bus/workspace-diagnostics.ts`、`capability-bus/index.ts`、`core/{file-inputs,workspace-files,index}.ts`）：`findWorkspaceReferences` 使用 `ws.readBytes` 与标识符边界精确检索引用并标注声明行；`collectWorkspaceDiagnostics` 提供 JSON 错行定位与受控本地 `tsc --noEmit --pretty false` 扫描（强制白名单 `buildSanitizedTscEnv` 零令牌透传、`realpath` 仓内 containment 校验、`this.store.extensionSettings.safe() || bus.isSafeMode()` Safe Mode 阻断、HTTP 关闭 `AbortSignal` 联动中止及 `host.ts` 75s `slowRead` 时限对齐）；同时向 Agent 暴露 eager 只读工具 `find_references` 与 `workspace_diagnostics`。
+- **桌面/Web 通信与内联 AI Diff / 可折叠问题栏**（`contracts/desktop.ts`、`desktop/session-bridge.ts`、`preload.cjs`、`electron-runner.mjs`、`web/shared/workspace-client.ts`、`PreviewEditorPane.tsx`、`InlineDiffReviewPane.tsx`、`ProblemsBar.tsx`、`WorkspaceDock.tsx`）：对齐 174 项 `window.porta` 键白名单；懒加载 `InlineDiffReviewPane` 直接在文件编辑区呈现分块 Diff 并支持原地批准/拒绝（短轮询 `getApproval` 确认落盘终态且防旧 `pendingProposal` 回落）；`ProblemsBar` 支持手动点击「运行诊断」及按 `workspaceId` 隔离重置，点击诊断行直达对应文件行号。
+
 ## 038 · 错误归因清单、脱敏支持包、三步引导与暗色自定义主题 `--cm-*` 修复
 
 完成 `038` 阶段商业分发体验与排查基础建设，见 [规格 038](specs/038-onboarding-diagnostics-and-user-errors.md)：

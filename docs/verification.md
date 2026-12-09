@@ -1,5 +1,14 @@
 # 验证记录（Verification Log）
 
+## 039 · 引用查找、工作区诊断、内联 AI Diff 审批与问题面板
+
+最终八包根 `typecheck`、`test` 均退出 `0`。总计 **323/323** 通过（`contracts` 3、`relay-gateway` 39、`media-channels` 16、`capability-bus` 56、`core` 121、`desktop` 43、`web` 37、`cli` 8），失败、取消与跳过均为 `0`。Vite 构建无任何 `> 500 kB` 单块告警（主 JS chunk `325.89 kB` / gzip `109.64 kB`，懒加载 `InlineDiffReviewPane` `2.22 kB` / gzip `0.95 kB`）；`impeccable detect apps/web/src --json` 返回 `[]`，L2 门禁（`-MaxFileLines 800`）`PASS=9, WARN=0, FAIL=0`，2 轮独立只读对抗式代码审查收敛至 `BLOCKING FINDINGS: NONE`（首轮捕获并彻底修复 `Diagnostics` Safe Mode 持久化绕过、`buildSanitizedTscEnv` + `realpath` 沙盒、桌面 `slowRead` 75s 超时及 `decidePendingProposal` 落盘结算态轮询与工作区切换重置），`electron.exe` 残留进程为 `0`。证据见 `F:\dev\cache\hlhaya_porta\v3-039-sealed-test.log`。
+
+- `capability-bus` 专项 `packages/capability-bus/test/workspace-diagnostics.test.mjs`（1 项测试）实证：`findWorkspaceReferences` 准确区分标识符前缀、跳过 `dist/` 并置顶声明行与验证截断；`collectWorkspaceDiagnostics` 精确定位损坏 JSON 行列；`parseTscDiagnosticsOutput` 拦截越界与 `node_modules/` 路径并脱敏报错文本。
+- `core` 专项 `packages/core/test/ide-tools-and-diagnostics.test.mjs`（1 项测试）实证：`/api/workspaces/:wsId/findReferences` 与 `/api/workspaces/:wsId/diagnostics` 端点精确返回引用及错行诊断，主 Agent 回合完整调用 `find_references` 与 `workspace_diagnostics` 只读工具完成闭环。
+- `web` 专项 `apps/web/test/inline-diff-and-problems.test.mjs`（1 项测试）实证：`summarizeInlineProposalDiff` 与 `summarizeDiagnosticsReport` 对增删行数、严重级别计数与按文件分组结果准确。
+- 回归全绿：`desktop` 含 `desktop.test.mjs` 174 项 `window.porta` 键白名单核验及全量实窗回归 `43/43` 通过。
+
 ## 038 · 错误归因清单、脱敏支持包、三步引导与暗色自定义主题 `--cm-*` 修复
 
 最终八包根 `typecheck`、`test` 均退出 `0`。总计 **320/320** 通过（`contracts` 3、`relay-gateway` 39、`media-channels` 16、`capability-bus` 55、`core` 120、`desktop` 43、`web` 36、`cli` 8），失败、取消与跳过均为 `0`。Vite 构建无任何 `> 500 kB` 单块告警（主 JS chunk `325.52 kB` / gzip `109.58 kB`，懒加载 `OnboardingModal` `4.10 kB` / gzip `2.05 kB`，`CodeMirrorEditor` `346.93 kB`）；`impeccable detect apps/web/src --json` 返回 `[]`，L2 门禁（`-MaxFileLines 800`）`PASS=9, WARN=0, FAIL=0`，2 轮独立只读对抗式代码审查收敛至 `BLOCKING FINDINGS: NONE`（首轮捕获并彻底修复 `pickJsonSaveTarget` `exporting` 先置锁定、`DiagnosticsPanel` 标题保留及 `sanitizeText`/`redactRecursive` 深层脱敏），`electron.exe` 残留进程为 `0`。证据见 `F:\dev\cache\hlhaya_porta\v3-038-sealed-test.log`。

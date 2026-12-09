@@ -135,6 +135,8 @@ const bindings = {
   compareBranches: 'compareBranches',
   searchWorkspaceFiles: 'searchWorkspaceFiles',
   searchWorkspaceSymbols: 'searchWorkspaceSymbols',
+  findWorkspaceReferences: 'findWorkspaceReferences',
+  workspaceDiagnostics: 'workspaceDiagnostics',
   readGitContext: 'readGitContext',
   promptTemplates: 'promptTemplates',
   savePromptTemplates: 'savePromptTemplates',

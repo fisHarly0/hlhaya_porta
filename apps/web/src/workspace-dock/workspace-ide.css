@@ -1,0 +1,155 @@
+.wd-inline-diff-card {
+  margin: 8px 0 12px;
+  border: 1px solid var(--term-line);
+  border-radius: var(--r-md);
+  background: var(--term-raised);
+  overflow: hidden;
+}
+
+.wd-inline-diff-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--term-panel);
+  border-bottom: 1px solid var(--term-line-soft);
+  font-size: var(--fs-xs);
+}
+
+.wd-inline-diff-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--term-bright);
+}
+
+.wd-inline-diff-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wd-inline-diff-hunks {
+  max-height: 300px;
+  overflow: auto;
+  padding: 6px 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+}
+
+.wd-inline-diff-hunk + .wd-inline-diff-hunk {
+  margin-top: 6px;
+  border-top: 1px solid var(--term-line-soft);
+  padding-top: 6px;
+}
+
+.wd-inline-diff-hunk-hdr {
+  padding: 2px 12px;
+  color: var(--term-info);
+}
+
+.wd-diff-line {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  padding: 1px 12px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.wd-diff-line.is-add {
+  background: color-mix(in srgb, var(--term-ok) 14%, transparent);
+  color: var(--term-ok);
+}
+
+.wd-diff-line.is-del {
+  background: color-mix(in srgb, var(--term-danger) 14%, transparent);
+  color: var(--term-danger);
+}
+
+.wd-diff-line.is-ctx {
+  color: var(--term-dim);
+}
+
+.wd-problems-bar {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--term-line);
+  background: var(--term-panel);
+}
+
+.wd-problems-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  font-size: var(--fs-xs);
+}
+
+.wd-problems-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: 0;
+  padding: 2px 4px;
+  color: var(--term-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.wd-problems-list {
+  max-height: 170px;
+  overflow-y: auto;
+  border-top: 1px solid var(--term-line-soft);
+  padding: 4px 8px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.wd-problem-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  background: var(--term-raised);
+  border: 1px solid var(--term-line-soft);
+  border-radius: var(--r-sm);
+  padding: 5px 8px;
+  color: var(--term-text);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+
+.wd-problem-row:hover {
+  border-color: var(--term-line);
+}
+
+.wd-problem-sev {
+  font-weight: 600;
+  text-transform: uppercase;
+  flex-shrink: 0;
+}
+
+.wd-problem-sev.is-error {
+  color: var(--term-danger);
+}
+
+.wd-problem-sev.is-warning {
+  color: var(--term-warn);
+}
+
+.wd-problem-sev.is-info {
+  color: var(--term-info);
+}
+
+.wd-problem-loc {
+  font-family: var(--font-mono);
+  color: var(--term-dim);
+  flex-shrink: 0;
+}

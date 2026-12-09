@@ -115,6 +115,31 @@ export function installSessionBridge(
     (ws, query, limit = 20) => host.api('/api/workspaces/' + ws + '/searchSymbols', { query, limit }),
   );
   bind(
+    'findWorkspaceReferences',
+    z.tuple([
+      workspaceKey,
+      z.strictObject({
+        symbol: z.string().min(1).max(128),
+        subDir: z.string().max(1024).optional(),
+        limit: z.int().min(1).max(200).optional(),
+      }),
+    ]),
+    (ws, payload) => host.api('/api/workspaces/' + ws + '/findReferences', payload),
+  );
+  bind(
+    'workspaceDiagnostics',
+    z.tuple([
+      workspaceKey,
+      z
+        .strictObject({
+          maxItems: z.int().min(1).max(200).optional(),
+          includeTsc: z.boolean().optional(),
+        })
+        .optional(),
+    ]),
+    (ws, payload = {}) => host.api('/api/workspaces/' + ws + '/diagnostics', payload),
+  );
+  bind(
     'readGitContext',
     z.tuple([workspaceKey, z.enum(['unstaged', 'staged', 'head'])]),
     (ws, target) => host.api('/api/workspaces/' + ws + '/gitContext', { target }),

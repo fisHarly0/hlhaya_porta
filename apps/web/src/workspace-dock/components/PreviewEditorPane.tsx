@@ -1,4 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { portaClient } from "../../shared/daemon-client";
+import { formatPortaErrorMessage } from "../../shared/error-presenter";
 import { useFilePanel } from "../../shared/file-panel";
 import { ZoneErrorBoundary } from "../../shared/ZoneErrorBoundary";
 import { dispatchZoneAction } from "../../shared/zone-bus";
@@ -9,6 +11,7 @@ import { ProposalComparison } from "../../shared/ProposalComparison";
 import { FileReview } from "./FileReview";
 
 const CodeMirrorEditor = lazy(() => import("./CodeMirrorEditor"));
+const InlineDiffReviewPane = lazy(() => import("./InlineDiffReviewPane"));
 
 export function PreviewEditorPane() {
   const p = useFilePanel();
@@ -21,12 +24,61 @@ export function PreviewEditorPane() {
   const top = Math.min(topLine, Math.max(0,Math.floor((lines.length - 1) / pageSize) * pageSize));
   const dirty = Boolean(active && isTabDirty(active));
   const conflict = Boolean(active && isDraftConflict(active));
-  const proposal = active && sameRoot(p.descriptor?.rootPath,p.binding?.path)
-    ? p.binding?.approvals.find(a => a.kind === "file-diff" && a.status === "pending" && a.payload.file === active.path) : undefined;
-  const proposedText = typeof proposal?.payload.proposedText === "string" ? proposal.payload.proposedText : doc?.pendingProposal?.proposedText;
+  const [dismissedApprovals, setDismissedApprovals] = useState<Record<string, boolean>>({});
+  const matchedApprovals = active && sameRoot(p.descriptor?.rootPath, p.binding?.path)
+    ? p.binding?.approvals.filter(a => a.kind === "file-diff" && a.payload.file === active.path)
+    : undefined;
+  const proposal = matchedApprovals?.find(a => a.status === "pending");
+  const docApprovalId = doc?.pendingProposal?.approvalId;
+  const docAlreadySettled = Boolean(
+    docApprovalId &&
+      (dismissedApprovals[docApprovalId] ||
+        matchedApprovals?.some(a => a.id === docApprovalId && a.status !== "pending")),
+  );
+  const approvalId = proposal?.id ?? (docAlreadySettled ? undefined : docApprovalId);
+  const proposedText = typeof proposal?.payload.proposedText === "string"
+    ? proposal.payload.proposedText
+    : (docAlreadySettled ? undefined : doc?.pendingProposal?.proposedText);
   const snapshot = proposal?.fileSnapshots?.[0];
   const before = snapshot ? (snapshot.existedBefore ? snapshot.beforeSha256 : "") : doc?.pendingProposal?.targetBaseSha256;
   const staleProposal = Boolean(doc && before !== undefined && before !== doc.sha256);
+  const [decidingProposal, setDecidingProposal] = useState(false);
+
+  async function decidePendingProposal(id: string, approve: boolean) {
+    if (!active || decidingProposal || busy) return;
+    setDecidingProposal(true);
+    try {
+      let updated = await portaClient.decideApproval(p.conn, id, approve);
+      setDismissedApprovals((prev) => ({ ...prev, [id]: true }));
+      p.setBinding((prev) =>
+        prev ? { ...prev, approvals: prev.approvals.map((a) => (a.id === id ? updated : a)) } : prev,
+      );
+      if (approve && updated.status === "approved") {
+        for (let i = 0; i < 20 && updated.status === "approved"; i++) {
+          await new Promise((r) => setTimeout(r, 50));
+          updated = await portaClient.getApproval(p.conn, id);
+        }
+        p.setBinding((prev) =>
+          prev ? { ...prev, approvals: prev.approvals.map((a) => (a.id === id ? updated : a)) } : prev,
+        );
+      }
+      await p.read(active.workspaceId, active.path);
+      await p.loadReview(active.key, active.workspaceId, active.path);
+      if (!approve) {
+        p.setNotice(`已拒绝 ${active.path} 提案。`);
+      } else if (updated.status === "applied") {
+        p.setNotice(`已批准并应用 ${active.path} 提案。`);
+      } else if (updated.status === "failed") {
+        p.setNotice(`提案 ${active.path} 落盘失败，请刷新文件或查看对话审批详情。`);
+      } else {
+        p.setNotice(`已批准 ${active.path} 提案（后台应用中，请稍后刷新查看最终结果）。`);
+      }
+    } catch (err) {
+      p.setNotice(formatPortaErrorMessage(err));
+    } finally {
+      setDecidingProposal(false);
+    }
+  }
   const rangeStart = active?.range?.[0];
   useEffect(() => setTopLine(Math.floor(Math.max(0,(rangeStart ?? 1) - 1) / pageSize) * pageSize), [active?.key,rangeStart]);
   useEffect(() => {
@@ -84,6 +136,22 @@ export function PreviewEditorPane() {
           {active.draft &&
           <Button onClick={() => p.modify(active.key,t=>({...t,draft:undefined}))}>采用磁盘新版并丢弃草稿</Button>}
         </div>}
+        {doc && proposedText !== undefined && !conflict && !dirty && (
+          <ZoneErrorBoundary zoneName="内联差异审批">
+            <Suspense fallback={null}>
+              <InlineDiffReviewPane
+                filePath={active.path}
+                diskText={doc.text}
+                proposedText={proposedText}
+                approvalId={approvalId}
+                stale={staleProposal}
+                busy={busy || decidingProposal}
+                onApprove={(id) => void decidePendingProposal(id, true)}
+                onReject={(id) => void decidePendingProposal(id, false)}
+              />
+            </Suspense>
+          </ZoneErrorBoundary>
+        )}
         {active.draft ? (
           <ZoneErrorBoundary zoneName="代码编辑器">
             <Suspense

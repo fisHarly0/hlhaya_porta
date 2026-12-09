@@ -2,6 +2,8 @@ import type { IncomingMessage } from 'node:http';
 import path from 'node:path';
 import type { z } from 'zod';
 import {
+  collectWorkspaceDiagnostics,
+  findWorkspaceReferences,
   searchWorkspaceFiles,
   searchWorkspaceSymbols,
   type CapabilityBus,
@@ -61,7 +63,7 @@ export class WorkspaceFiles {
     }
     return parts.join('\n\n');
   }
-  async route(req: IncomingMessage, url: URL, parse: Parse) {
+  async route(req: IncomingMessage, url: URL, parse: Parse, signal?: AbortSignal) {
     if (url.pathname.includes('/checks')) {
       return this.checks.route(req, url, parse);
     }
@@ -196,6 +198,20 @@ export class WorkspaceFiles {
       case 'searchSymbols': {
         const p = await parse(req, contextWorkspaceInputs.searchSymbols);
         data = await searchWorkspaceSymbols(ws, p.query, p.limit);
+        break;
+      }
+      case 'findReferences': {
+        const p = await parse(req, contextWorkspaceInputs.findReferences);
+        data = await findWorkspaceReferences(ws, p, signal);
+        break;
+      }
+      case 'diagnostics': {
+        const p = await parse(req, contextWorkspaceInputs.diagnostics);
+        const safe = this.store.extensionSettings.safe() || bus.isSafeMode();
+        data = {
+          workspaceId: id,
+          ...(await collectWorkspaceDiagnostics(ws, { ...p, includeTsc: !safe && p.includeTsc !== false }, signal)),
+        };
         break;
       }
       case 'gitContext': {

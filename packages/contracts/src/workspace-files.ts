@@ -96,3 +96,32 @@ export interface WorkspaceFileBridge {
   undoFile(id: string, payload: UndoFileInput): Promise<WorkspaceFileChange>;
   restoreFile(id: string, payload: RestoreFileInput): Promise<WorkspaceFileChange>;
 }
+
+export interface WorkspaceReferenceMatch {
+  path: string;
+  line: number;
+  column: number;
+  preview: string;
+  isDeclaration?: boolean;
+}
+
+export type WorkspaceDiagnosticSeverity = 'error' | 'warning' | 'info';
+
+export interface WorkspaceDiagnosticItem {
+  path: string;
+  line: number;
+  column: number;
+  severity: WorkspaceDiagnosticSeverity;
+  source: 'json' | 'tsc';
+  code?: string;
+  message: string;
+}
+
+export interface WorkspaceDiagnosticsReport {
+  workspaceId?: string;
+  scannedAt: string;
+  sources: Array<'json' | 'tsc'>;
+  truncated: boolean;
+  durationMs: number;
+  items: WorkspaceDiagnosticItem[];
+}

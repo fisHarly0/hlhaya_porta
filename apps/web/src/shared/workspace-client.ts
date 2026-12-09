@@ -1,3 +1,4 @@
+import type { WorkspaceDiagnosticsReport, WorkspaceReferenceMatch } from "@hlhaya-porta/contracts";
 import {
   requestEnvelope,
   requireBridge,
@@ -54,6 +55,28 @@ export function workspaceClient(cfg: DaemonConnectionConfig) {
     undoFile: endpoint("undoFile", (b, id, p) => b.undoFile(id, p)),
     previewRestore: endpoint("previewRestore", (b, id, p) => b.previewRestore(id, p)),
     restoreFile: endpoint("restoreFile", (b, id, p) => b.restoreFile(id, p)),
+    async findReferences(
+      id: string,
+      payload: { symbol: string; subDir?: string; limit?: number },
+    ): Promise<{ symbol: string; matches: WorkspaceReferenceMatch[]; truncated: boolean }> {
+      connected();
+      if (cfg.mode === "desktop") return requireBridge().findWorkspaceReferences(id, payload);
+      return requestEnvelope(cfg, `/api/workspaces/${encodeURIComponent(id)}/findReferences`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+    },
+    async diagnostics(
+      id: string,
+      payload: { maxItems?: number; includeTsc?: boolean } = {},
+    ): Promise<WorkspaceDiagnosticsReport> {
+      connected();
+      if (cfg.mode === "desktop") return requireBridge().workspaceDiagnostics(id, payload);
+      return requestEnvelope(cfg, `/api/workspaces/${encodeURIComponent(id)}/diagnostics`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+    },
   };
 }
 export type WorkspaceClient = ReturnType<typeof workspaceClient>;

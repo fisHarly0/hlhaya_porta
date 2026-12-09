@@ -1,6 +1,10 @@
 import type { NativeCatalog, NativeTask, NativeTaskAction, NativeTaskSpec } from "./collaboration.js";
 import type { CollaborationOverviewRow, OverviewQuery, TeamSpec, TeamCard, TeamAction } from "./team.js";
-import type { WorkspaceFileBridge } from "./workspace-files.js";
+import type {
+  WorkspaceDiagnosticsReport,
+  WorkspaceFileBridge,
+  WorkspaceReferenceMatch,
+} from "./workspace-files.js";
 import type {StudioAsset,StudioBytes,StudioChannel,StudioImport,StudioJob,StudioJobAction,StudioPreview,StudioQuery,StudioRequest} from "./studio.js";
 import type { CanvasApplyRequest, CanvasApplyResponse, CanvasDocument, CanvasNodeGenerateResponse } from "./canvas.js";
 import type {
@@ -152,6 +156,14 @@ export interface PortaDesktopBridge extends WorkspaceFileBridge, InsightsBridge,
   ): () => void;
   searchWorkspaceFiles(workspaceId: string, query: string, limit?: number): Promise<WorkspaceFileMatch[]>;
   searchWorkspaceSymbols(workspaceId: string, query: string, limit?: number): Promise<WorkspaceSymbolMatch[]>;
+  findWorkspaceReferences(
+    workspaceId: string,
+    input: { symbol: string; subDir?: string; limit?: number },
+  ): Promise<{ symbol: string; matches: WorkspaceReferenceMatch[]; truncated: boolean }>;
+  workspaceDiagnostics(
+    workspaceId: string,
+    input?: { maxItems?: number; includeTsc?: boolean },
+  ): Promise<WorkspaceDiagnosticsReport>;
   readGitContext(workspaceId: string, target: GitContextTarget): Promise<GitContextPreview>;
   promptTemplates(): Promise<PromptTemplateItem[]>;
   savePromptTemplates(items: PromptTemplateItem[]): Promise<PromptTemplateItem[]>;

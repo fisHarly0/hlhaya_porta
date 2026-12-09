@@ -34,6 +34,15 @@ export const contextWorkspaceInputs = {
     query: z.string().max(256),
     limit: z.int().min(1).max(50).optional(),
   }),
+  findReferences: z.strictObject({
+    symbol: z.string().min(1).max(128),
+    subDir: z.string().max(1024).optional(),
+    limit: z.int().min(1).max(200).optional(),
+  }),
+  diagnostics: z.strictObject({
+    maxItems: z.int().min(1).max(200).optional(),
+    includeTsc: z.boolean().optional(),
+  }),
   gitContext: z.strictObject({
     target: z.enum(['unstaged', 'staged', 'head']),
   }),

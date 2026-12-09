@@ -457,12 +457,16 @@ export async function startDaemon(options: DaemonOptions) {
         }
       }
       if (p === '/api/workspaces' || p.startsWith('/api/workspaces/')) {
-        const task = files.route(req, url, parse);
+        const ac = new AbortController();
+        const abortRoute = () => ac.abort();
+        res.once('close', abortRoute);
+        const task = files.route(req, url, parse, ac.signal);
         activeFileRequests.add(task);
         try {
           const result = await task;
           if (result) return ok(result.status, result.data);
         } finally {
+          res.removeListener('close', abortRoute);
           activeFileRequests.delete(task);
         }
       }

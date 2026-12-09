@@ -25,10 +25,20 @@ import {
   grepWorkspace,
   listDirectoryTree,
 } from './workspace-search.js';
+import { searchWorkspaceFiles, searchWorkspaceSymbols } from './workspace-symbols.js';
+import {
+  collectWorkspaceDiagnostics,
+  findWorkspaceReferences,
+} from './workspace-diagnostics.js';
 export { ExtensionRuntime } from './extension-runtime.js';
 export { mcpServerSchema, type McpServerConfig, type HostMcpConfig } from './mcp-config.js';
 export { workspaceAoci } from './workspace-aoci.js';
 export { searchWorkspaceFiles, searchWorkspaceSymbols } from './workspace-symbols.js';
+export {
+  collectWorkspaceDiagnostics,
+  findWorkspaceReferences,
+  parseTscDiagnosticsOutput,
+} from './workspace-diagnostics.js';
 export { applyChangesetAtomically, proposeChangeset, type ChangesetProposal } from './workspace-changeset.js';
 export { applySearchReplaceEdits, type SearchReplaceEdit } from './patch-engine.js';
 export {
@@ -91,6 +101,15 @@ const schemas = {
     query: z.string().min(1).max(256),
     maxResults: z.number().int().min(1).max(50).optional(),
   }),
+  find_references: z.strictObject({
+    symbol: z.string().min(1).max(128),
+    subDir: z.string().max(1024).optional(),
+    limit: z.number().int().min(1).max(200).optional(),
+  }),
+  workspace_diagnostics: z.strictObject({
+    maxItems: z.number().int().min(1).max(200).optional(),
+    includeTsc: z.boolean().optional(),
+  }),
   edit_file: z.strictObject({
     file,
     edits: z.array(editItemSchema).min(1).max(32),
@@ -149,6 +168,8 @@ const descriptions: Record<Name, string> = {
   find_files: '按模糊路径或 glob 在全仓（自动遵守 .gitignore）快速查找文件，最多返回 200 项。',
   grep_search: '在工作区代码或单文件内按关键词或安全正则全文搜索，支持上下文行、glob 与自动脱敏。',
   search_symbols: '按函数、类、接口、类型或标题名检索代码符号与精确起止行号及 sha256。',
+  find_references: '按标识符名称跨工作区检索全部引用位置（标记声明行，自动跳过构建与隐藏目录）。',
+  workspace_diagnostics: '收集工作区 JSON 语法与本地 TypeScript 类型诊断（受上限与超时保护）。',
   edit_file: '局部精确替换既有文件的指定片段（支持多处 edits 原子应用与 CRLF/BOM 保留，优先于全文覆盖）。',
   propose_file: '创建新文件（expectedHash 传 null）或对大跨度改动执行全文替换审批。',
   propose_changeset: '提交多文件原子变更集（2–24 个文件），支持局部 edits、全文覆盖、新建与删除混编。',
@@ -170,6 +191,8 @@ const READ_ONLY_TOOLS = new Set<string>([
   'find_files',
   'grep_search',
   'search_symbols',
+  'find_references',
+  'workspace_diagnostics',
   'git_status',
   'git_diff',
   'search_capabilities',
@@ -238,6 +261,9 @@ export class CapabilityBus {
   }
   isReadOnlyTool(name: string): boolean {
     return READ_ONLY_TOOLS.has(name);
+  }
+  isSafeMode(): boolean {
+    return Boolean(this.extensions?.safe());
   }
   approvedCommand(command: string) {
     return this.profiles.find((profile) => {
@@ -369,10 +395,31 @@ export class CapabilityBus {
       }
       case 'search_symbols': {
         const p = schemas.search_symbols.parse(input);
-        const { searchWorkspaceSymbols } = await import('./workspace-symbols.js');
         const syms = await searchWorkspaceSymbols(this.workspace, p.query, p.maxResults);
         const anchors = syms.slice(0, 12).map((s) => `${s.relativePath}:${s.startLine}`);
         return { output: output(`匹配到 ${syms.length} 个代码符号`, syms, anchors) };
+      }
+      case 'find_references': {
+        const p = schemas.find_references.parse(input);
+        const refs = await findWorkspaceReferences(this.workspace, p, signal);
+        const anchors = refs.matches.slice(0, 12).map((m) => `${m.path}:${m.line}`);
+        return { output: output(`找到 ${refs.matches.length} 处 ${refs.symbol} 引用`, refs, anchors) };
+      }
+      case 'workspace_diagnostics': {
+        const p = schemas.workspace_diagnostics.parse(input);
+        const report = await collectWorkspaceDiagnostics(
+          this.workspace,
+          { ...p, includeTsc: !this.isSafeMode() && p.includeTsc !== false },
+          signal,
+        );
+        const anchors = report.items.slice(0, 12).map((d) => `${d.path}:${d.line}`);
+        return {
+          output: output(
+            `诊断完成：共 ${report.items.length} 条问题（来源：${report.sources.join('+')}）`,
+            report,
+            anchors,
+          ),
+        };
       }
       case 'edit_file': {
         const p = schemas.edit_file.parse(input);

@@ -4,9 +4,11 @@ import { ArtifactViewerPane } from "./components/ArtifactViewerPane";
 import { CheckRunnerPane } from "./components/CheckRunnerPane";
 import { FileTreePane } from "./components/FileTreePane";
 import { PreviewEditorPane } from "./components/PreviewEditorPane";
+import { ProblemsBar } from "./components/ProblemsBar";
 import "./workspace-dock.css";
 import "./workspace-checks.css";
 import "./workspace-artifacts.css";
+import "./workspace-ide.css";
 
 export function WorkspaceDock() {
   const dock = useFilePanel();
@@ -60,10 +62,13 @@ export function WorkspaceDock() {
       ) : dock.dockMode === "checks" ? (
         <CheckRunnerPane />
       ) : (
-        <div className="wd-split">
-          <FileTreePane key={dock.workspaceId} />
-          <PreviewEditorPane />
-        </div>
+        <>
+          <div className="wd-split">
+            <FileTreePane key={dock.workspaceId} />
+            <PreviewEditorPane />
+          </div>
+          <ProblemsBar key={dock.workspaceId || "no-ws"} />
+        </>
       )}
     </aside>
   );

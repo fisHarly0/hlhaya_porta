@@ -109,7 +109,10 @@ export async function startHost(dataDir: string, configFile?: string, options?: 
       'action' in body &&
       body.action === 'run';
     const slowRead =
-      inspection || /^\/api\/sessions\/[^/]+\/extensions\/aoci$/.test(p) || p.startsWith('/api/diagnostics?');
+      inspection ||
+      /^\/api\/sessions\/[^/]+\/extensions\/aoci$/.test(p) ||
+      p.startsWith('/api/diagnostics?') ||
+      /^\/api\/workspaces\/[a-f0-9]{64}\/diagnostics$/.test(p);
     const timeout = p.startsWith('/api/studio/timeline/') || p.startsWith('/api/studio/hyperframes/')
       ? 180000
       : p.startsWith('/api/switchboard/')
