@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import http from 'node:http';
 import net from 'node:net';
 import test from 'node:test';
+import { gzipSync } from 'node:zlib';
 import {
   channelSchema,
   maskProxyUrl,
@@ -10,6 +11,7 @@ import {
   resolveProxyUrl,
 } from '../dist/index.js';
 import { fetchRelay } from '../dist/preset-network.js';
+import { createEmbeddings } from '../dist/embeddings.js';
 
 function startLocalHttpConnectProxy(targetUpstreamPort, requiredAuth) {
   let connectCount = 0;
@@ -392,4 +394,119 @@ test('037 Gateway：HTTP CONNECT / SOCKS5 代理传输、回环/NO_PROXY 旁路�
     { onEvent: (e) => void evs3.push(e) },
   );
   assert.ok(evs3.some((e) => e.type === 'error' && e.code === 'PREMATURE_EOF'));
+
+  // 4. Stage 041 审计加固：PROXY_AUTH_FAILED、大小写 Content-Encoding: GZIP、OpenAI 空工具参数 ""->"{}" 与 Embeddings 代理
+  await assert.rejects(
+    fetchRelay(
+      `http://proxy-test.example:${upstreamPort}/ping`,
+      { method: 'GET', proxyUrl: `http://wrong:creds@127.0.0.1:${httpProxyPort}`, signal: AbortSignal.timeout(3000) },
+      false,
+    ),
+    (err) => err?.message === 'PROXY_AUTH_FAILED',
+  );
+  await assert.rejects(
+    fetchRelay(
+      `http://proxy-test.example:${upstreamPort}/ping`,
+      { method: 'GET', proxyUrl: `socks5://wrong:creds@127.0.0.1:${socksProxyPort}`, signal: AbortSignal.timeout(3000) },
+      false,
+    ),
+    (err) => err?.message === 'PROXY_AUTH_FAILED',
+  );
+
+  const gzipAndEmbServer = http.createServer(async (req, res) => {
+    for await (const _ of req) {
+    }
+    if (req.url === '/gz') {
+      const zipped = gzipSync(Buffer.from(JSON.stringify({ ok: true, mode: 'UPPER_GZIP' }), 'utf8'));
+      res.writeHead(200, { 'content-type': 'application/json', 'content-encoding': 'GZIP' });
+      res.end(zipped);
+      return;
+    }
+    if (req.url?.endsWith('/v1/embeddings')) {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ data: [{ index: 0, embedding: [0.25, 0.75] }] }));
+      return;
+    }
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    res.write(
+      'data: ' +
+        JSON.stringify({
+          choices: [{ delta: { tool_calls: [{ index: 0, id: 'call_empty_args', function: { name: 'git_status', arguments: '' } }] } }],
+        }) +
+        '\n\n',
+    );
+    res.end('data: ' + JSON.stringify({ choices: [{ delta: {}, finish_reason: 'tool_calls' }] }) + '\n\ndata: [DONE]\n\n');
+  });
+  gzipAndEmbServer.listen(0, '127.0.0.1');
+  await once(gzipAndEmbServer, 'listening');
+  t.after(() => {
+    gzipAndEmbServer.closeAllConnections();
+    gzipAndEmbServer.close();
+  });
+  const auxOrigin = `http://127.0.0.1:${gzipAndEmbServer.address().port}`;
+  const gzRes = await fetchRelay(`${auxOrigin}/gz`, { method: 'GET', signal: AbortSignal.timeout(3000) }, false);
+  assert.equal(gzRes.headers.get('content-encoding'), null);
+  assert.deepEqual(await gzRes.json(), { ok: true, mode: 'UPPER_GZIP' });
+
+  await assert.rejects(
+    () =>
+      createEmbeddings(
+        {
+          id: 'emb-proxied',
+          name: 'Emb',
+          protocol: 'openai-chat',
+          baseUrl: `http://proxy-test.example:${upstreamPort}`,
+          proxyUrl: `http://u1:p1@127.0.0.1:${httpProxyPort}`,
+          credentialRef: 'local',
+          noKey: true,
+          enabled: true,
+          priority: 1,
+        },
+        'text-embedding-3-small',
+        ['hello'],
+        async () => undefined,
+      ),
+    (err) => err?.message === 'EMBEDDING_COUNT_MISMATCH',
+  );
+  assert.equal(httpProxy.getConnectCount(), 2);
+
+  // OpenAI empty tool call arguments "" normalized to "{}"
+  const emptyToolGw = new RelayGateway(
+    [
+      {
+        id: 'empty-tool',
+        name: 'EmptyTool',
+        protocol: 'openai-chat',
+        baseUrl: auxOrigin,
+        credentialRef: 'local',
+        noKey: true,
+        enabled: true,
+        priority: 1,
+        supportedModels: ['gpt-empty-args'],
+      },
+    ],
+    {
+      mode: 'failover',
+      primaryChannelId: 'empty-tool',
+      failoverQueue: ['empty-tool'],
+      retryOnStatusCodes: [429, 503],
+      maxAttempts: 1,
+      circuitBreaker: { failureThreshold: 3, cooldownMs: 1000, halfOpenMaxCalls: 1 },
+    },
+    async () => undefined,
+  );
+  const emptyEvs = [];
+  await emptyToolGw.invoke(
+    {
+      requestId: 'req-041-empty-args',
+      model: 'gpt-empty-args',
+      messages: [
+        { id: 'u4', ordinal: 1, role: 'user', commitState: 'committed', createdAt: '', parts: [{ type: 'text', text: 'tool' }] },
+      ],
+    },
+    { onEvent: (e) => void emptyEvs.push(e) },
+  );
+  const toolEv = emptyEvs.find((e) => e.type === 'tool_call');
+  assert.ok(toolEv);
+  assert.equal(toolEv.argsJson, '{}');
 });

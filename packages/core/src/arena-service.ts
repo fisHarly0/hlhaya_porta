@@ -10,6 +10,7 @@ import {
   type ArenaTurnRequest,
   type ChatMessage,
   type ChatMessagePart,
+  type ModelRate,
   type RelayAttemptTelemetry,
   type RelayStreamEvent,
   type ToolExecutionOutput,
@@ -118,6 +119,7 @@ export class ArenaService {
     });
     res.flushHeaders();
     this.writeSse(res, { type: 'snapshot', group });
+    if (res.destroyed || res.writableEnded) return;
 
     const stillActive =
       this.inflight.has(arenaGroupId) ||
@@ -134,6 +136,7 @@ export class ArenaService {
       if (res.writableLength > ARENA_SSE_HIGH_WATER) res.destroy();
       else res.write(': keepalive\n\n');
     }, 15_000);
+    keepalive.unref?.();
     const cleanup = () => {
       clearInterval(keepalive);
       listeners.delete(res);
@@ -381,8 +384,16 @@ export class ArenaService {
     const customRow = this.db
       .prepare('SELECT rate FROM budget_rates WHERE channel = ? AND model = ?')
       .get(attempt.channelId, targetModel) as { rate?: string } | undefined;
-    const customRate = customRow?.rate ? JSON.parse(String(customRow.rate)) : undefined;
-    const rate = customRate ?? builtInRates.find((r) => r.model === targetModel) ?? builtInRates[0];
+    let customRate: ModelRate | undefined;
+    if (customRow?.rate) {
+      try {
+        customRate = JSON.parse(String(customRow.rate)) as ModelRate;
+      } catch {
+        customRate = undefined;
+      }
+    }
+    const rate = customRate ?? builtInRates.find((r) => r.model === targetModel);
+    if (!rate) return 0;
     const charge = estimate(attempt, rate);
     return charge.kind === 'priced' ? Number(charge.pico) / 1e12 : 0;
   }
@@ -429,6 +440,19 @@ export class ArenaService {
       parts: [...m.parts],
     }));
 
+    let dirtyCharsSinceFlush = 0;
+    let lastDbFlushAt = 0;
+    const flushCandidateText = async () => {
+      if (dirtyCharsSinceFlush === 0) return;
+      dirtyCharsSinceFlush = 0;
+      lastDbFlushAt = Date.now();
+      await persist(() =>
+        this.db
+          .prepare(`UPDATE arena_candidates SET text = ?, ttft_ms = coalesce(?, ttft_ms) WHERE run_id = ?`)
+          .run(textAcc, ttftMs ?? null, seed.runId),
+      );
+    };
+
     try {
       for (let step = 1; step <= MAX_ARENA_TOOL_STEPS; step++) {
         signal.throwIfAborted();
@@ -466,6 +490,8 @@ export class ArenaService {
                 await persist(() => this.store.markOutput(requestId, e.attempt, e.ttftMs));
               } else if (e.type === 'stream_reset') {
                 textAcc = '';
+                dirtyCharsSinceFlush = 0;
+                lastDbFlushAt = Date.now();
                 this.emitStream(arenaGroupId, {
                   type: 'candidate_reset',
                   arenaGroupId,
@@ -479,6 +505,7 @@ export class ArenaService {
                 );
               } else if (e.type === 'text_delta') {
                 textAcc += e.delta;
+                dirtyCharsSinceFlush += e.delta.length;
                 this.emitStream(arenaGroupId, {
                   type: 'candidate_delta',
                   arenaGroupId,
@@ -488,11 +515,10 @@ export class ArenaService {
                   delta: e.delta,
                   ...(ttftMs !== undefined ? { ttftMs } : {}),
                 });
-                await persist(() =>
-                  this.db
-                    .prepare(`UPDATE arena_candidates SET text = ?, ttft_ms = coalesce(?, ttft_ms) WHERE run_id = ?`)
-                    .run(textAcc, ttftMs ?? null, seed.runId),
-                );
+                const now = Date.now();
+                if (dirtyCharsSinceFlush >= 1024 || now - lastDbFlushAt >= 150) {
+                  await flushCandidateText();
+                }
               } else if (e.type === 'tool_call') {
                 toolCalls.push(e);
               } else if (e.type === 'completed') {
@@ -513,6 +539,7 @@ export class ArenaService {
           }
         }
 
+        await flushCandidateText();
         if (streamErr || toolCalls.length === 0 || finishReason !== 'tool_calls') break;
         if (!available || step === MAX_ARENA_TOOL_STEPS) {
           streamErr = !available ? 'WORKSPACE_NOT_AUTHORIZED' : 'STEP_LIMIT';

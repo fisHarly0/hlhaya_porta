@@ -1,6 +1,7 @@
 import type { RelayChannelConfig } from '@hlhaya-porta/contracts';
 import type { CredentialResolver } from './index.js';
 import { RelayFault } from './config.js';
+import { fetchRelay } from './preset-network.js';
 export function balanceUrl(channel: RelayChannelConfig) {
   if (!channel.balanceEndpoint || !channel.enabled) return;
   const base = new URL(channel.baseUrl);
@@ -18,7 +19,16 @@ export async function readBalance(channel: RelayChannelConfig | undefined, resol
   if (channel.protocol === 'anthropic-messages') headers.set('x-api-key', key);
   else if (channel.protocol === 'gemini-native') headers.set('x-goog-api-key', key);
   else headers.set('authorization', 'Bearer ' + key);
-  const response = await fetch(url, { headers, redirect: 'error', signal: AbortSignal.timeout(4000) });
+  const response = await fetchRelay(
+    url.href,
+    {
+      method: 'GET',
+      headers,
+      proxyUrl: channel.proxyUrl,
+      signal: AbortSignal.timeout(4000),
+    },
+    Boolean(channel.managed),
+  );
   if (!response.ok || !response.body) {
     await response.body?.cancel();
     throw new RelayFault('BALANCE_FAILED');

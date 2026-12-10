@@ -82,6 +82,10 @@ export async function startCoreSupervisor(opts: CoreSupervisorOptions): Promise<
       for (const line of lines) {
         if (line.trim()) opts.rollingLog.write('WARN', `core stderr: ${line}`);
       }
+      if (stderrBuf.length > 65_536) {
+        opts.rollingLog.write('WARN', `core stderr: ${stderrBuf.slice(0, 65_536)}`);
+        stderrBuf = '';
+      }
     });
     child.stderr?.once('end', () => {
       if (stderrBuf.trim()) opts.rollingLog.write('WARN', `core stderr: ${stderrBuf}`);

@@ -80,8 +80,14 @@ export function ProblemsBar() {
           onClick={() => setExpanded((v) => !v)}
         >
           <span>{expanded ? "▾" : "▸"} 问题面板</span>
-          <Tag tone={summary.errors > 0 ? "danger" : "ok"}>错误 {summary.errors}</Tag>
-          <Tag tone={summary.warnings > 0 ? "warn" : "neutral"}>警告 {summary.warnings}</Tag>
+          {report ? (
+            <>
+              <Tag tone={summary.errors > 0 ? "danger" : "ok"}>错误 {summary.errors}</Tag>
+              <Tag tone={summary.warnings > 0 ? "warn" : "neutral"}>警告 {summary.warnings}</Tag>
+            </>
+          ) : (
+            <Tag tone="neutral">未扫描</Tag>
+          )}
           {report && <span>（{report.sources.join(" + ")} · {report.durationMs}ms{report.truncated ? " · 已截断" : ""}）</span>}
         </button>
         <Button size="sm" disabled={running} onClick={() => void runDiagnostics()}>

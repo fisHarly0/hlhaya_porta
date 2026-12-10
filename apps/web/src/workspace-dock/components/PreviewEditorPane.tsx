@@ -43,40 +43,58 @@ export function PreviewEditorPane() {
   const before = snapshot ? (snapshot.existedBefore ? snapshot.beforeSha256 : "") : doc?.pendingProposal?.targetBaseSha256;
   const staleProposal = Boolean(doc && before !== undefined && before !== doc.sha256);
   const [decidingProposal, setDecidingProposal] = useState(false);
+  const mountedRef = useRef(true);
+  const activeKeyRef = useRef(active?.key ?? "");
+  activeKeyRef.current = active?.key ?? "";
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   async function decidePendingProposal(id: string, approve: boolean) {
     if (!active || decidingProposal || busy) return;
+    const targetKey = active.key;
+    const targetWs = active.workspaceId;
+    const targetPath = active.path;
     setDecidingProposal(true);
     try {
       let updated = await portaClient.decideApproval(p.conn, id, approve);
-      setDismissedApprovals((prev) => ({ ...prev, [id]: true }));
+      if (!mountedRef.current) return;
+      if (updated.status !== "failed") {
+        setDismissedApprovals((prev) => ({ ...prev, [id]: true }));
+      }
       p.setBinding((prev) =>
         prev ? { ...prev, approvals: prev.approvals.map((a) => (a.id === id ? updated : a)) } : prev,
       );
       if (approve && updated.status === "approved") {
         for (let i = 0; i < 20 && updated.status === "approved"; i++) {
           await new Promise((r) => setTimeout(r, 50));
+          if (!mountedRef.current) return;
           updated = await portaClient.getApproval(p.conn, id);
         }
+        if (!mountedRef.current) return;
         p.setBinding((prev) =>
           prev ? { ...prev, approvals: prev.approvals.map((a) => (a.id === id ? updated : a)) } : prev,
         );
       }
-      await p.read(active.workspaceId, active.path);
-      await p.loadReview(active.key, active.workspaceId, active.path);
+      await p.read(targetWs, targetPath);
+      await p.loadReview(targetKey, targetWs, targetPath);
+      if (!mountedRef.current || activeKeyRef.current !== targetKey) return;
       if (!approve) {
-        p.setNotice(`已拒绝 ${active.path} 提案。`);
+        p.setNotice(`已拒绝 ${targetPath} 提案。`);
       } else if (updated.status === "applied") {
-        p.setNotice(`已批准并应用 ${active.path} 提案。`);
+        p.setNotice(`已批准并应用 ${targetPath} 提案。`);
       } else if (updated.status === "failed") {
-        p.setNotice(`提案 ${active.path} 落盘失败，请刷新文件或查看对话审批详情。`);
+        p.setNotice(`提案 ${targetPath} 落盘失败，请刷新文件或查看对话审批详情。`);
       } else {
-        p.setNotice(`已批准 ${active.path} 提案（后台应用中，请稍后刷新查看最终结果）。`);
+        p.setNotice(`已批准 ${targetPath} 提案（后台应用中，请稍后刷新查看最终结果）。`);
       }
     } catch (err) {
-      p.setNotice(formatPortaErrorMessage(err));
+      if (mountedRef.current) p.setNotice(formatPortaErrorMessage(err));
     } finally {
-      setDecidingProposal(false);
+      if (mountedRef.current) setDecidingProposal(false);
     }
   }
   const rangeStart = active?.range?.[0];
@@ -84,17 +102,6 @@ export function PreviewEditorPane() {
   useEffect(() => {
     if (rangeStart) linesRef.current?.querySelector(`[data-line="${rangeStart}"]`)?.scrollIntoView({block:"nearest"});
   }, [active?.key, rangeStart, Boolean(doc), top]);
-  useEffect(() => {
-    if (!active?.draft) return;
-    function save(event: KeyboardEvent) {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
-        event.preventDefault();
-        if (active && dirty && !busy) void p.mutate(active, "save");
-      }
-    }
-    window.addEventListener("keydown",save);
-    return () => window.removeEventListener("keydown",save);
-  }, [active, p, dirty, busy]);
   return <section className="wd-editor-pane" aria-label="工作区文件预览与受控编辑区">
     <div className="wd-tab-strip" role="tablist" aria-label="打开的文件页签">
       {tabs.filter(t => t.workspaceId === p.workspaceId).map(t => <div className="wd-tab-chip" key={t.key}>
@@ -136,7 +143,7 @@ export function PreviewEditorPane() {
           {active.draft &&
           <Button onClick={() => p.modify(active.key,t=>({...t,draft:undefined}))}>采用磁盘新版并丢弃草稿</Button>}
         </div>}
-        {doc && proposedText !== undefined && !conflict && !dirty && (
+        {doc && proposedText !== undefined && !conflict && !staleProposal && !dirty && (
           <ZoneErrorBoundary zoneName="内联差异审批">
             <Suspense fallback={null}>
               <InlineDiffReviewPane

@@ -261,7 +261,7 @@ export interface PortaDesktopBridge extends WorkspaceFileBridge, InsightsBridge,
   status(): Promise<DesktopHostStatus>;
   exportDiagnostics(sessionId:string,limit?:number):Promise<{saved:boolean;filename?:string}>;
   exportSupportBundle(
-    sessionId: string,
+    sessionId?: string,
     options?: { limit?: number; maxLogBytes?: number },
   ): Promise<{ saved: boolean; filename?: string; logLines?: number }>;
   schedules(sessionId:string):Promise<{rules:ScheduleRule[];proposals:ScheduleProposal[]}>;

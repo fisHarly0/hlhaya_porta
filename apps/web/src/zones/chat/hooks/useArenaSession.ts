@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ArenaGroupSummary, ArenaStreamEvent, TurnPromptContext } from "@hlhaya-porta/contracts";
 import type { DaemonConnectionConfig } from "../../../shared/daemon-client";
+import { formatPortaErrorMessage } from "../../../shared/error-presenter";
 import { studioClient } from "../../../shared/studio-client";
 
 export function useArenaSession(opts: {
@@ -44,6 +45,7 @@ export function useArenaSession(opts: {
   );
 
   useEffect(() => {
+    setToolBadgeByMsg({});
     if (!sessionId || conn.mode === "mock") return;
     void loadGroups(sessionId).catch(() => {});
   }, [sessionId, conn.mode, loadGroups]);
@@ -66,14 +68,21 @@ export function useArenaSession(opts: {
         return;
       }
       if (ev.type === "candidate_tool") {
-        setToolBadgeByMsg((prev) => ({
-          ...prev,
-          [ev.assistantMessageId]: {
-            toolName: ev.toolName,
-            status: ev.status,
-            summary: ev.summary,
-          },
-        }));
+        setToolBadgeByMsg((prev) => {
+          const keys = Object.keys(prev);
+          const base =
+            keys.length >= 64 && !prev[ev.assistantMessageId]
+              ? Object.fromEntries(keys.slice(keys.length - 63).map((k) => [k, prev[k]]))
+              : prev;
+          return {
+            ...base,
+            [ev.assistantMessageId]: {
+              toolName: ev.toolName,
+              status: ev.status,
+              summary: ev.summary,
+            },
+          };
+        });
         return;
       }
       setGroupsBySession((prev) => ({
@@ -147,7 +156,6 @@ export function useArenaSession(opts: {
     try {
       const sid = sessionId ?? (await ensureSession());
       if (!sid) return;
-      onClearInput();
       const started = await api.arenaStart({
         sessionId: sid,
         clientTurnId: crypto.randomUUID(),
@@ -156,6 +164,7 @@ export function useArenaSession(opts: {
         ...(options?.promptContext ? { promptContext: options.promptContext } : {}),
         ...(options?.enableTools !== undefined ? { enableTools: options.enableTools } : {}),
       });
+      onClearInput();
       setGroupsBySession((prev) => {
         const cur = prev[sid] ?? [];
         const without = cur.filter((g) => g.arenaGroupId !== started.arenaGroupId);
@@ -163,7 +172,7 @@ export function useArenaSession(opts: {
       });
       await refreshSession(sid);
     } catch (err) {
-      setStatusNotice(err instanceof Error ? err.message : String(err));
+      setStatusNotice(formatPortaErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
@@ -186,7 +195,7 @@ export function useArenaSession(opts: {
       }));
       await refreshSession(sessionId);
     } catch (err) {
-      setStatusNotice(err instanceof Error ? err.message : String(err));
+      setStatusNotice(formatPortaErrorMessage(err));
     } finally {
       setSelectingId(null);
     }

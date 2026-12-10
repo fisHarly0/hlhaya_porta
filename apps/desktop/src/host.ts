@@ -59,6 +59,7 @@ export async function startHost(dataDir: string, configFile?: string, options?: 
     'http_proxy',
     'https_proxy',
     'no_proxy',
+    'all_proxy',
     'hlhaya_porta_proxy',
   ]);
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => allowed.has(k.toLowerCase())));
@@ -115,7 +116,8 @@ export async function startHost(dataDir: string, configFile?: string, options?: 
       /^\/api\/workspaces\/[a-f0-9]{64}\/diagnostics$/.test(p);
     const timeout = p.startsWith('/api/studio/timeline/') || p.startsWith('/api/studio/hyperframes/')
       ? 180000
-      : p.startsWith('/api/switchboard/')
+      : p.startsWith('/api/switchboard/') ||
+          /^\/api\/sessions\/[^/]+\/(?:arena\/[^/]+\/wait|messages\/[^/]+\/swipe)$/.test(p)
         ? 120000
         : p.startsWith('/api/pipelines') || p.startsWith('/api/eval/')
           ? 60000
@@ -136,12 +138,18 @@ export async function startHost(dataDir: string, configFile?: string, options?: 
       redirect: 'error',
       signal: AbortSignal.timeout(timeout),
     });
+    let rawJson: unknown;
+    try {
+      rawJson = await response.json();
+    } catch {
+      throw new Error(response.ok ? 'CORE_INVALID_RESPONSE' : `UPSTREAM_HTTP_${response.status}`);
+    }
     const envelope = z
       .discriminatedUnion('ok', [
         z.object({ ok: z.literal(true), data: z.unknown() }),
         z.object({ ok: z.literal(false), error: z.object({ code: z.string() }) }),
       ])
-      .parse(await response.json());
+      .parse(rawJson);
     if (!envelope.ok) throw new Error(envelope.error.code);
     return envelope.data;
   }

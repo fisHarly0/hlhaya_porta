@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ZoneId } from "@hlhaya-porta/contracts";
 import { requireBridge, type DaemonConnectionConfig } from "./daemon-client";
 import { formatPortaErrorMessage } from "./error-presenter";
+import { dispatchZoneCommand } from "./zone-bus";
 import { Button, Tag } from "../ui";
 import "./onboarding-modal.css";
 
@@ -53,8 +54,8 @@ export function computeOnboardingChecklist(input: OnboardingChecklistInput): {
       ready: step2Ready,
       summary:
         input.channelCount > 0
-          ? `已登记 ${input.channelCount} 个受管/宿主密钥引用，支持渠道级 HTTP/SOCKS5 代理。`
-          : "尚未配置可用渠道密钥，建议前往「中转路由」加密保存 API Key 或设定 proxyUrl。",
+          ? `已登记 ${input.channelCount} 个受管/宿主密钥引用（可在桌面环境变量设 HLHAYA_PORTA_PROXY）。`
+          : "尚未配置可用渠道密钥，建议前往「中转路由」加密保存 API Key（代理可通过 HLHAYA_PORTA_PROXY 环境变量配置）。",
     },
     {
       id: "workspace",
@@ -96,6 +97,11 @@ export function OnboardingModal({
 }: OnboardingModalProps) {
   const [notice, setNotice] = useState("");
   const [picking, setPicking] = useState(false);
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (open) requestAnimationFrame(() => closeBtnRef.current?.focus());
+  }, [open]);
 
   if (!open) return null;
 
@@ -126,7 +132,13 @@ export function OnboardingModal({
   }
 
   return (
-    <div className="ob-backdrop" role="presentation">
+    <div
+      className="ob-backdrop"
+      role="presentation"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <section className="ob-dialog" role="dialog" aria-modal="true" aria-label="Porta 三步快速引导">
         <header className="ob-head">
           <div>
@@ -136,9 +148,15 @@ export function OnboardingModal({
               {conn.mode === "desktop" ? "桌面端" : conn.mode === "live" ? "直连 Daemon" : "预览态"}
             </p>
           </div>
-          <Button size="sm" variant="quiet" onClick={onClose} aria-label="关闭快速引导">
+          <button
+            ref={closeBtnRef}
+            type="button"
+            className="ui-btn ui-btn--sm ui-btn--quiet"
+            onClick={onClose}
+            aria-label="关闭快速引导"
+          >
             关闭
-          </Button>
+          </button>
         </header>
 
         <div className="ob-steps">
@@ -168,6 +186,7 @@ export function OnboardingModal({
                       size="sm"
                       onClick={() => {
                         onJumpZone("extensions");
+                        dispatchZoneCommand("porta:open-health-tab");
                         onClose();
                       }}
                     >

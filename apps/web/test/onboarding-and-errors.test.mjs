@@ -44,6 +44,8 @@ test('038 Web：错误归因展示、三步引导清单与自定义暗色主题 
   const text = formatPortaErrorMessage(new Error('CORE_RESTART_EXHAUSTED'));
   assert.ok(text.includes('CORE_RESTART_EXHAUSTED'));
   assert.ok(text.includes('支持包'));
+  const rateMsg = formatPortaErrorMessage(new Error('UPSTREAM_HTTP_429'));
+  assert.ok(rateMsg.includes('UPSTREAM_RATE_LIMITED'), `expected UPSTREAM_RATE_LIMITED in ${rateMsg}`);
 
   const partial = computeOnboardingChecklist({
     mode: 'desktop',

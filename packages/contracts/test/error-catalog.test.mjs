@@ -38,6 +38,29 @@ test('038 Contracts：extractPortaErrorCode 与 describePortaError 全量归因�
     assert.ok(info.actionHint.length >= 6);
   }
 
+  // Stage 041: UPSTREAM_HTTP_* regex & expanded runtime catalog coverage
+  assert.equal(extractPortaErrorCode(new Error('UPSTREAM_HTTP_429')), 'UPSTREAM_RATE_LIMITED');
+  assert.equal(extractPortaErrorCode(new Error('UPSTREAM_HTTP_503')), 'UPSTREAM_OVERLOADED');
+  assert.equal(extractPortaErrorCode(new Error('UPSTREAM_HTTP_502')), 'UPSTREAM_UNAVAILABLE');
+  assert.equal(extractPortaErrorCode(new Error('UPSTREAM_HTTP_401')), 'INVALID_API_KEY');
+  for (const runtimeCode of [
+    'SESSION_BUSY',
+    'NO_AVAILABLE_CHANNEL',
+    'TTFT_TIMEOUT',
+    'IDLE_TIMEOUT',
+    'TOTAL_TIMEOUT',
+    'BUDGET_HARD_STOP',
+    'BUDGET_IN_FLIGHT',
+    'STREAM_TOO_LARGE',
+    'CREDENTIAL_UNAVAILABLE',
+    'PROVIDER_UNREACHABLE',
+    'INVALID_PROXY',
+    'REDIRECT_DENIED',
+    'DAEMON_RESTART',
+  ]) {
+    assert.equal(describePortaError(new Error(runtimeCode)).code, runtimeCode);
+  }
+
   assert.equal(extractPortaErrorCode(new Error('[NO_ENABLED_CHANNEL] 没有已启用的渠道')), 'NO_ENABLED_CHANNEL');
   assert.equal(extractPortaErrorCode(new Error('HTTP 429 rate_limit_exceeded')), 'UPSTREAM_RATE_LIMITED');
   assert.equal(extractPortaErrorCode(new Error('HTTP 503 overloaded_error')), 'UPSTREAM_OVERLOADED');

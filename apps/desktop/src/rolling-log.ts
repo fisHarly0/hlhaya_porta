@@ -4,6 +4,7 @@ import {
   mkdirSync,
   renameSync,
   statSync,
+  truncateSync,
   unlinkSync,
 } from 'node:fs';
 import path from 'node:path';
@@ -24,9 +25,15 @@ export interface RollingLogger {
  */
 export function redactLogLine(text: string): string {
   return String(text)
-    .replace(/([a-z][a-z0-9+.-]*:\/\/)([^:@/\s]+):([^@/\s]+)@/gi, '$1***@')
-    .replace(/(Bearer\s+)[A-Za-z0-9._~+/=-]+/gi, '$1***')
-    .replace(/\b(sk-[A-Za-z0-9_-]{8,}|AIza[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{12,}|github_pat_[A-Za-z0-9_]{16,})/g, '***')
+    .replace(/([a-z][a-z0-9+.-]*:\/\/)([^:@/\s]+)(?::([^@/\s]+))?@/gi, '$1***@')
+    .replace(/\b(Bearer\s+)[A-Za-z0-9._~+/=-]+/gi, '$1***')
+    .replace(/\b(Basic\s+)[A-Za-z0-9+/=]{6,}/gi, '$1***')
+    .replace(/\b(HLHAYA_PORTA_[A-Z0-9_]*(?:TOKEN|KEY|SECRET|PASS)[A-Z0-9_]*\s*=\s*)(?:['"]?)[^\s"'`]+(?:['"]?)/g, '$1***')
+    .replace(/([?&](?:api_?key|key|token|access_token)=)[^&\s"'`]+/gi, '$1***')
+    .replace(
+      /\b(porta-gw-[A-Za-z0-9_.-]+|sk-[A-Za-z0-9_-]{8,}|AIza[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{12,}|github_pat_[A-Za-z0-9_]{16,})/g,
+      '***',
+    )
     .replace(
       /\b(x-api-key|x-goog-api-key|api-key|x-porta-token|proxy-authorization|authorization)(\s*[:=]\s*)(?:(?:Basic|Bearer|Digest)\s+)?(\S+)/gi,
       '$1$2***',
@@ -60,7 +67,14 @@ export function createRollingLogger(filePath: string, opts: RollingLoggerOptions
       }
       renameSync(filePath, `${filePath}.1`);
     } catch {
-      // 日志轮转异常绝不阻塞宿主主链路
+      // Windows 锁冲突（如杀毒或并发读尾）且体积超出 2 倍上限时尝试截零，防止无限膨胀
+      try {
+        if (existsSync(filePath) && statSync(filePath).size > maxBytes * 2) {
+          truncateSync(filePath, 0);
+        }
+      } catch {
+        // 日志轮转异常绝不阻塞宿主主链路
+      }
     }
   };
 

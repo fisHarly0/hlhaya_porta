@@ -120,6 +120,8 @@ function connectRawToProxy(proxyUrl: URL, signal?: AbortSignal): Promise<Socket>
     const cleanup = () => {
       signal?.removeEventListener('abort', onAbort);
       socket.off('error', onError);
+      socket.off('end', onError);
+      socket.off('close', onError);
       socket.off(proxyUrl.protocol === 'https:' ? 'secureConnect' : 'connect', onReady);
     };
     const onReady = () => {
@@ -144,6 +146,8 @@ function connectRawToProxy(proxyUrl: URL, signal?: AbortSignal): Promise<Socket>
     };
     signal?.addEventListener('abort', onAbort, { once: true });
     socket.once('error', onError);
+    socket.once('end', onError);
+    socket.once('close', onError);
     if (proxyUrl.protocol === 'https:') {
       socket.once('secureConnect', onReady);
     } else {
@@ -245,6 +249,10 @@ export async function connectViaHttpProxy(
     signal,
   );
   const statusLine = data.toString('latin1').split('\r\n', 1)[0] ?? '';
+  if (/^HTTP\/1\.[01]\s+407(?:\s|$)/.test(statusLine)) {
+    socket.destroy();
+    throw new PresetFault('PROXY_AUTH_FAILED');
+  }
   if (!/^HTTP\/1\.[01]\s+200(?:\s|$)/.test(statusLine)) {
     socket.destroy();
     throw new PresetFault('PROXY_CONNECT_FAILED');
@@ -293,7 +301,7 @@ export async function connectViaSocks5Proxy(
     if (authResp.rest.length > 0) socket.unshift(authResp.rest);
     if (authResp.data[0] !== 0x01 || authResp.data[1] !== 0x00) {
       socket.destroy();
-      throw new PresetFault('PROXY_CONNECT_FAILED');
+      throw new PresetFault('PROXY_AUTH_FAILED');
     }
   }
 
@@ -302,6 +310,8 @@ export async function connectViaSocks5Proxy(
   let addrHeader: Buffer;
   if (ipVer === 4) {
     addrHeader = Buffer.from([0x05, 0x01, 0x00, 0x01, ...cleanTarget.split('.').map(Number)]);
+  } else if (ipVer === 6) {
+    addrHeader = Buffer.concat([Buffer.from([0x05, 0x01, 0x00, 0x04]), parseIpv6To16Bytes(cleanTarget)]);
   } else {
     addrHeader = Buffer.concat([Buffer.from([0x05, 0x01, 0x00, 0x03, hostBuf.length]), hostBuf]);
   }
@@ -342,15 +352,46 @@ export async function openProxyTunnelSocket(
   return connectViaHttpProxy(proxyUrl, targetHost, targetPort, signal);
 }
 
+function parseIpv6To16Bytes(rawIp: string): Buffer {
+  const withoutZone = rawIp.split('%', 1)[0]!;
+  const [headPart, tailPart] = withoutZone.split('::');
+  const expandSide = (part: string): number[] => {
+    if (!part) return [];
+    const tokens = part.split(':');
+    const out: number[] = [];
+    for (const tok of tokens) {
+      if (tok.includes('.')) {
+        const octets = tok.split('.').map(Number);
+        out.push(((octets[0]! << 8) | octets[1]!) & 0xffff, ((octets[2]! << 8) | octets[3]!) & 0xffff);
+      } else {
+        out.push(Number.parseInt(tok || '0', 16) & 0xffff);
+      }
+    }
+    return out;
+  };
+  const left = expandSide(headPart ?? '');
+  const right = tailPart !== undefined ? expandSide(tailPart) : [];
+  const zeros = tailPart !== undefined ? Math.max(0, 8 - left.length - right.length) : 0;
+  const groups = [...left, ...Array<number>(zeros).fill(0), ...right].slice(0, 8);
+  const buf = Buffer.alloc(16);
+  for (let i = 0; i < groups.length; i++) {
+    buf.writeUInt16BE(groups[i]!, i * 2);
+  }
+  return buf;
+}
+
 export async function openProxiedConnection(
   proxyUrl: URL,
   targetUrl: URL,
   signal?: AbortSignal,
 ): Promise<Socket | tls.TLSSocket> {
   const socket = await openProxyTunnelSocket(proxyUrl, targetUrl, signal);
-  // 保持 http: 隧道暂停态（防丢弃 socket.unshift(rest) 预读字节），待 preset-network attachSocket 挂载后再 resume；https: 直接交由 TLS 接管
+  // 保持 http: 隧道暂停态（防丢弃 socket.unshift(rest) 预读字节），待 preset-network attachSocket 挂载后再 resume；https: 先挂载 tls.connect 再 resume
   if (targetUrl.protocol !== 'https:') return socket;
-  if (socket.isPaused()) socket.resume();
+  if (signal?.aborted) {
+    socket.destroy();
+    throw new PresetFault('REQUEST_CANCELLED');
+  }
   const host = targetUrl.hostname.replace(/^\[|\]$/g, '');
   return new Promise((resolve, reject) => {
     const tlsSock = tls.connect({
@@ -358,18 +399,33 @@ export async function openProxiedConnection(
       servername: isIP(host) ? undefined : host,
       rejectUnauthorized: true,
     });
-    const onError = () => {
+    if (socket.isPaused()) socket.resume();
+    let settled = false;
+    const cleanup = () => {
       signal?.removeEventListener('abort', onAbort);
+      tlsSock.off('error', onFail);
+      tlsSock.off('end', onFail);
+      tlsSock.off('close', onFail);
+      tlsSock.off('secureConnect', onSecureConnect);
+    };
+    const onFail = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
       tlsSock.destroy();
       reject(new PresetFault(signal?.aborted ? 'REQUEST_CANCELLED' : 'PROXY_CONNECT_FAILED'));
     };
-    const onAbort = () => onError();
-    signal?.addEventListener('abort', onAbort, { once: true });
-    tlsSock.once('error', onError);
-    tlsSock.once('secureConnect', () => {
-      signal?.removeEventListener('abort', onAbort);
-      tlsSock.off('error', onError);
+    const onAbort = () => onFail();
+    const onSecureConnect = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
       resolve(tlsSock);
-    });
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+    tlsSock.once('error', onFail);
+    tlsSock.once('end', onFail);
+    tlsSock.once('close', onFail);
+    tlsSock.once('secureConnect', onSecureConnect);
   });
 }

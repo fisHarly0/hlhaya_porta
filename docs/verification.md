@@ -1,5 +1,12 @@
 # 验证记录（Verification Log）
 
+## 041 · 全仓自我审计问题修复、性能优化与安全交互加固
+
+最终八包根 `typecheck`、`test` 均退出 `0`。总计 **324/324** 通过（`contracts` 3、`relay-gateway` 39、`media-channels` 16、`capability-bus` 56、`core` 122、`desktop` 43、`web` 37、`cli` 8），失败、取消与跳过均为 `0`。Vite 构建无任何 `> 500 kB` 单块告警（主 JS chunk `342.10 kB` / gzip `116.29 kB`，`CodeMirrorEditor` `346.93 kB` / gzip `112.72 kB`，`react-runtime` `185.72 kB` / gzip `58.38 kB`）；`impeccable detect apps/web/src --json` 返回 `[]`，L2 门禁（`-MaxFileLines 800`）`PASS=9, WARN=0, FAIL=0`，多轮独立只读对抗式代码审查收敛至 `BLOCKING FINDINGS: NONE`（审查与实测共同捕获并修复 `arena-service.ts` 缺失 `ModelRate` 导入、`usage-ledger.ts` 26x `json_extract` 性能回退改为流式 `stmt.iterate()`、`CommandPalette.tsx` 轻量 DOM 守卫及 `useArenaSession.ts` 工具徽标保留策略），`electron.exe` 残留进程为 `0`。证据见 `F:\dev\cache\hlhaya_porta\v3-041-sealed-test.log`。
+
+- `core` 新增 `packages/core/test/stage-041-audit-fixes.test.mjs`（1 项测试）实证：流式 `stmt.iterate()` O(1) 堆内存聚合 3000 条记录精准计价且未定价本地模型零虚构美元费用，`ArenaService.subscribeGroup` 初始快照触发高水位销毁后自动销毁套接字且 `streams.size === 0` 零定时器泄漏；`v3-scale-benchmark.test.mjs` 实测 `FTS5=2.94ms`、`Canvas800=0.64ms`、`CacheHeatmap5200=27.02ms`、`Lorebook120=0.84ms`。
+- `contracts`、`relay-gateway`、`desktop`、`web` 扩展回归实证：新增 13 类运行态错误码与 `UPSTREAM_HTTP_429/503/5xx/401` 精确归因、SOCKS5 IPv6 `ATYP=0x04` 与 HTTP `407` `PROXY_AUTH_FAILED`、`readRedactedLogTail` `.1` 轮转回溯与无 `sessionId` 支持包导出、`OnboardingModal`/`CommandPalette`/`PreviewEditorPane` 与 `e2e-035` 全量实窗 `43/43` 通过。
+
 ## 039 · 引用查找、工作区诊断、内联 AI Diff 审批与问题面板
 
 最终八包根 `typecheck`、`test` 均退出 `0`。总计 **323/323** 通过（`contracts` 3、`relay-gateway` 39、`media-channels` 16、`capability-bus` 56、`core` 121、`desktop` 43、`web` 37、`cli` 8），失败、取消与跳过均为 `0`。Vite 构建无任何 `> 500 kB` 单块告警（主 JS chunk `325.89 kB` / gzip `109.64 kB`，懒加载 `InlineDiffReviewPane` `2.22 kB` / gzip `0.95 kB`）；`impeccable detect apps/web/src --json` 返回 `[]`，L2 门禁（`-MaxFileLines 800`）`PASS=9, WARN=0, FAIL=0`，2 轮独立只读对抗式代码审查收敛至 `BLOCKING FINDINGS: NONE`（首轮捕获并彻底修复 `Diagnostics` Safe Mode 持久化绕过、`buildSanitizedTscEnv` + `realpath` 沙盒、桌面 `slowRead` 75s 超时及 `decidePendingProposal` 落盘结算态轮询与工作区切换重置），`electron.exe` 残留进程为 `0`。证据见 `F:\dev\cache\hlhaya_porta\v3-039-sealed-test.log`。

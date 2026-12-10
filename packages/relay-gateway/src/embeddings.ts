@@ -1,6 +1,9 @@
 import type { RelayChannelConfig } from '@hlhaya-porta/contracts';
 import type { CredentialResolver } from './credential.js';
 import { RelayFault } from './config.js';
+import { boundedJson, fetchRelay } from './preset-network.js';
+
+const EMBEDDING_RESPONSE_LIMIT = 16 * 1024 * 1024;
 
 function buildEmbeddingsUrl(baseUrl: string): URL {
   const clean = baseUrl.replace(/\/+$/, '');
@@ -33,22 +36,34 @@ export async function createEmbeddings(
   const upstreamModel = channel.modelMapping?.[model] ?? model;
   const timeout = AbortSignal.timeout(20_000);
   const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
-  const res = await fetch(buildEmbeddingsUrl(channel.baseUrl), {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({ model: upstreamModel, input: inputs }),
-    redirect: 'error',
-    signal: combined,
-  });
+  const res = await fetchRelay(
+    buildEmbeddingsUrl(channel.baseUrl).href,
+    {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ model: upstreamModel, input: inputs }),
+      proxyUrl: channel.proxyUrl,
+      signal: combined,
+    },
+    Boolean(channel.managed),
+  );
   if (!res.ok || !res.body) {
     await res.body?.cancel();
     throw new RelayFault('EMBEDDING_UPSTREAM_FAILED');
   }
 
-  const raw = JSON.parse(await res.text()) as {
-    data?: Array<{ index?: number; embedding?: unknown }>;
-    embeddings?: unknown[];
-  };
+  let raw: { data?: Array<{ index?: number; embedding?: unknown }>; embeddings?: unknown[] };
+  try {
+    raw = (await boundedJson(res, EMBEDDING_RESPONSE_LIMIT)) as typeof raw;
+  } catch (err) {
+    if (
+      err instanceof Error &&
+      (err.message === 'CATALOG_TOO_LARGE' || (err as { code?: string }).code === 'CATALOG_TOO_LARGE')
+    ) {
+      throw new RelayFault('EMBEDDING_RESPONSE_LIMIT');
+    }
+    throw err;
+  }
   let vectors: unknown[] | undefined;
   if (Array.isArray(raw.data)) {
     const sorted = [...raw.data].sort((a, b) => (a.index ?? 0) - (b.index ?? 0));

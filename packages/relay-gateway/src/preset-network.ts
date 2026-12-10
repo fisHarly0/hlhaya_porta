@@ -237,19 +237,25 @@ export async function fetchRelay(
         if (!empty && !managed) {
           const decoding = (headerMap.get('content-encoding') ?? '')
             .split(',')
-            .map((s) => s.trim())
+            .map((s) => s.trim().toLowerCase())
+            .filter(Boolean)
             .reverse();
-          const codecs = decoding.map((c) =>
-            ['gzip', 'x-gzip'].includes(c)
-              ? createGunzip
-              : c === 'br'
-                ? createBrotliDecompress
-                : c === 'deflate'
-                  ? createInflate
-                  : undefined,
-          );
-          if (codecs.every((codec) => codec !== undefined))
-            for (const codec of codecs) source = source.compose(codec());
+          if (decoding.length > 0) {
+            const codecs = decoding.map((c) =>
+              ['gzip', 'x-gzip'].includes(c)
+                ? createGunzip
+                : c === 'br'
+                  ? createBrotliDecompress
+                  : c === 'deflate'
+                    ? createInflate
+                    : undefined,
+            );
+            if (codecs.every((codec) => codec !== undefined)) {
+              for (const codec of codecs) source = source.compose(codec());
+              headerMap.delete('content-encoding');
+              headerMap.delete('content-length');
+            }
+          }
         }
         resolve(
           new Response(empty ? null : (Readable.toWeb(source) as ReadableStream<Uint8Array>), {

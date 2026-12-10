@@ -17,6 +17,7 @@ import {
 } from "../../../shared/daemon-client";
 import { INITIAL_SESSIONS, buildTreeFromSessions } from "../../../shared/mock-data";
 import { useFilePanel } from "../../../shared/file-panel";
+import { formatPortaErrorMessage } from "../../../shared/error-presenter";
 import { sameRoot } from "../../../workspace-dock/useWorkspaceDock";
 import { watchRun } from "./watch-run";
 import { useSubmission, applyReceipt } from "./use-submission";
@@ -114,7 +115,7 @@ export function useChatWorkspace(
     const ctrl = new AbortController();
     void watchRun(conn, current.activeRunId, ctrl.signal,
       () => refreshRemoteSession(current.id, ctrl.signal), setStatusNotice
-    ).catch((e) => { if (!ctrl.signal.aborted) setStatusNotice(String(e)); });
+    ).catch((e) => { if (!ctrl.signal.aborted) setStatusNotice(formatPortaErrorMessage(e)); });
     return () => ctrl.abort();
   }, [conn, current?.id, current?.activeRunId]);
 
@@ -137,7 +138,7 @@ export function useChatWorkspace(
           if (first) setActiveId(first.id);
         }
       } catch (err) {
-        if (!cancelled) setStatusNotice(String(err));
+        if (!cancelled) setStatusNotice(formatPortaErrorMessage(err));
       }
     })();
     return () => {
@@ -159,7 +160,7 @@ export function useChatWorkspace(
         if (selectionVersion.current === version) setActiveId(created.id);
         return created;
       } catch (err) {
-        setStatusNotice(`创建会话失败：${err instanceof Error ? err.message : String(err)}`);
+        setStatusNotice(`创建会话失败：${formatPortaErrorMessage(err)}`);
         return undefined;
       }
     }
@@ -200,7 +201,7 @@ export function useChatWorkspace(
         if (selectionVersion.current === version) setActiveId(forked.id);
         setStatusNotice(`已创建分叉会话 ${forked.id}`);
       } catch (err) {
-        setStatusNotice(`分叉请求失败：${err instanceof Error ? err.message : String(err)}`);
+        setStatusNotice(`分叉请求失败：${formatPortaErrorMessage(err)}`);
       }
       return;
     }
@@ -280,7 +281,7 @@ export function useChatWorkspace(
           const doc = await panel.api.readText(q.workspaceId, {relativePath:q.relativePath});
           if (doc.sha256 !== q.sha256 || q.endLine > doc.text.split("\n").length) throw new Error("选区版本已变化，请移除引用并从磁盘新版重新选择。");
         }
-      } catch (e) { setStatusNotice(String(e)); return; }
+      } catch (e) { setStatusNotice(formatPortaErrorMessage(e)); return; }
       finally { preparing.current.delete(sid); }
       if (selection.current !== sid) return;
     }
@@ -351,7 +352,7 @@ export function useChatWorkspace(
         await portaClient.queueAction(conn, current.id, entryId, action, expected);
         await refreshRemoteSession(current.id);
       } catch (err) {
-        setStatusNotice(`队列操作失败：${err instanceof Error ? err.message : String(err)}`);
+        setStatusNotice(formatPortaErrorMessage(err));
       }
       return;
     }
@@ -449,7 +450,7 @@ export function useChatWorkspace(
           : "已拒绝该受控提案，工作区原文件保持不变。",
       );
     } catch (err) {
-      setStatusNotice(`审批提交失败：${err instanceof Error ? err.message : String(err)}`);
+      setStatusNotice(`审批提交失败：${formatPortaErrorMessage(err)}`);
     } finally {
       setDecidingApprovalId(null);
     }
@@ -463,7 +464,7 @@ export function useChatWorkspace(
         await refreshRemoteSession(current.id);
         setStatusNotice(`已取消运行 ${current.activeRunId}，未消费队列已转为 held 挂起。`);
       } catch (err) {
-        setStatusNotice(`取消失败：${err instanceof Error ? err.message : String(err)}`);
+        setStatusNotice(`取消失败：${formatPortaErrorMessage(err)}`);
       }
       return;
     }
@@ -526,7 +527,7 @@ export function useChatWorkspace(
       setSessions((prev) => ({ ...prev, [current.id]: updated }));
       setStatusNotice("已保存消息修改。");
     } catch (err) {
-      setStatusNotice(`编辑失败：${err instanceof Error ? err.message : String(err)}`);
+      setStatusNotice(`编辑失败：${formatPortaErrorMessage(err)}`);
     }
   };
 
@@ -541,7 +542,7 @@ export function useChatWorkspace(
       latestRead.current.set(current.id, ++readOrder.current);
       setSessions((prev) => ({ ...prev, [current.id]: updated }));
     } catch (err) {
-      setStatusNotice(`重写/切换失败：${err instanceof Error ? err.message : String(err)}`);
+      setStatusNotice(`重写/切换失败：${formatPortaErrorMessage(err)}`);
     } finally {
       setSwipingMessageId(null);
     }

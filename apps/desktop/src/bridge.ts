@@ -345,7 +345,7 @@ export function installBridge(
   bind(
     'exportSupportBundle',
     z.tuple([
-      id,
+      z.union([id, z.literal('')]).optional(),
       z
         .object({
           limit: z.int().min(1).max(100).optional(),
@@ -353,7 +353,7 @@ export function installBridge(
         })
         .optional(),
     ]),
-    async (s, opts?: { limit?: number; maxLogBytes?: number }) => {
+    async (s?: string, opts?: { limit?: number; maxLogBytes?: number }) => {
       if (exporting) throw Error('SUPPORT_BUNDLE_BUSY');
       exporting = true;
       try {
@@ -362,12 +362,16 @@ export function installBridge(
         if (target.canceled) return { saved: false };
         let diagnostics: unknown = null;
         let diagnosticsError: string | undefined;
-        try {
-          diagnostics = await host.api(
-            '/api/diagnostics?' + new URLSearchParams({ sessionId: s, limit: String(opts?.limit ?? 20) }),
-          );
-        } catch (err) {
-          diagnosticsError = err instanceof Error ? err.message : String(err);
+        if (s) {
+          try {
+            diagnostics = await host.api(
+              '/api/diagnostics?' + new URLSearchParams({ sessionId: s, limit: String(opts?.limit ?? 20) }),
+            );
+          } catch (err) {
+            diagnosticsError = err instanceof Error ? err.message : String(err);
+          }
+        } else {
+          diagnosticsError = 'NO_ACTIVE_SESSION';
         }
         const health = await host.api('/health').catch(() => null);
         const payload = await buildSupportBundlePayload({

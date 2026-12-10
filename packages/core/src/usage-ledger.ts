@@ -166,51 +166,61 @@ export class UsageLedger {
         rate: string;
       }>;
       for (const r of customRows) {
-        byChanModel.set(`${r.channel}\0${r.model}`, JSON.parse(String(r.rate)) as ModelRate);
+        try {
+          byChanModel.set(`${r.channel}\0${r.model}`, JSON.parse(String(r.rate)) as ModelRate);
+        } catch {
+          continue;
+        }
       }
     } catch {
       // budget_rates 表不存在时回退至内置标准费率
     }
-    const fallbackRate = builtInRates[0]!;
-
-    const rows = this.db
-      .prepare(
-        `SELECT payload FROM usage_logs
-         WHERE json_extract(payload,'$.createdAt') >= ?
-           AND coalesce(json_extract(payload,'$.dispatched'), 1) <> 0`,
-      )
-      .iterate(cutoffIso);
+    const iter = this.db
+      .prepare("SELECT payload FROM usage_logs WHERE json_extract(payload,'$.createdAt') >= ?")
+      .iterate(cutoffIso) as Iterable<{ payload: string }>;
 
     let totalCalls = 0;
     let totalInputAll = 0;
     let totalCachedAll = 0;
     let totalActualCostUsd = 0;
-    let totalSavedUsd = 0;
 
-    for (const row of rows) {
-      const a = JSON.parse(String(row.payload)) as RelayAttemptTelemetry;
-      if (a.status === 'in_flight') continue;
-      const dayKey = String(a.createdAt ?? '').slice(0, 10);
-      const bucket = dayMap.get(dayKey);
+    for (const item of iter) {
+      let row: RelayAttemptTelemetry;
+      try {
+        row = JSON.parse(item.payload) as RelayAttemptTelemetry;
+      } catch {
+        continue;
+      }
+      if ((row.dispatched as unknown) === false || (row.dispatched as unknown) === 0 || row.status === 'in_flight') {
+        continue;
+      }
+      const dayKey = typeof row.createdAt === 'string' ? row.createdAt.slice(0, 10) : '';
+      const bucket = dayKey ? dayMap.get(dayKey) : undefined;
       if (!bucket) continue;
 
       bucket.calls += 1;
       totalCalls += 1;
-      const u = a.usage;
-      if (!u?.usageKnown || u.inputTokens === undefined || u.outputTokens === undefined) continue;
 
-      const model = a.reportedModel ?? a.upstreamModel;
-      const rate = byChanModel.get(`${a.channelId}\0${model}`) ?? byModel.get(model) ?? fallbackRate;
-      const anthropic = a.protocol === 'anthropic-messages';
-      const rawIn = Math.max(0, u.inputTokens);
-      const cached = Math.max(0, u.cachedInputTokens ?? 0);
-      const made = Math.max(0, u.cacheCreationInputTokens ?? 0);
-      const outTok = Math.max(
-        0,
-        u.outputTokens + (a.protocol === 'gemini-native' ? (u.reasoningTokens ?? 0) : 0),
-      );
-      const uncachedIn = anthropic ? rawIn : Math.max(0, rawIn - cached);
+      const u = row.usage;
+      if (!u || !u.usageKnown || u.inputTokens === undefined || u.outputTokens === undefined) continue;
+
+      const rawIn = Math.max(0, Number(u.inputTokens) || 0);
+      const cached = Math.max(0, Number(u.cachedInputTokens) || 0);
+      const made = Math.max(0, Number(u.cacheCreationInputTokens) || 0);
+      const uncachedIn = row.protocol === 'anthropic-messages' ? rawIn : Math.max(0, rawIn - cached);
+      const reasoning = row.protocol === 'gemini-native' ? Math.max(0, Number(u.reasoningTokens) || 0) : 0;
+      const outTok = Math.max(0, Number(u.outputTokens) || 0) + reasoning;
       const logicalIn = uncachedIn + cached + made;
+
+      bucket.totalInputTokens += logicalIn;
+      bucket.cachedInputTokens += cached;
+      totalInputAll += logicalIn;
+      totalCachedAll += cached;
+
+      const model = row.reportedModel ?? row.upstreamModel ?? '';
+      const rate =
+        (row.channelId ? byChanModel.get(`${row.channelId}\0${model}`) : undefined) ?? byModel.get(model);
+      if (!rate) continue;
 
       const actualUsd =
         (uncachedIn * rate.input +
@@ -222,22 +232,18 @@ export class UsageLedger {
       const netSavedUsd =
         (cached * Math.max(0, rate.input - rate.cacheRead) - made * writeSurcharge) / 1_000_000;
 
-      bucket.totalInputTokens += logicalIn;
-      bucket.cachedInputTokens += cached;
       bucket.actualCostUsd += actualUsd;
       bucket.savedUsd += netSavedUsd;
-
-      totalInputAll += logicalIn;
-      totalCachedAll += cached;
       totalActualCostUsd += actualUsd;
-      totalSavedUsd += netSavedUsd;
     }
 
     const points: DailyCacheSavingsPoint[] = [];
+    let totalSavedUsd = 0;
     for (const pt of dayMap.values()) {
       pt.cacheHitRatio = pt.totalInputTokens > 0 ? pt.cachedInputTokens / pt.totalInputTokens : 0;
       pt.actualCostUsd = Number(pt.actualCostUsd.toFixed(6));
       pt.savedUsd = Number(Math.max(0, pt.savedUsd).toFixed(6));
+      totalSavedUsd += pt.savedUsd;
       points.push(pt);
     }
 
@@ -245,7 +251,7 @@ export class UsageLedger {
       days: windowDays,
       totalCalls,
       totalActualCostUsd: Number(totalActualCostUsd.toFixed(6)),
-      totalSavedUsd: Number(Math.max(0, totalSavedUsd).toFixed(6)),
+      totalSavedUsd: Number(totalSavedUsd.toFixed(6)),
       overallCacheHitRatio: totalInputAll > 0 ? totalCachedAll / totalInputAll : 0,
       points,
     };

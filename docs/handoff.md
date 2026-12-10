@@ -1,8 +1,17 @@
 # 工程交接
 
-> **当前基线（2026-12-10 · Stages 035–039 通宵连续交付封存）**
-> - **最新验证基线**：`039` 全八包 `323/323` 通过（`contracts` 3、`relay-gateway` 39、`media-channels` 16、`capability-bus` 56、`core` 121、`desktop` 43、`web` 37、`cli` 8），`vite build` 零 `> 500 kB` 分块告警，`impeccable detect` 返回 `[]`，`L2 -MaxFileLines 800` `PASS=9, WARN=0, FAIL=0`，AOCI 全库零漂移，`0 electron.exe` 残留。
+> **当前基线（2026-12-10 · Stage 041 全仓自我审计加固与优化封存）**
+> - **最新验证基线**：`041` 全八包 `324/324` 通过（`contracts` 3、`relay-gateway` 39、`media-channels` 16、`capability-bus` 56、`core` 122、`desktop` 43、`web` 37、`cli` 8），`CacheHeatmap5200=27.02ms`，`vite build` 零 `> 500 kB` 分块告警，`impeccable detect` 返回 `[]`，`L2 -MaxFileLines 800` `PASS=9, WARN=0, FAIL=0`，AOCI 全库零漂移，`0 electron.exe` 残留。
 > - **后续推荐优先级**：真实线上安装器打包签名验收（Windows 离线安装器 + 首次冷启动向导手工走查）、以及多工作区协同编辑体验与云端增量更新渠道对接。
+
+## 041 · 全仓自我审计问题修复、性能优化与安全交互加固
+
+完成 `041` 阶段跨 `contracts` / `relay-gateway` / `core` / `desktop` / `web` 全仓深水区审计修复与优化，见 [规格 041](specs/041-self-audit-hardening-and-optimization.md)：
+
+- **网络代理与错误归因加固**（`contracts/error-catalog.ts`、`relay-gateway/src/{proxy-transport,preset-network,embeddings,balance,index,stream}.ts`）：修复 SOCKS5 IPv6 `ATYP=0x04` 16 字节地址编码、HTTP `407` 与 SOCKS5 鉴权失败统一抛出 `PROXY_AUTH_FAILED`、`openProxiedConnection` 先 `tls.connect` 再 `resume()` 与取消前置检查、`connectRawToProxy` 对端优雅断开防挂死及大小写 `Content-Encoding` 解压；`embeddings`/`balance`/`connectivity` 全量打通 `proxyUrl` 与受管 SSRF 固定，为 `embeddings` 增设 `16 MiB` `boundedJson` 上限（映射 `CATALOG_TOO_LARGE -> EMBEDDING_RESPONSE_LIMIT`），`RelayGateway.invoke` 透传代理/重定向 `PresetFault` 并在非路由组错误路径显式 cancel 响应流；全协议 `flushDone` 空工具参数统一归一化为 `"{}"`；`extractPortaErrorCode` 补齐 13 个运行态错误码并修复 `UPSTREAM_HTTP_(\d{3})` 与单位后缀数字误匹配。
+- **Core 流式内存优化、SSE 防漏与测试并发治理**（`core/src/{usage-ledger,arena-service,tool-loop}.ts`、`core/package.json`）：`UsageLedger.cacheSavings` 改用基于 `idx_usage_created` 索引的流式 `stmt.iterate()` O(1) 堆内存单次解析（`5200` 条聚合实测 `27.02ms < 80ms`），按行容错解析自定义费率并移除未定价模型虚构 `gpt-5.4` 美元兜底；`ArenaService.subscribeGroup` 初始快照超限销毁即退出不挂 `keepalive` 定时器，候选文本落库按 `150ms / 1024 字符` 节流；`persist()` 限制 `SQLITE_BUSY` 最多 60 次重试；Windows 端 `core` 测试并发由 `6` 调优至 `2` 消除多工作树争用超时。
+- **桌面脱敏、容错与无会话支持包**（`desktop/src/{host,rolling-log,support-bundle,core-supervisor,bridge}.ts`、`contracts/desktop.ts`）：透传 `all_proxy`、延长 Arena `/wait` 与 `swipe` 超时至 `120s`、`stderrBuf` 限制 `64 KiB`、Windows `EBUSY` 轮转超 2 倍自动截零；脱敏覆盖 `Basic`、`porta-gw-*`、带引号 `HLHAYA_PORTA_*`、`?key=` 与 `scheme://token@host`，`readRedactedLogTail` 保留超长单行尾部并支持回溯 `.1` 轮转日志；支持无活动 `sessionId` 直接导出完整支持包。
+- **Web 错误呈现、命令面板与编辑器交互精修**（`web/src/`）：`useChatWorkspace`、`useArenaSession`、`LiveExtensions`、`DiagnosticsPanel` 全量接入 `formatPortaErrorMessage`，修复 Arena 开局失败误清输入并为工具徽标建立会话切换重置与 64 条上限；`CommandPalette` 补齐快速引导/诊断支持包命令、`aria-activedescendant`、视口安全滚动与全局 `Escape`；`OnboardingModal` 支持背景关闭与准确代理文案；消除 `PreviewEditorPane` 重复 Diff 渲染与双 `Ctrl+S` 监听，修复 `ProblemsBar` 未扫描态提示。
 
 ## 039 · 引用查找、工作区诊断、内联 AI Diff 审批与问题面板
 

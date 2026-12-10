@@ -34,6 +34,7 @@ export function CommandPalette({
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (open) {
@@ -42,6 +43,18 @@ export function CommandPalette({
       requestAnimationFrame(() => inputRef.current?.focus());
     }
   }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onEscape);
+    return () => window.removeEventListener("keydown", onEscape);
+  }, [open, onClose]);
 
   const commands = useMemo<CommandItem[]>(() => {
     const zoneItems: CommandItem[] = ZONE_MANIFESTS.map((z) => ({
@@ -243,6 +256,29 @@ export function CommandPalette({
         },
       },
       {
+        id: "workflow:open-onboarding",
+        group: "引导与诊断",
+        title: "打开 Porta 三步快速引导",
+        hint: "检测连接状态、配置模型渠道密钥/代理并授权本地工作区",
+        keywords: "onboarding setup wizard guide 引导 上手 向导 新手",
+        run: () => {
+          window.dispatchEvent(new CustomEvent("porta:open-onboarding"));
+          onClose();
+        },
+      },
+      {
+        id: "workflow:open-diagnostics",
+        group: "引导与诊断",
+        title: "打开本地诊断与完整支持包导出",
+        hint: "导出含脱敏日志尾部、熔断状态与版本摘要的支持包",
+        keywords: "diagnostics support bundle log health 诊断 支持包 日志 健康",
+        run: () => {
+          dispatchZoneAction({ type: "switch_zone", target: "extensions" });
+          dispatchZoneCommand("porta:open-health-tab");
+          onClose();
+        },
+      },
+      {
         id: "workflow:session-archive",
         group: "会话归档",
         title: "会话归档：导入外部 CLI 日志 / 导出复盘 Markdown",
@@ -273,6 +309,17 @@ export function CommandPalette({
     setActiveIndex(0);
   }, [query]);
 
+  useEffect(() => {
+    if (filtered.length > 0 && activeIndex >= filtered.length) {
+      setActiveIndex(filtered.length - 1);
+    }
+  }, [filtered.length, activeIndex]);
+
+  useEffect(() => {
+    if (!open || typeof listRef.current?.querySelector !== "function") return;
+    listRef.current.querySelector(`[aria-selected="true"]`)?.scrollIntoView?.({ block: "nearest" });
+  }, [open, activeIndex, filtered.length]);
+
   if (!open) return null;
 
   return (
@@ -291,6 +338,7 @@ export function CommandPalette({
           <input
             ref={inputRef}
             aria-label="输入命令名称筛选"
+            aria-activedescendant={filtered[activeIndex] ? `cmdk-opt-${activeIndex}` : undefined}
             className="cmdk-input"
             placeholder="搜索分区、会话、工作区或外观设置…"
             value={query}
@@ -321,7 +369,7 @@ export function CommandPalette({
           </Button>
         </div>
 
-        <div className="cmdk-list" role="listbox" aria-label="匹配命令列表">
+        <div ref={listRef} className="cmdk-list" role="listbox" aria-label="匹配命令列表">
           {filtered.length === 0 ? (
             <div className="cmdk-empty">未找到匹配的命令</div>
           ) : (
@@ -330,6 +378,7 @@ export function CommandPalette({
               return (
                 <button
                   key={item.id}
+                  id={`cmdk-opt-${idx}`}
                   type="button"
                   role="option"
                   aria-selected={selected}

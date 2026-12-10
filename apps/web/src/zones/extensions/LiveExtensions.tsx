@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { SessionSummary } from '@hlhaya-porta/contracts';
 import { portaClient, type DaemonConnectionConfig } from '../../shared/daemon-client';
+import { formatPortaErrorMessage } from '../../shared/error-presenter';
 import { insightsClient } from '../../shared/insights-client';
 import { useFilePanel } from '../../shared/file-panel';
 import { dispatchZoneAction, subscribeZoneCommand } from '../../shared/zone-bus';
@@ -39,9 +40,11 @@ export function LiveExtensions({
   useEffect(() => {
     const offBridge = subscribeZoneCommand('porta:open-remote-bridge', () => setRemoteBridgeOpen(true));
     const offKnowledge = subscribeZoneCommand('porta:open-knowledge-tab', () => setTab('knowledge'));
+    const offHealth = subscribeZoneCommand('porta:open-health-tab', () => setTab('health'));
     return () => {
       offBridge();
       offKnowledge();
+      offHealth();
     };
   }, []);
 
@@ -55,7 +58,7 @@ export function LiveExtensions({
         if (active) setSessions(v.filter((s) => s.workspaceId || s.workspacePath));
       })
       .catch((e) => {
-        if (active) setError(String(e));
+        if (active) setError(formatPortaErrorMessage(e));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -80,7 +83,7 @@ export function LiveExtensions({
       selectSession(created.id);
       setReloadKey((n) => n + 1);
     } catch (e) {
-      setError(String(e));
+      setError(formatPortaErrorMessage(e));
     } finally {
       setBooting(false);
     }
@@ -159,6 +162,7 @@ export function LiveExtensions({
                 前往对话区管理会话
               </Button>
             </div>
+            <DiagnosticsPanel conn={conn} sid="" />
           </div>
         </div>
       )}

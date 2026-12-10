@@ -12,6 +12,7 @@ import type { GroupMember, RoutingGroup } from '@hlhaya-porta/contracts';
 import { RoutingGroups, groupSchema } from './routing-groups.js';
 import { presetFetch } from './preset-catalog.js';
 import { fetchRelay } from './preset-network.js';
+import { PresetFault } from './preset-types.js';
 export * from './preset-catalog.js';
 export { maskProxyUrl, resolveProxyUrl } from './proxy-transport.js';
 import { maskProxyUrl } from './proxy-transport.js';
@@ -95,7 +96,7 @@ export class RelayGateway {
       while(next<channels.length && !budget.aborted){
         const channel=channels[next++]!;
         try{
-          const res=await presetFetch(channel.baseUrl,{method:'HEAD',signal:AbortSignal.any([budget,AbortSignal.timeout(2500)])});
+          const res=await presetFetch(channel.baseUrl,{method:'HEAD',proxyUrl:channel.proxyUrl,signal:AbortSignal.any([budget,AbortSignal.timeout(2500)])});
           await res.body?.cancel();reachable++;
         }catch{unreachable++;}
       }
@@ -413,6 +414,8 @@ export class RelayGateway {
               await reader?.cancel().catch(() => {});
             }
             this.groups.failure(member, httpStatus, raw, response.headers);
+          } else {
+            await response.body?.cancel().catch(() => {});
           }
           throw new RelayFault('UPSTREAM_HTTP_' + httpStatus, httpStatus);
         }
@@ -447,13 +450,21 @@ export class RelayGateway {
         }
         if (!stream.done) throw new RelayFault('PREMATURE_EOF');
       } catch (e) {
+        const preservedPresetCodes = new Set([
+          'PROXY_AUTH_FAILED',
+          'PROXY_CONNECT_FAILED',
+          'INVALID_PROXY',
+          'REDIRECT_DENIED',
+        ]);
         failure = options.signal?.aborted
           ? new RelayFault('CANCELLED')
           : control.signal.reason instanceof RelayFault
             ? control.signal.reason
             : e instanceof RelayFault
               ? e
-              : new RelayFault('UPSTREAM_CONNECTION_ERROR');
+              : e instanceof PresetFault && preservedPresetCodes.has(e.code)
+                ? new RelayFault(e.code)
+                : new RelayFault('UPSTREAM_CONNECTION_ERROR');
       } finally {
         clearTimeout(timer);
         control.abort();

@@ -13,6 +13,7 @@
 - **纯 Node 出站代理、上游兼容矩阵与核心崩溃自愈（037）**：零重依赖实现 HTTP `CONNECT`（含 Basic 鉴权）及 SOCKS5 RFC 1928/1929 出站隧道、`NO_PROXY` / 回环直连、伪 200 SSE 内嵌 `429/503/5xx` 自动 failover、`delta.reasoning`/`<think>`/`finish_reason` EOF 兼容，以及桌面 `2 MiB × 3` 脱敏滚动日志与 60s/3 次 `CoreRestartBudget` 自愈。
 - **商业分发基础、完整支持包、三步引导与暗色主题修复（038）**：建立 30 余类错误码中文归因与双重脱敏目录（`extractPortaErrorCode`/`describePortaError`），新增 `exportSupportBundle`（`fh.stat()` 日志尾与全键脱敏包）、按需懒加载三步快速引导弹窗，并经 `data-term-scheme` 打通自定义暗色主题 `--cm-*` 高亮。
 - **跨仓引用检索、Safe Mode 隔离 `tsc` 诊断、内联 AI Diff 与问题栏（039）**：新增 `find_references` 与 `workspace_diagnostics` 只读工具及 `/findReferences`/`/diagnostics` 接口（最小 env 白名单、`realpath` 仓内 containment、Safe Mode 持久化双检与 `AbortSignal` 级联中止），前端落地懒加载 `InlineDiffReviewPane` 原地审批/拒绝与 `ProblemsBar` 手动诊断跳转，全仓八包测试达 **323/323** 全绿。
+- **全仓自我审计问题修复、性能优化与安全交互加固（041）**：修复 SOCKS5 IPv6 `ATYP=0x04`、HTTP `407` `PROXY_AUTH_FAILED`、`openProxiedConnection` TLS 竞态及 `embeddings`/`balance`/`connectivity` 代理与 `16 MiB` 内存上界；`UsageLedger.cacheSavings` 改为流式 `stmt.iterate()` O(1) 内存单次解析（`5200` 条 `27.02ms`）并移除未定价模型虚构费用；加固 `ArenaService` SSE 防漏与流式落库节流、桌面脱敏轮转日志与零会话支持包、前端全链路错误归因及 `CommandPalette`/`PreviewEditorPane` 交互体验，全仓八包测试达 **324/324** 全绿。
 
 ## [3.0.0] · 2026-12-05
 

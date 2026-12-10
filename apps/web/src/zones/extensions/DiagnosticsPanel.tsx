@@ -19,6 +19,7 @@ export function DiagnosticsPanel({ conn, sid }: { conn: DaemonConnectionConfig; 
   async function save(kind: 'diagnostics' | 'support-bundle') {
     const n = Number(limit);
     if (locked.current || conn.mode !== 'desktop' || !Number.isInteger(n) || n < 1 || n > 100) return;
+    if (kind === 'diagnostics' && !sid) return;
     locked.current = true;
     setBusy(true);
     setNotice('');
@@ -29,7 +30,7 @@ export function DiagnosticsPanel({ conn, sid }: { conn: DaemonConnectionConfig; 
           setNotice(result.saved ? '已保存 ' + (result.filename || '诊断包') : '已取消保存。');
         }
       } else {
-        const result = await requireBridge().exportSupportBundle(sid, { limit: n });
+        const result = await requireBridge().exportSupportBundle(sid || undefined, { limit: n });
         if (live.current) {
           setNotice(
             result.saved
@@ -72,7 +73,7 @@ export function DiagnosticsPanel({ conn, sid }: { conn: DaemonConnectionConfig; 
               onChange={(e) => setLimit(e.target.value)}
             />
           </label>
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" disabled={busy || !sid} title={!sid ? '需先绑定工作区会话方可导出工作区诊断' : undefined}>
             导出脱敏诊断
           </Button>
           <Button

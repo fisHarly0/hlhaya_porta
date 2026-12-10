@@ -256,6 +256,97 @@ const CATALOG: Record<string, CatalogTemplate> = {
     actionHint: '请检查输入项格式与边界值后重试。',
     retryable: false,
   },
+  SESSION_BUSY: {
+    title: '当前会话正在运行另一回合',
+    detail: '上一条请求或审批流仍在执行中，系统暂不并行发起冲突回合。',
+    actionHint: '请等待当前回复完成、先点击停止，或将消息加入排队发送。',
+    actionTarget: 'chat',
+    retryable: true,
+  },
+  NO_AVAILABLE_CHANNEL: {
+    title: '当前无可用模型渠道',
+    detail: '匹配的渠道可能均处于停用、冷却或超预算状态。',
+    actionHint: '请在中转路由检查渠道状态、冷却倒计时及备用路由组。',
+    actionTarget: 'relay-hub',
+    retryable: true,
+  },
+  TTFT_TIMEOUT: {
+    title: '等待模型首字输出超时（TTFT）',
+    detail: '已连上上游服务但超过首字等待时限仍未收到有效响应片段。',
+    actionHint: '建议重试或切换响应更快的模型与备用代理节点。',
+    actionTarget: 'relay-hub',
+    retryable: true,
+  },
+  IDLE_TIMEOUT: {
+    title: '流式输出中途停滞超时',
+    detail: '上游生成在超过空闲超时后停止推送后续分片。',
+    actionHint: '请重试本轮对话或在中转路由调大流式空闲超时配置。',
+    actionTarget: 'chat',
+    retryable: true,
+  },
+  TOTAL_TIMEOUT: {
+    title: '本轮请求总耗时超出上限',
+    detail: '完整模型请求耗时超出单轮全局预算时限。',
+    actionHint: '建议精简上下文提示词后重试，或切换更快的模型渠道。',
+    actionTarget: 'chat',
+    retryable: true,
+  },
+  BUDGET_HARD_STOP: {
+    title: '触发硬性预算停机保护',
+    detail: '累计费用或单次限制已达 Switchboard 设定的硬停止阈值。',
+    actionHint: '请在中转路由核对每日消费限额并解除硬停限制。',
+    actionTarget: 'relay-hub',
+    retryable: false,
+  },
+  BUDGET_IN_FLIGHT: {
+    title: '在途请求并发配额已满',
+    detail: '同一时段正在出网扣费的并发请求数量已达到受控配额。',
+    actionHint: '请等待在途请求完成后重试，或在中转路由提高并发配额。',
+    actionTarget: 'relay-hub',
+    retryable: true,
+  },
+  STREAM_TOO_LARGE: {
+    title: '上游单轮输出体积超出安全上限',
+    detail: 'SSE 响应帧累计大小超出防护阈值，连接已被安全终止。',
+    actionHint: '请缩小单次生成长度或拆分提示任务。',
+    actionTarget: 'chat',
+    retryable: false,
+  },
+  CREDENTIAL_UNAVAILABLE: {
+    title: '无法读取渠道 API 密钥',
+    detail: '受管凭据引用在本机 DPAPI 密钥库或环境变量中缺失。',
+    actionHint: '请前往「中转路由」重新加密写入该渠道的 API 密钥。',
+    actionTarget: 'relay-hub',
+    retryable: false,
+  },
+  PROVIDER_UNREACHABLE: {
+    title: '模型服务端点不可达',
+    detail: 'DNS 解析失败、连接被拒或上游服务未能响应连接。',
+    actionHint: '请核对 Base URL、本机网络或渠道代理配置后重试。',
+    actionTarget: 'relay-hub',
+    retryable: true,
+  },
+  INVALID_PROXY: {
+    title: '代理地址配置格式无效',
+    detail: 'proxyUrl 或代理环境变量语法不正确或包含不支持的协议/参数。',
+    actionHint: '请在中转路由或环境变量中使用 http/https/socks5/socks5h://host:port 格式。',
+    actionTarget: 'relay-hub',
+    retryable: false,
+  },
+  REDIRECT_DENIED: {
+    title: '上游返回不安全的 HTTP 重定向',
+    detail: '为防止凭据跟随跳转到未知域名，安全传输层拦截了 3xx 重定向。',
+    actionHint: '请将渠道 Base URL 更新为最终直连地址而非短链/跳转地址。',
+    actionTarget: 'relay-hub',
+    retryable: false,
+  },
+  DAEMON_RESTART: {
+    title: '后台核心服务发生重启',
+    detail: '此前运行中的回合因 Core 进程重启或自愈而中断。',
+    actionHint: '可重新发送当前消息；若频繁中断请在「扩展/诊断」导出支持包。',
+    actionTarget: 'extensions',
+    retryable: true,
+  },
 };
 
 function sanitizeText(raw: string): string {
@@ -295,18 +386,27 @@ export function extractPortaErrorCode(err: unknown): string | undefined {
     }
   }
 
+  const upstreamHttpMatch = rawMsg.match(/UPSTREAM_HTTP_(\d{3})/);
+  if (upstreamHttpMatch?.[1]) {
+    const code = Number(upstreamHttpMatch[1]);
+    if (code === 429) return 'UPSTREAM_RATE_LIMITED';
+    if (code === 503) return 'UPSTREAM_OVERLOADED';
+    if (code === 500 || code === 502 || code === 504) return 'UPSTREAM_UNAVAILABLE';
+    if (code === 401 || code === 403) return 'INVALID_API_KEY';
+  }
+
   // Known Node / network / HTTP signatures
   if (/\b(?:ECONNREFUSED|ENOTFOUND|ECONNRESET|EHOSTUNREACH|ETIMEDOUT|UND_ERR_CONNECT_TIMEOUT)\b/i.test(rawMsg)) {
     return /localhost|127\.0\.0\.1|::1/i.test(rawMsg) && /ECONNREFUSED/i.test(rawMsg)
       ? 'CORE_UNAVAILABLE'
       : 'NETWORK_UNREACHABLE';
   }
-  if (/proxy/i.test(rawMsg) && /407|auth/i.test(rawMsg)) return 'PROXY_AUTH_FAILED';
+  if (/proxy/i.test(rawMsg) && /(?<!\d)407(?![\da-zA-Z])|auth/i.test(rawMsg)) return 'PROXY_AUTH_FAILED';
   if (/proxy|CONNECT tunnel|SOCKS5/i.test(rawMsg)) return 'PROXY_CONNECT_FAILED';
-  if (/\b429\b|rate[ _-]?limit/i.test(rawMsg)) return 'UPSTREAM_RATE_LIMITED';
-  if (/\b503\b|overloaded/i.test(rawMsg)) return 'UPSTREAM_OVERLOADED';
-  if (/\b(?:500|502|504)\b/.test(rawMsg)) return 'UPSTREAM_UNAVAILABLE';
-  if (/\b401\b|\b403\b|invalid[_ ]api[_ ]key/i.test(rawMsg)) return 'INVALID_API_KEY';
+  if (/(?<!\d)429(?![\da-zA-Z])|rate[ _-]?limit/i.test(rawMsg)) return 'UPSTREAM_RATE_LIMITED';
+  if (/(?<!\d)503(?![\da-zA-Z])|overloaded/i.test(rawMsg)) return 'UPSTREAM_OVERLOADED';
+  if (/(?<!\d)(?:500|502|504)(?![\da-zA-Z])/.test(rawMsg)) return 'UPSTREAM_UNAVAILABLE';
+  if (/(?<!\d)(?:401|403)(?![\da-zA-Z])|invalid[_ ]api[_ ]key/i.test(rawMsg)) return 'INVALID_API_KEY';
   if (/ENOENT|no such file/i.test(rawMsg)) return 'FILE_NOT_FOUND';
   if (/core.*exhausted|restart budget/i.test(rawMsg)) return 'CORE_RESTART_EXHAUSTED';
   return undefined;

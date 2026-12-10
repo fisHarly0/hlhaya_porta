@@ -20,14 +20,15 @@ import type { RelayGateway } from '@hlhaya-porta/relay-gateway';
 import { Store, ApiFault } from './store.js';
 
 export async function persist<T>(write: () => T): Promise<T> {
-  for (;;) {
+  for (let attempt = 0; attempt < 60; attempt++) {
     try {
       return write();
     } catch (e) {
-      if ((e as { errcode?: number }).errcode !== 5) throw e;
+      if ((e as { errcode?: number }).errcode !== 5 || attempt === 59) throw e;
     }
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
+  throw new Error('SQLITE_BUSY_TIMEOUT');
 }
 
 type Tool = Extract<RelayStreamEvent, { type: 'tool_call' }>;

@@ -159,8 +159,9 @@ export class WireStream {
     const validated: Out[] = [];
     const ids = new Set<string>();
     for (const c of this.calls.values()) {
+      const argsJson = c.args === '' ? '{}' : c.args;
       try {
-        object.parse(JSON.parse(c.args));
+        object.parse(JSON.parse(argsJson));
       } catch {
         throw new RelayFault('INVALID_TOOL_ARGUMENTS');
       }
@@ -170,7 +171,7 @@ export class WireStream {
         type: 'tool_call',
         toolCallId: c.id,
         toolName: c.name,
-        argsJson: c.args,
+        argsJson,
         providerMeta: c.meta,
       });
     }

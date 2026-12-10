@@ -51,7 +51,7 @@ export interface SupportBundlePayload {
   hostLog: RedactedLogTail;
 }
 
-const SENSITIVE_FIELD_RE = /^(?:proxy-authorization|authorization|x-api-key|api[_-]?key|x-goog-api-key|x-porta-token|set-cookie|cookie|boot[_-]?token|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|secret|token)$/i;
+const SENSITIVE_FIELD_RE = /^(?:proxy-authorization|authorization|x-api-key|api[_-]?key|x-goog-api-key|x-porta-token|set-cookie|cookie|boot[_-]?token|access[_-]?token|refresh[_-]?token|bot[_-]?token|auth[_-]?token|session[_-]?token|client[_-]?secret|private[_-]?key|secret[_-]?key|credential|password|secret|token)$/i;
 
 function redactTextTwice(raw: string): string {
   const step1 = redactLogLine(raw);
@@ -80,17 +80,13 @@ function redactRecursive(value: unknown, seen = new WeakSet<object>()): unknown 
   }
 }
 
-/**
- * 读取宿主滚动日志尾部并对每行执行双重脱敏；文件不存在时安全返回空摘要。
- */
-export async function readRedactedLogTail(logPath: string, maxBytes = 256 * 1024): Promise<RedactedLogTail> {
-  const limit = Math.max(4096, Math.min(512 * 1024, maxBytes));
+async function readTailSlice(filePath: string, maxBytes: number): Promise<{ exists: boolean; size: number; truncated: boolean; text: string }> {
   let fh: Awaited<ReturnType<typeof open>> | undefined;
   try {
-    fh = await open(logPath, 'r');
+    fh = await open(filePath, 'r');
     const info = await fh.stat();
     const totalSize = info.size;
-    const readBytes = Math.min(totalSize, limit);
+    const readBytes = Math.min(totalSize, maxBytes);
     const offset = Math.max(0, totalSize - readBytes);
     const buf = Buffer.alloc(readBytes);
     let filled = 0;
@@ -103,23 +99,49 @@ export async function readRedactedLogTail(logPath: string, maxBytes = 256 * 1024
     const truncated = offset > 0;
     if (truncated) {
       const firstNewline = raw.indexOf('\n');
-      raw = firstNewline >= 0 ? raw.slice(firstNewline + 1) : '';
+      raw = firstNewline >= 0 ? raw.slice(firstNewline + 1) : `[...truncated line...] ${raw.slice(-4096)}`;
     }
-    const normalized = raw
-      .split(/\r?\n/)
-      .map((line) => redactTextTwice(line))
-      .join('\n')
-      .trimEnd();
-    const lineCount = normalized ? normalized.split('\n').length : 0;
-    return { path: logPath, exists: true, truncated, lineCount, tail: normalized };
+    return { exists: true, size: totalSize, truncated, text: raw.trimEnd() };
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
-      return { path: logPath, exists: false, truncated: false, lineCount: 0, tail: '' };
+      return { exists: false, size: 0, truncated: false, text: '' };
     }
     throw err;
   } finally {
     await fh?.close().catch(() => {});
   }
+}
+
+/**
+ * 读取宿主滚动日志尾部（含刚轮转时的 .1 上代剩余额度回溯）并双重脱敏；文件不存在时返回空摘要。
+ */
+export async function readRedactedLogTail(logPath: string, maxBytes = 256 * 1024): Promise<RedactedLogTail> {
+  const limit = Math.max(4096, Math.min(512 * 1024, maxBytes));
+  const current = await readTailSlice(logPath, limit);
+  if (!current.exists) {
+    return { path: logPath, exists: false, truncated: false, lineCount: 0, tail: '' };
+  }
+
+  let combinedRaw = current.text;
+  let truncated = current.truncated;
+  if (current.size < limit / 2) {
+    const budget = limit - current.size;
+    const rotated = await readTailSlice(`${logPath}.1`, budget).catch(() => null);
+    if (rotated?.exists && rotated.text) {
+      combinedRaw = [`--- ${path.basename(logPath)}.1 ---`, rotated.text, `--- ${path.basename(logPath)} ---`, combinedRaw]
+        .filter(Boolean)
+        .join('\n');
+      truncated = truncated || rotated.truncated;
+    }
+  }
+
+  const normalized = combinedRaw
+    .split(/\r?\n/)
+    .map((line) => redactTextTwice(line))
+    .join('\n')
+    .trimEnd();
+  const lineCount = normalized ? normalized.split('\n').length : 0;
+  return { path: logPath, exists: true, truncated, lineCount, tail: normalized };
 }
 
 /**
