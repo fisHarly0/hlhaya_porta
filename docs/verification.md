@@ -1,5 +1,16 @@
 # 验证记录（Verification Log）
 
+## 3.1.0 发行封版 · Windows 离线安装器与净室实机验收
+
+- **打包输出与完整哈希**（`F:\dev\build\hlhaya_porta\release-v3.1\hlhaya-porta-3.1.0-win-x64`，证据 `F:\dev\cache\hlhaya_porta\release-benchmarks\report-a710d3c8693347d5bbb56091253b3f42\verification.json`）：
+  - `hlhaya-porta-3.1.0-setup-x64.exe`（234,083,566 字节，SHA-256 `1c258d5d8402146f677e414e21a2df800d67cee3ff109d60b016c2be91163feb`）；
+  - `portable\Porta.exe`（便携目录总计 708,780,200 字节，覆盖 **1,830** 个逐文件哈希校验载荷、0 符号链接/硬链接，主程序 SHA-256 `04091a29640771cac951a52b7126fe8fd1c14f4f18f7ec361a5c43894174443d`，清单 `release-files.json` SHA-256 `4a5cc3404be6f4e826639c87f1231ce300732a154b1970a74fa62c0fe80c163d`）；
+  - PE 图标尺寸校验 `[7, 7]` 完整匹配，未签名（`NotSigned`）；随包 `git version 2.56.1.windows.2` 与 `ffmpeg version n9.1-7-gb19b76de55-20261130`（非 GPL/nonfree，附 `sources\ffmpeg-source-b19b76de55.tar.gz`）实机离线建仓与合成 MP4/ffprobe 核验通过。
+- **安装、冷启动与隔离核验**：
+  - 非空目录拒绝（退出码 3）、重解析点联接拒绝（退出码 4）、重复覆盖安装拒绝（退出码 3）与静默卸载保护非自有文件/用户 `core.sqlite` 数据通过；
+  - 三次全新隔离 Profile 冷启动首屏可操作时间分别为 **7.746s、8.108s、10.194s**，托盘常驻进程树中位内存工作集分别为 **587.5 MiB、575.1 MiB、580.0 MiB**，三次均经 `--quit` 单实例优雅退出且残留进程数为 `0`；
+  - 三次实机运行 `porta.cmd`（`--help`/`status`/`doctor` 返回 `3.1.0`/`switch`/`mcp-serve` 返回 `porta@3.1.0`、3 项工具、零凭据回显），首轮端口作用域核验管理口 `61564` / 推理口 `61563` 跨端口 403/401 拒绝、目录响应 200 与诊断版本 `3.1.0` 零泄露通过。
+
 ## 042 · 本地富文档解析（PDF/DOCX/XLSX/PPTX/HTML/CSV/TSV）与受控 `web_fetch` 网页提取
 
 最终八包根 `typecheck`、`test` 均退出 `0`。总计 **327/327** 通过（`contracts` 3、`relay-gateway` 40、`media-channels` 16、`capability-bus` 57、`core` 123、`desktop` 43、`web` 37、`cli` 8），失败、取消与跳过均为 `0`。Vite 构建转化 `301` 模块，无任何 `> 500 kB` 单块告警（`CodeMirrorEditor` `346.93 kB` / gzip `112.72 kB`，主 `index` `345.42 kB` / gzip `117.54 kB`，`react-runtime` `185.72 kB` / gzip `58.38 kB`）；`impeccable detect apps/web/src --json` 返回 `[]`，L2 门禁（`-MaxFileLines 800`）`PASS=9, WARN=0, FAIL=0`，独立只读代码审查（含将 `parse_document`/`web_fetch` 收敛进 `deferred` 按需加载集的二次复核）输出 `BLOCKING FINDINGS: NONE`，`electron.exe` 残留进程为 `0`。证据见 `F:\dev\cache\hlhaya_porta\v3-042-sealed-test.log`。

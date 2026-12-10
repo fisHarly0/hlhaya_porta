@@ -1,8 +1,8 @@
 # 工程交接
 
-> **当前基线（2026-12-10 · Stage 042 本地富文档解析与受控 `web_fetch` 网页提取封存）**
-> - **最新验证基线**：`042` 全八包 **327/327** 通过（`contracts` 3、`relay-gateway` 40、`media-channels` 16、`capability-bus` 57、`core` 123、`desktop` 43、`web` 37、`cli` 8），`vite build` 零 `> 500 kB` 分块告警（`CodeMirrorEditor` `346.93 kB`），`impeccable detect` 返回 `[]`，`L2 -MaxFileLines 800` `PASS=9, WARN=0, FAIL=0`，AOCI 全库零漂移，`0 electron.exe` 残留。
-> - **后续推荐优先级**：真实线上安装器打包签名验收（Windows 离线安装器 + 首次冷启动向导手工走查）、以及多工作区协同编辑体验与云端增量更新渠道对接。
+> **当前基线（2026-12-10 · 3.1.0 正式离线安装器封版 · 含 Stage 042）**
+> - **最新验证基线**：`042` 全八包 **327/327** 通过（`contracts` 3、`relay-gateway` 40、`media-channels` 16、`capability-bus` 57、`core` 123、`desktop` 43、`web` 37、`cli` 8），`vite build` 零 `> 500 kB` 分块告警（`CodeMirrorEditor` `346.93 kB`），`impeccable detect` 返回 `[]`，`L2 -MaxFileLines 800` `PASS=9, WARN=0, FAIL=0`，`0 electron.exe` 残留；`3.1.0` 离线安装器 `hlhaya-porta-3.1.0-setup-x64.exe`（`234,083,566` 字节，SHA-256 `1c258d5d8402146f677e414e21a2df800d67cee3ff109d60b016c2be91163feb`，`1,830` 载荷）净室三轮冷启动可操作耗时 **7.746s / 8.108s / 10.194s**（托盘中位内存 `587.5 / 575.1 / 580.0 MiB`）验收全绿。
+> - **后续推荐优先级**：真实安装使用（dogfooding）收集真实中转站/文档解析/交互高频痛点并逐项打磨、以及云端增量更新与多工作区协同体验增强。
 
 ## 042 · 本地富文档解析与受控 `web_fetch` 网页提取
 
