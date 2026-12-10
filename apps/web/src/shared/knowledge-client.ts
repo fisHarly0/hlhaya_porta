@@ -1,6 +1,8 @@
 import type {
+  ImportKnowledgeUrlInput,
   KnowledgeQueryResult,
   KnowledgeSyncSummary,
+  KnowledgeUrlImportResult,
   KnowledgeVaultState,
   PortaDesktopBridge,
   QueryKnowledgeInput,
@@ -31,6 +33,8 @@ export function knowledgeClient(cfg: DaemonConnectionConfig) {
       rpc((b) => b.knowledgeSync(sessionId), '/api/knowledge/sync', { sessionId }),
     query: (input: QueryKnowledgeInput): Promise<KnowledgeQueryResult> =>
       rpc((b) => b.knowledgeQuery(input), '/api/knowledge/query', input),
+    importUrl: (input: ImportKnowledgeUrlInput): Promise<KnowledgeUrlImportResult> =>
+      rpc((b) => b.knowledgeImportUrl(input), '/api/knowledge/import-url', input),
   };
 }
 export type KnowledgeClient = ReturnType<typeof knowledgeClient>;

@@ -105,8 +105,10 @@ import type {
   ExportStoryboardResult,
   GitContextPreview,
   GitContextTarget,
+  ImportKnowledgeUrlInput,
   KnowledgeQueryResult,
   KnowledgeSyncSummary,
+  KnowledgeUrlImportResult,
   KnowledgeVaultState,
   PipelineRunRecord,
   PrepareChatDocInput,
@@ -186,6 +188,7 @@ export interface PortaDesktopBridge extends WorkspaceFileBridge, InsightsBridge,
   knowledgeSaveConfig(input:SaveKnowledgeConfigInput):Promise<KnowledgeVaultState>;
   knowledgeSync(sessionId:string):Promise<KnowledgeSyncSummary>;
   knowledgeQuery(input:QueryKnowledgeInput):Promise<KnowledgeQueryResult>;
+  knowledgeImportUrl(input:ImportKnowledgeUrlInput):Promise<KnowledgeUrlImportResult>;
   studioCatalog():Promise<StudioChannel[]>;
   studioPreview(request:StudioRequest):Promise<StudioPreview>;
   studioSubmit(request:StudioRequest,confirmation?:string):Promise<StudioJob>;

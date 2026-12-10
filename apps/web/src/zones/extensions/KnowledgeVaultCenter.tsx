@@ -5,6 +5,7 @@ import type {
   KnowledgeVaultState,
 } from '@hlhaya-porta/contracts';
 import type { DaemonConnectionConfig } from '../../shared/daemon-client';
+import { formatPortaErrorMessage } from '../../shared/error-presenter';
 import { useFilePanel } from '../../shared/file-panel';
 import { knowledgeClient } from '../../shared/knowledge-client';
 import { Button, SectionHeader, Tag } from '../../ui';
@@ -20,6 +21,7 @@ export function KnowledgeVaultCenter({ conn, sessionId, workspacePath }: Props) 
   const panel = useFilePanel();
   const [state, setState] = useState<KnowledgeVaultState | null>(null);
   const [folderDraft, setFolderDraft] = useState('');
+  const [urlDraft, setUrlDraft] = useState('');
   const [embedChannelId, setEmbedChannelId] = useState('');
   const [embedModel, setEmbedModel] = useState('');
   const [queryText, setQueryText] = useState('');
@@ -42,7 +44,7 @@ export function KnowledgeVaultCenter({ conn, sessionId, workspacePath }: Props) 
     setNotice('');
     setQueryResult(null);
     setLastSync(null);
-    void load().catch((e) => setError(String(e)));
+    void load().catch((e) => setError(formatPortaErrorMessage(e)));
   }, [load]);
 
   async function saveFoldersAndEmbed(nextFolders: string[], nextCh = embedChannelId, nextModel = embedModel) {
@@ -60,7 +62,7 @@ export function KnowledgeVaultCenter({ conn, sessionId, workspacePath }: Props) 
       setState(updated);
       setNotice('知识库索引配置已保存');
     } catch (e) {
-      setError(String(e));
+      setError(formatPortaErrorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -79,7 +81,27 @@ export function KnowledgeVaultCenter({ conn, sessionId, workspacePath }: Props) 
         `同步完成：更新 ${summary.updatedFiles} 份、跳过未改动 ${summary.unchangedFiles} 份，共 ${summary.totalChunks} 分块`,
       );
     } catch (e) {
-      setError(String(e));
+      setError(formatPortaErrorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function runUrlImport() {
+    const raw = urlDraft.trim();
+    if (busy || !raw) return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const res = await api.importUrl({ sessionId, url: raw });
+      setUrlDraft('');
+      await load();
+      setNotice(
+        `已入库网页「${res.title}」→ ${res.relativePath}（共 ${res.chunkCount} 分块${res.warning ? ` · ${res.warning}` : ''}）`,
+      );
+    } catch (e) {
+      setError(formatPortaErrorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -93,7 +115,7 @@ export function KnowledgeVaultCenter({ conn, sessionId, workspacePath }: Props) 
       const res = await api.query({ sessionId, query: queryText.trim(), topK: 6 });
       setQueryResult(res);
     } catch (e) {
-      setError(String(e));
+      setError(formatPortaErrorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -165,7 +187,7 @@ export function KnowledgeVaultCenter({ conn, sessionId, workspacePath }: Props) 
               <input
                 className="ui-input"
                 aria-label="新增知识库相对目录"
-                placeholder="如 docs 或 specs（填 . 代表全仓受控文档）"
+                placeholder="如 docs（支持 MD/代码/PDF/DOCX/XLSX/PPTX/HTML/CSV）"
                 value={folderDraft}
                 onChange={(e) => setFolderDraft(e.target.value)}
               />
@@ -179,6 +201,23 @@ export function KnowledgeVaultCenter({ conn, sessionId, workspacePath }: Props) 
                 }}
               >
                 添加目录
+              </Button>
+            </div>
+
+            <div className="ext-inline-bar">
+              <input
+                className="ui-input"
+                aria-label="导入网页 URL 到知识库"
+                placeholder="https://... 网页或公开 PDF 摘录入库"
+                value={urlDraft}
+                onChange={(e) => setUrlDraft(e.target.value)}
+              />
+              <Button
+                size="sm"
+                disabled={busy || !urlDraft.trim()}
+                onClick={() => void runUrlImport()}
+              >
+                导入网页
               </Button>
             </div>
 
@@ -289,14 +328,16 @@ export function KnowledgeVaultCenter({ conn, sessionId, workspacePath }: Props) 
                             <span className="ext-muted mono">余弦 {hit.vectorScore}</span>
                           )}
                         </div>
-                        {workspacePath && (
+                        {/^web\/[^/]+\/.+-[a-f0-9]{8}\.md$/i.test(hit.relativePath) ? (
+                          <Tag tone="neutral">网页快照</Tag>
+                        ) : workspacePath ? (
                           <Button
                             size="sm"
                             onClick={() => panel.show(workspacePath, hit.relativePath, hit.startLine)}
                           >
                             定位源码行
                           </Button>
-                        )}
+                        ) : null}
                       </div>
                       <p className="ext-muted">{hit.snippet}</p>
                     </article>

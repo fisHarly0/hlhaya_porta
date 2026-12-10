@@ -13,6 +13,7 @@ export * from "./tweaks-html.js";
 export type * from "./arena.js";
 export * from "./lorebook-engine.js";
 export * from "./diff-hunks.js";
+export * from "./html-markdown.js";
 export type * from "./knowledge.js";
 export type * from "./pipelines.js";
 export type * from "./remote-bridge.js";

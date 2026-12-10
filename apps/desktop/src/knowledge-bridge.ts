@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { queryKnowledgeInput, saveKnowledgeConfigInput } from '@hlhaya-porta/core';
+import {
+  importKnowledgeUrlInput,
+  queryKnowledgeInput,
+  saveKnowledgeConfigInput,
+} from '@hlhaya-porta/core';
 import type { startHost } from './host.js';
 
 type Bind = <T extends unknown[]>(
@@ -25,5 +29,8 @@ export function installKnowledgeBridge(
   );
   bind('knowledgeQuery', z.tuple([queryKnowledgeInput]), (payload) =>
     host.api('/api/knowledge/query', payload),
+  );
+  bind('knowledgeImportUrl', z.tuple([importKnowledgeUrlInput]), (payload) =>
+    host.api('/api/knowledge/import-url', payload),
   );
 }

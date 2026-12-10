@@ -119,7 +119,10 @@ export async function startHost(dataDir: string, configFile?: string, options?: 
       : p.startsWith('/api/switchboard/') ||
           /^\/api\/sessions\/[^/]+\/(?:arena\/[^/]+\/wait|messages\/[^/]+\/swipe)$/.test(p)
         ? 120000
-        : p.startsWith('/api/pipelines') || p.startsWith('/api/eval/')
+        : p.startsWith('/api/pipelines') ||
+            p.startsWith('/api/eval/') ||
+            p === '/api/knowledge/import-url' ||
+            p === '/api/knowledge/sync'
           ? 60000
           : p.startsWith('/api/attachments/') ||
               p.startsWith('/api/media/') ||

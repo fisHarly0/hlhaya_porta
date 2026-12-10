@@ -15,6 +15,13 @@ import { fetchRelay } from './preset-network.js';
 import { PresetFault } from './preset-types.js';
 export * from './preset-catalog.js';
 export { maskProxyUrl, resolveProxyUrl } from './proxy-transport.js';
+export {
+  fetchWebPage,
+  validateWebFetchUrl,
+  WebFetchFault,
+  type WebFetchOptions,
+  type WebFetchResult,
+} from './web-fetch.js';
 import { maskProxyUrl } from './proxy-transport.js';
 export { groupSchema };
 export { clientInput } from './client-input.js';

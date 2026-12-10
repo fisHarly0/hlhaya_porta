@@ -53,6 +53,7 @@ const bindings = {
   knowledgeSaveConfig: 'knowledgeSaveConfig',
   knowledgeSync: 'knowledgeSync',
   knowledgeQuery: 'knowledgeQuery',
+  knowledgeImportUrl: 'knowledgeImportUrl',
   studioCatalog: 'studioCatalog',
   studioPreview: 'studioPreview',
   studioSubmit: 'studioSubmit',

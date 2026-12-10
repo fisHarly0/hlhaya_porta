@@ -1,6 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import type { QueryKnowledgeInput, SaveKnowledgeConfigInput } from '@hlhaya-porta/contracts';
+import type {
+  ImportKnowledgeUrlInput,
+  QueryKnowledgeInput,
+  SaveKnowledgeConfigInput,
+} from '@hlhaya-porta/contracts';
 
 export const sessionIdSchema = z.uuid();
 
@@ -20,6 +24,12 @@ export const queryKnowledgeInput = z.strictObject({
 export const syncKnowledgeInput = z.strictObject({
   sessionId: sessionIdSchema,
 });
+
+export const importKnowledgeUrlInput = z.strictObject({
+  sessionId: sessionIdSchema,
+  url: z.string().trim().min(8).max(2048),
+  title: z.string().trim().max(160).optional(),
+}) satisfies z.ZodType<ImportKnowledgeUrlInput>;
 
 export function cosineSimilarity(a: Float32Array, b: Float32Array): number {
   if (a.length !== b.length || a.length === 0) return 0;

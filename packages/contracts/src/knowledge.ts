@@ -75,3 +75,20 @@ export interface QueryKnowledgeInput {
   query: string;
   topK?: number;
 }
+
+export interface ImportKnowledgeUrlInput {
+  sessionId: string;
+  url: string;
+  title?: string;
+}
+
+export interface KnowledgeUrlImportResult {
+  relativePath: string;
+  title: string;
+  finalUrl: string;
+  sha256: string;
+  chunkCount: number;
+  hasEmbedding: boolean;
+  truncated: boolean;
+  warning?: string;
+}

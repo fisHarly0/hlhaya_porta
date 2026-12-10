@@ -1,19 +1,21 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import type { DatabaseSync } from 'node:sqlite';
 import type { z } from 'zod';
-import type { CapabilityBus } from '@hlhaya-porta/capability-bus';
+import { parseDocumentBytes, type CapabilityBus } from '@hlhaya-porta/capability-bus';
 import type {
+  ImportKnowledgeUrlInput,
   KnowledgeCitation,
   KnowledgeQueryResult,
   KnowledgeSyncSummary,
+  KnowledgeUrlImportResult,
   KnowledgeVaultConfig,
   KnowledgeVaultState,
   QueryKnowledgeInput,
   SaveKnowledgeConfigInput,
   SessionDetail,
 } from '@hlhaya-porta/contracts';
-import type { RelayGateway } from '@hlhaya-porta/relay-gateway';
+import { fetchWebPage, WebFetchFault, type RelayGateway } from '@hlhaya-porta/relay-gateway';
 import {
   computeSimHashBuckets,
   expandMultiProbeBuckets,
@@ -24,6 +26,7 @@ import {
   cosineSimilarity,
   decodeVec,
   encodeVec,
+  importKnowledgeUrlInput,
   initKnowledgeSchema,
   queryKnowledgeInput,
   saveKnowledgeConfigInput,
@@ -34,9 +37,19 @@ import type { MemoryService } from './memory-service.js';
 import { buildFtsMatchQuery, buildSnippet, tokenizeForFts } from './session-fts.js';
 import { ApiFault } from './store.js';
 
-export { queryKnowledgeInput, saveKnowledgeConfigInput, syncKnowledgeInput } from './knowledge-schema.js';
+export {
+  importKnowledgeUrlInput,
+  queryKnowledgeInput,
+  saveKnowledgeConfigInput,
+  syncKnowledgeInput,
+} from './knowledge-schema.js';
 
 type Parse = <T>(req: IncomingMessage, schema: z.ZodType<T>) => Promise<T>;
+
+export interface KnowledgeServiceOptions {
+  allowLoopbackWebFetch?: boolean;
+  isSafeMode?: () => boolean;
+}
 
 export class KnowledgeVaultService {
   constructor(
@@ -44,6 +57,7 @@ export class KnowledgeVaultService {
     private readonly busFor: (sessionId: string) => CapabilityBus | undefined,
     private readonly memory: MemoryService,
     private readonly gateway: RelayGateway,
+    private readonly options?: KnowledgeServiceOptions,
   ) {
     initKnowledgeSchema(this.db);
   }
@@ -172,79 +186,22 @@ export class KnowledgeVaultService {
       }
 
       const rawChunks = chunkDocumentText(doc.relativePath, doc.text);
-      let vectors: Float32Array[] | null = null;
-      if (desiredEmbedSig && rawChunks.length > 0) {
-        try {
-          vectors = await this.gateway.embed(
-            config.embedChannelId!,
-            config.embedModel!,
-            rawChunks.map((c) => `${c.heading}\n${c.content}`),
-          );
-        } catch {
-          vectors = null;
-        }
-      }
-      const actualSig = vectors ? desiredEmbedSig : '';
-      const at = new Date().toISOString();
-
-      this.db.exec('BEGIN IMMEDIATE');
-      try {
-        this.deleteFileChunks(ctx.workspaceId, doc.relativePath);
-        const insChunk = this.db.prepare(
-          `INSERT INTO knowledge_chunks(id, workspace_id, isolated, rel_path, start_line, end_line, heading, content, file_sha256, embedding)
-           VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        );
-        const insFts = this.db.prepare(
-          'INSERT INTO knowledge_fts(chunk_id, workspace_id, raw_text, tokens) VALUES(?, ?, ?, ?)',
-        );
-        const insAnn = this.db.prepare(
-          'INSERT OR IGNORE INTO knowledge_ann_buckets(workspace_id, table_idx, bucket_key, chunk_id) VALUES(?, ?, ?, ?)',
-        );
-        for (const [idx, ch] of rawChunks.entries()) {
-          const chunkId = randomUUID();
-          const vec = vectors?.[idx];
-          insChunk.run(
-            chunkId,
-            ctx.workspaceId,
-            isoFlag,
-            doc.relativePath,
-            ch.startLine,
-            ch.endLine,
-            ch.heading,
-            ch.content,
-            doc.sha256,
-            vec ? encodeVec(vec) : null,
-          );
-          if (vec) {
-            const buckets = computeSimHashBuckets(vec);
-            for (let t = 0; t < buckets.length; t++) {
-              insAnn.run(ctx.workspaceId, t, buckets[t]!, chunkId);
-            }
-          }
-          const tokens = tokenizeForFts(`${doc.relativePath} ${ch.heading} ${ch.content}`);
-          if (tokens) insFts.run(chunkId, ctx.workspaceId, ch.content, tokens);
-        }
-        this.db
-          .prepare(
-            `INSERT INTO knowledge_files(workspace_id, rel_path, sha256, chunk_count, embedded_sig, updated_at)
-             VALUES(?, ?, ?, ?, ?, ?)
-             ON CONFLICT(workspace_id, rel_path) DO UPDATE SET
-               sha256 = excluded.sha256,
-               chunk_count = excluded.chunk_count,
-               embedded_sig = excluded.embedded_sig,
-               updated_at = excluded.updated_at`,
-          )
-          .run(ctx.workspaceId, doc.relativePath, doc.sha256, rawChunks.length, actualSig, at);
-        this.db.exec('COMMIT');
-        updatedFiles++;
-      } catch (e) {
-        this.db.exec('ROLLBACK');
-        throw e;
-      }
+      await this.persistIndexedDoc(
+        ctx.workspaceId,
+        isoFlag,
+        doc.relativePath,
+        doc.sha256,
+        rawChunks,
+        desiredEmbedSig,
+        config.embedChannelId,
+        config.embedModel,
+      );
+      updatedFiles++;
     }
 
     let removedFiles = 0;
     for (const oldPath of existingByPath.keys()) {
+      if (oldPath.startsWith('web/')) continue;
       if (!seenPaths.has(oldPath)) {
         this.db.exec('BEGIN IMMEDIATE');
         try {
@@ -272,6 +229,165 @@ export class KnowledgeVaultService {
       totalChunks: latest.totalChunks,
       embeddedChunks: latest.embeddedChunks,
       syncedAt: new Date().toISOString(),
+    };
+  }
+
+  private async persistIndexedDoc(
+    workspaceId: string,
+    isoFlag: number,
+    relPath: string,
+    sha256: string,
+    rawChunks: ReturnType<typeof chunkDocumentText>,
+    desiredEmbedSig: string,
+    embedChannelId?: string,
+    embedModel?: string,
+  ): Promise<{ chunkCount: number; hasEmbedding: boolean }> {
+    let vectors: Float32Array[] | null = null;
+    if (desiredEmbedSig && embedChannelId && embedModel && rawChunks.length > 0) {
+      try {
+        vectors = await this.gateway.embed(
+          embedChannelId,
+          embedModel,
+          rawChunks.map((c) => `${c.heading}\n${c.content}`),
+        );
+      } catch {
+        vectors = null;
+      }
+    }
+    const actualSig = vectors ? desiredEmbedSig : '';
+    const at = new Date().toISOString();
+
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      this.deleteFileChunks(workspaceId, relPath);
+      const insChunk = this.db.prepare(
+        `INSERT INTO knowledge_chunks(id, workspace_id, isolated, rel_path, start_line, end_line, heading, content, file_sha256, embedding)
+         VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      );
+      const insFts = this.db.prepare(
+        'INSERT INTO knowledge_fts(chunk_id, workspace_id, raw_text, tokens) VALUES(?, ?, ?, ?)',
+      );
+      const insAnn = this.db.prepare(
+        'INSERT OR IGNORE INTO knowledge_ann_buckets(workspace_id, table_idx, bucket_key, chunk_id) VALUES(?, ?, ?, ?)',
+      );
+      for (const [idx, ch] of rawChunks.entries()) {
+        const chunkId = randomUUID();
+        const vec = vectors?.[idx];
+        insChunk.run(
+          chunkId,
+          workspaceId,
+          isoFlag,
+          relPath,
+          ch.startLine,
+          ch.endLine,
+          ch.heading,
+          ch.content,
+          sha256,
+          vec ? encodeVec(vec) : null,
+        );
+        if (vec) {
+          const buckets = computeSimHashBuckets(vec);
+          for (let t = 0; t < buckets.length; t++) {
+            insAnn.run(workspaceId, t, buckets[t]!, chunkId);
+          }
+        }
+        const tokens = tokenizeForFts(`${relPath} ${ch.heading} ${ch.content}`);
+        if (tokens) insFts.run(chunkId, workspaceId, ch.content, tokens);
+      }
+      this.db
+        .prepare(
+          `INSERT INTO knowledge_files(workspace_id, rel_path, sha256, chunk_count, embedded_sig, updated_at)
+           VALUES(?, ?, ?, ?, ?, ?)
+           ON CONFLICT(workspace_id, rel_path) DO UPDATE SET
+             sha256 = excluded.sha256,
+             chunk_count = excluded.chunk_count,
+             embedded_sig = excluded.embedded_sig,
+             updated_at = excluded.updated_at`,
+        )
+        .run(workspaceId, relPath, sha256, rawChunks.length, actualSig, at);
+      this.db.exec('COMMIT');
+      return { chunkCount: rawChunks.length, hasEmbedding: Boolean(vectors) };
+    } catch (e) {
+      this.db.exec('ROLLBACK');
+      throw e;
+    }
+  }
+
+  async importUrl(input: ImportKnowledgeUrlInput, signal?: AbortSignal): Promise<KnowledgeUrlImportResult> {
+    const { ctx, bus } = await this.resolveContext(input.sessionId);
+    if (bus.isSafeMode() || this.options?.isSafeMode?.()) {
+      throw new ApiFault(403, 'SAFE_MODE');
+    }
+    let fetched;
+    try {
+      fetched = await fetchWebPage(input.url, {
+        signal,
+        allowLoopbackForTests: Boolean(this.options?.allowLoopbackWebFetch),
+      });
+    } catch (err) {
+      if (err instanceof WebFetchFault) {
+        const status =
+          err.code === 'WEB_FETCH_PRIVATE_BLOCKED'
+            ? 403
+            : err.code === 'WEB_FETCH_TOO_LARGE'
+              ? 413
+              : err.code === 'WEB_FETCH_UNAVAILABLE'
+                ? 502
+                : 400;
+        throw new ApiFault(status, err.code);
+      }
+      throw new ApiFault(502, 'WEB_FETCH_UNAVAILABLE');
+    }
+
+    let markdown = fetched.markdown;
+    let warning = fetched.warning;
+    if (fetched.rawPdfBytes) {
+      const parsed = parseDocumentBytes(`${fetched.title || 'remote'}.pdf`, fetched.rawPdfBytes, {
+        maxChars: 46_000,
+      });
+      markdown = parsed.markdown;
+      warning = parsed.warning;
+    }
+    if (!markdown.trim()) {
+      throw new ApiFault(400, warning ? 'DOCUMENT_PARSE_FAILED' : 'WEB_FETCH_UNSUPPORTED_TYPE');
+    }
+
+    const parsedFinal = new URL(fetched.finalUrl);
+    const hostSlug = parsedFinal.hostname.replace(/[^a-zA-Z0-9.-]/g, '_').slice(0, 60) || 'web';
+    const pathTail = parsedFinal.pathname
+      .replace(/^\/+|\/+$/g, '')
+      .replace(/[^a-zA-Z0-9._-]+/g, '-')
+      .slice(0, 48);
+    const urlHash = createHash('sha256').update(fetched.finalUrl).digest('hex').slice(0, 8);
+    const relPath = `web/${hostSlug}/${pathTail || 'index'}-${urlHash}.md`;
+    const title = (input.title?.trim() || fetched.title || parsedFinal.hostname).slice(0, 160);
+    const fullDoc = `# ${title}\n\n> 来源网址: ${fetched.finalUrl}\n\n${markdown}`;
+    const sha256 = createHash('sha256').update(fullDoc, 'utf8').digest('hex');
+
+    const config = this.readConfig(ctx.workspaceId, ctx.isolated);
+    const desiredEmbedSig =
+      config.embedChannelId && config.embedModel ? `${config.embedChannelId}:${config.embedModel}` : '';
+    const rawChunks = chunkDocumentText(relPath, fullDoc);
+    const persisted = await this.persistIndexedDoc(
+      ctx.workspaceId,
+      ctx.isolated ? 1 : 0,
+      relPath,
+      sha256,
+      rawChunks,
+      desiredEmbedSig,
+      config.embedChannelId,
+      config.embedModel,
+    );
+
+    return {
+      relativePath: relPath,
+      title,
+      finalUrl: fetched.finalUrl,
+      sha256,
+      chunkCount: persisted.chunkCount,
+      hasEmbedding: persisted.hasEmbedding,
+      truncated: fetched.truncated,
+      ...(warning ? { warning } : {}),
     };
   }
 
@@ -554,7 +670,7 @@ export class KnowledgeVaultService {
     };
   }
 
-  async route(req: IncomingMessage, url: URL, parse: Parse) {
+  async route(req: IncomingMessage, url: URL, parse: Parse, signal?: AbortSignal) {
     const p = url.pathname;
     const method = req.method;
     if (method === 'GET' && p === '/api/knowledge/state') {
@@ -571,6 +687,9 @@ export class KnowledgeVaultService {
     }
     if (method === 'POST' && p === '/api/knowledge/query') {
       return this.query(await parse(req, queryKnowledgeInput));
+    }
+    if (method === 'POST' && p === '/api/knowledge/import-url') {
+      return this.importUrl(await parse(req, importKnowledgeUrlInput), signal);
     }
     throw new ApiFault(404, 'NOT_FOUND');
   }

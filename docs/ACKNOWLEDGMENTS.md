@@ -51,6 +51,7 @@
 | **FFmpeg Project, LocalMiniDrama, OpenCut & Pixelle-Video** | LGPL-2.1+（独立进程动态链接） / MIT / Apache-2.0（思路启发） | 内置 SHA-256 锁定 LGPL `ffmpeg.exe` + `ffprobe.exe` 离线合片、`-sseof` 尾帧提取续接下一镜、`@角色/@场景` 多图参考编译、配音字幕自动化合片与极简三轨时间线 | 严禁开启 GPL/nonfree 编译项，全程经 `execFile` 独立子进程调用并随包附带对应提交源码归档包 |
 | **open-design & HyperFrames** | Apache-2.0（思路与协议启发） | 工作区 `DESIGN.md` 品牌令牌自动感知注入、`Tweaks` 免重跑零 Token 滑杆微调固化，以及确定性逐帧寻位合成 `MP4-as-chip` 动效卡片 | 预览严守 `sandbox="allow-scripts"` 不透明 `null` 源，离屏捕获使用独立断网分区 100% 拦截外部请求防 SSRF |
 | **Impeccable & cool-retro-term** | MIT / 视觉致敬 | Impeccable 反 AI 模板化极简设计准则（日间「温润书页」与夜间「现代云白」跟随系统），以及手动「终端黑夜」模式的柔和磷光致敬 | 日常默认跟随系统温润护眼，绝不把高眩光扫描线强加给普通阅读；「终端黑夜」仅在用户显式手动开启时激活 |
+| **ECMA-376 / PDF 1.7 & Readability / Turndown 公开规范与算法启发** | 开放标准 / MIT 启发（净室纯 TS 实现，零外部运行时依赖） | OOXML（DOCX/XLSX/PPTX）ZIP 包结构与共享字符串读取、PDF 1.7 `FlateDecode` / `ToUnicode` CMap 提取及线性无回溯 HTML 结构化转 Markdown 思路 | 拒绝引入体积庞大且携带间接漏洞面的第三方文档解析/DOM 爬虫依赖树，全程纯 TypeScript + Node 24 内置 `node:zlib` 独立编写并强化 ZIP 炸弹与 SSRF 纵深拦截 |
 
 ---
 

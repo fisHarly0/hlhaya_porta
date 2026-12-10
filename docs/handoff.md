@@ -1,8 +1,16 @@
 # 工程交接
 
-> **当前基线（2026-12-10 · Stage 041 全仓自我审计加固与优化封存）**
-> - **最新验证基线**：`041` 全八包 `324/324` 通过（`contracts` 3、`relay-gateway` 39、`media-channels` 16、`capability-bus` 56、`core` 122、`desktop` 43、`web` 37、`cli` 8），`CacheHeatmap5200=27.02ms`，`vite build` 零 `> 500 kB` 分块告警，`impeccable detect` 返回 `[]`，`L2 -MaxFileLines 800` `PASS=9, WARN=0, FAIL=0`，AOCI 全库零漂移，`0 electron.exe` 残留。
+> **当前基线（2026-12-10 · Stage 042 本地富文档解析与受控 `web_fetch` 网页提取封存）**
+> - **最新验证基线**：`042` 全八包 **327/327** 通过（`contracts` 3、`relay-gateway` 40、`media-channels` 16、`capability-bus` 57、`core` 123、`desktop` 43、`web` 37、`cli` 8），`vite build` 零 `> 500 kB` 分块告警（`CodeMirrorEditor` `346.93 kB`），`impeccable detect` 返回 `[]`，`L2 -MaxFileLines 800` `PASS=9, WARN=0, FAIL=0`，AOCI 全库零漂移，`0 electron.exe` 残留。
 > - **后续推荐优先级**：真实线上安装器打包签名验收（Windows 离线安装器 + 首次冷启动向导手工走查）、以及多工作区协同编辑体验与云端增量更新渠道对接。
+
+## 042 · 本地富文档解析与受控 `web_fetch` 网页提取
+
+完成 `042` 阶段零新增外部运行时 npm 依赖的本地富文档解析（PDF/DOCX/XLSX/PPTX/HTML/CSV/TSV）与受控 `web_fetch` 网页提取全栈闭环，见 [规格 042](specs/042-local-doc-parser-and-web-fetch.md)：
+
+- **纯 TS 富文档解析与防注入 Markdown 提取**（`contracts/html-markdown.ts`、`contracts/error-catalog.ts`、`capability-bus/document-parser.ts`、`capability-bus/index.ts`）：线性 `indexOf` 扫描实现抗 ReDoS HTML->Markdown 与 CSV/TSV 表格转换，纯 Node `node:zlib` 落地 ZIP-bomb 防护 OOXML（DOCX/XLSX/PPTX，覆盖路径穿越、`512` 条目、`8 MiB/16 MiB` 与 `100x` 双端比例上限）及 PDF 1.7 `FlateDecode` + `ToUnicode` CMap 提取（含扫描件识别）；新增 `parse_document` 与 `web_fetch` 至 `deferred` 工具集（维持默认 eager 工具数 `<= 16`），在 `search_capabilities` 与执行门禁联动 Safe Mode 过滤并包裹 `[EXTERNAL_WEB_CONTENT ...]` 防注入隔离框。
+- **受控外网抓取与 SSRF 纵深防御**（`relay-gateway/src/{preset-network,web-fetch,index}.ts`）：复用受管代理/DNS/TLS 固定原语实现 `fetchWebPage` 与 `validateWebFetchUrl`，拦截回环、私网、单标签域名与账密 URL，手控 `<= 3` 跳重定向（禁止 `https->http` 降级），兼容 `gb18030`/`utf-8` 解码、`2 MiB` HTML 与 `6 MiB` PDF 上界及凭据脱敏；Core/Agent `ArenaService` 双层阻断 `web_fetch`。
+- **知识库网页摘录、聊天 8 MiB 富文档与桌面/Web 对齐**（`core/src/{knowledge-chunker,knowledge-vault,knowledge-schema,attachment-service,phase4-routes}.ts`、`desktop/src/{knowledge-bridge,host}.ts`、`desktop/assets/preload.cjs`、`web/src/`）：知识库增量索引支持富文档并新增 `POST /api/knowledge/import-url` 与 `sync()` 下的 `web/` 快照保留；聊天附件扩充 `<= 8 MiB` Base64 解析（`12 MiB` 路由载荷与 UTF-8 严格校验）；桌面窄桥新增 `knowledgeImportUrl`（`60s` 超时、`175` 项 `window.porta` 白名单）及前端 URL 入库面板、角标与格式提示。
 
 ## 041 · 全仓自我审计问题修复、性能优化与安全交互加固
 

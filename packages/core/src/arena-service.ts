@@ -461,7 +461,14 @@ export class ArenaService {
         let finishReason: string | undefined;
         let lastAttempt: RelayAttemptTelemetry | undefined;
         const readOnlyTools = available
-          ? available.tools(loaded).filter((t) => !t.name.startsWith('mcp_') && available.isReadOnlyTool(t.name))
+          ? available
+              .tools(loaded)
+              .filter(
+                (t) =>
+                  !t.name.startsWith('mcp_') &&
+                  t.name !== 'web_fetch' &&
+                  available.isReadOnlyTool(t.name),
+              )
           : undefined;
 
         await this.gateway.invoke(
@@ -557,7 +564,10 @@ export class ArenaService {
 
         for (const tc of toolCalls) {
           signal.throwIfAborted();
-          const allowed = !tc.toolName.startsWith('mcp_') && available.isReadOnlyTool(tc.toolName);
+          const allowed =
+            !tc.toolName.startsWith('mcp_') &&
+            tc.toolName !== 'web_fetch' &&
+            available.isReadOnlyTool(tc.toolName);
           let out: ToolExecutionOutput;
           if (!allowed) {
             out = {

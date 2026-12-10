@@ -20,8 +20,9 @@ export async function dispatchPhase4Routes(opts: {
   pipelines: PipelineService;
   evals: EvalService;
   remoteBridge: RemoteBridgeService;
+  signal?: AbortSignal;
 }): Promise<{ status: number; data: unknown } | undefined> {
-  const { req, url, parse, activeFileRequests, knowledge, attachments, contextSvc, pipelines, evals, remoteBridge } =
+  const { req, url, parse, activeFileRequests, knowledge, attachments, contextSvc, pipelines, evals, remoteBridge, signal } =
     opts;
   const p = url.pathname;
 
@@ -35,7 +36,7 @@ export async function dispatchPhase4Routes(opts: {
   }
 
   if (p.startsWith('/api/knowledge/')) {
-    return { status: 200, data: await tracked(knowledge.route(req, url, parse)) };
+    return { status: 200, data: await tracked(knowledge.route(req, url, parse, signal)) };
   }
   if (p.startsWith('/api/attachments/')) {
     const attRes = await attachments.route(req, url);

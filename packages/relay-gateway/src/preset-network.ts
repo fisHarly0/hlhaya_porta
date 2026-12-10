@@ -41,10 +41,22 @@ for (const [address, bits] of [
   ['2620:4f:8000::', 48],
 ] as const)
   excluded.addSubnet(address, bits, 'ipv6');
-function publicAddress(address: string) {
+export function isPublicIpAddress(address: string): boolean {
   const family = isIP(address);
   if (family === 4) return !excluded.check(address, 'ipv4');
   return family === 6 && globalV6.check(address, 'ipv6') && !excluded.check(address, 'ipv6');
+}
+const publicAddress = isPublicIpAddress;
+export function isPrivateHostname(hostname: string): boolean {
+  const host = hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  if (!host || localName(hostname.toLowerCase())) return true;
+  if (
+    host.endsWith('.') ||
+    /(^|\.)(?:localhost|local|internal|lan|home|test|invalid)$/.test(host)
+  ) {
+    return true;
+  }
+  return isIP(host) ? !isPublicIpAddress(host) : !host.includes('.');
 }
 export function verifiedAddress(results: readonly { address: string }[]): string {
   assertPreset(results.length > 0 && results.every((r) => publicAddress(r.address)), 'PRIVATE_ENDPOINT');
@@ -110,6 +122,9 @@ export interface PresetFetchInit {
   body?: string;
   signal?: AbortSignal;
   proxyUrl?: string;
+  allowPublicHttp?: boolean;
+  allowRedirectResponse?: boolean;
+  decompressManaged?: boolean;
 }
 type WriteGate = {
   authorize(): Promise<void>;
@@ -125,8 +140,25 @@ export async function fetchRelay(
   gate?: WriteGate,
 ): Promise<Response> {
   // Managed definitions must pin a public DNS result. Host-configured channels may use a trusted private endpoint.
-  const u = managed ? presetUrl(raw, true) : new URL(raw),
+  const u =
+    managed && !init.allowPublicHttp ? presetUrl(raw, true) : new URL(raw),
     method = init.method ?? 'GET';
+  if (managed && init.allowPublicHttp) {
+    assertPreset(
+      typeof raw === 'string' &&
+        raw.length <= 2048 &&
+        raw.trim() === raw &&
+        !/[\\\u0000-\u0020\u007f]/.test(raw),
+      'INVALID_ENDPOINT',
+    );
+    assertPreset(
+      (u.protocol === 'http:' || u.protocol === 'https:') &&
+        !u.username &&
+        !u.password &&
+        !isPrivateHostname(u.hostname),
+      'PRIVATE_ENDPOINT',
+    );
+  }
   assertPreset(
     (u.protocol === 'http:' || u.protocol === 'https:') && !u.username && !u.password,
     'INVALID_ENDPOINT',
@@ -148,7 +180,9 @@ export async function fetchRelay(
   ]) {
     if (managed) assertPreset(!headers.has(key), 'UNSAFE_HEADER');
   }
-  if (managed || !headers.has('accept-encoding')) headers.set('accept-encoding', 'identity');
+  if ((managed && !init.decompressManaged) || !headers.has('accept-encoding')) {
+    headers.set('accept-encoding', 'identity');
+  }
   headers.set('host', u.host);
 
   const signal = init.signal ?? AbortSignal.timeout(120000);
@@ -221,7 +255,7 @@ export async function fetchRelay(
           reject(new PresetFault('INVALID_PROVIDER_STATUS'));
           return;
         }
-        if (status >= 300 && status < 400) {
+        if (status >= 300 && status < 400 && !init.allowRedirectResponse) {
           response.destroy();
           reject(new PresetFault('REDIRECT_DENIED'));
           return;
@@ -231,10 +265,11 @@ export async function fetchRelay(
           if (value === undefined) continue;
           for (const cell of Array.isArray(value) ? value : [value]) headerMap.append(key, cell);
         }
-        const empty = method === 'HEAD' || status === 204 || status === 205;
+        const redirectEmpty = status >= 300 && status < 400;
+        const empty = method === 'HEAD' || status === 204 || status === 205 || redirectEmpty;
         if (empty) response.resume();
         let source: Readable = response;
-        if (!empty && !managed) {
+        if (!empty && (!managed || init.decompressManaged)) {
           const decoding = (headerMap.get('content-encoding') ?? '')
             .split(',')
             .map((s) => s.trim().toLowerCase())

@@ -33,7 +33,8 @@ export interface ChatDocAttachment {
 
 export interface PrepareChatDocInput {
   fileName: string;
-  text: string;
+  text?: string;
+  bytesBase64?: string;
 }
 
 export type ArtifactKind = "html" | "svg" | "mermaid" | "markdown";

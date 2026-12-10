@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { randomBytes } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
 import { dirname, resolve, join, isAbsolute } from 'node:path';
-import { CapabilityBus, CapabilityFault, type CheckProfile } from '@hlhaya-porta/capability-bus';
+import { CapabilityBus, CapabilityFault, parseDocumentBytes, type CheckProfile } from '@hlhaya-porta/capability-bus';
 import { workflowRoute } from './workflow-api.js';
 import { z } from 'zod';
 import type {
@@ -13,7 +13,7 @@ import type {
   DaemonSecurityConfig,
   DaemonRuntimeHandshake,
 } from '@hlhaya-porta/contracts';
-import { RelayGateway } from '@hlhaya-porta/relay-gateway';
+import { fetchWebPage, RelayGateway, WebFetchFault } from '@hlhaya-porta/relay-gateway';
 import {
   LocalMediaAdapter,
   StudioDrivers,
@@ -99,7 +99,12 @@ import { dispatchPersonaAndTimelineRoutes } from './timeline-routes.js';
 import { HyperFramesService } from './hyperframes-service.js';
 import { DesignContractSettings } from './hyperframes-routes.js';
 import { ArenaService } from './arena-service.js';
-export { queryKnowledgeInput, saveKnowledgeConfigInput, syncKnowledgeInput } from './knowledge-vault.js';
+export {
+  importKnowledgeUrlInput,
+  queryKnowledgeInput,
+  saveKnowledgeConfigInput,
+  syncKnowledgeInput,
+} from './knowledge-vault.js';
 export { createPipelineInput, PipelineService } from './pipeline-service.js';
 export { runEvalInput, EvalService } from './eval-service.js';
 export { deriveApprovalConfirmCode, saveRemoteBridgeConfigInput, RemoteBridgeService } from './remote-bridge.js';
@@ -179,6 +184,7 @@ export interface DaemonOptions extends Partial<Omit<DaemonSecurityConfig, 'host'
   mediaChannels?: StudioChannelConfig[];
   mediaDirectory?: string;
   mediaCredential?: (ref: string) => Promise<string | undefined>;
+  allowLoopbackWebFetch?: boolean;
 }
 export async function startDaemon(options: DaemonOptions) {
   const token =
@@ -245,6 +251,35 @@ export async function startDaemon(options: DaemonOptions) {
     if (session.workspaceId && session.workspaceId !== key) return;
     if (!session.workspaceId) store.bindWorkspace(id, key);
     extensions.attach(bus);
+    bus.attachWebFetcher(async (input, sig) => {
+      try {
+        const fetched = await fetchWebPage(input.url, {
+          maxChars: input.maxChars,
+          signal: sig,
+          allowLoopbackForTests: Boolean(options.allowLoopbackWebFetch),
+        });
+        if (fetched.rawPdfBytes) {
+          const parsed = parseDocumentBytes(`${fetched.title || 'remote'}.pdf`, fetched.rawPdfBytes, {
+            maxChars: input.maxChars,
+          });
+          return {
+            finalUrl: fetched.finalUrl,
+            title: parsed.title || fetched.title,
+            contentType: fetched.contentType,
+            markdown: parsed.markdown || parsed.warning || '',
+            bytesRead: fetched.bytesRead,
+            truncated: fetched.truncated || parsed.truncated,
+            ...(parsed.warning ? { warning: parsed.warning } : {}),
+          };
+        }
+        return fetched;
+      } catch (err) {
+        if (err instanceof WebFetchFault) {
+          throw new CapabilityFault(err.code, err.message);
+        }
+        throw err;
+      }
+    });
     return bus;
   };
   const memory = await MemoryService.open(
@@ -295,7 +330,10 @@ export async function startDaemon(options: DaemonOptions) {
   let switchboard:Awaited<ReturnType<Store['openSwitchboard']>>|undefined;
   const schedules=store.schedules(busFor,options.gateway,aociProgram);
   const contextSvc=store.context(busFor);
-  const knowledge=store.knowledge(busFor,memory,options.gateway);
+  const knowledge = store.knowledge(busFor, memory, options.gateway, {
+    allowLoopbackWebFetch: options.allowLoopbackWebFetch,
+    isSafeMode: () => store.extensionSettings.safe(),
+  });
   const pipelines=new PipelineService(store.rawDb(),store,options.gateway,files.checks,busFor);
   const evals=new EvalService(store.rawDb(),store,options.gateway);
   const remoteBridge=new RemoteBridgeService(store.rawDb(),store,runs,busFor,async()=>
@@ -423,7 +461,27 @@ export async function startDaemon(options: DaemonOptions) {
       }
       const wb = await store.workbench.route(req, url, parse);
       if (wb) return ok(wb.status, wb.data);
-      const p4 = await dispatchPhase4Routes({ req, url, parse, activeFileRequests, knowledge, attachments, contextSvc, pipelines, evals, remoteBridge });
+      const acP4 = new AbortController();
+      const abortP4 = () => acP4.abort();
+      res.once('close', abortP4);
+      let p4;
+      try {
+        p4 = await dispatchPhase4Routes({
+          req,
+          url,
+          parse,
+          activeFileRequests,
+          knowledge,
+          attachments,
+          contextSvc,
+          pipelines,
+          evals,
+          remoteBridge,
+          signal: acP4.signal,
+        });
+      } finally {
+        res.removeListener('close', abortP4);
+      }
       if (p4) return ok(p4.status, p4.data);
       if (p === '/api/sessions') {
         if (method === 'GET') return ok(200, store.sessions());

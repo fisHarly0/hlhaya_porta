@@ -337,7 +337,7 @@ export function ChatComposer({
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept="image/png,image/jpeg,image/webp,.md,.txt,.json,.csv,.log"
+                  accept="image/png,image/jpeg,image/webp,.md,.txt,.json,.csv,.tsv,.log,.html,.htm,.pdf,.docx,.xlsx,.pptx"
                   multiple
                   hidden
                   aria-label="选择图像或文档附件"
@@ -351,7 +351,7 @@ export function ChatComposer({
                   size="sm"
                   variant="quiet"
                   disabled={isBusy || uploadingAttachment}
-                  title="附加图片或参考文本"
+                  title="附加图片或文档（PDF/DOCX/XLSX/PPTX/HTML/CSV/MD）"
                   onClick={() => fileInputRef.current?.click()}
                 >
                   <Icon name="paperclip" size={13} />

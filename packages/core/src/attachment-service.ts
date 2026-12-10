@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import path from 'node:path';
 import { z } from 'zod';
+import { CapabilityFault, isBinaryRichDocumentPath, isRichDocumentPath, MAX_RICH_DOC_BYTES, parseDocumentBytes } from '@hlhaya-porta/capability-bus';
 import { inspectStudioAsset, MediaFault } from '@hlhaya-porta/media-channels';
 import {
   redactSecrets,
@@ -23,7 +24,7 @@ export const MAX_CHAT_DOC_BYTES = 32 * 1024;
 export const MAX_CHAT_DOCS_PER_TURN = 4;
 
 const ALLOWED_IMAGE_MIMES = new Set<ChatImageMimeType>(['image/png', 'image/jpeg', 'image/webp']);
-const ALLOWED_DOC_EXT = /\.(?:md|txt|json|csv|log)$/i;
+const ALLOWED_DOC_EXT = /\.(?:md|txt|json|csv|tsv|log|html|htm|pdf|docx|xlsx|pptx)$/i;
 
 export const uploadChatImageInput = z.strictObject({
   mimeType: z.string().trim().max(80).optional(),
@@ -31,10 +32,15 @@ export const uploadChatImageInput = z.strictObject({
   fileName: z.string().trim().max(240).optional(),
 }) satisfies z.ZodType<UploadChatImageInput>;
 
-export const prepareChatDocInput = z.strictObject({
-  fileName: z.string().trim().min(1).max(240),
-  text: z.string().max(4 * 1024 * 1024),
-}) satisfies z.ZodType<PrepareChatDocInput>;
+export const prepareChatDocInput = z
+  .strictObject({
+    fileName: z.string().trim().min(1).max(240),
+    text: z.string().max(4 * 1024 * 1024).optional(),
+    bytesBase64: z.string().min(1).max(12 * 1024 * 1024).optional(),
+  })
+  .refine((v) => v.text !== undefined || v.bytesBase64 !== undefined, {
+    message: '必须提供文本或文档二进制内容',
+  }) satisfies z.ZodType<PrepareChatDocInput>;
 
 export const chatImagesInput = z
   .array(
@@ -142,11 +148,52 @@ export class AttachmentService {
     if (!cleanName || !ALLOWED_DOC_EXT.test(cleanName)) {
       throw new ApiFault(400, 'UNSUPPORTED_DOC_TYPE');
     }
-    if (input.text.includes('\0')) {
-      throw new ApiFault(400, 'BINARY_DOCUMENT_REJECTED');
+
+    let docText = '';
+    if (input.bytesBase64 !== undefined) {
+      const rawB64 = input.bytesBase64.replace(/^data:[^;]+;base64,/i, '').replace(/\s+/g, '');
+      if (!rawB64 || !/^[A-Za-z0-9+/=]+$/.test(rawB64)) {
+        throw new ApiFault(400, 'DOCUMENT_PARSE_FAILED');
+      }
+      const bytes = Buffer.from(rawB64, 'base64');
+      if (bytes.length === 0) throw new ApiFault(400, 'DOCUMENT_PARSE_FAILED');
+      if (bytes.length > MAX_RICH_DOC_BYTES) throw new ApiFault(413, 'DOCUMENT_TOO_LARGE');
+      if (isRichDocumentPath(cleanName)) {
+        try {
+          const parsed = parseDocumentBytes(cleanName, bytes);
+          docText = parsed.markdown;
+          if (!docText.trim()) throw new ApiFault(400, 'DOCUMENT_PARSE_FAILED');
+        } catch (err) {
+          if (err instanceof ApiFault) throw err;
+          throw new ApiFault(400, err instanceof CapabilityFault ? err.code : 'DOCUMENT_PARSE_FAILED');
+        }
+      } else {
+        if (bytes.includes(0)) throw new ApiFault(400, 'BINARY_DOCUMENT_REJECTED');
+        try {
+          docText = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+        } catch {
+          throw new ApiFault(400, 'DOCUMENT_PARSE_FAILED');
+        }
+      }
+    } else if (input.text !== undefined) {
+      if (isBinaryRichDocumentPath(cleanName)) {
+        throw new ApiFault(400, 'DOCUMENT_PARSE_FAILED');
+      }
+      if (input.text.includes('\0')) {
+        throw new ApiFault(400, 'BINARY_DOCUMENT_REJECTED');
+      }
+      if (isRichDocumentPath(cleanName)) {
+        try {
+          docText = parseDocumentBytes(cleanName, Buffer.from(input.text, 'utf8')).markdown;
+        } catch (err) {
+          throw new ApiFault(400, err instanceof CapabilityFault ? err.code : 'DOCUMENT_PARSE_FAILED');
+        }
+      } else {
+        docText = input.text;
+      }
     }
 
-    const scrubbed = redactSecrets(input.text.replace(/\r\n/g, '\n').replace(/\r/g, '\n')).text;
+    const scrubbed = redactSecrets(docText.replace(/\r\n/g, '\n').replace(/\r/g, '\n')).text;
     const allLines = scrubbed.split('\n');
     const totalLines = Math.max(1, allLines.length);
 
@@ -252,7 +299,7 @@ export class AttachmentService {
       return { status: 200, data: await this.readImage(sha) };
     }
     if (p === '/api/attachments/document' && method === 'POST') {
-      const body = await parseLargeJson(req, prepareChatDocInput, 6 * 1024 * 1024);
+      const body = await parseLargeJson(req, prepareChatDocInput, 12 * 1024 * 1024);
       return { status: 200, data: this.prepareDocument(body) };
     }
     return undefined;

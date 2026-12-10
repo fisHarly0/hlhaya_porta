@@ -1,5 +1,13 @@
 # 验证记录（Verification Log）
 
+## 042 · 本地富文档解析（PDF/DOCX/XLSX/PPTX/HTML/CSV/TSV）与受控 `web_fetch` 网页提取
+
+最终八包根 `typecheck`、`test` 均退出 `0`。总计 **327/327** 通过（`contracts` 3、`relay-gateway` 40、`media-channels` 16、`capability-bus` 57、`core` 123、`desktop` 43、`web` 37、`cli` 8），失败、取消与跳过均为 `0`。Vite 构建转化 `301` 模块，无任何 `> 500 kB` 单块告警（`CodeMirrorEditor` `346.93 kB` / gzip `112.72 kB`，主 `index` `345.42 kB` / gzip `117.54 kB`，`react-runtime` `185.72 kB` / gzip `58.38 kB`）；`impeccable detect apps/web/src --json` 返回 `[]`，L2 门禁（`-MaxFileLines 800`）`PASS=9, WARN=0, FAIL=0`，独立只读代码审查（含将 `parse_document`/`web_fetch` 收敛进 `deferred` 按需加载集的二次复核）输出 `BLOCKING FINDINGS: NONE`，`electron.exe` 残留进程为 `0`。证据见 `F:\dev\cache\hlhaya_porta\v3-042-sealed-test.log`。
+
+- `contracts`、`relay-gateway` 专项实证：`packages/contracts/test/error-catalog.test.mjs` 与 `packages/relay-gateway/test/web-fetch.test.mjs` 验证 `WEB_FETCH_*` / `DOCUMENT_*` / `ZIP_BOMB_REJECTED` 归因、私网/回环/单标签与 `https->http` 重定向降级阻断、最多 3 跳跳转截断、`gb18030` 解码与凭证脱敏、线性 `indexOf` HTML->Markdown 提取。
+- `capability-bus` 专项实证：`packages/capability-bus/test/document-parser.test.mjs` 与 `extensions.test.mjs` 验证纯 TS DOCX/XLSX/PPTX/PDF/CSV/HTML 解析、ZIP-bomb 100x/路径穿越阻断、eager 工具预算保持 `<= 16`、`TOOL_NOT_LOADED` 未加载守卫、`search_capabilities` 按需加载与 Safe Mode 下对 `web_fetch` 隐藏并拦截（同时保留只读 `parse_document`）。
+- `core` 与 `desktop` 专项实证：`packages/core/test/stage-042-doc-and-web-fetch.test.mjs` 实证知识库本地索引 DOCX/PDF、`/api/knowledge/import-url` 摘录持久落盘与抗 `sync()` 清理、聊天 `<= 8 MiB` Base64 富文档挂载、Agent 通过 `search_capabilities -> parse_document + web_fetch` 完成闭环且 `ArenaService` 隔离拦截 `web_fetch`；`apps/desktop` 核验 `175` 项 `window.porta` 键白名单与全部 `43/43` 实窗测试通过。
+
 ## 041 · 全仓自我审计问题修复、性能优化与安全交互加固
 
 最终八包根 `typecheck`、`test` 均退出 `0`。总计 **324/324** 通过（`contracts` 3、`relay-gateway` 39、`media-channels` 16、`capability-bus` 56、`core` 122、`desktop` 43、`web` 37、`cli` 8），失败、取消与跳过均为 `0`。Vite 构建无任何 `> 500 kB` 单块告警（主 JS chunk `342.10 kB` / gzip `116.29 kB`，`CodeMirrorEditor` `346.93 kB` / gzip `112.72 kB`，`react-runtime` `185.72 kB` / gzip `58.38 kB`）；`impeccable detect apps/web/src --json` 返回 `[]`，L2 门禁（`-MaxFileLines 800`）`PASS=9, WARN=0, FAIL=0`，多轮独立只读对抗式代码审查收敛至 `BLOCKING FINDINGS: NONE`（审查与实测共同捕获并修复 `arena-service.ts` 缺失 `ModelRate` 导入、`usage-ledger.ts` 26x `json_extract` 性能回退改为流式 `stmt.iterate()`、`CommandPalette.tsx` 轻量 DOM 守卫及 `useArenaSession.ts` 工具徽标保留策略），`electron.exe` 残留进程为 `0`。证据见 `F:\dev\cache\hlhaya_porta\v3-041-sealed-test.log`。

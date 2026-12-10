@@ -1,6 +1,11 @@
 import { createHash } from 'node:crypto';
 import { redactSecrets } from '@hlhaya-porta/contracts';
-import type { CapabilityBus } from '@hlhaya-porta/capability-bus';
+import {
+  isRichDocumentPath,
+  MAX_WORKSPACE_DOC_BYTES,
+  parseDocumentBytes,
+  type CapabilityBus,
+} from '@hlhaya-porta/capability-bus';
 
 export interface ScannedWorkspaceDoc {
   relativePath: string;
@@ -15,7 +20,7 @@ export interface RawDocChunk {
   content: string;
 }
 
-const ALLOWED_EXT = /\.(?:md|txt|ts|tsx|js|mjs|py|go|rs|json)$/i;
+const ALLOWED_EXT = /\.(?:md|txt|ts|tsx|js|mjs|py|go|rs|json|pdf|docx|xlsx|pptx|html|htm|csv|tsv)$/i;
 const SKIP_DIRS = new Set(['node_modules', '.git', '.aoci', 'dist', 'build', '.next', 'coverage']);
 const MAX_DOC_BYTES = 512 * 1024;
 const MAX_SCAN_FILES = 600;
@@ -62,10 +67,23 @@ export async function scanAuthorizedFolders(
         } else if (entry.kind === 'file' && ALLOWED_EXT.test(entry.name)) {
           if (foundFiles.has(entry.relativePath)) continue;
           try {
-            const bytes = await bus.workspace.readBytes(entry.relativePath, true, MAX_DOC_BYTES);
-            if (!bytes || bytes.length === 0 || bytes.includes(0)) continue;
-            const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+            const richDoc = isRichDocumentPath(entry.name);
+            const bytes = await bus.workspace.readBytes(
+              entry.relativePath,
+              true,
+              richDoc ? MAX_WORKSPACE_DOC_BYTES : MAX_DOC_BYTES,
+            );
+            if (!bytes || bytes.length === 0) continue;
             const sha256 = createHash('sha256').update(bytes).digest('hex');
+            let text: string;
+            if (richDoc) {
+              const parsed = parseDocumentBytes(entry.relativePath, bytes, { maxChars: 46_000 });
+              text = parsed.markdown.trim();
+              if (!text) continue;
+            } else {
+              if (bytes.includes(0)) continue;
+              text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+            }
             foundFiles.set(entry.relativePath, { relativePath: entry.relativePath, sha256, text });
           } catch {
             // Skip unreadable, oversized, or non-UTF8 files safely
