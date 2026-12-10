@@ -35,7 +35,7 @@ test('038 Desktop：readRedactedLogTail 与 buildSupportBundlePayload 尾部截�
   await writeFile(logFile, [...paddingLines, ...secretLines].join('\n') + '\n', 'utf8');
 
   const bundle = await buildSupportBundlePayload({
-    appVersion: '3.0.0',
+    appVersion: '3.1.0',
     platform: 'win32-x64',
     nodeVersion: process.version,
     electronVersion: '45.5.0',

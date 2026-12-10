@@ -1,5 +1,6 @@
 param([Parameter(Mandatory)][string]$Directory, [Parameter(Mandatory)][string]$Profile)
 $ErrorActionPreference = 'Stop'
+$expectedVersion = (Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\..\..\VERSION') -Raw).Trim()
 if (!(Test-Path -LiteralPath (Join-Path $Directory 'porta.cmd'))) { throw 'Installed CLI missing' }
 $receipt = Get-Content -LiteralPath (Join-Path $Profile 'runtime.json') -Raw | ConvertFrom-Json
 if ([string]::IsNullOrWhiteSpace($receipt.bootToken) -or $receipt.bootToken.Length -lt 16) { throw 'Private profile handshake missing' }
@@ -33,7 +34,7 @@ foreach ($action in '--help','status','doctor','switch') {
     if ($action -eq 'status' -and ($value | ConvertFrom-Json).state -ne 'idle') { throw 'Isolated profile did not return idle' }
     if ($action -eq 'doctor') {
       $doc = $value | ConvertFrom-Json
-      if (!$doc.ok -or $doc.version -ne '3.0.0') { throw 'Packaged CLI doctor returned unexpected status' }
+      if (!$doc.ok -or $doc.version -ne $expectedVersion) { throw 'Packaged CLI doctor returned unexpected status' }
     }
     if ($action -eq 'switch') {
       $sw = $value | ConvertFrom-Json
@@ -61,7 +62,7 @@ $mcpOpt.EnvironmentVariables['HLHAYA_PORTA_PROFILE_DIR'] = $Profile
 $mcpOpt.EnvironmentVariables['PATH'] = "$env:SystemRoot\System32;$env:SystemRoot"
 $mcpProc = [Diagnostics.Process]::Start($mcpOpt)
 try {
-  $initFrame = '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"release-verify","version":"3.0.0"}}}'
+  $initFrame = "{`"jsonrpc`":`"2.0`",`"id`":1,`"method`":`"initialize`",`"params`":{`"protocolVersion`":`"2024-11-05`",`"capabilities`":{},`"clientInfo`":{`"name`":`"release-verify`",`"version`":`"$expectedVersion`"}}}"
   $notifFrame = '{"jsonrpc":"2.0","method":"notifications/initialized"}'
   $listFrame = '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}'
   $mcpProc.StandardInput.WriteLine($initFrame)
@@ -82,7 +83,7 @@ try {
   if ($lines.Count -lt 2) { throw 'Packaged MCP stdio returned incomplete frames' }
   $initRes = $lines[0] | ConvertFrom-Json
   $listRes = $lines[1] | ConvertFrom-Json
-  if ($initRes.result.serverInfo.name -ne 'porta' -or $initRes.result.serverInfo.version -ne '3.0.0') {
+  if ($initRes.result.serverInfo.name -ne 'porta' -or $initRes.result.serverInfo.version -ne $expectedVersion) {
     throw 'Packaged MCP serverInfo mismatch'
   }
   if ($listRes.result.tools.Count -ne 3) { throw 'Packaged MCP unbound tool count mismatch' }

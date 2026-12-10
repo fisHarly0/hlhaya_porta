@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { setup } from './mcp-fixture.mjs';
 import { run } from '../dist/main.js';
+
+const expectedVersion = readFileSync(new URL('../../../VERSION', import.meta.url), 'utf8').trim();
 
 test('024 CLI：porta doctor 与 porta switch 别名对接本机守护进程且不泄露令牌', async (t) => {
   const f = await setup(t);
@@ -18,7 +21,7 @@ test('024 CLI：porta doctor 与 porta switch 别名对接本机守护进程且�
 
   const doc = await run(['doctor']);
   assert.equal(doc.ok, true);
-  assert.equal(doc.version, '3.0.0');
+  assert.equal(doc.version, expectedVersion);
   assert.equal(doc.state, 'idle');
   assert.equal(doc.mcpReady, true);
   assert.equal(JSON.stringify(doc).includes(f.token), false, 'doctor 输出零令牌泄露');

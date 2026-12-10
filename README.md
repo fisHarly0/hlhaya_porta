@@ -1,10 +1,10 @@
 # hlhaya_porta
 
-直连个人中转站、一体化但高度模块化的个人全能桌面 AI 原生创作与工程工作台（**Windows 3.0.0 旗舰版**）。
+直连个人中转站、一体化但高度模块化的个人全能桌面 AI 原生创作与工程工作台（**Windows 3.1.0 旗舰版**）。
 
-## Windows 3.0.0 快速开始
+## Windows 3.1.0 快速开始
 
-- **安装包与便携版**：运行 `hlhaya-porta-3.0.0-setup-x64.exe` 完成单用户离线安装，或直接启动 `portable\Porta.exe`。安装包内含 Electron 45.6.0、Node 运行时、MinGit、LGPL-2.1+ FFmpeg/FFprobe 与 `porta.cmd` 命令行工具。
+- **安装包与便携版**：运行 `hlhaya-porta-3.1.0-setup-x64.exe` 完成单用户离线安装，或直接启动 `portable\Porta.exe`。安装包内含 Electron 45.6.0、Node 运行时、MinGit、LGPL-2.1+ FFmpeg/FFprobe 与 `porta.cmd` 命令行工具。
 - **三态极简主题与零配置即用**：日间「温润书页」与夜间「现代云白」默认跟随系统，「终端黑夜」仅在手动开启时激活；支持 `Ctrl+K` 全局命令面板、自动探测本机 Codex / Ollama / 本地网关与 `Enter` 直接发送。
 - **命令行工具（`porta` CLI）**：
   - `porta status` / `porta doctor`：查看本机守护进程活动态、版本、渠道与 Profile 摘要；
@@ -13,7 +13,7 @@
 
 本机重新构建、安装、卸载与实机复验步骤见 [012 Windows 发布任务单](docs/specs/012-windows-release.md) 与 [031 旗舰 3.0 封版规格](docs/specs/031-multi-model-arena-lorebook-pro-and-v3-release.md)。
 
-## 3.0.0 五大主工作区与原生融合能力矩阵
+## 3.1.0 五大主工作区与原生融合能力矩阵
 
 1. **对话与谱系工作台（`chat` · 工程 & 纯聊故事双模）**：
    - 一问多模同屏竞技场（`2–3` 路模型并行流式竞速、择优采纳主线回复、候选平行分支归档与分叉）；
@@ -37,7 +37,7 @@
 ```text
 hlhaya_porta/
 ├── AGENTS.md                   # 工程规范与模块边界
-├── VERSION                     # 当前发行版本号（3.0.0）
+├── VERSION                     # 当前发行版本号（3.1.0）
 ├── THIRD_PARTY_NOTICES.md      # 开源许可证全文与净室启发声明
 ├── docs/
 │   ├── ACKNOWLEDGMENTS.md      # 分层开源致谢与设计灵感名录
