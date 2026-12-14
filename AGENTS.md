@@ -2,7 +2,7 @@
 
 ## 项目简介
 
-`hlhaya_porta` 是一款直连个人中转站、一体化但高度模块化的个人全能桌面 Agent。
+`hlhaya_porta` 是一款支持自选模型服务的桌面对话、创作与工程工作台。
 
 - **当前版本**：见根目录 `VERSION`（与 `package.json` 保持单一版本源一致），持续迭代记录见 [CHANGELOG.md](CHANGELOG.md)。
 - **技术栈**：TypeScript Monorepo（pnpm workspace）、Node.js 24+ Headless Core Daemon、SQLite、Electron 桌面壳（预留 Tauri 替换边界）、React 前端界面（`apps/web`）、MCP SDK。
@@ -17,14 +17,16 @@
    `powershell -ExecutionPolicy Bypass -File "D:\AAA PROJECT\real-vibecoding-harries\操作手册\repo-release-check.ps1" -Path "D:\AAA PROJECT\hlhaya_porta" -Level L2 -MaxFileLines 800 -FailOnFail`
 4. 读取 [docs/handoff.md](docs/handoff.md) 确认当前迭代位置，受管源码变更到最终稳定态后按 AOCI 合同维护一次索引。
 
-## 角色分工（双主责对等协作）
+## 日常协作
 
-开工前你会被告知自己的角色，然后读对应的角色文档；**不要因为自己是哪个模型就推断角色；没被告知时先问用户。**
+- 本机具备统一工作流时从 `D:\AAA PROJECT\real-vibecoding-harries\操作手册\首次打开统一流程.md` 进入。其他环境可直接按 [CONTRIBUTING.md](CONTRIBUTING.md)、[工程标准](docs/standards.md) 和[前端交接](docs/frontend-handoff.md)执行。
+- 先确认仓库根、分支、HEAD、未提交差异和任务范围。界面任务按交接页推进，不按工具身份认领职责。用户决定产品取舍。不要覆盖、暂存或清理他人修改。只按文件或差异块提交，未获授权不推送、不发布。
+- 根目录运行 `node --test scripts/acceptance.test.mjs` 与 `node scripts/acceptance.mjs`，再按受影响平台运行贡献指南的专项验证。没有运行的步骤明确标为未验证。
+- 维护者使用本仓绑定的 AOCI。先核对 `aoci --repo . status` 和 MCP 根路径。两仓的索引不能混用。变更稳定后按实时 Guide 作者化受影响对象，再验证 `aoci --repo . verify`、`aoci --repo . check` 与 Guide 结果。索引提交须匹配源码。禁止用强制扫描掩盖漂移，禁止上传本机配置、审批收据或临时日志。缺工具时保留待维护清单，继续可验证的工作，不能声称已对齐。
 
-| 角色 | 负责范围 | 角色文档 |
-| :--- | :--- | :--- |
-| **架构与工程主负责人**（默认由 Astra / Codex 担任） | 主导系统架构、技术路线与后端主线节奏；拥有 `packages/contracts/`、`packages/*`、`apps/desktop/`、`scripts/`、`docs/adr/`、`docs/specs/`、`docs/handoff.md`、`docs/verification.md` 主导权；负责协议/并发/安全实现、自动化测试、构建打包与 AOCI 维护 | [docs/roles/engineering.md](docs/roles/engineering.md) |
-| **产品体验与界面负责人** | 负责产品需求发散收敛、`apps/web/` 六大分区视觉审美、排版动效与高交互界面实现，以及在里程碑节点做独立上下文交叉审查与浏览器体验验收 | [docs/roles/design.md](docs/roles/design.md) |
+## 角色分工
+
+工程负责人维护契约、宿主、服务、安全、构建及集成，见[工程职责](docs/roles/engineering.md)。界面负责人按[界面职责](docs/roles/design.md)独立推进展示与交互。跨层改动先写明兼容影响和双方验收路径。
 
 ## 文件归属与模块化硬边界
 
@@ -34,11 +36,11 @@
 | `packages/relay-gateway/`、`packages/media-channels/`、`packages/capability-bus/`、`packages/core/` | 架构与工程主负责人 | 核心服务端包、适配器与测试 |
 | `apps/desktop/`、`scripts/`、根构建配置 | 架构与工程主负责人 | Electron 宿主、Windows DPAPI 凭据通道、托盘与打包脚本 |
 | `docs/adr/`、`docs/specs/`、`docs/handoff.md`、`docs/verification.md`、`CHANGELOG.md`、`VERSION` | 架构与工程主负责人（产品侧协同） | 工程推进中直接维护，无需每单等另一会话代写任务书 |
-| `apps/web/` | 产品体验与界面负责人 | 六大分区视觉样式、布局、动效与高交互组件；工程侧仅在接线时改动数据钩子与 `api.ts`，不做视觉审美发挥 |
+| `apps/web/` | 产品体验与界面负责人 | 五个主入口的视觉样式、布局、动效与高交互组件；工程侧仅在接线时改动数据钩子与 `api.ts`，不做视觉审美发挥 |
 | `AGENTS.md`、`docs/roles/`、`docs/design.md`、`docs/standards.md`、`docs/reuse-registry.md` | 双方共守（重大变更经用户确认） | 共同治理规范与总体产品蓝图 |
 
 - **单向依赖**：`packages/contracts` 零外部业务依赖；`packages/core` 不得反向依赖 `apps/web` 或 `apps/desktop`。
-- **分区物理隔离**：`apps/web/src/zones/<zone-id>/` 按 6 大功能分区（`chat` / `git-vault` / `image-studio` / `video-studio` / `relay-hub` / `extensions`）独立开发，禁止分区间直连 import，跨区联动走 `CrossZoneAction`。
+- **分区物理隔离**：`apps/web/src/zones/<zone-id>/` 按注册表的五个主入口（`chat` / `git-vault` / `studio` / `relay-hub` / `extensions`）独立开发，禁止分区间直连 import，跨区联动走 `CrossZoneAction`。
 - **反造轮子优先复用**：写新基础能力前先查 [docs/reuse-registry.md](docs/reuse-registry.md)，优先移植自有资产（`gitviz`、`local-agent-workbench`）或引入成熟开源库，严禁重复手写轮子。
 - **显式入口与体积分级红线**：跨包只从 `index.ts` 导入；业务源码推荐 **≤ 500 行**、L2 软警戒 **800 行**（`-MaxFileLines 800`）、硬上限 **1,000 行**；严格按内聚职责拆分，禁止为凑行数压缩排版或制造纯透传碎文件，详规见 [docs/standards.md](docs/standards.md)。
 

@@ -1,5 +1,7 @@
 # hlhaya_porta
 
+[贡献与验收](CONTRIBUTING.md) · [工程标准](docs/standards.md) · [界面交接](docs/frontend-handoff.md)
+
 面向个人的桌面对话、创作与工程工作台。Windows 稳定版 3.1.0，当前 3.2.0-rc1 为本地预览。
 
 从左侧时钟打开[个人记录](docs/specs/045-personal.md)，查看本机活动，或用个人密钥连接 hlhaya、选择官方模型和查看近 90 天的用量。

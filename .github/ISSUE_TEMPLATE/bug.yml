@@ -1,0 +1,45 @@
+name: 故障反馈
+description: 某项功能不能按预期使用
+title: "[故障] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请先搜索已有问题。不要提交真实对话、密钥、账号或未脱敏日志。涉及越权或泄漏请停止填写，按仓库 SECURITY.md 私下报告。
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 平台
+      options:
+        - Windows 桌面
+        - Web
+        - Core 或 CLI
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 应用版本或提交、系统版本
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 最短复现步骤
+      description: 从哪个页面开始，按什么顺序操作？请用虚构的对话和账户。
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期结果
+      description: 希望看到的具体行为。
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果与影响
+      description: 记录发生频率、影响范围、是否可以绕过。可附已脱敏的错误和截图。
+    validations:
+      required: true

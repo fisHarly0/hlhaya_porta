@@ -4,31 +4,32 @@
 .env.example[FC4T]: F:提供回环地址、数据目录和调试渠道的脱敏环境样例 | R:- | A:- | S:默认绑定 127.0.0.1:18790，仅作 Headless 样例且正式密钥须经 DPAPI 保管
 .gitattributes[FV5T]: F:统一文本工作树为 LF，稳定跨平台原始字节指纹 | R:- | A:- | S:覆盖用户 autocrlf 设置
 .gitignore[FS5T]: F:排除凭据、构建产物及 SQLite 主库与旁文件 | R:- | A:- | S:保留脱敏 .env.example
-AGENTS.md[SG8S]: F:规定角色与目录归属、依赖边界、分级行限（推荐500/软800/硬1000）及阶段门禁与仓库认知治理 | R:code:VERSION,code:docs/standards.md | A:- | S:严禁纯透传包装文件，按当前绑定计划与源码证据写入索引
-CHANGELOG.md[SV5T]: F:按发行记录功能变化，涵盖 1.0.0、2.0.0、3.0.0（025–031）与 3.1.0（032–042 模块化、竞技场、代理兼容、支持包、内联 Diff、自我审计及本地富文档与受控 web_fetch）里程碑 | R:code:VERSION,code:docs/specs/042-local-doc-parser-and-web-fetch.md | A:- | S:已记录 3.1.0（032–042）但 VERSION 仍为 3.0.0，发布封版前须同步版本号
+AGENTS.md[SG8S]: F:规定工程和界面职责、模块依赖、文件体积、交接及索引治理 | R:code:docs/standards.md,code:docs/frontend-handoff.md,code:CONTRIBUTING.md | A:仓库协作入口 | S:按任务分工，界面不得改变契约和授权边界。两仓维护各自索引
+CHANGELOG.md[SV5T]: F:按版本记录桌面工作台演进及个人记录与临时授权预览 | R:code:VERSION,code:docs/specs/045-personal.md | A:版本变更记录 | S:3.2.0-rc1 仅为本地预览
 LICENSE[SG3T]: F:授予项目的 MIT 使用及再分发许可 | R:- | A:- | S:再分发保留版权与许可
-README.md[SG5T]: F:介绍桌面工作台 3.1.0 旗舰架构、五大工作区、多模竞技场与酒馆世界书、创作工坊三视图、CLI 总控及安装诊断入口 | R:code:docs/specs/031-multi-model-arena-lorebook-pro-and-v3-release.md,code:docs/specs/042-local-doc-parser-and-web-fetch.md,code:VERSION | A:- | S:主介绍与 VERSION、3.1.0 安装包名及 CHANGELOG 3.1.0（含 032–042 能力）完全对齐
-SECURITY.md[SS7T]: F:规定凭据保管、文件审批、付费媒体任务的安全底线 | R:code:apps/desktop/src/vault.ts | A:- | S:异步媒体提交需携带幂等键
-VERSION[FV5T]: F:保存桌面工作台当前正式发行版本 3.1.0，作为界面、CLI、诊断、验收脚本与 Windows 安装包构建读取的单真源版本号 | R:code:package.json,code:scripts/release-windows.ps1,code:scripts/release-verify.ps1 | A:- | S:与全仓 package.json 及 CHANGELOG 3.1.0 里程碑同步锁定
-package.json[FV7T]: F:登记 3.1.0 旗舰发行版本、Windows 打包及全仓八包类型检查、构建与隔离测试入口 | R:code:VERSION,code:scripts/release-windows.ps1,code:scripts/test-isolated.mjs | A:release:windows build typecheck test | S:类型检查和测试须包含命令行包
+README.md[SG5T]: F:介绍五区工作台、命令行和安装验证路径，提供个人记录预览与贡献入口 | R:code:VERSION,code:docs/specs/045-personal.md | A:桌面仓首页 | S:保留稳定版安装说明和预览版差异
+SECURITY.md[SS7T]: F:规定凭据、文件、付费任务及私密安全报告处理 | R:code:apps/desktop/src/vault.ts,code:CONTRIBUTING.md | A:安全策略 | S:付费媒体任务需要幂等键。敏感证据不得进入公开讨论
+VERSION[FV5T]: F:指定当前桌面候选版本 3.2.0-rc1 | R:code:package.json,code:scripts/release-windows.ps1 | A:版本号 | S:各工作区包须同步
+package.json[FV7T]: F:锁定工作区工具版本、包版本并串联全仓类型、构建、隔离测试与 Windows 交付命令 | R:code:VERSION,code:scripts/test-isolated.mjs,code:scripts/release-windows.ps1 | A:build,typecheck,test,test:workspace,release:windows | S:类型检查先构建各依赖声明，发布版本需与所有工作区包一致
 pnpm-workspace.yaml[FV6T]: F:登记九个工作区的包路径、构建许可与依赖策略，关闭跨工作树的全局虚拟链接 | R:code:pnpm-lock.yaml,code:scripts/test-isolated.mjs | A:- | S:不同工作树复用包内容，各自保留实际依赖链接
 tsconfig.base.json[FV5T]: F:规定共享的严格类型检查、NodeNext 模块和声明产物设置 | R:- | A:- | S:强制 NodeNext 解析与 strict 模式，跨文件引用须显式带 .js 后缀并输出声明映射
 THIRD_PARTY_NOTICES.md[SG6M]: F:汇集上游开源许可证全文、MCP 固定依赖表及 025–034 内置 LGPL-2.1+ FFmpeg、open-design、HyperFrames、CodeMirror 6 等致谢声明 | R:code:docs/reuse-registry.md,code:docs/ACKNOWLEDGMENTS.md,code:apps/web/src/theme/AcknowledgmentsModal.tsx | A:- | S:内置 FFmpeg 禁含 GPL/nonfree 编译项且随包附源码归档，CodeMirror 6 按 MIT 许可证保留声明
+CONTRIBUTING.md[SQ7T]: F:规定开源反馈受理、风险分级、PR 证据和合并检查 | R:code:.github/PULL_REQUEST_TEMPLATE.md,code:docs/standards.md | A:贡献指南 | S:高风险变更要独立审查并由负责人确认，不能以合并代替复验
 
 ===/<repository>/apps/desktop/assets/===
-preload.cjs[IS8M]: F:向工作台与速问小窗暴露引用查找、工作区诊断、知识库 URL 摘录导入、完整支持包、会话编辑/Swipe 与受控终端窄桥 | R:code:apps/desktop/src/bridge.ts,code:apps/desktop/src/knowledge-bridge.ts,code:packages/contracts/src/desktop.ts | A:window.porta | S:渲染页仅能调用冻结白名单方法（含 175 项白名单及 knowledgeImportUrl 等），禁止透传原始 ipcRenderer
+preload.cjs[IS8M]: F:向工作台与速问窗口提供冻结的宿主方法白名单、个人记录调用与受控事件转发 | R:code:apps/desktop/src/bridge.ts,code:packages/contracts/src/desktop.ts,code:apps/desktop/test/electron-runner.mjs | A:window.porta | S:不得暴露原始 IPC。个人授权由宿主进一步限制为主窗口调用
 shell-ui.js[AU3T]: F:驱动旧宿主页的状态、写凭据与创建会话表单 | R:code:apps/desktop/assets/shell.html | A:- | S:凭据提交无论成败均清空密钥框
 shell.css[FU2T]: F:定义旧宿主表单的间距、背景和提示区域 | R:code:apps/desktop/assets/shell.html | A:- | S:显式隐藏 form[hidden] 避免 grid 覆盖
 shell.html[EU3T]: F:提供早期桌面壳调试表单与本地脚本入口 | R:code:apps/desktop/assets/shell-ui.js | A:- | S:正式入口加载 Web 构建页
 
 ===/<repository>/apps/desktop/===
 launch.mjs[OV6T]: F:准备固定 Windows Electron 并启动桌面产物 | R:code:scripts/prepare-electron.ps1 | A:- | S:启动子进程前剔除 ELECTRON_RUN_AS_NODE
-package.json[FV5T]: F:登记桌面 3.1.0 启动、宿主编译及串行验收命令，将共享契约列为运行依赖以生成外部 MCP 配置 | R:code:apps/desktop/launch.mjs,code:apps/desktop/src/mcp-bridge.ts | A:start build typecheck test | S:窗口测试顺序执行以避免争抢系统对话框
+package.json[FV5T]: F:声明桌面宿主启动、构建、类型检查、测试入口及依赖 | R:code:apps/desktop/launch.mjs,code:apps/desktop/src/bridge.ts | A:start,build,typecheck,test | S:窗口用例串行运行
 stage.mjs[OV4T]: F:将 preload 与桌面静态资源复制到实际 dist 目标 | R:code:apps/desktop/src/shell.ts | A:- | S:目标 dist 须先存在以通过 realpath 校验，防打包复制写入符号链接路径
 tsconfig.json[FV4T]: F:配置桌面主程序 TypeScript 输入、输出与 DOM 库 | R:code:tsconfig.base.json | A:- | S:继承根配置但额外引入 DOM 库供宿主桥接编译，产出至 dist
 
 ===/<repository>/apps/desktop/src/===
-bridge.ts[IS9L]: F:校验主工作台与速问小窗主框架来源与入参，装配各领域窄桥、脱敏诊断及可选 sessionId 完整支持包导出和 SSE 清理钩子 | R:code:apps/desktop/src/check-bridge.ts,code:apps/desktop/src/session-bridge.ts,code:apps/desktop/src/support-bundle.ts | A:installBridge | S:仅信任已登记窗口主 frame 精确地址，exportDiagnostics/exportSupportBundle 共享单一 exporting 锁且空会话导出设置 NO_ACTIVE_SESSION
+bridge.ts[IS9L]: F:核验调用窗口、主框架地址和参数，装配领域 IPC、个人会话、诊断及订阅清理 | R:code:apps/desktop/src/personal.ts,code:apps/desktop/assets/preload.cjs,code:apps/desktop/src/support-bundle.ts | A:installBridge | S:登记的额外窗口不能访问个人服务。页面导航、渲染进程退出和销毁时清理授权。诊断导出共享互斥状态
 host.ts[AI9M]: F:启动并监管 Core 子进程，代理本机 API（含 60s 知识库 URL 导入/同步、75s 诊断及 120s Arena 超时）、检查流、SSE 与凭据，接入脱敏滚动日志 | R:code:apps/desktop/src/core-supervisor.ts,code:apps/desktop/src/rolling-log.ts,code:apps/desktop/src/vault.ts | A:startHost | S:按显式白名单透传环境（含 all_proxy 及代理变量与 PATHEXT/COMSPEC），异常响应拦截非 JSON 报错
 main.ts[EU7T]: F:建立桌面单实例、配置发行用户目录及会话数据目录，启动正式工作台并支持 --quit 单实例优雅回收宿主 | R:code:apps/desktop/src/shell.ts | A:- | S:显式覆盖用户目录须采用绝对路径；第二个实例携带 --quit 时触发主实例优雅退出，否则唤回已有工作台
 shell.ts[RU8S]: F:启动受隔离主工作台与按需速问悬浮小窗，注册 porta-sandbox 内存沙盒协议、窄桥与二级菜单托盘并协调优雅退出 | R:code:apps/desktop/src/bridge.ts,code:apps/desktop/src/tray.ts,code:packages/contracts/src/tweaks-html.ts | A:startShell | S:porta-sandbox 仅携带 TWEAKS_SANDBOX_CSP 供 null 源微调子帧使用，不降低主窗口严格 script-src 'self' CSP
@@ -50,10 +51,11 @@ offscreen-hyperframes.ts[RS7S]: F:在独立断网 Electron 离屏渲染分区逐
 core-supervisor.ts[AR7M]: F:监管并拉起核心后台子进程，执行 60 秒 3 次重启熔断配额自愈，并在就绪后回放动态工作区授权根路径（stderrBuf 限 64 KiB 上界） | R:code:apps/desktop/src/host.ts,code:apps/desktop/src/rolling-log.ts,code:apps/desktop/src/workspace-grants.ts | A:CoreRestartBudget startCoreSupervisor | S:生命周期监听须在动态根目录回放前挂载，close 时中止正在拉起的子进程并截断 stderr 缓冲防内存溢出
 rolling-log.ts[RO7S]: F:对桌面宿主输出中的认证头、API 密钥、环境变量及代理凭据执行正则脱敏，并按 2 MiB 三代轮转与 EBUSY 超 2 倍截零写入本地日志 | R:code:apps/desktop/src/host.ts,code:apps/desktop/src/core-supervisor.ts | A:redactLogLine createRollingLogger | S:屏蔽 Basic/Bearer/porta-gw-*/带引号 HLHAYA_PORTA_* 与 ?key=，Windows 锁定轮转失败超限自动 truncateSync 截零
 support-bundle.ts[RO7S]: F:无 TOCTOU 读取宿主主日志及回溯 .1 轮转日志尾部并按字段键名/模式双重脱敏，组装 ≤2 MiB 完整支持包原子落盘 | R:code:apps/desktop/src/rolling-log.ts,code:apps/desktop/src/bridge.ts,code:packages/contracts/src/redact.ts | A:readRedactedLogTail buildSupportBundlePayload writeJsonAtomicStrict | S:主日志不足 limit/2 时拼接 .1 尾部并保留超长单行脱敏末尾，seen 集合按访问栈弹出避免误伤共享对象
+personal.ts[AI9S]: F:管理官方密钥、模型目录、用量解析、独立消息与生命周期 | R:code:apps/desktop/src/bridge.ts,code:packages/contracts/src/desktop.ts,code:apps/desktop/test/personal.test.mjs | A:personalCommand,parseReport,dateAt,PersonalSession | S:只访问固定官方地址，拒绝重定向，密钥仅驻留内存。核对会话与异步操作身份，拒绝目录外模型。统计暂缺与明确拒绝分开处理
 
 ===/<repository>/apps/desktop/test/===
 desktop.test.mjs[TI7S]: F:启动真实宿主并验证 DPAPI、重启鉴权及隔离界面 | R:code:apps/desktop/test/electron-runner.mjs | A:- | S:用测试专属数据目录与模拟中转
-electron-runner.mjs[TQ7M]: F:启动正式桌面工作台并按 PORTA_INTEGRATION 分发各阶段实窗验证场景及 window.porta 方法键白名单核验 | R:code:apps/desktop/test/e2e-035-scenarios.mjs,code:apps/desktop/test/e2e-034-scenarios.mjs,code:apps/desktop/test/page-driver.mjs | A:- | S:默认分支精确比对 175 项 window.porta 冻结白名单（含 knowledgeImportUrl）
+electron-runner.mjs[TQ7M]: F:分派正式窗口场景，验证宿主方法白名单、模拟授权、个人记录与退出 | R:code:apps/desktop/assets/preload.cjs,code:apps/desktop/test/desktop.test.mjs | A:PORTA_INTEGRATION | S:模拟服务拦截官方请求，测试配置目录独立，不能使用生产密钥
 native-picker.ps1[TU6S]: F:用 Windows 原生窗口句柄定位项目进程打开的选择框，输入指定测试目录或引擎文件并操作确认或取消 | R:code:apps/desktop/test/picker-driver.mjs | A:- | S:按宿主进程与窗口约束目标，限定隔离测试身份下的目录和程序，避免误操作用户窗口
 page-driver.mjs[TU5T]: F:通过真实渲染进程轮询等待、定位可用按钮录入字段，并兼容旧图像/视频工作台点击别名自动路由至五栏创作工坊对账视图 | R:code:apps/desktop/test/electron-runner.mjs,code:apps/web/src/zones/studio/StudioZone.tsx | A:driver | S:查找和点击在同一次页面求值完成，兼容五栏合流前后全部实窗用例
 picker-driver.mjs[TU5T]: F:为实窗测试并行启动页面动作和原生目录选择、诊断另存或引擎文件选择驱动 | R:code:apps/desktop/test/native-picker.ps1,code:apps/desktop/test/phase4-zero-config-scenarios.mjs | A:pickFolder saveDiagnosticFile pickEngine | S:将本次窗口句柄与宿主进程身份传给 PowerShell，驱动操作只针对该原生弹窗
@@ -148,23 +150,27 @@ e2e-035-scenarios.mjs[TU7T]: F:桌面真窗集成场景脚本，依次验收酒�
 e2e-035-tavern-swipe-arena-sse.test.mjs[TU7S]: F:拉起正式 Electron 窗口与本地 mock 上游，验证酒馆动态拼装、Swipe 多版本及竞技场真 SSE 工具流端到端闭环 | R:code:apps/desktop/test/e2e-035-scenarios.mjs,code:apps/desktop/test/run-test-electron.mjs | A:- | S:验证用户消息零 [TAVERN_MODE] 前缀且 system 深度注入槽位紧邻末条用户消息之前
 rolling-log-and-restart.test.mjs[TQ7S]: F:验证宿主日志脱敏正则、2 MiB 滚动轮转、CoreRestartBudget 限流配额与核心崩溃自愈 | R:code:apps/desktop/src/rolling-log.ts,code:apps/desktop/src/core-supervisor.ts | A:- | S:真实子进程退出仿真检验配额耗尽停止拉起且关闭零残留
 support-bundle.test.mjs[TQ7T]: F:验证 3.1.0 readRedactedLogTail 缺失容错、.1 轮转回溯、超长单行尾部保留与 Basic/porta-gw-* 双重脱敏及支持包写盘 | R:code:apps/desktop/src/support-bundle.ts | A:- | S:在 F 盘隔离测试目录校验 Bearer/Basic/porta-gw/OpenAI/Google 密钥与口令零明文残留
+personal.test.mjs[TI7S]: F:覆盖主进程余额解析、跨会话迟到响应、拒绝与模型权限 | R:code:apps/desktop/src/personal.ts | A:Node 单测 | S:故意模拟忽略取消的网络层，确认应用本身也会拦截旧结果
 
 ===/<repository>/apps/web/===
 .gitignore[FV2T]: F:忽略 Web 本地依赖、静态产物及 Vite 缓存 | R:- | A:- | S:排除 node_modules、dist 与 .vite 缓存
 index.html[EU4T]: F:声明默认极简与跟随系统根属性并挂载前端工作台入口脚本 | R:code:apps/web/src/main.tsx | A:- | S:根节点预设 data-site-theme=minimal 与 data-term-mode=system 防首屏主题闪烁
-package.json[FV5T]: F:发布工作台 3.1.0 页面构建、类型检查与测试入口，登记纯 JS MIT CodeMirror 6 核心与八套语言语法依赖 | R:code:apps/web/vite.config.ts,code:THIRD_PARTY_NOTICES.md | A:dev typecheck build test | S:使用两路文件并发运行 Web 测试以控制同机资源争用，语言包须支持按需懒加载拆分
+package.json[FV5T]: F:声明桌面 Web 入口、类型检查、Vite 打包及编辑器和 React 依赖 | R:code:apps/web/vite.config.ts,code:THIRD_PARTY_NOTICES.md | A:dev,test,typecheck,build | S:测试限制两路文件并发
 tsconfig.json[FV4T]: F:配置浏览器 JSX 与打包解析并直接检查契约类型 | R:code:tsconfig.base.json | A:- | S:采用 Bundler 解析与 noEmit，并把 @hlhaya-porta/contracts 直指源码供 Vite 热更
 vite.config.ts[FV5T]: F:配置工作台前端构建产物路径、React 分块及注入包含 porta-sandbox 与 data 子帧白名单的严格页面 CSP | R:code:apps/desktop/src/shell.ts,code:apps/web/index.html | A:- | S:主文档保持 script-src 'self' 严禁内联脚本，frame-src 仅允许 porta-sandbox: 与 data: 隔离沙盒源
 
 ===/<repository>/apps/web/src/===
-App.tsx[AU8L]: F:承载五栏极简主工作台与按需 React.lazy 分区/弹窗/快速引导加载（配 ZoneErrorBoundary 兜底）及速问分流 | R:code:apps/web/src/shared/ZoneErrorBoundary.tsx,code:apps/web/src/shared/OnboardingModal.tsx,code:apps/web/src/ShellRail.tsx | A:App | S:OnboardingModal 默认关闭绝不启动弹窗，仅由用户触发或 porta:open-onboarding 事件懒加载
+App.tsx[AU8L]: F:组装主工作台、速问、分区懒加载、连接和导航 | R:code:apps/web/src/ShellRail.tsx,code:apps/web/src/shared/desktop-bridge.ts,code:apps/web/src/shared/ZoneErrorBoundary.tsx | A:App | S:切换地址或演示模式清除启动令牌。引导弹窗由用户或显式事件触发
 main.tsx[EU5T]: F:挂载 React 严格模式根节点并引入全局主题样式 | R:code:apps/web/src/App.tsx | A:- | S:按 design-tokens、terminal、primitives 固定顺序导入全局样式表防层叠覆盖
 version.d.ts[CG4T]: F:声明构建注入的发行版本常量，并引入 Vite 客户端类型以识别基址与资源引用 | R:code:apps/web/vite.config.ts,code:apps/web/src/ui/BrandMark.tsx | A:__PORTA_VERSION__ | S:类型声明不在运行时读取磁盘
-ShellRail.tsx[AU6S]: F:渲染可收起五栏左侧导航轨，提供弹簧悬停切页、快速引导入口、命令面板触发、日夜轮换与开源致谢入口 | R:code:apps/web/src/shared/drag-bus.ts,code:apps/web/src/zones/registry.ts | A:ShellRail | S:仅对携带 Porta 实体或外部文件的拖拽启动弹簧切页，不改动既有导航按钮标签
+ShellRail.tsx[AU6S]: F:渲染折叠导航、悬停切区、主题与个人记录入口 | R:code:apps/web/src/PersonalPanel.tsx,code:apps/web/src/zones/registry.ts | A:ShellRail | S:传入当前连接，个人记录面板独立于五个分区
+PersonalPanel.tsx[AU7S]: F:切换本机记录、官方授权和临时对话，管理输入、重试与清理 | R:code:apps/web/src/PersonalReport.tsx,code:apps/web/src/shared/insights-client.ts,code:packages/contracts/src/desktop.ts | A:PersonalPanel | S:清空密钥输入后提交，退出或卸载使旧响应失效。官方对话不携带工作区历史
+PersonalReport.tsx[KU6T]: F:按日整理本机请求和官方用量，显示额度、热力图与模型明细 | R:code:apps/web/src/PersonalPanel.tsx,code:apps/web/src/personal.css | A:localReport,ActivityReport,usd | S:本机按尝试统计三十一天，官方按密钥九十天，缺失费用不能当作零
+personal.css[FU4T]: F:定义个人记录对话框、用量表、热力图与对话样式 | R:code:apps/web/src/PersonalPanel.tsx | A:personal 与 pr 系列样式 | S:-
 
 ===/<repository>/apps/web/src/shared/===
 daemon-client.ts[IN8L]: F:统一守护进程会话、事件流、promptContext 透传、消息编辑、Swipe 与项目知识库开关传输 | R:code:packages/contracts/src/desktop.ts,code:packages/contracts/src/session.ts,code:apps/web/src/shared/desktop-bridge.ts | A:portaClient requestEnvelope | S:绝不将鉴权令牌拼入 URL 查询串，创建会话先收摘要再取详情
-desktop-bridge.ts[II7T]: F:识别 window.porta 并管理浏览器的守护进程连接配置 | R:code:packages/contracts/src/desktop.ts | A:loadConnectionConfig saveConnectionConfig | S:桌面宿主优先，清理历史连接缓存
+desktop-bridge.ts[II7T]: F:识别宿主能力并规范浏览器连接参数读写 | R:code:packages/contracts/src/desktop.ts,code:apps/web/test/connection-storage.test.mjs | A:hasDesktopBridge,loadConnectionConfig,saveConnectionConfig | S:只保存模式与合规地址。旧令牌读取时迁移清除。宿主模式不复用浏览器连接
 mock-data.ts[TD4M]: F:提供演示模式的中转渠道、会话与审批样本，并按软删过滤和置顶优先级构建会话谱系树节点 | R:code:packages/contracts/src/session.ts | A:INITIAL_SESSIONS buildTreeFromSessions | S:已软删会话从树节点排除，置顶会话固定排在普通会话之前
 zone-bus.ts[CM6T]: F:分发类型化跨区动作与带10s TTL的一对多黏性一次性跨区指令队列 | R:code:packages/contracts/src/zone.ts | A:dispatchZoneAction subscribeZoneActions dispatchZoneCommand subscribeZoneCommand | S:兼容原生window CustomEvent监听并化解React.lazy异步挂载丢事件竞态
 GitPatchView.tsx[CU5T]: F:展示真实 Git 补丁、行级样式与不可展示原因 | R:code:packages/contracts/src/git.ts | A:GitPatchView | S:仅 patch.kind 为 text 时渲染双栏行号与 diff，其余状态退化为统一中文提示
@@ -333,6 +339,7 @@ tavern-dynamic-assembly.test.mjs[TU7T]: F:借 Vite SSR 加载 tavernTypes 验证
 studio-036-matte-and-scrub.test.mjs[TU7T]: F:借 Vite SSR 验证 smartEdgeMatteRgba 去白边与 Sobel 闭孔保护、旧版兼容导出及时间线标尺换算与字幕匹配 | R:code:apps/web/src/zones/studio/tools/pixelCutTools.ts,code:apps/web/src/zones/studio/timeline/TimelineTracksBar.tsx | A:- | S:构造含 1px 过渡边环与内部高光闭孔的 24×24 RGBA 矩阵，断言边缘半透净化且内部高光透明度维持 255
 onboarding-and-errors.test.mjs[TQ7S]: F:通过 Vite SSR 验证 Web 端错误归因格式化、三步引导清单计数（含 HLHAYA_PORTA_PROXY 文案）及自定义主题 data-term-scheme 打标 | R:code:apps/web/src/shared/error-presenter.ts,code:apps/web/src/shared/OnboardingModal.tsx,code:apps/web/src/theme/tokens.ts | A:- | S:不依赖浏览器窗口即可回归自定义暗色主题与引导步骤逻辑
 inline-diff-and-problems.test.mjs[TQ7T]: F:通过 Vite SSR 验证内联 AI Diff 行数汇总与诊断报告错误/警告分组统计纯函数 | R:code:apps/web/src/workspace-dock/components/InlineDiffReviewPane.tsx,code:apps/web/src/workspace-dock/components/ProblemsBar.tsx | A:- | S:不依赖完整浏览器窗即可离线校验分组顺序与空值兜底
+connection-storage.test.mjs[TS6T]: F:模拟存储验证旧版启动令牌迁移及敏感地址过滤 | R:code:apps/web/src/shared/desktop-bridge.ts | A:Node 连接回归 | S:内存令牌不因保存而清空，重新加载时不恢复
 
 ===/<repository>/docs/adr/===
 0001-architecture-and-stack.md[SG7T]: F:确定全栈 TypeScript、独立 Daemon、协议网关及媒体驱动边界 | R:code:docs/design.md | A:- | S:桌面宿主可替换，Core 保持无界面依赖
@@ -342,18 +349,19 @@ inline-diff-and-problems.test.mjs[TQ7T]: F:通过 Vite SSR 验证内联 AI Diff 
 
 ===/<repository>/docs/===
 design.md[SG8S]: F:规定 2.0.0 旗舰产品架构、按步授权原生协作、高负载窗口化渲染、知识库与远程审批桥阶段路线 | R:code:docs/adr/0001-architecture-and-stack.md,code:docs/specs/024-perf-polish-and-v2-release.md | A:- | S:未知派单或提交保持预算占用直到核销
-handoff.md[SG7M]: F:维护跨会话工程交接脉络与 3.1.0 安装器封版（含 042 327/327 全绿与净室 3 轮冷启动验收），登记真机自用打磨规划 | R:code:docs/verification.md,code:CHANGELOG.md | A:- | S:遵守 500/800/1000 分级行限、F 盘测试隔离、禁止 git push 与独立审查门禁
+handoff.md[SG7M]: F:登记桌面工程交接、个人授权预览、工作区修正和下一轮界面分工 | R:code:docs/frontend-handoff.md,code:docs/verification.md,code:docs/specs/045-personal.md | A:阶段接续记录 | S:旧 043 原型仍隔离。启动令牌迁移单独提交，正式发布仍须复核
 reuse-registry.md[SG5T]: F:按阶段登记外部开源模块移植、协议参考与净室重写边界（完整覆盖至 042 零外部依赖文档解析与 web_fetch） | R:code:THIRD_PARTY_NOTICES.md,code:docs/ACKNOWLEDGMENTS.md | A:- | S:严禁将 GPL/AGPL 强传染许可证代码引入 MIT 核心包
-standards.md[SQ6T]: F:约束依赖方向、分区物理隔离、分级行限（推荐500/软800/硬1000）、输入校验与实测证据 | R:code:AGENTS.md | A:- | S:禁止纯透传碎文件或为凑行数压缩排版
-verification.md[SQ8L]: F:记录各阶段实测验收证据，覆盖至 3.1.0 离线安装器净室 3 轮验收、042 八包 327/327 全绿、impeccable 零告警与 L2 通过 | R:code:scripts/release-verify.ps1,code:packages/core/test/stage-042-doc-and-web-fetch.test.mjs,code:apps/desktop/test/support-bundle.test.mjs | A:- | S:缺实测日志与 verification.json 证据禁宣称通过，临时测试目录隔离在 F 盘且 0 electron.exe 残留
+standards.md[SQ7T]: F:约束模块依赖、公开入口、分级行限、复用、授权验证及协作交付 | R:code:CONTRIBUTING.md,code:docs/frontend-handoff.md,code:scripts/acceptance.mjs | A:工程规范 | S:推荐五百行、八百行软警戒、千行硬限制。跨区动作用受控事件，不能用压行或无意义碎文件规避
+verification.md[SQ8L]: F:记录桌面历次上线、官方授权预览与贡献回归结果和证据缺口 | R:code:docs/handoff.md,code:apps/desktop/test/personal.test.mjs,code:scripts/acceptance.test.mjs | A:分版本验证记录 | S:离线授权与模拟数据不证明生产联通。远端分支保护和独立审查须另行确认
 mcp-clients.md[SE5T]: F:说明将 Porta 挂接到五种客户端的步骤、各自配置位置、JSON 或 TOML 结构以及工具列表验证方法 | R:code:packages/contracts/src/mcp-config.ts,code:apps/web/src/zones/extensions/McpMount.tsx | A:- | S:OpenCode 2 采用 mcp.servers；桌面片段带真实入口，浏览器样例要求 PATH 已登记 Porta CLI
 resume-after-015.md[SW7T]: F:保存 015 暂停点，汇总已交付阶段、后续恢复时的基线检查、下一阶段源码入口、验收经验与空间需求 | R:code:docs/handoff.md,code:docs/verification.md | A:- | S:恢复前重新核对本地主线与四类漂移，后续工作树从届时验证过的基线另开；旧发行包不能凭同名清理
 ACKNOWLEDGMENTS.md[SG5T]: F:分层登记自有前置移植、MIT/Apache-2.0 模块移植及 025–042 开放协议（含 OOXML/PDF 1.7/Readability 净室实现）与上游来源 | R:code:THIRD_PARTY_NOTICES.md,code:docs/reuse-registry.md,code:apps/web/src/theme/AcknowledgmentsModal.tsx | A:- | S:新增开源借鉴须同步维护本文件、THIRD_PARTY_NOTICES.md、reuse-registry.md 与前端致谢弹窗
 resume-after-034.md[SG7S]: F:汇总034结束后的接续基线、接班只读探针、025–034交付台账、架构边界、035–037与商业化缺口及F盘构建避坑指南 | R:code:AGENTS.md,code:docs/handoff.md,code:docs/verification.md,code:docs/specs/032-standards-and-coding-agent-core.md | A:- | S:严禁未经确认直接动代码或往C盘写缓存，须先在D盘主仓跑只读探针并确认角色
+frontend-handoff.md[SU7T]: F:列明桌面 UI 修复范围、关键入口和交互复验路径 | R:code:docs/roles/design.md,code:docs/specs/045-personal.md | A:前端交接清单 | S:浏览器预览不能替代 Electron 的宿主、权限和托盘行为验收
 
 ===/<repository>/docs/roles/===
-design.md[SU5T]: F:分配六分区交互设计、真实界面验证与里程碑交叉审查职责 | R:code:AGENTS.md | A:- | S:apps/web 严禁跨区直接 import 内部文件，所有跨区联动须走 CrossZoneAction 且单文件<=500行
-engineering.md[SW6T]: F:分配契约后端宿主及门禁职责，规定可自主递进的工程批次 | R:code:AGENTS.md | A:- | S:产品取舍由用户决定
+design.md[SU5T]: F:规定界面负责人在五个主入口的设计和交互验证职责 | R:code:docs/frontend-handoff.md,code:docs/standards.md | A:界面职责 | S:作者自查与独立审查分开记录
+engineering.md[SW6T]: F:规定契约、宿主、服务、构建、验收和交接的工程职责 | R:code:AGENTS.md,code:docs/standards.md | A:工程职责 | S:产品取舍由用户决定，文件行限服从统一工程标准
 
 ===/<repository>/docs/specs/===
 001-phase1-relay-and-core-daemon.md[SW7T]: F:冻结四协议网关与 SQLite 守护进程的范围、行为与验收 | R:code:packages/core/src/index.ts,code:packages/relay-gateway/src/index.ts | A:- | S:裸 Node 启动产物属于验收
@@ -399,9 +407,12 @@ phase4-00-brand-baseline.md[SG6T]: F:规定暖白默认主题、六号品牌、�
 039-inline-ai-diff-and-editor-diagnostics.md[SQ6T]: F:定义阶段 039 跨仓引用检索、Safe Mode 隔离 tsc 诊断、内联 Diff 审批及问题面板规格 | R:code:packages/capability-bus/src/workspace-diagnostics.ts,code:apps/web/src/workspace-dock/components/InlineDiffReviewPane.tsx | A:- | S:严禁向局部 tsc 透传启动令牌且必须在 Safe Mode 禁用脚本扫描
 041-self-audit-hardening-and-optimization.md[SV5T]: F:记录 041 阶段代理传输、Core 流式内存与并发、桌面脱敏及 Web 交互自我审计清单与 324/324 封板验证结果 | R:code:packages/contracts/src/error-catalog.ts,code:packages/core/src/usage-ledger.ts,code:apps/desktop/src/support-bundle.ts | A:- | S:已合入主线，实测 CacheHeatmap5200=27.02ms、impeccable [] 与 0 electron.exe
 042-local-doc-parser-and-web-fetch.md[SG5T]: F:记录 042 阶段零新增外部依赖纯 TS 富文档解析器（PDF/DOCX/XLSX/PPTX/HTML/CSV）与受控 SSRF 防护 web_fetch 架构及封板验收证据 | R:code:packages/capability-bus/src/document-parser.ts,code:packages/relay-gateway/src/web-fetch.ts,code:docs/verification.md | A:- | S:状态已合入主线，记录 L2、impeccable 与八包 327/327 实测全绿日志路径
+044-account.json[FI7T]: F:描述游客默认模式、授权码参数、作用域和账号隔离策略提案 | R:code:scripts/verify-account-flow.mjs,code:docs/specs/044-optional-account.md | A:porta-account/v1 | S:仅供离线验证，不构成生产配置
+044-optional-account.md[SI7T]: F:设计系统浏览器授权、跨平台回调、撤销和异常验收顺序 | R:code:docs/specs/044-account.json,code:scripts/verify-account-flow.mjs | A:可选账号方案 | S:服务端 PKCE 支持待确认，不能据此启用网站登录
+045-personal.md[SI8T]: F:说明本机记录、按密钥授权、余额热力图及会话恢复边界 | R:code:apps/desktop/src/personal.ts,code:apps/web/src/PersonalPanel.tsx,code:docs/specs/044-optional-account.md | A:官方对话验收与回退 | S:桌面临时对话关闭面板即清空，站点密钥不会被撤销。密钥不能代表稳定用户标识
 
 ===/<repository>/packages/capability-bus/===
-package.json[FV6T]: F:登记 3.1.0 能力总线契约、流式解析、校验与固定版本 YAML 依赖，使用六路文件并发执行整包测试 | R:code:packages/capability-bus/src/cli-switch/yaml.ts,code:packages/capability-bus/src/index.ts | A:build typecheck test | S:解析库随正式运行时装配，完整用例集在高核 Windows 宿主上有界启动系统进程
+package.json[FV6T]: F:声明能力总线构建、类型验证、契约和 YAML 等运行依赖 | R:code:packages/capability-bus/src/index.ts | A:build,typecheck,test | S:包测试采用六路并发
 tsconfig.json[FV3T]: F:指定能力总线源码范围及发行目录 | R:code:tsconfig.base.json | A:- | S:继承根严格配置，仅编译 src/*.ts
 
 ===/<repository>/packages/capability-bus/src/===
@@ -454,12 +465,12 @@ workspace-diagnostics.test.mjs[TQ7S]: F:验证跨仓引用边界匹配与声明�
 document-parser.test.mjs[TQ7M]: F:实测纯 TS 解析 DOCX/XLSX/PPTX/PDF/CSV/HTML、ZIP-bomb 防护、deferred 懒加载与 Safe Mode 下 web_fetch 隔离 | R:code:packages/capability-bus/src/document-parser.ts,code:packages/capability-bus/src/index.ts | A:- | S:验证 eager 工具 <=16、TOOL_NOT_LOADED 守卫、路径穿越及 100x 解压膨胀拒止
 
 ===/<repository>/packages/contracts/===
-package.json[FV5T]: F:以统一的 3.1.0 包入口发布共享契约的 ESM 实现与类型声明，附带构建和导出验证 | R:code:packages/contracts/src/index.ts | A:build typecheck test | S:仅暴露根入口 exports，build 依赖仓库根 scripts/build-package.mjs
+package.json[FV5T]: F:登记共享契约 ESM 公开入口、类型声明与构建测试命令 | R:code:packages/contracts/src/index.ts | A:build,test,typecheck | S:不依赖业务实现包
 tsconfig.json[FV3T]: F:约束契约包的源码根与声明发行目录 | R:code:tsconfig.base.json | A:- | S:继承根配置输出 ESM 与类型声明
 
 ===/<repository>/packages/contracts/src/===
 capability.ts[CE7T]: F:定义能力风险、工具输出、FileSnapshotRecord（afterSha256兼容删文件null）及多文件变更集审批共享类型 | R:code:packages/core/src/workflow-store.ts,code:packages/contracts/src/context-engine.ts | A:CapabilityDescriptor FileSnapshotRecord ApprovalRequest | S:审批被接受与副作用已应用分属不同状态
-desktop.ts[CI8M]: F:聚合桌面工作台具名窄桥契约，含引用检索、工作区诊断、知识库 URL 导入、支持包导出、会话编辑/Swipe 与交互终端 | R:code:apps/desktop/src/knowledge-bridge.ts,code:apps/desktop/src/session-bridge.ts,code:packages/contracts/src/knowledge.ts | A:PortaDesktopBridge | S:仅暴露冻结具名业务方法与只写凭据录入，绝不开放任意路径读取或凭据解密
+desktop.ts[CI8M]: F:聚合窗口宿主方法契约及个人授权、用量与对话结果类型 | R:code:apps/desktop/src/bridge.ts,code:apps/desktop/assets/preload.cjs,code:apps/desktop/src/personal.ts | A:PortaDesktopBridge,PersonalCommand,PersonalResult,PersonalReport,PersonalMetric | S:个人服务为可选能力。授权后传会话标识，界面不获得凭据读取方法
 git.ts[CD6T]: F:定义提交节点、分页图、修改统计和可区分原因的补丁结果 | R:code:packages/capability-bus/src/git.ts | A:GitGraphSnapshot GitCommitDetail GitFilePatch | S:GitWorkspaceGuard.blocksBranchCheckoutOrReset 在工作区不洁时阻断切换分支，但不阻断单回合快照回溯
 index.ts[CG6T]: F:统一导出桌面协议、错误归因、HTML-Markdown 转换、知识库网页导入及多模工作区共享契约与纯函数 | R:code:packages/contracts/src/html-markdown.ts,code:packages/contracts/src/error-catalog.ts,code:packages/contracts/src/knowledge.ts | A:- | S:含运行时常量与纯函数的模块必须使用值导出以供编译后前后端直接引用
 media.ts[CW8S]: F:规定图像、视频、ComfyUI 与自定义 HTTP 生图渠道的模型映射、Batch 数量、参数吸附备注、配方快照与作业记录 | R:code:packages/contracts/src/comfy.ts,code:packages/media-channels/src/studio-types.ts | A:MediaChannelDriver MediaChannelConfig MediaSubmitRequest MediaRecipeSnapshot MediaJobRecord | S:本地停轮询不等于远端确认取消，submit_uncertain 严禁自动重提双扣费
@@ -505,7 +516,7 @@ mcp-redact.test.mjs[TS7T]: F:验证共享脱敏器完整遮盖引号内的多词
 error-catalog.test.mjs[TQ7S]: F:验证 extractPortaErrorCode 对 IPC 包装、UPSTREAM_HTTP、WEB_FETCH_* 与 DOCUMENT_*/ZIP_BOMB_REJECTED 提取及脱敏 | R:code:packages/contracts/src/error-catalog.ts | A:- | S:在运行时拼接合成密钥夹具以通过仓库静态密钥扫描并检验全量遮蔽
 
 ===/<repository>/packages/core/===
-package.json[FV5T]: F:声明 3.1.0 核心包的 ESM 公共接口、裸进程入口、运行时依赖和编译测试命令，将 Windows 包内并发约束为二 | R:code:packages/core/src/index.ts,code:packages/core/src/cli.ts | A:start build typecheck test | S:全部 Node 用例以 --test-concurrency=2 运行，消除多工作树 git 争用超时
+package.json[FV5T]: F:声明核心包公共接口、守护进程启动和运行依赖 | R:code:packages/core/src/index.ts,code:packages/core/src/cli.ts | A:start,build,test,typecheck | S:核心包测试限制两路并发
 tsconfig.json[FV3T]: F:配置 Core 源码编译与产物目录 | R:code:tsconfig.base.json | A:- | S:继承根配置编译至 dist 供各端引用
 
 ===/<repository>/packages/core/src/===
@@ -658,7 +669,7 @@ stage-041-audit-fixes.test.mjs[TQ8S]: F:验证 UsageLedger.cacheSavings 流式 i
 stage-042-doc-and-web-fetch.test.mjs[TQ8S]: F:验证 042 端到端闭环：知识库 DOCX/PDF 索引、URL 网页摘录持久抗 sync、8MiB 富文档挂载、Agent parse_document/web_fetch 及 Arena 隔离 | R:code:packages/core/src/knowledge-vault.ts,code:packages/core/src/attachment-service.ts,code:packages/core/src/arena-service.ts | A:- | S:启用 allowLoopbackWebFetch 模拟受控抓取并实测 Safe Mode 与 Arena 对 web_fetch 双重拦截
 
 ===/<repository>/packages/relay-gateway/===
-package.json[FV5T]: F:公开 3.1.0 四协议中转包的编译入口和类型，固定流式解析、契约与校验依赖 | R:code:packages/relay-gateway/src/index.ts | A:build typecheck test | S:固定 eventsource-parser 3.0.6 与 zod 4.6.7，通过全局 build-package.mjs 构建
+package.json[FV5T]: F:登记模型协议适配、流式解析和校验依赖及公开入口 | R:code:packages/relay-gateway/src/index.ts | A:build,test,typecheck | S:-
 tsconfig.json[FV3T]: F:指定网关编译源码根与发行目录 | R:code:tsconfig.base.json | A:- | S:继承根配置输出四协议网关至 dist
 
 ===/<repository>/packages/relay-gateway/src/===
@@ -712,6 +723,9 @@ release-windows.ps1[OV8S]: F:核对固定 Electron、NSIS、rcedit、MinGit、LG
 test-private-directory.mjs[IS8T]: F:在已知父目录下按随机名创建私有测试根，Windows 调用固定系统脚本，POSIX 直接创建并核验 0700 | R:code:scripts/test-private-directory.ps1,code:scripts/test-isolated.mjs | A:createPrivateTestDirectory verifyPrivateTestDirectory | S:前缀限制为短字符集合，必须通过实际权限读取后才能写入测试配置
 test-private-directory.ps1[IS8T]: F:在 Windows 创建目录时传入只属当前用户的受保护 DACL，回读所有者、规则和子项继承位 | R:code:scripts/test-private-directory.mjs | A:- | S:拒绝重解析点、额外访问者、错误所有者及不能向目录和文件继承的规则，调用者的共享父目录权限不变
 ensure-portable-ffmpeg.ps1[OV6T]: F:校验锁定的 Windows x64 LGPL 共享版 FFmpeg 压缩包与精确提交源码归档 SHA-256，解压并断言零 GPL/nonfree 编译项 | R:code:scripts/release-windows.ps1,code:packages/core/src/ffmpeg-service.ts | A:- | S:任一文件哈希不符或检测到 --enable-gpl/--enable-nonfree 立即终止构建
+acceptance.mjs[XQ7S]: F:校验 PR 说明、贡献入口、包边界、敏感文件、行数与版本一致性 | R:code:.github/PULL_REQUEST_TEMPLATE.md,code:VERSION,code:docs/standards.md | A:missingSections,privateFile,boundaries,check | S:PR 仅解析为数据，直接导入检查不能替代人工依赖审查
+acceptance.test.mjs[TQ5T]: F:用正常与违规样本验证模板、包边界和敏感文件规则 | R:code:scripts/acceptance.mjs | A:Node 规则回归 | S:-
+verify-account-flow.mjs[TI7S]: F:校验多端授权策略、S256、回调绑定、取消及过时请求 | R:code:docs/specs/044-account.json,code:docs/specs/044-optional-account.md | A:策略文件及可选跨仓副本 | S:仅验证协议样例，未与真实站点交换授权码
 
 ===/<repository>/apps/web/src/workspace-dock/===
 NOTICE-CODE-CODEX.md[SG5T]: F:保留移植文件浏览器模型的上游署名与许可 | R:code:THIRD_PARTY_NOTICES.md | A:- | S:明确排除上游背景媒体与 launcher 二进制，仅保留 6 份纯 TS 模型的 MIT 改编署名
@@ -760,7 +774,7 @@ PipelinePanel.tsx[AW7L]: F:在协作抽屉内提供五阶段受控研发流水�
 
 ===/<repository>/packages/media-channels/===
 build.mjs[OV5T]: F:执行共享包构建后把模拟服务脚本一并复制进实际构建包路径 | R:code:scripts/build-package.mjs,code:packages/media-channels/mock/start.mjs | A:- | S:目标根据 dist 的真实路径计算，兼容目录联接
-package.json[FV5T]: F:为 3.1.0 媒体渠道包登记驱动公开入口、构建测试和独立本机模拟服务命令 | R:code:packages/media-channels/build.mjs,code:packages/media-channels/mock/start.mjs | A:start:mock build typecheck test | S:通过 build.mjs 构建驱动包并挂载 start:mock 本地回环测试服务
+package.json[FV5T]: F:声明媒体驱动公开入口、构建、测试和本机模拟服务 | R:code:packages/media-channels/build.mjs,code:packages/media-channels/mock/start.mjs | A:build,start:mock,test,typecheck | S:-
 tsconfig.json[FV3T]: F:配置媒体适配器源码范围、编译根及发行目录 | R:code:tsconfig.base.json | A:- | S:继承根配置输出 ESM 驱动至 dist
 
 ===/<repository>/packages/media-channels/mock/===
@@ -837,7 +851,7 @@ toml-env.ts[KC7S]: F:按 TOML 表和环境变量行定位受管键，编辑时�
 yaml.ts[IC8T]: F:以 YAML 语法树定位 Aider 的受管顶层键，按原始文本区间修改模型、接口地址和密钥 | R:code:packages/capability-bus/src/cli-switch/surgical-config.ts,code:packages/capability-bus/src/cli-switch/clients.ts | A:aiderSettings | S:保留行尾注释与根缩进；遇到多文档、根合并、重复键、受管锚点或多行标量时拒绝接管
 
 ===/<repository>/packages/cli/===
-package.json[FV6T]: F:为 3.1.0 porta 终端伴侣登记常规编译和 MCP 独立打包步骤，锁定 SDK、Zod 与 esbuild 开发依赖 | R:code:packages/cli/build-mcp.mjs,code:packages/cli/src/main.ts | A:porta build typecheck test | S:官方 SDK 编入专用入口；命令行其余功能仍可通过裸 Node ESM 启动
+package.json[FV6T]: F:声明终端伴侣和独立 MCP 构建命令、SDK 及契约依赖 | R:code:packages/cli/build-mcp.mjs,code:packages/cli/src/main.ts | A:build,test,typecheck | S:常规编译后还需独立构建 MCP
 tsconfig.json[FV3T]: F:配置命令行包的 TypeScript 源码根及编译目录 | R:code:tsconfig.base.json | A:- | S:继承根严格配置并输出至 dist
 build-mcp.mjs[OV8T]: F:将官方 SDK 的 stdio 服务单独编译为 Node ESM，按实际发射模块收集包名、版本及许可证原文和哈希 | R:code:packages/cli/src/mcp-serve.ts,code:THIRD_PARTY_NOTICES.md | A:- | S:若输出依赖非 Node 内置项、八个已核准源包清单改变或找不到许可，则中止构建
 
@@ -907,3 +921,14 @@ useStudioCastAndMediaUrls.ts[AD6T]: F:管理创作工坊跨区角色列表加载
 ===/<repository>/apps/web/src/zones/studio/timeline/===
 TimelineTracksBar.tsx[AU6L]: F:渲染三轨时间线控制面板，提供标尺指针/键盘拖拽寻位、片段裁剪、字幕编辑与播放头台词匹配纯函数 | R:code:apps/web/src/zones/studio/timeline/TimelineWorkspace.tsx,code:packages/contracts/src/timeline.ts | A:TimelineTracksBar findActiveCaption pointerXToPlayheadSec | S:标尺仅响应主键 pointerdown 拖拽并同步更新 role=slider；字幕起止输入自动钳制合法区间
 TimelineWorkspace.tsx[AU8L]: F:编排分镜卡、拖拽入轨、@角色 全能生成、尾帧续接、实时字幕预监舞台与三轨合片导出（含 hard_burn_in） | R:code:apps/web/src/zones/studio/timeline/TimelineTracksBar.tsx,code:apps/web/src/shared/drag-bus.ts,code:apps/web/src/shared/studio-client.ts | A:TimelineWorkspace | S:读取 studio-asset 自动计算时长，播放头越界回落至末片段，导出请求使用 UUID requestId
+
+===/<repository>/.github/ISSUE_TEMPLATE/===
+bug.yml[FQ4T]: F:按桌面、Web 或服务端收集故障环境、复现与影响 | R:code:CONTRIBUTING.md | A:故障反馈表单 | S:-
+experience.yml[FQ4T]: F:收集窗口显示环境、交互体验或性能问题 | R:code:CONTRIBUTING.md | A:体验反馈表单 | S:-
+feature.yml[FQ4T]: F:收集新功能的场景、替代方案和可观察结果 | R:code:CONTRIBUTING.md | A:功能建议表单 | S:-
+
+===/<repository>/.github/===
+PULL_REQUEST_TEMPLATE.md[SQ5T]: F:规定 PR 的目标、风险、证据、审查与回退五段结构 | R:code:scripts/acceptance.mjs | A:PR 描述模板 | S:HTML 注释不计入正文
+
+===/<repository>/.github/workflows/===
+acceptance.yml[OQ7T]: F:在主线推送和 PR 更新时验证贡献入口、仓库约束及账号协议 | R:code:scripts/acceptance.mjs,code:scripts/verify-account-flow.mjs | A:Desktop acceptance | S:使用只读权限，不执行实际生产登录或完整 Electron 验收

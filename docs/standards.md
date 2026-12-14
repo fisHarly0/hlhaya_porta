@@ -1,6 +1,6 @@
 # 工程可读性与可维护性规范（Standards）
 
-> 本文件是 `hlhaya_porta` 的硬工程标准。设计负责人与工程负责人（Astra / Codex）均须遵守；靠目录硬边界、类型契约和静态检查守住可维护性，避免演变成几千行巨型单文件。
+> 本文件是 `hlhaya_porta` 的硬工程标准。设计负责人与工程负责人均须遵守；靠目录硬边界、类型契约和静态检查守住可维护性，避免演变成几千行巨型单文件。
 
 ## 1. 模块依赖方向（单向不可逆）
 
@@ -13,7 +13,7 @@ packages/relay-gateway | packages/media-channels | packages/capability-bus
         │
   packages/core     (Headless Daemon，编排状态/SQLite/HTTP+SSE，禁止反向依赖 apps/*)
         ▲
-        │ (仅通过 HTTP / SSE 契约通信)
+        │ (HTTP / SSE 或受控的 Electron IPC)
 apps/web (功能分区 Zones UI) ◄── apps/desktop (Electron 宿主壳 / DPAPI / 托盘)
 ```
 
@@ -33,7 +33,7 @@ apps/web/src/zones/<zone-id>/
 └── styles.css        # 本分区样式（带 .zone-<id> 作用域前缀，不污染全局）
 ```
 
-- **分区间零直连**：例如 `image-studio` 禁止直接 import `video-studio` 内部文件。跨区协作（如“将生成图发送到视频区作为首帧”或“从对话路径跳转到 Git 存档区”）必须通过 `apps/web/src/shared/zone-bus.ts` 发送类型化的 `CrossZoneAction`。
+- **分区间零直连**：例如 `chat` 禁止直接 import `studio` 内部文件。跨区协作（如“将生成图发送到视频区作为首帧”或“从对话路径跳转到 Git 存档区”）必须通过 `apps/web/src/shared/zone-bus.ts` 发送类型化的 `CrossZoneAction`。
 - **新增功能区流程**：新建 `zones/<new-zone>/` → 实现 `ZoneManifest` → 在 `apps/web/src/zones/registry.ts` 注册一行即可上线，不改动其他分区代码。
 
 ## 3. 文件体积与函数复杂度红线
@@ -61,3 +61,10 @@ apps/web/src/zones/<zone-id>/
 - **注释写“为什么”**：重点解释不变量、异步竞态、中转站非标字段坑、为什么不能“顺手简化”；不写机械翻译语法的注释和文件头大横幅。
 - **测试聚焦真实行为**：中转网关、媒体幂等提交、Git 写入保护、文件审批必须有针对边界与失败路径的真实测试；严禁写“mock 了被测对象本身然后断言 mock 被调过”的假测试。
 - **改后自检**：提交前确认改动范围符合任务单、无超过 800 行软警戒/1,000 行硬上限的新增或修改源码文件、无纯透传冗余碎文件、无遗留调试日志和明文密钥。
+
+## 7. 可复验的协作约定
+
+- 接口先改 contracts 的公开类型，标明缺失值、兼容、失败与取消路径。Web 只依赖契约与受控客户端。宿主核对主窗口、参数和权限。核心层不能依赖 UI，新增依赖需记录来源、许可和维护成本。
+- 变更围绕一个用户行为。超过 500 行就评估拆分，超过 800 行的变更在 PR 说明边界和缩减计划，超过 1,000 行由脚本阻断。保持排版可读。脚本识别直接导入，间接依赖和跨区行为仍需人工审查。
+- 账号与计费变动须验证拒绝、断网、退出、迟到回调及旧数据。钱包、额度和实际扣费分开。持久化凭据走宿主，官方面板只用临时授权。不得从日志、历史或浏览器存储恢复授权。
+- 按[贡献验收](../CONTRIBUTING.md)执行。UI 按[前端交接](frontend-handoff.md)保留证据，影响安装、迁移或依赖时还需验证旧版升级和回退。

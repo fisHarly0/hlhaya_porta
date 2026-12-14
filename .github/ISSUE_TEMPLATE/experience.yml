@@ -1,0 +1,45 @@
+name: 界面与性能
+description: 报告布局、无障碍、动画或性能问题
+title: "[体验] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请先搜索已有问题。不要提交真实对话、密钥、账号或未脱敏日志。涉及越权或泄漏请停止填写，按仓库 SECURITY.md 私下报告。
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 平台
+      options:
+        - Windows 桌面
+        - Web
+        - Core 或 CLI
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 应用版本或提交、系统版本
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 入口与复现
+      description: 写明界面入口、操作路径、会话长度和复现频率。
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: 显示和输入环境
+      description: 屏幕或窗口尺寸、主题、字号、刷新率、键盘和减弱动态效果设置。未知项写未知。
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 实际表现与预期
+      description: 指出卡顿或遮挡发生的位置。可提供脱敏前后图、原速录屏或相同条件的耗时记录。
+    validations:
+      required: true

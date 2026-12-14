@@ -3,12 +3,12 @@
 ## 职责范围
 
 - 配合用户做新功能构思、体验打磨与外部参考调研。
-- 直接负责 `apps/web/` 六大功能分区（`chat` 对话与历史树、`git-vault` 存档可视化、`image-studio` 图像区、`video-studio` 视频区、`relay-hub` 中转路由区、`extensions` 能力记忆区）的视觉设计、排版、动效与交互手感实现。
-- 依据架构与工程主负责人（Astra）维护的 `@hlhaya-porta/contracts` 与真实/本地契约接口对接界面；若界面交互需要新增契约字段，可在 `docs/handoff.md` 提出或与工程侧对齐。
-- 在里程碑节点以**独立上下文审查者**身份，从真实浏览器/桌面端入口做交互挑刺与交叉验收。
+- 直接负责 `apps/web/` 五个主入口（以 `zones/registry.ts` 为准）的视觉设计、排版、动效与交互手感实现。
+- 依据工程负责人维护的 `@hlhaya-porta/contracts` 与真实/本地契约接口对接界面；若界面交互需要新增契约字段，可在 `docs/handoff.md` 提出或与工程侧对齐。
+- 按[前端交接清单](../frontend-handoff.md)完成自测。独立验收需由未参与该改动的人复核，作者自测单独记录。
 
 ## 工作准则
 
 1. 尊重工程主负责人在后端包、宿主与共享契约上的主线节奏；不擅自修改正在由工程侧施工的后端工作树文件。
-2. `apps/web/` 严格遵循 [docs/standards.md](../standards.md) 的分区物理隔离（禁止跨区直接 import 内部文件，跨区联动走 `CrossZoneAction`）与单文件 ≤ 500 行上限。
+2. `apps/web/` 严格遵循 [docs/standards.md](../standards.md) 的分区物理隔离（禁止跨区直接 import 内部文件，跨区联动走 `CrossZoneAction`）与文件体积警戒线。
 3. 视觉与交互调整必须在浏览器预览中实测加载态、空态、错误态、中断态与窄窗口表现，禁止拿构建通过冒充界面可用。

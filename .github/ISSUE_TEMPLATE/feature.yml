@@ -1,0 +1,45 @@
+name: 功能建议
+description: 描述未满足的使用场景
+title: "[建议] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请先搜索已有问题。不要提交真实对话、密钥、账号或未脱敏日志。涉及越权或泄漏请停止填写，按仓库 SECURITY.md 私下报告。
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 平台
+      options:
+        - Windows 桌面
+        - Web
+        - Core 或 CLI
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 应用版本或提交、系统版本
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: 使用场景
+      description: 谁在什么情况下遇到什么困难？
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议与替代方案
+      description: 描述最小改动、当前替代方法和取舍。
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 如何验收
+      description: 给出一个具体操作、预期结果和一个应保持不变的行为。
+    validations:
+      required: true
