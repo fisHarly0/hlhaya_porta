@@ -36,6 +36,8 @@ $portable = Join-Path $ReleaseDir 'portable'
 $manifestFile = Join-Path $portable 'release-files.json'
 $manifest = Get-Content -LiteralPath $manifestFile -Raw | ConvertFrom-Json
 $expectedVersion = (Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\VERSION') -Raw).Trim()
+$expectedBuild = (Get-Content -Raw (Join-Path $PSScriptRoot '..\versions.json') | ConvertFrom-Json).desktop[-1].build
+if ($manifest.build -ne $expectedBuild) { throw "Expected build $expectedBuild" }
 if ($manifest.version -ne $expectedVersion) { throw "Release acceptance gate requires the $expectedVersion package" }
 $setup = Join-Path $ReleaseDir "hlhaya-porta-$($manifest.version)-setup-x64.exe"
 $shellSnapshot = Join-Path $PSScriptRoot '..\apps\desktop\test\release-registration.ps1'

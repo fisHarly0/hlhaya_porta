@@ -41,7 +41,7 @@
 ```text
 hlhaya_porta/
 ├── AGENTS.md                   # 工程规范与模块边界
-├── VERSION                     # 当前发行版本号（3.1.0）
+├── VERSION                     # 当前工作版本，按 versions.json 同步
 ├── THIRD_PARTY_NOTICES.md      # 开源许可证全文与净室启发声明
 ├── docs/
 │   ├── ACKNOWLEDGMENTS.md      # 分层开源致谢与设计灵感名录

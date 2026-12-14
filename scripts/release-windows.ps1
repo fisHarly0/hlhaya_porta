@@ -12,8 +12,10 @@ if (!$BuildRoot) {
                else { Join-Path 'F:\dev\build\hlhaya_porta' (Split-Path -Leaf $repo) }
 }
 $version = (Get-Content -LiteralPath (Join-Path $repo 'VERSION') -Raw).Trim()
-if ($version -notmatch '^(\d+)\.(\d+)\.(\d+)(?:-rc(\d+))?$') { throw 'Unsupported VERSION' }
-$winVersion = "$($Matches[1]).$($Matches[2]).$($Matches[3]).$(if ($Matches[4]) {$Matches[4]} else {0})"
+& node (Join-Path $PSScriptRoot 'version.mjs')
+if ($LASTEXITCODE) { throw 'Invalid build record' }
+$buildNumber = (Get-Content -Raw (Join-Path $repo 'versions.json') | ConvertFrom-Json).desktop[-1].build
+$winVersion = "$($version.Split('-')[0]).$buildNumber"
 $OutputRoot = [IO.Path]::GetFullPath($OutputRoot)
 $CacheRoot = [IO.Path]::GetFullPath($CacheRoot)
 foreach ($dir in @($repo, $OutputRoot, $CacheRoot)) {

@@ -4,17 +4,18 @@
 .env.example[FC4T]: F:提供回环地址、数据目录和调试渠道的脱敏环境样例 | R:- | A:- | S:默认绑定 127.0.0.1:18790，仅作 Headless 样例且正式密钥须经 DPAPI 保管
 .gitattributes[FV5T]: F:统一文本工作树为 LF，稳定跨平台原始字节指纹 | R:- | A:- | S:覆盖用户 autocrlf 设置
 .gitignore[FS5T]: F:排除凭据、构建产物及 SQLite 主库与旁文件 | R:- | A:- | S:保留脱敏 .env.example
-AGENTS.md[SG8S]: F:规定工程和界面职责、模块依赖、文件体积、交接及索引治理 | R:code:docs/standards.md,code:docs/frontend-handoff.md,code:CONTRIBUTING.md | A:仓库协作入口 | S:按任务分工，界面不得改变契约和授权边界。两仓维护各自索引
-CHANGELOG.md[SV5T]: F:按版本记录桌面工作台演进及个人记录与临时授权预览 | R:code:VERSION,code:docs/specs/045-personal.md | A:版本变更记录 | S:3.2.0-rc1 仅为本地预览
+AGENTS.md[SG8S]: F:规定工程和界面职责、模块依赖、文件体积、交接及索引治理 | R:code:docs/standards.md,code:docs/frontend-handoff.md,code:CONTRIBUTING.md,code:docs/versioning.md | A:仓库协作入口 | S:按任务分工，界面不得改变契约和授权边界。两仓维护各自索引
+CHANGELOG.md[SV5T]: F:按版本记录桌面工作台演进及个人记录与临时授权预览 | R:code:VERSION,code:docs/specs/045-personal.md,code:docs/versioning.md | A:版本变更记录 | S:3.2.0-rc1 仅为本地预览
 LICENSE[SG3T]: F:授予项目的 MIT 使用及再分发许可 | R:- | A:- | S:再分发保留版权与许可
-README.md[SG5T]: F:介绍五区工作台、命令行和安装验证路径，提供个人记录预览与贡献入口 | R:code:VERSION,code:docs/specs/045-personal.md | A:桌面仓首页 | S:保留稳定版安装说明和预览版差异
+README.md[SG5T]: F:介绍五区工作台、命令行和安装验证路径，提供个人记录预览与贡献入口 | R:code:VERSION,code:docs/specs/045-personal.md,code:docs/versioning.md | A:桌面仓首页 | S:保留稳定版安装说明和预览版差异
 SECURITY.md[SS7T]: F:规定凭据、文件、付费任务及私密安全报告处理 | R:code:apps/desktop/src/vault.ts,code:CONTRIBUTING.md | A:安全策略 | S:付费媒体任务需要幂等键。敏感证据不得进入公开讨论
 VERSION[FV5T]: F:指定当前桌面候选版本 3.2.0-rc1 | R:code:package.json,code:scripts/release-windows.ps1 | A:版本号 | S:各工作区包须同步
 package.json[FV7T]: F:锁定工作区工具版本、包版本并串联全仓类型、构建、隔离测试与 Windows 交付命令 | R:code:VERSION,code:scripts/test-isolated.mjs,code:scripts/release-windows.ps1 | A:build,typecheck,test,test:workspace,release:windows | S:类型检查先构建各依赖声明，发布版本需与所有工作区包一致
 pnpm-workspace.yaml[FV6T]: F:登记九个工作区的包路径、构建许可与依赖策略，关闭跨工作树的全局虚拟链接 | R:code:pnpm-lock.yaml,code:scripts/test-isolated.mjs | A:- | S:不同工作树复用包内容，各自保留实际依赖链接
 tsconfig.base.json[FV5T]: F:规定共享的严格类型检查、NodeNext 模块和声明产物设置 | R:- | A:- | S:强制 NodeNext 解析与 strict 模式，跨文件引用须显式带 .js 后缀并输出声明映射
 THIRD_PARTY_NOTICES.md[SG6M]: F:汇集上游开源许可证全文、MCP 固定依赖表及 025–034 内置 LGPL-2.1+ FFmpeg、open-design、HyperFrames、CodeMirror 6 等致谢声明 | R:code:docs/reuse-registry.md,code:docs/ACKNOWLEDGMENTS.md,code:apps/web/src/theme/AcknowledgmentsModal.tsx | A:- | S:内置 FFmpeg 禁含 GPL/nonfree 编译项且随包附源码归档，CodeMirror 6 按 MIT 许可证保留声明
-CONTRIBUTING.md[SQ7T]: F:规定开源反馈受理、风险分级、PR 证据和合并检查 | R:code:.github/PULL_REQUEST_TEMPLATE.md,code:docs/standards.md | A:贡献指南 | S:高风险变更要独立审查并由负责人确认，不能以合并代替复验
+CONTRIBUTING.md[SQ7T]: F:规定开源反馈受理、风险分级、PR 证据和合并检查 | R:code:.github/PULL_REQUEST_TEMPLATE.md,code:docs/standards.md,code:docs/versioning.md | A:贡献指南 | S:高风险变更要独立审查并由负责人确认，不能以合并代替复验
+versions.json[FV8T]: F:按顺序保存桌面产品版本、构建号与任务引用 | R:code:scripts/version.mjs | A:version,build,task | S:首条是迁移起点，末条驱动同步，旧记录须与 Git 基线一致
 
 ===/<repository>/apps/desktop/assets/===
 preload.cjs[IS8M]: F:向工作台与速问窗口提供冻结的宿主方法白名单、个人记录调用与受控事件转发 | R:code:apps/desktop/src/bridge.ts,code:packages/contracts/src/desktop.ts,code:apps/desktop/test/electron-runner.mjs | A:window.porta | S:不得暴露原始 IPC。个人授权由宿主进一步限制为主窗口调用
@@ -358,6 +359,7 @@ resume-after-015.md[SW7T]: F:保存 015 暂停点，汇总已交付阶段、后�
 ACKNOWLEDGMENTS.md[SG5T]: F:分层登记自有前置移植、MIT/Apache-2.0 模块移植及 025–042 开放协议（含 OOXML/PDF 1.7/Readability 净室实现）与上游来源 | R:code:THIRD_PARTY_NOTICES.md,code:docs/reuse-registry.md,code:apps/web/src/theme/AcknowledgmentsModal.tsx | A:- | S:新增开源借鉴须同步维护本文件、THIRD_PARTY_NOTICES.md、reuse-registry.md 与前端致谢弹窗
 resume-after-034.md[SG7S]: F:汇总034结束后的接续基线、接班只读探针、025–034交付台账、架构边界、035–037与商业化缺口及F盘构建避坑指南 | R:code:AGENTS.md,code:docs/handoff.md,code:docs/verification.md,code:docs/specs/032-standards-and-coding-agent-core.md | A:- | S:严禁未经确认直接动代码或往C盘写缓存，须先在D盘主仓跑只读探针并确认角色
 frontend-handoff.md[SU7T]: F:列明桌面 UI 修复范围、关键入口和交互复验路径 | R:code:docs/roles/design.md,code:docs/specs/045-personal.md | A:前端交接清单 | S:浏览器预览不能替代 Electron 的宿主、权限和托盘行为验收
+versioning.md[SV7T]: F:说明桌面 Windows 资源版本与历史候选版的衔接与交付核验 | R:code:versions.json,code:scripts/version.mjs,code:CHANGELOG.md | A:交付操作、平台映射 | S:仅可在对应平台末尾追加交付，任务编号不触发产品升版
 
 ===/<repository>/docs/roles/===
 design.md[SU5T]: F:规定界面负责人在五个主入口的设计和交互验证职责 | R:code:docs/frontend-handoff.md,code:docs/standards.md | A:界面职责 | S:作者自查与独立审查分开记录
@@ -717,15 +719,17 @@ build-brand.py[OV5T]: F:从三个定稿 SVG 光栅化生成 P01、P07、P12 的�
 test-isolated.mjs[OQ8T]: F:创建私有运行目录和整仓临时身份，为 Windows 子进程建立标准 AppData 目录并禁用测试用 PowerShell 模块分析缓存 | R:code:scripts/test-private-directory.mjs,code:package.json | A:- | S:USERPROFILE 下保留 Roaming 与 Local；传给直接 PowerShell 辅助进程的缓存路径是 NUL，退出仅清理当次目录
 verify-codex-loopback-frames.mjs[TQ6T]: F:构造文本或受控命令工具的真实 Responses SSE 序列，为固定版本引擎回环验收返回确定性响应 | R:code:scripts/verify-codex-loopback.mjs | A:frames | S:工具调用的增量、完成事件与最终响应使用同一调用身份
 verify-codex-loopback.mjs[TN8L]: F:用真实官方程序及隔离回环模型验证握手、文本流、登记命令批准和拒绝，核对实际进程、结果与请求数 | R:code:packages/core/src/engine-approvals.ts,code:scripts/verify-codex-loopback-frames.mjs | A:- | S:回环模型不得收到认证；按实际版本输出、工作区零写和本次进程树验证一次性批准
-release-layout.mjs[OV8S]: F:物理装配正式工作台、已构建包、限定运行依赖和 CLI，生成许可、逐文件摘要及编译时的卸载清单 | R:code:scripts/release-windows.ps1,code:apps/desktop/packaging/windows.nsi | A:- | S:要求正式 Web 和 CLI 入口，拒绝包内链接和冲突的依赖版本
-release-verify.ps1[TV8S]: F:按仓内 VERSION 核对 Windows 离线载荷、内置 MinGit 及内置 LGPL FFmpeg 非 GPL 标志与 1s 视频离线合成，校验负向目录拒绝并执行三次净室冷启动验收 | R:code:VERSION,code:apps/desktop/test/release-registration.ps1,code:apps/desktop/test/release-window.ps1 | A:- | S:拦截含 --enable-gpl 或 --enable-nonfree 的 FFmpeg 并校验随包源码，卸载后保留非自有文件与用户数据库
-release-windows.ps1[OV8S]: F:核对固定 Electron、NSIS、rcedit、MinGit、LGPL FFmpeg 及对应源码归档的 SHA-256，生成独立便携目录与安装器 | R:code:scripts/ensure-portable-ffmpeg.ps1,code:scripts/release-layout.mjs,code:apps/desktop/packaging/windows.nsi | A:- | S:显式 Fetch 才下载，全部二进制与源码包通过哈希核验后入缓存；已有发行目录禁止覆盖
+release-layout.mjs[OV8S]: F:物理装配正式工作台、已构建包、限定运行依赖和 CLI，生成许可、逐文件摘要及编译时的卸载清单 | R:code:scripts/release-windows.ps1,code:apps/desktop/packaging/windows.nsi,code:versions.json | A:- | S:要求正式 Web 和 CLI 入口，拒绝包内链接和冲突的依赖版本
+release-verify.ps1[TV8S]: F:按仓内 VERSION 与构建号 核对 Windows 离线载荷、内置 MinGit 及内置 LGPL FFmpeg 非 GPL 标志与 1s 视频离线合成，校验负向目录拒绝并执行三次净室冷启动验收 | R:code:VERSION,code:apps/desktop/test/release-registration.ps1,code:apps/desktop/test/release-window.ps1,code:versions.json | A:- | S:拦截含 --enable-gpl 或 --enable-nonfree 的 FFmpeg 并校验随包源码，卸载后保留非自有文件与用户数据库
+release-windows.ps1[OV8S]: F:核对固定 Electron、NSIS、rcedit、MinGit、LGPL FFmpeg 及对应源码归档的 SHA-256，生成独立便携目录与安装器 | R:code:scripts/ensure-portable-ffmpeg.ps1,code:scripts/release-layout.mjs,code:apps/desktop/packaging/windows.nsi,code:versions.json | A:- | S:显式 Fetch 才下载，全部二进制与源码包通过哈希核验后入缓存；已有发行目录禁止覆盖
 test-private-directory.mjs[IS8T]: F:在已知父目录下按随机名创建私有测试根，Windows 调用固定系统脚本，POSIX 直接创建并核验 0700 | R:code:scripts/test-private-directory.ps1,code:scripts/test-isolated.mjs | A:createPrivateTestDirectory verifyPrivateTestDirectory | S:前缀限制为短字符集合，必须通过实际权限读取后才能写入测试配置
 test-private-directory.ps1[IS8T]: F:在 Windows 创建目录时传入只属当前用户的受保护 DACL，回读所有者、规则和子项继承位 | R:code:scripts/test-private-directory.mjs | A:- | S:拒绝重解析点、额外访问者、错误所有者及不能向目录和文件继承的规则，调用者的共享父目录权限不变
 ensure-portable-ffmpeg.ps1[OV6T]: F:校验锁定的 Windows x64 LGPL 共享版 FFmpeg 压缩包与精确提交源码归档 SHA-256，解压并断言零 GPL/nonfree 编译项 | R:code:scripts/release-windows.ps1,code:packages/core/src/ffmpeg-service.ts | A:- | S:任一文件哈希不符或检测到 --enable-gpl/--enable-nonfree 立即终止构建
 acceptance.mjs[XQ7S]: F:校验 PR 说明、贡献入口、包边界、敏感文件、行数与版本一致性 | R:code:.github/PULL_REQUEST_TEMPLATE.md,code:VERSION,code:docs/standards.md | A:missingSections,privateFile,boundaries,check | S:PR 仅解析为数据，直接导入检查不能替代人工依赖审查
 acceptance.test.mjs[TQ5T]: F:用正常与违规样本验证模板、包边界和敏感文件规则 | R:code:scripts/acceptance.mjs | A:Node 规则回归 | S:-
 verify-account-flow.mjs[TI7S]: F:校验多端授权策略、S256、回调绑定、取消及过时请求 | R:code:docs/specs/044-account.json,code:docs/specs/044-optional-account.md | A:策略文件及可选跨仓副本 | S:仅验证协议样例，未与真实站点交换授权码
+version.mjs[XV8T]: F:校验产品版本与构建记录，生成并按需同步工作区清单及 VERSION | R:code:versions.json,code:scripts/version.test.mjs | A:order,validate,plan,--sync,--base | S:本地默认比对 HEAD，持续集成读取事件基线。仅初始行兼容旧 rc1 拼法
+version.test.mjs[TV6T]: F:验证预发布格式、递增与历史保护，对模拟配置执行重复同步 | R:code:scripts/version.mjs,code:versions.json | A:node --test | S:只在内存规划改动，不写回原生工程
 
 ===/<repository>/apps/web/src/workspace-dock/===
 NOTICE-CODE-CODEX.md[SG5T]: F:保留移植文件浏览器模型的上游署名与许可 | R:code:THIRD_PARTY_NOTICES.md | A:- | S:明确排除上游背景媒体与 launcher 二进制，仅保留 6 份纯 TS 模型的 MIT 改编署名
@@ -931,4 +935,4 @@ feature.yml[FQ4T]: F:收集新功能的场景、替代方案和可观察结果 |
 PULL_REQUEST_TEMPLATE.md[SQ5T]: F:规定 PR 的目标、风险、证据、审查与回退五段结构 | R:code:scripts/acceptance.mjs | A:PR 描述模板 | S:HTML 注释不计入正文
 
 ===/<repository>/.github/workflows/===
-acceptance.yml[OQ7T]: F:在主线推送和 PR 更新时验证贡献入口、仓库约束及账号协议 | R:code:scripts/acceptance.mjs,code:scripts/verify-account-flow.mjs | A:Desktop acceptance | S:使用只读权限，不执行实际生产登录或完整 Electron 验收
+acceptance.yml[OQ7T]: F:在主线推送和 PR 更新时验证贡献入口、仓库约束及账号协议 | R:code:scripts/acceptance.mjs,code:scripts/verify-account-flow.mjs,code:scripts/version.mjs | A:Desktop acceptance | S:使用只读权限，不执行实际生产登录或完整 Electron 验收

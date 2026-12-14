@@ -2,6 +2,8 @@
 
 提交前先读[工程标准](docs/standards.md)、[界面交接](docs/frontend-handoff.md)和[安全说明](SECURITY.md)。请在对应仓库提交。涉及两仓时各留一份可独立验证、可独立撤销的改动，互链并注明兼容顺序。
 
+准备交付时按[版本与构建规范](docs/versioning.md)同步版本。日常 PR 保留任务或 Issue 编号，无需逐次升版。
+
 ## Issue 怎样受理
 
 | 类型 | 提交人提供 | 维护者确认 |
@@ -38,6 +40,8 @@
 使用 Node.js 24，在仓库根目录运行以下离线命令，无需安装依赖。
 
 ```sh
+node scripts/version.mjs
+node --test scripts/version.test.mjs
 node --test scripts/acceptance.test.mjs
 node scripts/acceptance.mjs
 node scripts/verify-account-flow.mjs

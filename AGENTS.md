@@ -4,7 +4,7 @@
 
 `hlhaya_porta` 是一款支持自选模型服务的桌面对话、创作与工程工作台。
 
-- **当前版本**：见根目录 `VERSION`（与 `package.json` 保持单一版本源一致），持续迭代记录见 [CHANGELOG.md](CHANGELOG.md)。
+- **当前版本**：见根目录 `VERSION`（从 [构建记录](versions.json) 同步，见[版本规范](docs/versioning.md)），持续迭代记录见 [CHANGELOG.md](CHANGELOG.md)。
 - **技术栈**：TypeScript Monorepo（pnpm workspace）、Node.js 24+ Headless Core Daemon、SQLite、Electron 桌面壳（预留 Tauri 替换边界）、React 前端界面（`apps/web`）、MCP SDK。
 - **运行平台与路径**：Windows 优先（PowerShell 环境），兼顾跨平台路径处理；主线仓固定在 `D:\AAA PROJECT\hlhaya_porta`，构建产物放 `F:\dev\build\hlhaya_porta`，缓存放 `F:\dev\cache\hlhaya_porta`，并行开发/实验分支（git worktree）统一放 `F:\hlhaya_porta-worktrees\<分支名>`，不污染 C 盘。
 

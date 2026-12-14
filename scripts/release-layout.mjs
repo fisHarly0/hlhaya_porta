@@ -8,7 +8,8 @@ const [buildRoot, portable, includes] = process.argv.slice(2);
 if (!buildRoot || !portable || !includes) throw new Error('Expected physical build, portable and installer include directories');
 const repo = fileURLToPath(new URL('../', import.meta.url));
 const version = readFileSync(path.join(repo, 'VERSION'), 'utf8').trim();
-if (!/^\d+\.\d+\.\d+(?:-[a-z]+\d+)?$/.test(version)) throw new Error('Invalid package version');
+const {build,version:registered}=JSON.parse(readFileSync(path.join(repo,'versions.json'),'utf8')).desktop.at(-1);
+if (version!==registered) throw new Error('Unregistered package version');
 const json = (file) => JSON.parse(readFileSync(file, 'utf8'));
 const save = (file, value) => writeFileSync(file, JSON.stringify(value, null, 2) + '\n');
 const app = path.join(portable, 'resources', 'app');
@@ -95,7 +96,7 @@ function walk(root, rel = '', result = { files: [], dirs: [] }) {
   return result;
 }
 const { files, dirs } = walk(portable);
-save(path.join(portable, 'release-files.json'), { version, platform: 'win32-x64', files });
+save(path.join(portable, 'release-files.json'), { version, build, platform: 'win32-x64', files });
 const nsisPath = (p) => p.replaceAll('/', '\\');
 const owned = [...files.map((x) => x.path), 'release-files.json'];
 const commands = owned.flatMap((p) => {
