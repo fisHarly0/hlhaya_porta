@@ -323,6 +323,7 @@ export function App() {
           }
         >
           <ShellRail
+            conn={conn}
             activeZone={resolvedZone}
             railCollapsed={railCollapsed}
             brandMark={brandMark}

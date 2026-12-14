@@ -1,3 +1,6 @@
+import { useState } from "react";
+import { PersonalPanel } from "./PersonalPanel";
+import type { DaemonConnectionConfig } from "./shared/daemon-client";
 import type { ZoneId } from "@hlhaya-porta/contracts";
 import { useSpringLoadedRail } from "./shared/drag-bus";
 import {
@@ -11,6 +14,7 @@ import {
 import { ZONE_MANIFESTS, normalizeZoneId } from "./zones/registry";
 
 interface ShellRailProps {
+  conn: DaemonConnectionConfig;
   activeZone: ZoneId;
   railCollapsed: boolean;
   brandMark: BrandMarkVariant;
@@ -29,6 +33,7 @@ interface ShellRailProps {
 }
 
 export function ShellRail({
+  conn,
   activeZone,
   railCollapsed,
   brandMark,
@@ -45,6 +50,7 @@ export function ShellRail({
   onOpenOnboarding,
   onToggleConnBar,
 }: ShellRailProps) {
+  const [personal, showPersonal] = useState(false);
   const normalizedActive = normalizeZoneId(activeZone);
   const { primingZoneId, bindRailItem } = useSpringLoadedRail(onSelectZone);
 
@@ -94,6 +100,12 @@ export function ShellRail({
       </div>
 
       <div className="porta-rail-foot">
+        <button type="button" className="rail-util-btn" title="个人记录" aria-label="个人记录"
+          onClick={() => showPersonal(true)}>
+          <Icon name="history" size={14} />
+          <span className="rail-util-text">个人记录</span>
+        </button>
+        {personal && <PersonalPanel conn={conn} close={() => showPersonal(false)} />}
         <button
           type="button"
           className="rail-util-btn"

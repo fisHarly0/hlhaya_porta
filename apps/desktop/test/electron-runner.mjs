@@ -49,6 +49,27 @@ const faults = { gitDetail: 0, gitPages: [] };
 dialog.showErrorBox = (title, body) => console.error('HOST_STARTUP_ERROR', title, body);
 let opened = 0;
 globalThis.fetch = async (url, options) => {
+  if (String(url).startsWith('https://api.hlhaya.cn/')) {
+    assert.equal(options.headers.Authorization, 'Bearer mock-personal-only');
+    assert.equal(options.redirect, 'error');
+    const route = new URL(url);
+    if (route.pathname === '/v1/models') return Response.json({data:[{id:'test-a'}]});
+    if (route.pathname === '/v1/usage') {
+      const end = Date.parse(route.searchParams.get('end_date'));
+      const daily_usage = Array.from({length:90},(_,i)=>{
+        const raw = (i*13+9)%23;
+        const requests = raw < 8 ? 0 : raw;
+        return { date:new Date(end-i*86400000).toISOString().slice(0,10),
+          requests,total_tokens:requests*524,actual_cost:requests*.01 };
+      });
+      const total = {requests:881,total_tokens:461644,actual_cost:8.81};
+      return Response.json({mode:'unrestricted',balance:18.5,usage:{total},daily_usage,
+        model_stats:[{model:'test-a',...total}]});
+    }
+    assert.equal(route.pathname, '/v1/chat/completions');
+    assert.deepEqual(JSON.parse(options.body).messages,[{role:'user',content:'private-a'}]);
+    return Response.json({choices:[{message:{content:'personal response'}}]});
+  }
   if (
     String(url).endsWith('/listDirectory') &&
     faults.pauseDirectory &&
@@ -228,13 +249,30 @@ async function run() {
     assert.equal(await page.js('typeof window.require'), 'undefined');
     assert.deepEqual(
       (await page.js('Object.keys(window.porta)')).sort(),
-      'status pickWorkspace saveCredential createSession turn run cancel sessions sessionTree sessionDetail forkSession listQueue enqueue queueAction getApproval decideApproval gitHistory gitCommit subscribeRunEvents listWorkspaces listDirectory readText saveText workingDiff fileChanges undoFile restoreFile previewRestore collaborationCatalog collaborationCreate collaborationList collaborationTask collaborationAction collaborationOverview teamCreate teamDetail teamAction teamDelivery studioCatalog studioPreview studioSubmit studioJobs studioJob studioAssets studioAsset studioJobAction studioImport studioBytes workspaceMemory changeMemory routingStatus switchRouting relayUsage channelBalance extensionsState setExtensionSafeMode setMcpServer setWorkspaceSkill searchExtensionTools workspaceAoci switchboardState switchboardCopyTemplate switchboardPreviewImport switchboardDiscardImport switchboardConfirmImport switchboardAdd switchboardDiscover switchboardSyncModels switchboardProbeMagpie switchboardSaveGroup switchboardUnrest switchboardRotate switchboardPreviewCli switchboardApplyCli switchboardSaveProfile switchboardPreviewProfile engineStatus schedules createSchedule scheduleAction scheduleProposal exportDiagnostics exportSupportBundle'
+      'personal status pickWorkspace saveCredential createSession turn run cancel sessions sessionTree sessionDetail forkSession listQueue enqueue queueAction getApproval decideApproval gitHistory gitCommit subscribeRunEvents listWorkspaces listDirectory readText saveText workingDiff fileChanges undoFile restoreFile previewRestore collaborationCatalog collaborationCreate collaborationList collaborationTask collaborationAction collaborationOverview teamCreate teamDetail teamAction teamDelivery studioCatalog studioPreview studioSubmit studioJobs studioJob studioAssets studioAsset studioJobAction studioImport studioBytes workspaceMemory changeMemory routingStatus switchRouting relayUsage channelBalance extensionsState setExtensionSafeMode setMcpServer setWorkspaceSkill searchExtensionTools workspaceAoci switchboardState switchboardCopyTemplate switchboardPreviewImport switchboardDiscardImport switchboardConfirmImport switchboardAdd switchboardDiscover switchboardSyncModels switchboardProbeMagpie switchboardSaveGroup switchboardUnrest switchboardRotate switchboardPreviewCli switchboardApplyCli switchboardSaveProfile switchboardPreviewProfile engineStatus schedules createSchedule scheduleAction scheduleProposal exportDiagnostics exportSupportBundle'
         .concat(' engineSettings engineRescan engineSave customChannelSave customChannelEnabled customChannelDelete customChannelProbe switchBudget switchBudgetChange switchBundleExport switchBundlePreview switchBundleApply mcpLaunch copyMcpConfig sessionAction trashedSessions searchSessions compactSession compareBranches searchWorkspaceFiles searchWorkspaceSymbols findWorkspaceReferences workspaceDiagnostics readGitContext promptTemplates savePromptTemplates previewRewind executeRewind uploadChatImage readChatImage prepareChatDocument workspaceChecks saveWorkspaceCheckProfile deleteWorkspaceCheckProfile startWorkspaceCheck getWorkspaceCheckRun cancelWorkspaceCheckRun handoffWorkspaceCheckFailure startWorkspaceTerminal writeWorkspaceCheckStdin subscribeCheckRunEvents studioUploadMask studioStoryboard studioSaveStoryboard studioExportStoryboard startAssetDrag studioComfyInspect studioComfyPreflight studioComfyFree studioComfyInterrupt studioComfyRecipes studioComfySaveRecipe studioCanvasRead studioCanvasApply studioCanvasGenerateNode personaList personaSave personaRemove studioOmniCompile studioExtractTailFrame studioIngestAudio studioRenderTimeline sessionDesignContract toggleSessionDesignContract studioRenderHyperFrames arenaList arenaStart arenaWait arenaSelectWinner subscribeArenaEvents editSessionMessage swipeSessionMessage relayCacheSavings knowledgeState knowledgeSaveConfig knowledgeSync knowledgeQuery knowledgeImportUrl pipelineList pipelineGet pipelineStart pipelineCancel evalList evalRun remoteBridgeState remoteBridgeSaveConfig remoteBridgeSaveToken remoteBridgeCreatePairCode remoteBridgeUnpair remoteBridgePollOnce openQuickAsk expandQuickAskSession')
         .split(' ')
         .sort(),
     );
     await assert.rejects(page.js("window.porta.saveCredential('unlisted','fixture')"));
     if (process.env.PORTA_FIXTURE_SECRET) {
+      await page.js('document.querySelector("button[aria-label=个人记录]").click()');
+      await page.wait('document.querySelectorAll(".pr-grid button").length===31');
+      await page.click('hlhaya');
+      await page.input('.pr-auth input','mock-personal-only');
+      await page.click('授权并查看');
+      await page.wait('document.querySelectorAll(".pr-grid button").length===90');
+      await page.text('18.50 USD');
+      await page.text('461,644');
+      await page.click('打开官方对话');
+      await page.input('dialog.personal textarea','private-a');
+      await page.click('发送',true);
+      await page.text('personal response');
+      await page.click('退出授权');
+      await page.wait('document.querySelector(".pr-auth input")?.value===""');
+      assert.equal(await page.js('document.body.innerText.includes("personal response")'), false);
+      assert.equal(await page.js('JSON.stringify(localStorage).includes("mock-personal-only")'), false);
+      await page.js('document.querySelector("button[aria-label=关闭个人记录]").click()');
       await page.click('中转路由');
       await page.input('input[aria-label="渠道密钥"]', process.env.PORTA_FIXTURE_SECRET);
       await page.click('加密写入');

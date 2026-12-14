@@ -137,7 +137,34 @@ import type {
 } from "./index.js";
 import type { FinanceBridge } from './budgets.js';
 import type { McpClient, McpLaunch } from './mcp-config.js';
+export type PersonalCommand =
+  | { action: 'authorize'; key: string }
+  | { action: 'logout' }
+  | { action: 'refresh' | 'clear'; session: string }
+  | { action: 'ask'; session: string; model: string; text: string };
+
+export type PersonalMetric = {
+  requests: number;
+  tokens: number | null;
+  cost: number | null;
+};
+export interface PersonalReport {
+  label: string;
+  balance: number | null;
+  unlimited: boolean;
+  days: (PersonalMetric & { date: string })[] | null;
+  models: (PersonalMetric & { model: string })[];
+  total: PersonalMetric | null;
+  end: string;
+}
+export type PersonalResult =
+  | { kind: 'error'; message: string; denied: boolean }
+  | { kind: 'closed' }
+  | { kind: 'answer'; text: string }
+  | { kind: 'ready'; session: string; models: string[]; report: PersonalReport | null };
+
 export interface PortaDesktopBridge extends WorkspaceFileBridge, InsightsBridge, SwitchboardDesktopBridge, FinanceBridge {
+  personal?(command: PersonalCommand): Promise<PersonalResult>;
   uploadChatImage(input: UploadChatImageInput): Promise<ChatImageAttachment>;
   readChatImage(sha256: string): Promise<ChatImageBytes>;
   prepareChatDocument(input: PrepareChatDocInput): Promise<ChatDocAttachment>;

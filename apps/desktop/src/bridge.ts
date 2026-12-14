@@ -23,6 +23,7 @@ import {
   teamActionInput,
 } from '@hlhaya-porta/core';
 import type { startHost } from './host.js';
+import { PersonalSession, personalCommand } from './personal.js';
 import { Subscriptions } from './subscriptions.js';
 import { installChannelBridge } from './channel-bridge.js';
 import { installCheckBridge } from './check-bridge.js';
@@ -66,6 +67,11 @@ export function installBridge(
     });
     installed.push(topic);
   }
+  const account = new PersonalSession();
+  bind('personal', z.tuple([personalCommand]), command => {
+    if (activeSender !== contents) throw new Error('Untrusted renderer');
+    return account.run(command);
+  });
   const id = z.uuid(),
     label = z.string().trim().min(1).max(300);
   const session = (key: string) => '/api/sessions/' + key;
@@ -432,6 +438,7 @@ export function installBridge(
   bind('unsubscribe', z.tuple([id]), (key) => subs.stop(key));
   contents.on('did-start-navigation', (details) => {
     if (details.isMainFrame && !details.isSameDocument) {
+      account.close();
       subs.clear();
       closeCheckSubs();
       closeArenaSubs();
@@ -439,6 +446,7 @@ export function installBridge(
     }
   });
   contents.on('render-process-gone', () => {
+    account.close();
     subs.clear();
     closeCheckSubs();
     closeArenaSubs();
@@ -446,6 +454,7 @@ export function installBridge(
   });
   const close = () => {
     clearImport();
+    account.close();
     subs.clear();
     closeCheckSubs();
     closeArenaSubs();
