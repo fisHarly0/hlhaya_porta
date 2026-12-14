@@ -349,7 +349,7 @@ export function App() {
                     size="sm"
                     disabled={bridgeAvailable}
                     variant={conn.mode === "mock" ? "primary" : "default"}
-                    onClick={() => setConn((p) => ({ ...p, mode: "mock" }))}
+                    onClick={() => setConn((p) => ({ ...p, mode: "mock", bootToken: "" }))}
                   >
                     本地预览态
                   </Button>
@@ -375,7 +375,7 @@ export function App() {
                         aria-label="Core Daemon 地址"
                         className="ui-input ui-input--mono"
                         value={conn.baseUrl}
-                        onChange={(e) => setConn((p) => ({ ...p, baseUrl: e.target.value }))}
+                        onChange={(e) => setConn((p) => ({ ...p, baseUrl: e.target.value, bootToken: "" }))}
                         placeholder="http://127.0.0.1:18790"
                       />
                       <input
@@ -384,7 +384,8 @@ export function App() {
                         className="ui-input ui-input--mono"
                         value={conn.bootToken}
                         onChange={(e) => setConn((p) => ({ ...p, bootToken: e.target.value }))}
-                        placeholder="X-Porta-Token"
+                        autoComplete="off"
+                        placeholder="启动令牌（刷新后需重填）"
                       />
                     </>
                   )}

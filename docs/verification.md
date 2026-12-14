@@ -16,6 +16,21 @@ Windows 预览 ZIP 的 1,137 个文件逐一核对哈希值，打包程序在独
 
 受测版本保留工作区原有五处未提交修改，未作生产发布或独立复审。原 043 测试结果不能作为本实现的测试结果。
 
+## 2026-12-14 · 手机端移入独立移动仓
+
+- 桌面基线仍为 `main@360804f`。移动仓路径为 `D:\AAA PROJECT\hlhaya_porta_mobile`，桌面源码没有 Android 导入或打包依赖。旧版 Web 连接修复保持原状。
+- 本地检查移动仓由自身脚本独立构建，Android 14 模拟器覆盖安装、主题与侧栏操作成功，普通动画和系统禁用动画时各 67 项断言通过。Android 0.2.0 调试包 SHA-256 为 `0fda62e17adfff4a0544c23adc875433c9453d829081b98f13ff39cf4d174df3`。iOS 仅检查项目引用和共用文案及色值。细节见 [移动端验收](../../hlhaya_porta_mobile/docs/verification.md)。
+- 本轮没有发布、真实 API 消费、个人手机操作、桌面重打包或独立复审。旧版 0.1.0 记录及 043 待修复项保留在下方。
+
+## 2026-12-13 · 接手审计与手机端
+
+- 基线 `main@360804f`。核对现有 3.1.0 Windows 安装器的大小与 SHA-256，符合下方历史记录。未重装，未重新跑全八包。主仓旧 Windows 和本次手机测试包各自独立。
+- Web 左侧「切换连接通道 → 直连 Core Daemon」输入虚构值，再改地址、刷新。旧版在 `node --test apps/web/test/connection-storage.test.mjs` 恢复了旧令牌，修复后通过。Edge 159.0.4402.55、1250×775 实测旧值清理、令牌只在内存、换地址归零、刷新后重填。Node 24.22.3 隔离执行 Web 测试 38/38，`tsc -p apps/web/tsconfig.json --noEmit` 和 `vite build --configLoader runner` 通过。
+- 043 的历史日志 `F:\dev\cache\hlhaya_porta\v3-043-sealed-test.log` 在桌面 40/43 中断。复用 active 构建，独立测试主目录串行执行桌面 rolling-log-and-restart、team、workbench 及 core 和 relay 的两个 station 测试文件，6/6 通过，约 201 秒。没有排除间歇失败。Core 测试只验了 Claude 侧配置，用内存凭据，尚无六端或真实账务验收。
+- 043 复现使用内存 SQLite 与假凭据。saveConfig 写入带口令的虚构代理后，响应已遮蔽，但 hlhaya_station_meta.proxy_url 含原始口令。再用替身在 apply-cli 返回冲突，已申请一次 Key，凭据与渠道已写入，bound_key_id、last_synced_at 仍为空。两项都需要回归与修复，未操作真实账号。
+- Android 在 `apps/android` 下。JDK 21.0.13.1、API 34、AAPT2 8.7.2、D8 9.4.24 与 apksig 8.7.2 离线构建。调试包 SHA-256 为 `0c1c8d22e40dd1cfb9ff3ff28f345b3e116647f5fb5c20c19624074831d4a99e`，v2/v3 签名通过。初次启动时模拟器系统出现无响应提示，恢复后复测 Android 14 x86_64、720×1600，冷启动 2801 ms。实测打开会话、中转站与电脑三个入口。独立自测包通过 29 个断言，模拟 POST 3 次，覆盖 HTTPS 限制、模型去重、余额与零额度、双轮消息、429 保留草稿、加密持久化和重开、换地址拒用旧密钥、清理及命令格式。
+- 未覆盖真实手机、真实中转站、Telegram 私聊配对和审批回执。电脑页生成待用户确认的草稿，当前无应用内电脑会话同步。Windows 运行时发布前再核对 Node 24.24.0 安全修复与 Electron 回补情况。恢复时保留 043 原工作树，主仓只回退本轮 Web、Android 与文档差异。卸载手机测试包会清除本机记录。
+
 ## 3.1.0 发行封版 · Windows 离线安装器与净室实机验收
 
 - **打包输出与完整哈希**（`F:\dev\build\hlhaya_porta\release-v3.1\hlhaya-porta-3.1.0-win-x64`，证据 `F:\dev\cache\hlhaya_porta\release-benchmarks\report-a710d3c8693347d5bbb56091253b3f42\verification.json`）：
