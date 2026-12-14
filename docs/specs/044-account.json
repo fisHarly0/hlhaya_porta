@@ -1,0 +1,50 @@
+{
+  "schema": "porta-account/v1",
+  "status": "proposal",
+  "supportedModes": [
+    "guest",
+    "custom",
+    "official"
+  ],
+  "defaultMode": "guest",
+  "authorization": {
+    "responseType": "code",
+    "pkce": "S256",
+    "agent": "system-browser",
+    "transactionLifetimeSeconds": 300,
+    "clients": {
+      "desktop": "loopback",
+      "android": "app-link",
+      "ios": "universal-link"
+    },
+    "scopes": [
+      "profile:read",
+      "models:read",
+      "balance:read",
+      "chat:invoke"
+    ]
+  },
+  "data": {
+    "accountKey": [
+      "issuer",
+      "subject"
+    ],
+    "historySyncDefault": false,
+    "importGuestHistory": false,
+    "writeCliOnLogin": false,
+    "issuePermanentKeyOnLogin": false,
+    "checkoutOnLogin": false
+  },
+  "isolation": [
+    "profile",
+    "modelList",
+    "balance",
+    "drafts",
+    "history",
+    "trash",
+    "search",
+    "bindings",
+    "credentials",
+    "pendingRequests"
+  ]
+}
