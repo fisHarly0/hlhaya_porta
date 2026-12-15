@@ -79,7 +79,9 @@ export function useSessionPro(conn: DaemonConnectionConfig, ws: SessionWorkspace
       return;
     }
     if (conn.mode === "mock") {
-      const lower = q.toLowerCase();
+      const lower = q.replace(/^(?:"(.*)"|“(.*)”)$/u, "$1$2").trim().toLowerCase();
+      setSearching(false);
+      if (!lower) { setSearchHits([]); return; }
       const hits: SessionSearchHit[] = [];
       for (const s of Object.values(ws.sessions)) {
         if (s.deletedAt) continue;
@@ -94,9 +96,10 @@ export function useSessionPro(conn: DaemonConnectionConfig, ws: SessionWorkspace
           });
         }
         for (const m of s.messages) {
-          if (m.commitState !== "committed") continue;
+          if (m.commitState !== "committed" || !["user","assistant"].includes(m.role)) continue;
           const txt = m.parts.map((p) => (p.type === "text" ? p.text : "")).join(" ");
-          if (txt.toLowerCase().includes(lower)) {
+          const at = txt.toLowerCase().indexOf(lower);
+          if (at >= 0) {
             hits.push({
               sessionId: s.id,
               sessionTitle: s.title,
@@ -104,7 +107,7 @@ export function useSessionPro(conn: DaemonConnectionConfig, ws: SessionWorkspace
               messageId: m.id,
               ordinal: m.ordinal,
               matchedIn: "message",
-              snippet: txt.slice(0, 100),
+              snippet: (at > 24 ? "…" : "") + txt.slice(Math.max(0, at - 24), at + 90),
               updatedAt: s.updatedAt,
             });
           }
@@ -114,6 +117,7 @@ export function useSessionPro(conn: DaemonConnectionConfig, ws: SessionWorkspace
       return;
     }
     let cancelled = false;
+    setSearchHits([]);
     setSearching(true);
     const timer = setTimeout(() => {
       void sessionProClient

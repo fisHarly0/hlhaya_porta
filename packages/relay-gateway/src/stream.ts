@@ -15,6 +15,13 @@ interface Call {
   args: string;
   meta?: ProviderOpaqueMeta;
 }
+// 兼容不带 index 的单路响应。显式非零候选不能给主回答追加文字或提前终止。
+function primary(value: unknown): Wire | undefined {
+  const candidates = list(value);
+  return candidates.find((row) => row.index === 0) ??
+    (candidates[0]?.index == null ? candidates[0] : undefined);
+}
+
 function finish(raw: string): ModelFinishReason {
   switch (raw.toLowerCase()) {
     case 'end_turn':
@@ -135,6 +142,7 @@ export class WireStream {
       cacheCreationInputTokens: num(v.cache_creation_input_tokens),
       cachedInputTokens: num(
         record(v.input_tokens_details ?? v.prompt_tokens_details).cached_tokens ??
+          v.prompt_cache_hit_tokens ??
           v.cache_read_input_tokens ??
           v.cachedContentTokenCount,
       ),
@@ -143,11 +151,12 @@ export class WireStream {
           v.thoughtsTokenCount,
       ),
     };
-    for (const key of Object.keys(n) as (keyof typeof n)[])
-      if (n[key] !== undefined) {
-        this.usage[key] = n[key];
-        this.usage.usageKnown = true;
-      }
+    for (const key of Object.keys(n) as (keyof typeof n)[]) {
+      const value = n[key];
+      if (value === undefined || !Number.isSafeInteger(value) || value < 0) continue;
+      this.usage[key] = value;
+      this.usage.usageKnown = true;
+    }
   }
   private flushDone(): void {
     if (this.channel.parseInlineThinkTag) {
@@ -204,7 +213,7 @@ export class WireStream {
     return [];
   }
   feed(data: string): Out[] {
-    if (!data.trim()) return [];
+    if (this.done || !data.trim()) return [];
     if (this.channel.protocol === 'openai-chat' && data.trim() === '[DONE]') this.done = true;
     else {
       let w: Wire;
@@ -247,8 +256,9 @@ export class WireStream {
   }
   private chat(w: Wire) {
     this.metrics(w.usage);
-    const ch = list(w.choices)[0] ?? {},
-      d = record(ch.delta);
+    const ch = primary(w.choices);
+    if (!ch) return;
+    const d = record(ch.delta);
     const reasoning = str(d.reasoning_content) || str(d.reasoning);
     if (reasoning) this.text(reasoning, true, this.metadata({}));
     this.text(d.content);
@@ -306,7 +316,8 @@ export class WireStream {
   }
   private gemini(w: Wire) {
     this.metrics(w.usageMetadata);
-    const c = list(w.candidates)[0] ?? {};
+    const c = primary(w.candidates);
+    if (!c) return;
     for (const p of list(record(c.content).parts)) {
       const m = p.thoughtSignature ? this.metadata({ signature: str(p.thoughtSignature) }) : undefined;
       if (p.text) this.text(p.text, !!p.thought, m);

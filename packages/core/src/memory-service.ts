@@ -89,14 +89,17 @@ export class MemoryService {
     if (!this.busFor(id)) return undefined;
     const { ctx } = await this.context(id);
     const entries = this.ledger.list(ctx, !ctx.isolated, '', true, 32);
-    if (!entries.length) return undefined;
-    return (
-      '用户显式登记的记忆（按当前工作区可见范围）\n' +
-      entries
-        .map((e) => JSON.stringify({ scope: e.scope, category: e.category, content: e.content }))
-        .join('\n')
-        .slice(0, 16000)
-    );
+    // 按完整记录装入。JSON 转义会增加长度，先拼接再截断会产生残句或半个代理对。
+    const rows: string[] = [];
+    let remaining = 16000;
+    for (const { scope, category, content } of entries) {
+      const row = JSON.stringify({ scope, category, content });
+      const cost = row.length + (rows.length ? 1 : 0);
+      if (cost > remaining) continue;
+      rows.push(row);
+      remaining -= cost;
+    }
+    return rows.length ? '用户显式登记的记忆（按当前工作区可见范围）\n' + rows.join('\n') : undefined;
   }
   async act(id: string, command: MemoryCommand) {
     const { ctx, bus } = await this.context(id);

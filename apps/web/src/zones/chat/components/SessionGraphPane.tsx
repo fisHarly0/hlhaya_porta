@@ -142,6 +142,7 @@ export function SessionGraphPane({
             className="ui-input chat-search-input"
             placeholder="搜索会话标题或正文…"
             aria-label="搜索会话标题或正文"
+            title="用双引号查找完整短语，例如 “项目计划”"
             value={searchQuery}
             onChange={(e) => onSearchQueryChange(e.target.value)}
           />

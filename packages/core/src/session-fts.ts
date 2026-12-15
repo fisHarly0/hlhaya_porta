@@ -60,7 +60,7 @@ export function buildSnippet(rawText: string, rawQuery: string, maxLen = 110): s
   const safe = redactSecrets(rawText).text.replace(/\s+/g, ' ').trim();
   if (!safe) return '';
   const q = rawQuery.trim().toLowerCase();
-  const firstTerm = q.split(/\s+/).filter(Boolean)[0] ?? q;
+  const firstTerm = safe.toLowerCase().includes(q) ? q : q.split(/\s+/).filter(Boolean)[0] ?? q;
   const idx = firstTerm ? safe.toLowerCase().indexOf(firstTerm) : -1;
   if (idx <= 24) return safe.length > maxLen ? safe.slice(0, maxLen) + '…' : safe;
   const start = Math.max(0, idx - 24);
@@ -108,7 +108,7 @@ export class SessionFts {
     const safe = redactSecrets(title).text;
     this.db.prepare("DELETE FROM session_fts WHERE session_id = ? AND kind = 'title'").run(sessionId);
     const tokens = tokenizeForFts(safe);
-    if (!tokens) return;
+    if (!safe.trim()) return;
     this.db
       .prepare("INSERT INTO session_fts(session_id, message_id, kind, raw_text, tokens) VALUES(?, '', 'title', ?, ?)")
       .run(sessionId, safe, tokens);
@@ -131,7 +131,6 @@ export class SessionFts {
     this.db.prepare("DELETE FROM session_fts WHERE message_id = ? AND kind = 'message'").run(messageId);
     if (!joined) return;
     const tokens = tokenizeForFts(joined);
-    if (!tokens) return;
     this.db
       .prepare("INSERT INTO session_fts(session_id, message_id, kind, raw_text, tokens) VALUES(?, ?, 'message', ?, ?)")
       .run(sessionId, messageId, joined, tokens);
@@ -142,9 +141,23 @@ export class SessionFts {
   }
 
   search(query: string, limit = 30): SessionSearchHit[] {
-    const matchExpr = buildFtsMatchQuery(query);
-    if (!matchExpr) return [];
+    const input = query.trim();
+    const quoted = input.length >= 2 && (
+      (input.startsWith('"') && input.endsWith('"')) ||
+      (input.startsWith('“') && input.endsWith('”'))
+    );
+    const needle = quoted ? input.slice(1, -1).trim() : input;
+    if (!needle) return [];
+    const matchExpr = quoted ? '' : buildFtsMatchQuery(needle);
+    if (!matchExpr && !quoted) return [];
     const capped = Math.min(100, Math.max(1, Math.trunc(limit)));
+    // FTS narrows candidates, but overlapping Han bigrams may be far apart.
+    // Explicit quotes search the redacted original, including unindexed punctuation.
+    const phrases = quoted ? [needle] : Array.from(needle.matchAll(CJK_RUN),m=>m[0])
+      .filter(term=>term.length > 2).slice(0,24);
+    const filters = quoted ? ['instr(lower(f.raw_text), lower(?)) > 0'] :
+      ['f.tokens MATCH ?', ...phrases.map(()=>'instr(f.raw_text, ?) > 0')];
+    const rank = quoted ? '' : 'bm25(session_fts),';
     const rows = this.db
       .prepare(
         `SELECT f.session_id AS sessionId, f.message_id AS messageId, f.kind, f.raw_text AS rawText,
@@ -152,12 +165,14 @@ export class SessionFts {
                 m.ordinal AS ordinal
          FROM session_fts f
          JOIN sessions s ON s.id = f.session_id
-         LEFT JOIN messages m ON m.id = NULLIF(f.message_id, '')
-         WHERE f.tokens MATCH ? AND s.deleted_at IS NULL
-         ORDER BY bm25(session_fts), s.pinned_at IS NOT NULL DESC, s.updated_at DESC
+         LEFT JOIN messages m ON m.id = NULLIF(f.message_id, '') AND m.session_id = s.id
+         WHERE ${filters.join(" AND ")} AND s.deleted_at IS NULL
+           AND (f.kind = 'title' OR (f.kind = 'message' AND m.commit_state = 'committed'
+                                    AND m.role IN ('user', 'assistant')))
+         ORDER BY ${rank} s.pinned_at IS NOT NULL DESC, s.updated_at DESC, m.ordinal DESC, f.rowid DESC
          LIMIT ?`,
       )
-      .all(matchExpr, capped);
+      .all(...(quoted ? [] : [matchExpr]), ...phrases, capped);
 
     return rows.map((r) => ({
       sessionId: String(r.sessionId),
@@ -166,7 +181,7 @@ export class SessionFts {
       ...(r.messageId ? { messageId: String(r.messageId) } : {}),
       ...(typeof r.ordinal === 'number' ? { ordinal: Number(r.ordinal) } : {}),
       matchedIn: r.kind === 'title' ? 'title' : 'message',
-      snippet: buildSnippet(String(r.rawText), query),
+      snippet: buildSnippet(String(r.rawText), needle),
       updatedAt: String(r.updatedAt),
     }));
   }
