@@ -137,6 +137,20 @@ import type {
 } from "./index.js";
 import type { FinanceBridge } from './budgets.js';
 import type { McpClient, McpLaunch } from './mcp-config.js';
+export type PlazaCommand =
+  | { action:'login' | 'logout' }
+  | { action:'refresh' | 'clear'; session:string }
+  | { action:'ask'; session:string; groupId:number; model:string; text:string };
+export type PlazaGroup = {
+  id:number; name:string; rate_multiplier:number; user_rate_multiplier?:number|null;
+  models:{name:string; rate_multiplier?:number; fixed_sale_rate?:number}[];
+};
+export type PlazaResult =
+  | { kind:'ready'; session:string; groups:PlazaGroup[]; expiresAt:number; report:PersonalReport|null }
+  | { kind:'closed'; revoked?:boolean }
+  | { kind:'answer'; text:string }
+  | { kind:'error'; message:string; denied:boolean };
+
 export type PersonalCommand =
   | { action: 'authorize'; key: string }
   | { action: 'logout' }
@@ -149,6 +163,7 @@ export type PersonalMetric = {
   cost: number | null;
 };
 export interface PersonalReport {
+  unit?: 'USD' | 'CNY';
   label: string;
   balance: number | null;
   unlimited: boolean;
@@ -164,6 +179,7 @@ export type PersonalResult =
   | { kind: 'ready'; session: string; models: string[]; report: PersonalReport | null };
 
 export interface PortaDesktopBridge extends WorkspaceFileBridge, InsightsBridge, SwitchboardDesktopBridge, FinanceBridge {
+  plaza?(command: PlazaCommand): Promise<PlazaResult>;
   personal?(command: PersonalCommand): Promise<PersonalResult>;
   uploadChatImage(input: UploadChatImageInput): Promise<ChatImageAttachment>;
   readChatImage(sha256: string): Promise<ChatImageBytes>;

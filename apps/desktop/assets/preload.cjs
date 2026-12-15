@@ -1,5 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 const bindings = {
+  plaza: 'plaza',
   personal: 'personal',
   mcpLaunch: 'mcpLaunch',
   copyMcpConfig: 'copyMcpConfig',

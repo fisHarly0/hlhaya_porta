@@ -4,6 +4,7 @@ import {
   clipboard,
   dialog,
   ipcMain,
+  shell,
   type WebContents,
   type IpcMainInvokeEvent,
 } from 'electron';
@@ -23,6 +24,7 @@ import {
   teamActionInput,
 } from '@hlhaya-porta/core';
 import type { startHost } from './host.js';
+import { PlazaSession, plazaCommand } from './plaza.js';
 import { PersonalSession, personalCommand } from './personal.js';
 import { Subscriptions } from './subscriptions.js';
 import { installChannelBridge } from './channel-bridge.js';
@@ -68,8 +70,15 @@ export function installBridge(
     installed.push(topic);
   }
   const account = new PersonalSession();
+  const plaza = new PlazaSession(url => shell.openExternal(url));
+  bind('plaza', z.tuple([plazaCommand]), command => {
+    if (activeSender !== contents) throw new Error('Untrusted renderer');
+    if (command.action === 'login') account.close();
+    return plaza.run(command);
+  });
   bind('personal', z.tuple([personalCommand]), command => {
     if (activeSender !== contents) throw new Error('Untrusted renderer');
+    if (command.action === 'authorize') plaza.close();
     return account.run(command);
   });
   const id = z.uuid(),
@@ -438,7 +447,7 @@ export function installBridge(
   bind('unsubscribe', z.tuple([id]), (key) => subs.stop(key));
   contents.on('did-start-navigation', (details) => {
     if (details.isMainFrame && !details.isSameDocument) {
-      account.close();
+      account.close(); plaza.close();
       subs.clear();
       closeCheckSubs();
       closeArenaSubs();
@@ -446,7 +455,7 @@ export function installBridge(
     }
   });
   contents.on('render-process-gone', () => {
-    account.close();
+    account.close(); plaza.close();
     subs.clear();
     closeCheckSubs();
     closeArenaSubs();
@@ -454,7 +463,7 @@ export function installBridge(
   });
   const close = () => {
     clearImport();
-    account.close();
+    account.close(); plaza.close();
     subs.clear();
     closeCheckSubs();
     closeArenaSubs();

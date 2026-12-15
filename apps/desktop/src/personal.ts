@@ -19,7 +19,7 @@ const metric = z.object({
 });
 const usage = z.object({
   mode: z.enum(['quota_limited', 'unrestricted']),
-  unit: z.literal('USD').optional(), balance: amount.optional(), remaining: amount.optional(),
+  unit: z.enum(['USD','CNY']).optional(), balance: amount.optional(), remaining: amount.optional(),
   quota: z.object({ remaining: amount }).optional(),
   usage: z.object({ total: metric.nullish() }).nullish(),
   daily_usage: z.array(metric.extend({ date: z.iso.date() })).max(90).nullish(),
@@ -35,17 +35,20 @@ class NoModels extends Error {}
 function normalize(row: z.infer<typeof metric>): PersonalMetric {
   return { requests: row.requests, tokens: row.total_tokens ?? null, cost: row.actual_cost ?? null };
 }
-export function parseReport(value: unknown, end: string): PersonalReport | null {
+export function parseReport(value: unknown, end: string, currency:'USD'|'CNY'='USD'): PersonalReport | null {
   const auth = status.safeParse(value);
   if (auth.success && (auth.data.isValid === false || (auth.data.status && auth.data.status !== 'active'))) throw new Denied();
   const parsed = usage.safeParse(value);
   if (!parsed.success) return null;
   const u = parsed.data;
+  // Only the legacy key endpoint allows a missing unit.
+  if ((u.unit ?? 'USD') !== currency) return null;
   const limited = u.mode === 'quota_limited';
   const wallet = !limited && u.balance !== undefined;
   const unlimited = !limited && !wallet && u.remaining === -1;
   const days = u.daily_usage;
   return {
+    ...(u.unit ? {unit:u.unit} : {}),
     label: limited ? '密钥剩余额度' : wallet ? '钱包余额' : '订阅剩余额度',
     balance: unlimited ? null : (limited ? u.quota?.remaining ?? u.remaining : u.balance ?? u.remaining) ?? null,
     unlimited,

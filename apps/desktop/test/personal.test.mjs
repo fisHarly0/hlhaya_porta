@@ -12,6 +12,9 @@ const authorize=(client,key='fixture-A')=>client.run({action:'authorize',key});
 test('Taipei day boundaries, key limits, subscription, negative wallet, omitted charges and duplicate dates',()=>{
   assert.equal(dateAt(0,Date.parse('2026-12-13T16:01:00Z')),end);
   assert.equal(parseReport(report,end).balance,0);
+  assert.equal(parseReport(report,end,'CNY'),null);
+  assert.equal(parseReport({...report,unit:'USD'},end,'CNY'),null);
+  assert.equal(parseReport({...report,unit:'CNY'},end,'CNY').unit,'CNY');
   assert.equal(parseReport(report,end).days[0].cost,0.003);
   assert.equal(parseReport(report,end).models[0].cost,null);
   assert.equal(parseReport({...report,balance:-1},end).unlimited,false);
