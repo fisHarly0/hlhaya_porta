@@ -1,5 +1,16 @@
 # 验证记录（Verification Log）
 
+## 2026-12-16 · 桌面 `apps/web` 官方模型广场（`window.porta.plaza`）界面接线
+
+基线为 `main@6492a72`，仅在 `apps/web` 内新增 `src/plaza-view-model.ts`、`src/PlazaPanel.tsx`、`test/plaza-panel.test.mjs`，更新 `src/PersonalPanel.tsx` 与 `src/personal.css`，未改动主进程宿主、协议契约或存储层。
+
+| 入口与操作 | 预期 | 实际验证 |
+| --- | --- | --- |
+| `PersonalPanel` →「模型广场」标签与生产上线门禁（`PLAZA_LOGIN_ENABLED = false`） | 严格遵循 `docs/specs/046-plaza.md` 第 37 条：真实站点验收前保持登录入口关闭、保留既有个人密钥与本机模式；切开 `loginEnabled` 后完整呈现浏览器登录、分组浏览/同名跨组对比、显式确认计费组、换组清空上下文、刷新失败清空旧目录、提问失败保留草稿与未确认撤销告警 | `apps/web` 执行 `npm run typecheck` 零报错；`npm run build`（`vite build` 4.55s，零 `> 500 kB` 分块告警，`index` 365.33 kB）；`npm test` 全部 **39/39** 通过（含新增 `test/plaza-panel.test.mjs` 覆盖 `CNY`/`USD`/未知币种、`0x` 零用户倍率保留、`fixed_sale_rate` 优先、分组搜索/跨组对比及门禁锁定/解锁 SSR 渲染）；`git diff --check` 通过 |
+
+- 未验证项：Electron 实窗交互点击、真实 `api.hlhaya.cn` 生产浏览器回跳、测试账号扣费、跨组账单核对与真实远端撤销（待生产部署与用户确认开启 `PLAZA_LOGIN_ENABLED` 后联调）。
+- 回退方式：纯 `apps/web` 视图与测试新增，移除 `PlazaPanel.tsx`、`plaza-view-model.ts`、`plaza-panel.test.mjs` 并恢复 `PersonalPanel.tsx` / `personal.css` 即可无损退回 `6492a72`。
+
 ## 2026-12-15 · 官方站点联调
 
 | 入口和操作 | 预期 | 验证 |

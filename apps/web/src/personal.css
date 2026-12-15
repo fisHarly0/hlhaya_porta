@@ -79,3 +79,13 @@
 .personal .pr-log { max-height: 40vh; min-height: 140px; overflow: auto; margin: 18px 0; }
 .personal .pr-log p { white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 16px; }
 .personal .pr-question { margin-left: auto; width: fit-content; max-width: 85%; padding: 10px 15px; border-radius: 15px; background: var(--pr-quiet); }
+.personal .pr-plaza, .personal .pr-plaza-gate { display: grid; gap: 12px; padding: 6px 0; }
+.personal .pr-plaza-gate { padding: 16px 18px; border-radius: 14px; background: var(--pr-quiet); }
+.personal .pr-plaza-gate code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+.personal .pr-plaza-groups { display: flex; flex-wrap: wrap; gap: 6px; }
+.personal .pr-plaza-groups button[aria-selected=true] { background: #136b59; color: white; font-weight: 600; }
+.personal .pr-plaza-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 36vh; overflow: auto; }
+.personal .pr-plaza-list li { padding: 10px 12px; border-radius: 12px; background: var(--pr-quiet); }
+.personal .pr-plaza-list strong { font-size: 14px; }
+.personal .pr-plaza-confirm { display: grid; gap: 8px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--pr-color) 11%, var(--pr-quiet)); }
+.personal .pr-plaza-alert { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, #c84b31 12%, var(--pr-quiet)); }

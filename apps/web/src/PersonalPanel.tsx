@@ -3,10 +3,11 @@ import type { PersonalCommand, PersonalReport, PersonalResult } from '@hlhaya-po
 import { insightsClient } from './shared/insights-client';
 import type { DaemonConnectionConfig } from './shared/daemon-client';
 import { ActivityReport, localReport } from './PersonalReport';
+import { PlazaPanel } from './PlazaPanel';
 import './personal.css';
 
 type Authorized = Extract<PersonalResult,{kind:'ready'}>;
-type Screen = 'local' | 'official' | 'chat';
+type Screen = 'local' | 'official' | 'plaza' | 'chat';
 
 export function PersonalPanel({conn, close}:{conn:DaemonConnectionConfig; close:()=>void}) {
   const dialog=useRef<HTMLDialogElement>(null);
@@ -31,6 +32,7 @@ export function PersonalPanel({conn, close}:{conn:DaemonConnectionConfig; close:
       revision.current++;
       el.close();
       void rpc?.({action:'logout'}).catch(()=>{});
+      void window.porta?.plaza?.({action:'logout'}).catch(()=>{});
     };
   },[rpc]);
 
@@ -97,11 +99,11 @@ export function PersonalPanel({conn, close}:{conn:DaemonConnectionConfig; close:
     </header>
     <div className="pr-row pr-tabs">
       <div className="pr-tools">
-        {(auth?(['official','chat'] as const):(['local','official'] as const)).map(tab=>
+        {(auth?(['official','chat'] as const):(['local','official','plaza'] as const)).map(tab=>
           <button key={tab} disabled={busy} aria-pressed={screen===tab} onClick={()=>{
             show(tab); fail('');
             if(tab==='official' && auth && !auth.report) void run({action:'refresh',session:auth.session});
-          }}>{tab==='local'?'本机记录':tab==='official'?'hlhaya':'官方对话'}</button>)}
+          }}>{tab==='local'?'本机记录':tab==='official'?'hlhaya':tab==='plaza'?'模型广场':'官方对话'}</button>)}
       </div>
       {screen==='local' && conn.mode!=='mock' && <button onClick={()=>{fail('');refresh(i=>i+1);}}>刷新</button>}
       {screen==='official' && auth && <button disabled={busy} onClick={()=>run({action:'refresh',session:auth.session})}>刷新</button>}
@@ -128,6 +130,9 @@ export function PersonalPanel({conn, close}:{conn:DaemonConnectionConfig; close:
         <button className="pr-primary" disabled={busy} onClick={()=>show('chat')}>打开官方对话</button></div>
       {auth.report?<ActivityReport report={auth.report} official/>:!busy && <p>余额与统计暂不可用，请刷新重试。</p>}
     </>}
+    {screen==='plaza' && !auth && (
+      <PlazaPanel onFallbackPersonalKey={()=>{ show('official'); fail(''); }} />
+    )}
     {screen==='chat' && auth && <>
       <div className="pr-row">
         <select value={model} disabled={busy} aria-label="官方模型" onChange={e=>setModel(e.target.value)}>
