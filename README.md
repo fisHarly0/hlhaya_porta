@@ -1,25 +1,27 @@
 # hlhaya_porta
 
-[贡献与验收](CONTRIBUTING.md) · [工程标准](docs/standards.md) · [界面交接](docs/frontend-handoff.md)
+[贡献与验收](CONTRIBUTING.md) · [工程标准](docs/standards.md) · [插件开发标准](docs/PLUGIN-STANDARD.md) · [界面交接](docs/frontend-handoff.md)
 
-面向个人的桌面对话、创作与工程工作台。Windows 稳定版 3.1.0，当前 3.2.0-rc1 为本地预览。
+面向个人的桌面对话、蜂巢多 Agent 协同、视觉创作与工程工作台。当前正式版本 **v3.2.0**（Windows x64 离线安装包与便携版）。
 
-从左侧时钟打开[个人记录](docs/specs/045-personal.md)，查看本机活动，或用个人密钥连接 hlhaya、选择官方模型和查看近 90 天的用量。
+从左侧时钟或 `Ctrl+K` 打开[个人记录](docs/specs/045-personal.md)与官方模型广场，查看本机活动、90 天用量热力图或按计费分组进行 SSE 实时流式对话。
 
-## Windows 3.1.0 快速开始
+## Windows 3.2.0 快速开始
 
-- **安装包与便携版**：运行 `hlhaya-porta-3.1.0-setup-x64.exe` 完成单用户离线安装，或直接启动 `portable\Porta.exe`。安装包内含 Electron 45.6.0、Node 运行时、MinGit、LGPL-2.1+ FFmpeg/FFprobe 与 `porta.cmd` 命令行工具。
-- **三态极简主题与零配置即用**：日间「温润书页」与夜间「现代云白」默认跟随系统，「终端黑夜」仅在手动开启时激活；支持 `Ctrl+K` 全局命令面板、自动探测本机 Codex / Ollama / 本地网关与 `Enter` 直接发送。
+- **安装包与便携版**：运行 `hlhaya-porta-3.2.0-setup-x64.exe` 完成单用户离线安装，或直接启动 `portable\Porta.exe`。安装包内含 Electron 45.6.0、Node 运行时、MinGit、LGPL-2.1+ FFmpeg/FFprobe 与 `porta.cmd` 命令行工具，并内置双源 SHA-256 自动更新检查（主源 `api.hlhaya.cn` + 备源 GitHub Releases）。
+- **三态极简主题与圆心昼夜过渡**：日间「温润书页」与夜间「现代云白」默认跟随系统，「终端黑夜」仅在手动开启时激活；支持按钮圆心 ViewTransition 昼夜扩散过渡、`Ctrl+K` 全局命令面板、自动探测本机 Codex / Ollama / 本地网关与 `Enter` 直接发送。
 - **命令行工具（`porta` CLI）**：
   - `porta status` / `porta doctor`：查看本机守护进程活动态、版本、渠道与 Profile 摘要；
   - `porta switch [<client> <model|native> | profile <name> --yes]`：跨 Codex / Claude Code / Gemini CLI / OpenCode / Continue / Aider 六大客户端原子切换路由与命名快照；
   - `porta mcp-serve [--workspace <绝对路径>]`：向外部 Agent 客户端按授权工作区暴露受控 MCP 服务（含 `porta_canvas_read / apply` 无限画布协同）。
+- **第三方扩展与插件开发**：详见 [插件开发标准（PLUGIN-STANDARD.md）](docs/PLUGIN-STANDARD.md)，完整覆盖工作区 `SKILL.md`、MCP `2025-06-18` 工具服务器、开放内容配方包与社区 Zone PR 规范。
 
 本机重新构建、安装、卸载与实机复验步骤见 [012 Windows 发布任务单](docs/specs/012-windows-release.md) 与 [031 旗舰 3.0 封版规格](docs/specs/031-multi-model-arena-lorebook-pro-and-v3-release.md)。
 
-## 3.1.0 五大主工作区与原生融合能力矩阵
+## 3.2.0 五大主工作区与原生融合能力矩阵
 
-1. **对话与谱系工作台（`chat` · 工程 & 纯聊故事双模）**：
+1. **对话与谱系工作台（`chat` · 工程 / 蜂巢协同 / 纯聊故事三模）**：
+   - **Porta Hex Hive（MIT 洁净室多 Agent 六角蜂巢协同）**：原创 SVG 六角席位盘（悬停即时检视 TTFT 与成本），支持**独立思考汇总**（多席位并发推演、本轮互不可见防从众 + 汇总官综合裁决）与**分工任务板**（任务认领、指派席位执行与取消收敛）；
    - 一问多模同屏竞技场（`2–3` 路模型并行流式竞速、择优采纳主线回复、候选平行分支归档与分叉）；
    - 纯聊故事模式与高阶世界书（`maxDepth=3` 防环递归、防 ReDoS 安全正则、`@Depth N` 楼层注入、优先级预算裁剪、气泡仅显示正则，原生兼容 Character Card V2/V3）；
    - 工作区 `DESIGN.md` 品牌契约自动注入、HTML/SVG `Tweaks` 零 Token 实时滑杆微调固化、断网离屏 `HyperFrames` 合成 `MP4-as-chip` 动效芯片；
