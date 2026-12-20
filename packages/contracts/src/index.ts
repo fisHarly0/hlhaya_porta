@@ -16,6 +16,7 @@ export * from "./diff-hunks.js";
 export * from "./html-markdown.js";
 export type * from "./knowledge.js";
 export type * from "./pipelines.js";
+export type * from "./hive.js";
 export type * from "./remote-bridge.js";
 export * from "./mcp-config.js";
 export * from "./redact.js";

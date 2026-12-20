@@ -106,9 +106,17 @@ export {
   syncKnowledgeInput,
 } from './knowledge-vault.js';
 export { createPipelineInput, PipelineService } from './pipeline-service.js';
+export {
+  createHiveRoomInput,
+  createHiveTaskInput,
+  HiveService,
+  runHiveRoundInput,
+  updateHiveTaskInput,
+} from './hive-service.js';
 export { runEvalInput, EvalService } from './eval-service.js';
 export { deriveApprovalConfirmCode, saveRemoteBridgeConfigInput, RemoteBridgeService } from './remote-bridge.js';
 import { PipelineService } from './pipeline-service.js';
+import { HiveService } from './hive-service.js';
 import { EvalService } from './eval-service.js';
 import { RemoteBridgeService } from './remote-bridge.js';
 import { dispatchPhase4Routes } from './phase4-routes.js';
@@ -335,6 +343,7 @@ export async function startDaemon(options: DaemonOptions) {
     isSafeMode: () => store.extensionSettings.safe(),
   });
   const pipelines=new PipelineService(store.rawDb(),store,options.gateway,files.checks,busFor);
+  const hive=new HiveService(store.rawDb(),store,options.gateway);
   const evals=new EvalService(store.rawDb(),store,options.gateway);
   const remoteBridge=new RemoteBridgeService(store.rawDb(),store,runs,busFor,async()=>
     (await options.mediaCredential?.('remote-bridge/bot'))??process.env.HLHAYA_PORTA_CREDENTIAL_REMOTE_BRIDGE_BOT);
@@ -475,6 +484,7 @@ export async function startDaemon(options: DaemonOptions) {
           attachments,
           contextSvc,
           pipelines,
+          hive,
           evals,
           remoteBridge,
           signal: acP4.signal,
@@ -583,7 +593,7 @@ export async function startDaemon(options: DaemonOptions) {
         diagnostics.close();
         const stopped = new Promise<void>((resolve) => server.close(() => resolve()));
         try {
-          await Promise.all([files.close(),schedules.close(),switchboard?.close(),native.close(),pipelines.close(),remoteBridge.close(), runs.close(), arena.close(), studio.close(), extensions.close()]);
+          await Promise.all([files.close(),schedules.close(),switchboard?.close(),native.close(),pipelines.close(),hive.close(),remoteBridge.close(), runs.close(), arena.close(), studio.close(), extensions.close()]);
         } finally {
           server.closeAllConnections();
           await stopped;
@@ -603,7 +613,7 @@ export async function startDaemon(options: DaemonOptions) {
     diagnostics.close();
     server.closeAllConnections();
     server.close();
-    await Promise.all([files.close(),schedules.close(),switchboard?.close(),studio.close(), extensions.close(), native.close(), pipelines.close(), remoteBridge.close(), runs.close(), arena.close()]);
+    await Promise.all([files.close(),schedules.close(),switchboard?.close(),studio.close(), extensions.close(), native.close(), pipelines.close(), hive.close(), remoteBridge.close(), runs.close(), arena.close()]);
     store.close();
     throw e;
   }

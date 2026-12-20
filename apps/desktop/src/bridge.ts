@@ -34,6 +34,7 @@ import { installCheckBridge } from './check-bridge.js';
 import { installMcpBridge } from './mcp-bridge.js';
 import { installKnowledgeBridge } from './knowledge-bridge.js';
 import { installPipelineBridge } from './pipeline-bridge.js';
+import { installHiveBridge } from './hive-bridge.js';
 import { installRemoteBridge, type SupershellControls } from './remote-bridge.js';
 import { installSessionBridge } from './session-bridge.js';
 import { installStudioBridge } from './studio-bridge.js';
@@ -140,6 +141,7 @@ export function installBridge(
   installMcpBridge(bind, () => host.api('/api/workspaces'));
   installKnowledgeBridge(bind, host);
   installPipelineBridge(bind, host);
+  installHiveBridge(bind, host);
   installRemoteBridge(bind, host, controls ?? { openQuickAsk() {}, expandQuickAskSession() {} });
   installSessionBridge(bind, host);
   const closeArenaSubs = installStudioBridge(bind, host, () => activeSender);

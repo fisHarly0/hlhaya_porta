@@ -106,6 +106,17 @@ const CREDIT_ITEMS: CreditEntry[] = [
     discarded: "不引入多租户后台管理、发卡计费商城等重型服务端包袱，专为个人与小团队本机工作台裁剪。",
   },
   {
+    id: "dsh-go-hive",
+    name: "ccch1mneyyy/dsh-Go（蜂巢协同交互启发）",
+    author: "ccch1mneyyy",
+    license: "AGPL-3.0（严守零源码与零资源拷贝）",
+    relation: "思路与设计启发",
+    relationTone: "info",
+    category: "workbench",
+    essence: "多 Agent 蜂巢视觉隐喻、平行独立思考后汇总防从众（Anti-Groupthink）机制与共享任务板认领协同理念。",
+    discarded: "严守 MIT 洁净室开发边界（零拷贝任何 Go/前端/图形源码），完全基于 Porta 自有 RelayGateway、SQLite 账本与 HEX_GATE 几何体系原创重构。",
+  },
+  {
     id: "sillytavern",
     name: "SillyTavern 开放卡片与世界书规范",
     author: "SillyTavern Community",

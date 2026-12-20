@@ -13,6 +13,13 @@ import type {
   HyperFramesRenderResult,
 } from "./tweaks.js";
 import type {
+  CreateHiveRoomInput,
+  CreateHiveTaskInput,
+  HiveRoom,
+  RunHiveRoundInput,
+  UpdateHiveTaskInput,
+} from "./hive.js";
+import type {
   ArenaGroupSummary,
   ArenaStreamEvent,
   ArenaTurnRequest,
@@ -323,6 +330,15 @@ export interface PortaDesktopBridge extends WorkspaceFileBridge, InsightsBridge,
   pipelineGet(id: string): Promise<PipelineRunRecord>;
   pipelineStart(input: CreatePipelineInput): Promise<PipelineRunRecord>;
   pipelineCancel(id: string): Promise<PipelineRunRecord>;
+  hiveList(): Promise<HiveRoom[]>;
+  hiveCreate(input: CreateHiveRoomInput): Promise<HiveRoom>;
+  hiveGet(roomId: string): Promise<HiveRoom>;
+  hiveDelete(roomId: string): Promise<{ deleted: true }>;
+  hiveRunRound(roomId: string, input: RunHiveRoundInput): Promise<HiveRoom>;
+  hiveCancelRound(roomId: string): Promise<HiveRoom>;
+  hiveCreateTask(roomId: string, input: CreateHiveTaskInput): Promise<HiveRoom>;
+  hiveUpdateTask(roomId: string, taskId: string, input: UpdateHiveTaskInput): Promise<HiveRoom>;
+  hiveExecuteTask(roomId: string, taskId: string): Promise<HiveRoom>;
   evalList(): Promise<EvalRunReport[]>;
   evalRun(input: RunEvalInput): Promise<EvalRunReport>;
   remoteBridgeState(): Promise<RemoteBridgeState>;

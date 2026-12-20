@@ -3,6 +3,7 @@ import type { z } from 'zod';
 import type { AttachmentService } from './attachment-service.js';
 import type { ContextService } from './context-service.js';
 import type { EvalService } from './eval-service.js';
+import type { HiveService } from './hive-service.js';
 import type { KnowledgeVaultService } from './knowledge-vault.js';
 import type { PipelineService } from './pipeline-service.js';
 import type { RemoteBridgeService } from './remote-bridge.js';
@@ -18,11 +19,12 @@ export async function dispatchPhase4Routes(opts: {
   attachments: AttachmentService;
   contextSvc: ContextService;
   pipelines: PipelineService;
+  hive: HiveService;
   evals: EvalService;
   remoteBridge: RemoteBridgeService;
   signal?: AbortSignal;
 }): Promise<{ status: number; data: unknown } | undefined> {
-  const { req, url, parse, activeFileRequests, knowledge, attachments, contextSvc, pipelines, evals, remoteBridge, signal } =
+  const { req, url, parse, activeFileRequests, knowledge, attachments, contextSvc, pipelines, hive, evals, remoteBridge, signal } =
     opts;
   const p = url.pathname;
 
@@ -49,6 +51,10 @@ export async function dispatchPhase4Routes(opts: {
   if (p.startsWith('/api/pipelines') || /^\/api\/sessions\/[^/]+\/pipelines$/.test(p)) {
     const pipeRes = await tracked(pipelines.route(req, url, parse));
     if (pipeRes) return pipeRes;
+  }
+  if (p.startsWith('/api/hive/')) {
+    const hiveRes = await tracked(hive.route(req, url, parse));
+    if (hiveRes) return hiveRes;
   }
   if (p.startsWith('/api/eval/')) {
     const evalRes = await tracked(evals.route(req, url, parse));

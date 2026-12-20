@@ -11,7 +11,7 @@ import {
   type TurnPromptContext,
 } from "@hlhaya-porta/contracts";
 
-export type ChatExperienceMode = "agent" | "tavern";
+export type ChatExperienceMode = "agent" | "hive" | "tavern";
 
 export interface LorebookEntry {
   id: string;
@@ -155,7 +155,7 @@ export function loadTavernState(): TavernStudioState {
     typeof window !== "undefined" ? new URLSearchParams(window.location?.search ?? "") : null;
   const queryMode = params?.get("chatMode");
   const fallback: TavernStudioState = {
-    mode: queryMode === "tavern" ? "tavern" : "agent",
+    mode: queryMode === "tavern" ? "tavern" : queryMode === "hive" ? "hive" : "agent",
     activePresetId: "tavern-rain",
     presets: DEFAULT_TAVERN_PRESETS,
   };
@@ -175,8 +175,14 @@ export function loadTavernState(): TavernStudioState {
     const activePresetId = presets.some((p) => p.id === parsed.activePresetId)
       ? parsed.activePresetId!
       : presets[0].id;
+    const resolvedMode: ChatExperienceMode =
+      queryMode === "tavern" || queryMode === "hive" || queryMode === "agent"
+        ? queryMode
+        : parsed.mode === "tavern" || parsed.mode === "hive"
+          ? parsed.mode
+          : "agent";
     return {
-      mode: queryMode === "tavern" || queryMode === "agent" ? queryMode : parsed.mode === "tavern" ? "tavern" : "agent",
+      mode: resolvedMode,
       activePresetId,
       presets,
     };

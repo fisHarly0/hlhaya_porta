@@ -13,6 +13,7 @@ interface ChatHeaderBarProps {
   runStatus?: string;
   isBusy?: boolean;
   isTavern: boolean;
+  chatMode?: "agent" | "hive" | "tavern";
   hasCurrent: boolean;
   isDesktopOrLive: boolean;
   characterName: string;
@@ -22,7 +23,7 @@ interface ChatHeaderBarProps {
   compareOpen: boolean;
   committedCount: number;
   onToggleSidebar: () => void;
-  onSetMode: (mode: "agent" | "tavern") => void;
+  onSetMode: (mode: "agent" | "hive" | "tavern") => void;
   onOpenTavernSheet: () => void;
   onOpenWorkspaceFiles: () => void;
   onToggleMoreMenu: () => void;
@@ -54,6 +55,7 @@ export function ChatHeaderBar({
   runStatus,
   isBusy = false,
   isTavern,
+  chatMode,
   hasCurrent,
   isDesktopOrLive,
   characterName,
@@ -115,6 +117,9 @@ export function ChatHeaderBar({
     }
   };
 
+  const activeMode = chatMode ?? (isTavern ? "tavern" : "agent");
+  const isHive = activeMode === "hive";
+
   return (
     <header className="chat-header">
       <div className="chat-header-left">
@@ -130,7 +135,7 @@ export function ChatHeaderBar({
 
         <div className="chat-header-info">
           <h2 className="chat-header-title" title={title}>{title}</h2>
-          {!isTavern && workspacePath && (
+          {!isTavern && !isHive && workspacePath && (
             <span className="chat-header-sub mono" title={workspacePath}>
               {compactWorkspaceLabel(workspacePath)}
             </span>
@@ -142,8 +147,8 @@ export function ChatHeaderBar({
         <button
           type="button"
           role="tab"
-          aria-selected={!isTavern}
-          className={`chat-mode-btn ${!isTavern ? "is-active" : ""}`}
+          aria-selected={activeMode === "agent"}
+          className={`chat-mode-btn ${activeMode === "agent" ? "is-active" : ""}`}
           onClick={() => onSetMode("agent")}
         >
           工程
@@ -151,8 +156,17 @@ export function ChatHeaderBar({
         <button
           type="button"
           role="tab"
-          aria-selected={isTavern}
-          className={`chat-mode-btn ${isTavern ? "is-active" : ""}`}
+          aria-selected={activeMode === "hive"}
+          className={`chat-mode-btn ${activeMode === "hive" ? "is-active" : ""}`}
+          onClick={() => onSetMode("hive")}
+        >
+          蜂巢协同
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeMode === "tavern"}
+          className={`chat-mode-btn ${activeMode === "tavern" ? "is-active" : ""}`}
           onClick={() => onSetMode("tavern")}
         >
           纯聊 · 故事
@@ -160,6 +174,10 @@ export function ChatHeaderBar({
       </div>
 
       <div className="chat-header-actions" onClick={(e) => e.stopPropagation()}>
+        {isHive ? (
+          <Tag tone="ok">Hex Hive · MIT 洁净室</Tag>
+        ) : (
+          <>
         {hasCurrent && hasLineagePeers && (
           <Button
             size="sm"
@@ -328,6 +346,8 @@ export function ChatHeaderBar({
               </div>
             )}
           </div>
+        )}
+          </>
         )}
       </div>
     </header>

@@ -196,6 +196,18 @@ export function CommandPalette({
         },
       },
       {
+        id: "workflow:open-hive",
+        group: "对话工作台",
+        title: "进入蜂巢协同模式（Porta Hex Hive）",
+        hint: "多 Agent 六角席位盘：并行独立思考汇总 + 共享分工任务板",
+        keywords: "hive hex swarm council multi-agent 蜂巢 协同 议事 分工 多智能体",
+        run: () => {
+          dispatchZoneAction({ type: "switch_zone", target: "chat" });
+          dispatchZoneCommand("porta:open-hive");
+          onClose();
+        },
+      },
+      {
         id: "workflow:session-trash",
         group: "对话工作台",
         title: "打开会话回收站（恢复或彻底清理）",

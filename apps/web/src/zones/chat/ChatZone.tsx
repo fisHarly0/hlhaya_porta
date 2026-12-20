@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import type { CheckFailureHandoff, CollaborationOverviewRow } from "@hlhaya-porta/contracts";
 import { TeamPanel } from "./collaboration/TeamPanel";
 import { CollaborationCard } from "./collaboration/CollaborationCard";
@@ -42,6 +42,10 @@ import "./chat-header.css";
 import "./chat-composer.css";
 import "./chat-workbench.css";
 import "./chat-context.css";
+
+const HexHiveWorkspace = lazy(() =>
+  import("./hive/HexHiveWorkspace").then((m) => ({ default: m.HexHiveWorkspace })),
+);
 
 interface ChatZoneProps {
   conn: DaemonConnectionConfig;
@@ -90,6 +94,7 @@ export function ChatZone({
   const composerRef = useRef<HTMLTextAreaElement>(null);
 
   const isTavern = tavern.mode === "tavern";
+  const isHive = tavern.mode === "hive";
   const activePreset =
     tavern.presets.find((p) => p.id === tavern.activePresetId) ?? tavern.presets[0];
 
@@ -119,6 +124,7 @@ export function ChatZone({
   useEffect(() => {
     const onOpenArchive = () => setArchiveOpen(true);
     const onOpenTrash = () => pro.setTrashOpen(true);
+    const onOpenHive = () => setTavern((s) => ({ ...s, mode: "hive" }));
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
         e.preventDefault();
@@ -130,10 +136,12 @@ export function ChatZone({
     };
     const offArchive = subscribeZoneCommand("porta:open-session-archive", onOpenArchive);
     const offTrash = subscribeZoneCommand("porta:open-session-trash", onOpenTrash);
+    const offHive = subscribeZoneCommand("porta:open-hive", onOpenHive);
     window.addEventListener("keydown", onKey);
     return () => {
       offArchive();
       offTrash();
+      offHive();
       window.removeEventListener("keydown", onKey);
     };
   }, []);
@@ -356,11 +364,12 @@ export function ChatZone({
         <ChatHeaderBar
           conn={conn}
           activeSessionId={current?.id}
-          title={current ? current.title : isTavern ? activePreset.name : "新对话"}
+          title={isHive ? "Porta Hex Hive" : current ? current.title : isTavern ? activePreset.name : "新对话"}
           workspacePath={current?.workspacePath}
           runStatus={current?.runStatus}
           isBusy={isBusy}
           isTavern={isTavern}
+          chatMode={tavern.mode}
           hasCurrent={Boolean(current)}
           isDesktopOrLive={conn.mode !== "mock"}
           characterName={activePreset.characterName || "伴谈者"}
@@ -385,6 +394,16 @@ export function ChatZone({
           onOpenArchive={() => { setMoreMenuOpen(false); setArchiveOpen(true); }}
         />
 
+        {isHive ? (
+          <Suspense fallback={<div className="porta-zone-loading">加载蜂巢协同工作台…</div>}>
+            <HexHiveWorkspace
+              conn={conn}
+              sessionId={current?.id}
+              availableModels={modelChoices.models}
+            />
+          </Suspense>
+        ) : (
+        <>
         {!isTavern && current && collaborationSession === current.id && current.workspacePath && (
           <div className="chat-collab-drawer">
             {target?.kind === "team" ? (
@@ -532,6 +551,8 @@ export function ChatZone({
             onStop: ws.stopExplicit,
           }}
         />
+        </>
+        )}
       </section>
     </div>
   );
