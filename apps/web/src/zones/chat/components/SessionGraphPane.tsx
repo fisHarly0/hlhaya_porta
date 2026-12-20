@@ -273,7 +273,7 @@ export function SessionGraphPane({
                         <Icon name="pin" size={11} />
                       </span>
                     )}
-                    {depth > 0 ? "↳ " : ""}
+                    {depth > 0 && !node.title.trimStart().startsWith("↳") ? "↳ " : ""}
                     {node.title}
                   </div>
                   <div className="chat-card-meta">

@@ -283,7 +283,7 @@ export const INITIAL_SESSIONS: Record<string, SessionDetail> = {
   },
   "sess-fork-ui": {
     id: "sess-fork-ui",
-    title: "↳ 分叉试验：终端白天/夜间三模主题调优",
+    title: "分叉试验：终端白天/夜间三模主题调优",
     origin: "native",
     workspacePath: "F:\\hlhaya_porta-worktrees\\feat-phase1-web-ui",
     model: "claude-opus-4-6",

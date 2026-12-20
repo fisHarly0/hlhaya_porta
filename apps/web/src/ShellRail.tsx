@@ -3,6 +3,7 @@ import { PersonalPanel } from "./PersonalPanel";
 import type { DaemonConnectionConfig } from "./shared/daemon-client";
 import type { ZoneId } from "@hlhaya-porta/contracts";
 import { useSpringLoadedRail } from "./shared/drag-bus";
+import { eventButtonCenter } from "./theme/modeTransition";
 import {
   BrandMark,
   Icon,
@@ -25,10 +26,8 @@ interface ShellRailProps {
   daemonStatus: string;
   onToggleCollapse: () => void;
   onSelectZone: (zoneId: ZoneId) => void;
-  onCycleDailyMode: () => void;
+  onCycleDailyMode: (originX?: number, originY?: number) => void;
   onOpenThemeDrawer: () => void;
-  onOpenCredits: () => void;
-  onOpenOnboarding: () => void;
   onToggleConnBar: () => void;
 }
 
@@ -46,8 +45,6 @@ export function ShellRail({
   onSelectZone,
   onCycleDailyMode,
   onOpenThemeDrawer,
-  onOpenCredits,
-  onOpenOnboarding,
   onToggleConnBar,
 }: ShellRailProps) {
   const [personal, showPersonal] = useState(false);
@@ -77,6 +74,7 @@ export function ShellRail({
                 type="button"
                 data-zone-id={z.id}
                 data-spring-priming={isPriming || undefined}
+                aria-current={normalizedActive === z.id ? "page" : undefined}
                 className={[
                   "rail-item",
                   normalizedActive === z.id ? "is-active" : "",
@@ -115,17 +113,7 @@ export function ShellRail({
         >
           <Icon name="search" size={14} />
           <span className="rail-util-text">命令面板</span>
-        </button>
-
-        <button
-          type="button"
-          className="rail-util-btn"
-          title="Porta 三步快速上手引导"
-          aria-label="新手引导"
-          onClick={onOpenOnboarding}
-        >
-          <Icon name="sparkles" size={14} />
-          <span className="rail-util-text">快速引导</span>
+          <kbd className="rail-util-kbd">⌘K</kbd>
         </button>
 
         <button
@@ -133,7 +121,10 @@ export function ShellRail({
           className="rail-util-btn"
           title={`当前：${modeLabel}（点击轮换 跟随系统 / 日 / 夜）`}
           aria-label={`主题模式：${modeLabel}`}
-          onClick={onCycleDailyMode}
+          onClick={(e) => {
+            const { x, y } = eventButtonCenter(e);
+            onCycleDailyMode(x, y);
+          }}
         >
           <Icon name={modeIcon} size={14} />
           <span className="rail-util-text">{modeLabel}</span>
@@ -142,23 +133,12 @@ export function ShellRail({
         <button
           type="button"
           className="rail-util-btn"
-          title="外观设置与手动终端黑夜模式"
+          title="外观设置、快速引导与开源致谢"
           aria-label="外观与主题"
           onClick={onOpenThemeDrawer}
         >
           <Icon name="sliders" size={14} />
           <span className="rail-util-text">外观与主题</span>
-        </button>
-
-        <button
-          type="button"
-          className="rail-util-btn"
-          title="查看开源项目与设计灵感致谢名录"
-          aria-label="开源致谢"
-          onClick={onOpenCredits}
-        >
-          <Icon name="heart" size={14} />
-          <span className="rail-util-text">开源致谢</span>
         </button>
 
         <button

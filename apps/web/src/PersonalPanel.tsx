@@ -110,7 +110,7 @@ export function PersonalPanel({conn, close}:{conn:DaemonConnectionConfig; close:
     </div>
     {error && <p role="alert">{error}</p>}
     {busy && <p role="status">{screen==='chat'?'正在等待回复…':'正在读取官方服务…'}</p>}
-    {screen==='local' && (conn.mode==='mock'?<p>演示模式没有真实用量。</p>:
+    {screen==='local' && (conn.mode==='mock'?<div className="pr-empty-card"><strong>本地预览态无真实用量记录</strong><p>连接桌面宿主或本地 Core Daemon 后，此处会按 31 天热力图展示你的真实调用量、缓存命中率与模型分布。</p></div>:
       local?<ActivityReport report={local} official={false}/>:!error && <p>正在读取本机记录…</p>)}
     {screen==='official' && !auth && (rpc?<form className="pr-auth" onSubmit={e=>{
       e.preventDefault();

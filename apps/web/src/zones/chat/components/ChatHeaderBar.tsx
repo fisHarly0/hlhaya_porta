@@ -32,6 +32,20 @@ interface ChatHeaderBarProps {
   onOpenArchive: () => void;
 }
 
+function compactWorkspaceLabel(workspacePath: string): string {
+  const normalized = workspacePath.replace(/[\\/]+$/, "");
+  const segments = normalized.split(/[\\/]/).filter(Boolean);
+  return segments.at(-1) || workspacePath;
+}
+
+function formatRunStatusLabel(status: string): string {
+  if (status === "running") return "生成中";
+  if (status === "waiting_approval") return "待审批";
+  if (status === "interrupted") return "已中断";
+  if (status === "failed") return "异常";
+  return status;
+}
+
 export function ChatHeaderBar({
   conn,
   activeSessionId,
@@ -115,10 +129,10 @@ export function ChatHeaderBar({
         </button>
 
         <div className="chat-header-info">
-          <h2 className="chat-header-title">{title}</h2>
+          <h2 className="chat-header-title" title={title}>{title}</h2>
           {!isTavern && workspacePath && (
-            <span className="chat-header-sub" title={workspacePath}>
-              {workspacePath}
+            <span className="chat-header-sub mono" title={workspacePath}>
+              {compactWorkspaceLabel(workspacePath)}
             </span>
           )}
         </div>
@@ -226,8 +240,10 @@ export function ChatHeaderBar({
           </>
         )}
 
-        {hasCurrent && runStatus && (
-          <Tag tone={isBusy ? "warn" : "neutral"}>{runStatus}</Tag>
+        {hasCurrent && runStatus && runStatus !== "completed" && runStatus !== "idle" && (
+          <Tag tone={isBusy ? "warn" : runStatus === "interrupted" || runStatus === "failed" ? "danger" : "neutral"}>
+            {formatRunStatusLabel(runStatus)}
+          </Tag>
         )}
 
         {hasCurrent && (

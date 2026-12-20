@@ -7,8 +7,9 @@
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: var(--sp-3);
-  padding: 12px 24px 8px;
-  background: transparent;
+  padding: 10px 22px;
+  border-bottom: 1px solid var(--term-line-soft);
+  background: color-mix(in srgb, var(--term-bg) 92%, transparent);
 }
 
 .chat-header-left {
@@ -75,12 +76,13 @@
   align-items: center;
   padding: 3px;
   border-radius: var(--r-pill);
+  border: 1px solid var(--term-line-soft);
   background: var(--term-panel);
   gap: 2px;
 }
 
 .chat-mode-btn {
-  border: none;
+  border: 1px solid transparent;
   border-radius: var(--r-pill);
   background: transparent;
   color: var(--term-dim);
@@ -88,21 +90,25 @@
   font-size: var(--fs-2xs);
   padding: 4px 13px;
   cursor: pointer;
+  white-space: nowrap;
   transition:
     background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
     color var(--dur-fast) var(--ease-out),
     box-shadow var(--dur-fast) var(--ease-out);
 }
 
 .chat-mode-btn:hover {
   color: var(--term-bright);
+  background: var(--term-wash);
 }
 
 .chat-mode-btn.is-active {
   background: var(--term-raised);
+  border-color: var(--term-line);
   color: var(--term-bright);
   font-weight: 560;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
 }
 
 .chat-header-actions {

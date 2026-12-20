@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import type { CheckFailureHandoff, StudioSubView, ZoneId } from "@hlhaya-porta/contracts";
 import { ShellRail } from "./ShellRail";
 import { ZoneErrorBoundary } from "./shared/ZoneErrorBoundary";
@@ -12,6 +13,7 @@ import {
 import { FilePanelContext } from "./shared/file-panel";
 import { subscribeZoneActions } from "./shared/zone-bus";
 import { ThemeDrawer, ThemeModeSwitch } from "./theme/ThemeDrawer";
+import { runModeTransition } from "./theme/modeTransition";
 import {
   applyThemeToDocument,
   loadThemeState,
@@ -267,19 +269,40 @@ export function App() {
     );
   }
 
-  const applySelectMode = (nextMode: TerminalThemeMode) => {
-    setTheme((prev) => ({
-      ...prev,
-      mode: nextMode,
-      styleFamily:
-        nextMode === "day" ? "paper" : nextMode === "night" ? "modern" : prev.styleFamily,
-    }));
+  const commitThemeTransition = (
+    computeNext: (prev: ThemeState) => ThemeState,
+    originX?: number,
+    originY?: number,
+  ) => {
+    const next = computeNext(theme);
+    runModeTransition(originX, originY, () => {
+      applyThemeToDocument(next);
+      saveThemeState(next);
+      if (typeof document !== "undefined" && typeof (document as Document & { startViewTransition?: unknown }).startViewTransition === "function") {
+        flushSync(() => setTheme(next));
+      } else {
+        setTheme(next);
+      }
+    });
   };
 
-  const cycleDailyMode = () => {
-    if (theme.mode === "system") applySelectMode("day");
-    else if (theme.mode === "day") applySelectMode("night");
-    else applySelectMode("system");
+  const applySelectMode = (nextMode: TerminalThemeMode, originX?: number, originY?: number) => {
+    commitThemeTransition(
+      (prev) => ({
+        ...prev,
+        mode: nextMode,
+        styleFamily:
+          nextMode === "day" ? "paper" : nextMode === "night" ? "modern" : prev.styleFamily,
+      }),
+      originX,
+      originY,
+    );
+  };
+
+  const cycleDailyMode = (originX?: number, originY?: number) => {
+    if (theme.mode === "system") applySelectMode("day", originX, originY);
+    else if (theme.mode === "day") applySelectMode("night", originX, originY);
+    else applySelectMode("system", originX, originY);
   };
 
   const bridgeAvailable = hasDesktopBridge();
@@ -336,8 +359,6 @@ export function App() {
             onSelectZone={(z) => selectZone(z)}
             onCycleDailyMode={cycleDailyMode}
             onOpenThemeDrawer={() => setDrawerOpen(true)}
-            onOpenCredits={() => setCreditsOpen(true)}
-            onOpenOnboarding={() => setOnboardingOpen(true)}
             onToggleConnBar={() => setConnBarOpen((v) => !v)}
           />
 
@@ -472,7 +493,8 @@ export function App() {
           onBrandMarkChange={setBrandMark}
           onOpenIconPicker={() => setIconPickerOpen(true)}
           onOpenCredits={() => setCreditsOpen(true)}
-          onChange={setTheme}
+          onOpenOnboarding={() => setOnboardingOpen(true)}
+          onChange={(next, x, y) => commitThemeTransition(() => next, x, y)}
           onClose={() => setDrawerOpen(false)}
         />
         {creditsOpen && (

@@ -146,45 +146,48 @@ export function TimelineTracksBar({
         </div>
       </header>
 
-      <div
-        className="timeline-ruler"
-        role="slider"
-        tabIndex={0}
-        aria-label="时间线播放头拖拽尺"
-        aria-valuemin={0}
-        aria-valuemax={Number(totalSec.toFixed(2))}
-        aria-valuenow={Number(playheadSec.toFixed(2))}
-        style={{ minWidth: Math.max(520, totalSec * PX_PER_SEC) }}
-        onPointerDown={(e) => {
-          if (e.button !== 0) return;
-          const rect = e.currentTarget.getBoundingClientRect();
-          e.currentTarget.setPointerCapture?.(e.pointerId);
-          onPlayheadChange(pointerXToPlayheadSec(e.clientX - rect.left, totalSec));
-        }}
-        onPointerMove={(e) => {
-          if (e.buttons !== 1) return;
-          const rect = e.currentTarget.getBoundingClientRect();
-          onPlayheadChange(pointerXToPlayheadSec(e.clientX - rect.left, totalSec));
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
-            e.preventDefault();
-            onPlayheadChange(Number(Math.max(0, playheadSec - 0.2).toFixed(2)));
-          } else if (e.key === "ArrowRight" || e.key === "ArrowUp") {
-            e.preventDefault();
-            onPlayheadChange(Number(Math.min(totalSec, playheadSec + 0.2).toFixed(2)));
-          }
-        }}
-      >
-        {rulerTicks.map((sec) => (
-          <span key={sec} className="timeline-tick" style={{ left: sec * PX_PER_SEC }}>
-            {sec}s
-          </span>
-        ))}
+      <div className="timeline-ruler-row">
+        <div className="timeline-ruler-label">时间标尺</div>
         <div
-          className="timeline-playhead"
-          style={{ left: Math.min(totalSec, playheadSec) * PX_PER_SEC }}
-        />
+          className="timeline-ruler"
+          role="slider"
+          tabIndex={0}
+          aria-label="时间线播放头拖拽尺"
+          aria-valuemin={0}
+          aria-valuemax={Number(totalSec.toFixed(2))}
+          aria-valuenow={Number(playheadSec.toFixed(2))}
+          style={{ minWidth: Math.max(520, totalSec * PX_PER_SEC) }}
+          onPointerDown={(e) => {
+            if (e.button !== 0) return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            e.currentTarget.setPointerCapture?.(e.pointerId);
+            onPlayheadChange(pointerXToPlayheadSec(e.clientX - rect.left, totalSec));
+          }}
+          onPointerMove={(e) => {
+            if (e.buttons !== 1) return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            onPlayheadChange(pointerXToPlayheadSec(e.clientX - rect.left, totalSec));
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+              e.preventDefault();
+              onPlayheadChange(Number(Math.max(0, playheadSec - 0.2).toFixed(2)));
+            } else if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+              e.preventDefault();
+              onPlayheadChange(Number(Math.min(totalSec, playheadSec + 0.2).toFixed(2)));
+            }
+          }}
+        >
+          {rulerTicks.map((sec) => (
+            <span key={sec} className="timeline-tick" style={{ left: sec * PX_PER_SEC }}>
+              {sec}s
+            </span>
+          ))}
+          <div
+            className="timeline-playhead"
+            style={{ left: Math.min(totalSec, playheadSec) * PX_PER_SEC }}
+          />
+        </div>
       </div>
 
       {/* 轨道 1：画面轨 */}

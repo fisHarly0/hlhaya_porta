@@ -370,78 +370,121 @@ export function TimelineWorkspace({
         </div>
       </header>
 
-      {/* 分镜卡片序列 */}
-      <div className="timeline-shots-strip">
-        {shots.map((shot, idx) => {
-          const ffUrl = shot.firstFrameAssetId ? mediaUrls[shot.firstFrameAssetId] : undefined;
-          return (
-            <article key={shot.id} data-story-shot={shot.id} className="timeline-shot-card">
-              <div className="timeline-shot-head">
-                <strong>{shot.title}</strong>
-                {shot.videoAssetId && <Tag tone="ok">已出片</Tag>}
-              </div>
+      {/* 上半区：左侧分镜序列 + 右侧 16:9 实时预监窗 */}
+      <div className="timeline-upper-grid">
+        <div className="timeline-shots-strip">
+          {shots.map((shot, idx) => {
+            const ffUrl = shot.firstFrameAssetId ? mediaUrls[shot.firstFrameAssetId] : undefined;
+            return (
+              <article key={shot.id} data-story-shot={shot.id} className="timeline-shot-card">
+                <div className="timeline-shot-head">
+                  <strong>{shot.title}</strong>
+                  {shot.videoAssetId && <Tag tone="ok">已出片</Tag>}
+                </div>
 
-              <div
-                className="timeline-shot-ff"
-                data-shot-first-frame={shot.firstFrameAssetId ?? ""}
-                onDragOver={(e) => {
-                  if (hasPortaDragPayload(e.dataTransfer)) {
+                <div
+                  className="timeline-shot-ff"
+                  data-shot-first-frame={shot.firstFrameAssetId ?? ""}
+                  onDragOver={(e) => {
+                    if (hasPortaDragPayload(e.dataTransfer)) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                    }
+                  }}
+                  onDrop={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
-                  }
-                }}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  const ent = readPortaDragData(e.dataTransfer);
-                  if (ent?.kind === "studio-asset" && ent.mediaKind === "image") {
-                    updateShot(shot.id, { firstFrameAssetId: ent.assetId, firstFrameSha256: ent.sha256 });
-                  }
-                }}
-              >
-                {ffUrl ? (
-                  <img src={ffUrl} alt={`${shot.title} 首帧锚点`} />
-                ) : (
-                  <span>
-                    {shot.firstFrameAssetId
-                      ? `首帧已绑定 (${shot.firstFrameAssetId.slice(0, 8)})`
-                      : "首帧槽（可用 @角色 自动锚定或由上一镜尾帧续接）"}
-                  </span>
-                )}
-              </div>
-
-              <textarea
-                aria-label={`${shot.title} 提示词`}
-                className="studio-cast-textarea"
-                rows={2}
-                placeholder={`输入镜头描述，支持点名如 ${personas[0] ? `@${personas[0].characterName || personas[0].name}` : "@角色名"}`}
-                value={shot.prompt}
-                onChange={(e) => updateShot(shot.id, { prompt: e.target.value })}
-              />
-
-              <div className="studio-v3-pills">
-                <Button
-                  size="sm"
-                  variant="primary"
-                  disabled={busyShotId === shot.id}
-                  onClick={() => void handleGenerateShot(shot)}
+                    const ent = readPortaDragData(e.dataTransfer);
+                    if (ent?.kind === "studio-asset" && ent.mediaKind === "image") {
+                      updateShot(shot.id, { firstFrameAssetId: ent.assetId, firstFrameSha256: ent.sha256 });
+                    }
+                  }}
                 >
-                  {busyShotId === shot.id ? "执行中..." : "生成本镜视频"}
-                </Button>
-                {shot.videoAssetId && (
+                  {ffUrl ? (
+                    <img src={ffUrl} alt={`${shot.title} 首帧锚点`} />
+                  ) : (
+                    <span>
+                      {shot.firstFrameAssetId
+                        ? `首帧已绑定 (${shot.firstFrameAssetId.slice(0, 8)})`
+                        : "首帧槽（可用 @角色 自动锚定或由上一镜尾帧续接）"}
+                    </span>
+                  )}
+                </div>
+
+                <textarea
+                  aria-label={`${shot.title} 提示词`}
+                  className="studio-cast-textarea"
+                  rows={2}
+                  placeholder={`输入镜头描述，支持点名如 ${personas[0] ? `@${personas[0].characterName || personas[0].name}` : "@角色名"}`}
+                  value={shot.prompt}
+                  onChange={(e) => updateShot(shot.id, { prompt: e.target.value })}
+                />
+
+                <div className="studio-v3-pills">
                   <Button
                     size="sm"
-                    variant="quiet"
+                    variant="primary"
                     disabled={busyShotId === shot.id}
-                    onClick={() => void handleTailLinkToNext(idx)}
+                    onClick={() => void handleGenerateShot(shot)}
                   >
-                    取尾帧续接下一镜
+                    {busyShotId === shot.id ? "执行中..." : "生成本镜视频"}
                   </Button>
+                  {shot.videoAssetId && (
+                    <Button
+                      size="sm"
+                      variant="quiet"
+                      disabled={busyShotId === shot.id}
+                      onClick={() => void handleTailLinkToNext(idx)}
+                    >
+                      取尾帧续接下一镜
+                    </Button>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+
+        {(() => {
+          const activeCap = findActiveCaption(timeline.captions, playheadSec);
+          let cursor = 0;
+          let activeClip: typeof timeline.videoClips[number] | undefined = timeline.videoClips.at(-1);
+          for (const c of timeline.videoClips) {
+            const dur =
+              c.kind === "image"
+                ? Math.max(0.5, c.durationSec || 3)
+                : Math.max(0.2, (c.trimEndSec > c.trimStartSec ? c.trimEndSec - c.trimStartSec : c.durationSec) || 2);
+            if (playheadSec >= cursor && playheadSec <= cursor + dur) {
+              activeClip = c;
+              break;
+            }
+            cursor += dur;
+          }
+          const stageUrl = activeClip ? mediaUrls[activeClip.assetId] : undefined;
+          return (
+            <section className="timeline-preview-stage" data-timeline-preview-stage="true" aria-label="时间线实时预监窗">
+              <div className="timeline-preview-frame">
+                {stageUrl ? (
+                  activeClip?.kind === "video" ? (
+                    <video src={stageUrl} muted playsInline />
+                  ) : (
+                    <img src={stageUrl} alt={activeClip?.label ?? "当前分镜预监"} />
+                  )
+                ) : (
+                  <span className="timeline-lane-placeholder">
+                    {activeClip ? `分镜 ${activeClip.label || activeClip.assetId.slice(0, 8)} @ ${playheadSec.toFixed(1)}s` : "入轨分镜后支持标尺拖拽与实时字幕预监"}
+                  </span>
+                )}
+                {activeCap && (
+                  <div className="timeline-caption-overlay" data-timeline-caption-overlay="true">
+                    {activeCap.speaker ? `${activeCap.speaker}：` : ""}
+                    {activeCap.text}
+                  </div>
                 )}
               </div>
-            </article>
+            </section>
           );
-        })}
+        })()}
       </div>
 
       {/* 工作区已有媒体快捷入轨栏 */}
@@ -462,47 +505,6 @@ export function TimelineWorkspace({
           ))}
         </div>
       )}
-
-      {(() => {
-        const activeCap = findActiveCaption(timeline.captions, playheadSec);
-        let cursor = 0;
-        let activeClip: typeof timeline.videoClips[number] | undefined = timeline.videoClips.at(-1);
-        for (const c of timeline.videoClips) {
-          const dur =
-            c.kind === "image"
-              ? Math.max(0.5, c.durationSec || 3)
-              : Math.max(0.2, (c.trimEndSec > c.trimStartSec ? c.trimEndSec - c.trimStartSec : c.durationSec) || 2);
-          if (playheadSec >= cursor && playheadSec <= cursor + dur) {
-            activeClip = c;
-            break;
-          }
-          cursor += dur;
-        }
-        const stageUrl = activeClip ? mediaUrls[activeClip.assetId] : undefined;
-        return (
-          <section className="timeline-preview-stage" data-timeline-preview-stage="true" aria-label="时间线实时预监窗">
-            <div className="timeline-preview-frame">
-              {stageUrl ? (
-                activeClip?.kind === "video" ? (
-                  <video src={stageUrl} muted playsInline />
-                ) : (
-                  <img src={stageUrl} alt={activeClip?.label ?? "当前分镜预监"} />
-                )
-              ) : (
-                <span className="timeline-lane-placeholder">
-                  {activeClip ? `分镜 ${activeClip.label || activeClip.assetId.slice(0, 8)} @ ${playheadSec.toFixed(1)}s` : "入轨分镜后支持标尺拖拽与实时字幕预监"}
-                </span>
-              )}
-              {activeCap && (
-                <div className="timeline-caption-overlay" data-timeline-caption-overlay="true">
-                  {activeCap.speaker ? `${activeCap.speaker}：` : ""}
-                  {activeCap.text}
-                </div>
-              )}
-            </div>
-          </section>
-        );
-      })()}
 
       <TimelineTracksBar
         timeline={timeline}

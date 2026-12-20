@@ -39,11 +39,35 @@
   --subpane-w: 236px;
   --inspector-w: 360px;
 
+  /* 跨模块语义令牌桥接（统一 Arena / Lorebook / Heatmap / Timeline / Studio 变量空间） */
+  --term-accent: var(--term-ok);
+  --term-muted: var(--term-dim);
+  --accent-primary: var(--term-ok);
+  --bg-subtle: var(--term-panel);
+  --bg-elevated: var(--term-raised);
+  --fg-primary: var(--term-text);
+  --fg-secondary: var(--term-dim);
+  --fg-muted: var(--term-faint);
+  --surface-panel: var(--term-panel);
+  --surface-elevated: var(--term-panel);
+  --surface-card: var(--term-raised);
+  --surface-input: var(--term-wash);
+  --surface-backdrop: var(--term-bg);
+  --border-subtle: var(--term-line);
+  --text-primary: var(--term-bright);
+  --text-secondary: var(--term-text);
+  --text-muted: var(--term-dim);
+  --ink-contrast: #f8fafc;
+  --radius-sm: var(--r-sm);
+  --radius-md: var(--r-md);
+  --radius-lg: var(--r-lg);
+
   /* 丝滑流体阻尼曲线（指数衰减、零弹跳炫技） */
   --dur-fast: 150ms;
   --dur-base: 180ms;
   --dur-normal: 220ms;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.32, 0.64, 1);
   --term-composer-shadow: var(--term-float-shadow);
 
   --z-sticky: 20;
@@ -93,9 +117,44 @@
   }
 }
 
+/* 按钮圆心圆形昼夜切换 ViewTransition（百分比坐标免疫 Windows DPI 缩放偏移） */
+@keyframes porta-vt-circle-reveal {
+  from {
+    clip-path: circle(0% at var(--porta-vt-x, 8%) var(--porta-vt-y, 88%));
+  }
+  to {
+    clip-path: circle(var(--porta-vt-r, 145%) at var(--porta-vt-x, 8%) var(--porta-vt-y, 88%));
+  }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+  animation: porta-vt-circle-reveal 440ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html.porta-vt-active,
+html.porta-vt-active * {
+  transition-duration: 0ms !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root {
     --dur-fast: 1ms;
     --dur-normal: 1ms;
+  }
+
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none !important;
   }
 }

@@ -10,6 +10,7 @@ import {
   type BrandMarkVariant,
 } from "../ui";
 import { CommandPalette } from "./CommandPalette";
+import { eventButtonCenter } from "./modeTransition";
 import {
   CUSTOM_PRESETS,
   MODERN_NIGHT_PALETTE,
@@ -29,7 +30,8 @@ interface ThemeDrawerProps {
   onBrandMarkChange?: (next: BrandMarkVariant) => void;
   onOpenIconPicker?: () => void;
   onOpenCredits?: () => void;
-  onChange: (next: ThemeState) => void;
+  onOpenOnboarding?: () => void;
+  onChange: (next: ThemeState, originX?: number, originY?: number) => void;
   onClose: () => void;
 }
 
@@ -89,6 +91,7 @@ export function ThemeDrawer({
   onBrandMarkChange,
   onOpenIconPicker,
   onOpenCredits,
+  onOpenOnboarding,
   onChange,
   onClose,
 }: ThemeDrawerProps) {
@@ -141,7 +144,10 @@ export function ThemeDrawer({
             <Button
               variant={theme.mode === "system" ? "primary" : "default"}
               className="theme-preset-btn"
-              onClick={() => onChange({ ...theme, mode: "system" })}
+              onClick={(e) => {
+                const { x, y } = eventButtonCenter(e);
+                onChange({ ...theme, mode: "system" }, x, y);
+              }}
             >
               <span className="rail-item-label">
                 <Icon name="monitor" size={14} />
@@ -152,7 +158,10 @@ export function ThemeDrawer({
             <Button
               variant={theme.mode === "day" ? "primary" : "default"}
               className="theme-preset-btn"
-              onClick={() => onChange({ ...theme, mode: "day", styleFamily: "paper" })}
+              onClick={(e) => {
+                const { x, y } = eventButtonCenter(e);
+                onChange({ ...theme, mode: "day", styleFamily: "paper" }, x, y);
+              }}
             >
               <span className="rail-item-label">
                 <Icon name="sun" size={14} />
@@ -163,7 +172,10 @@ export function ThemeDrawer({
             <Button
               variant={theme.mode === "night" ? "primary" : "default"}
               className="theme-preset-btn"
-              onClick={() => onChange({ ...theme, mode: "night", styleFamily: "modern" })}
+              onClick={(e) => {
+                const { x, y } = eventButtonCenter(e);
+                onChange({ ...theme, mode: "night", styleFamily: "modern" }, x, y);
+              }}
             >
               <span className="rail-item-label">
                 <Icon name="moon" size={14} />
@@ -183,7 +195,10 @@ export function ThemeDrawer({
             <Button
               variant={theme.mode === "terminal-night" ? "primary" : "default"}
               className="theme-preset-btn"
-              onClick={() => onChange({ ...theme, mode: "terminal-night" })}
+              onClick={(e) => {
+                const { x, y } = eventButtonCenter(e);
+                onChange({ ...theme, mode: "terminal-night" }, x, y);
+              }}
             >
               <span className="rail-item-label">
                 <Icon name="terminal" size={14} />
@@ -309,6 +324,19 @@ export function ThemeDrawer({
               title="品牌徽标与开源致谢"
               actions={
                 <div className="studio-row">
+                  {onOpenOnboarding && (
+                    <Button
+                      size="sm"
+                      variant="quiet"
+                      onClick={() => {
+                        onClose();
+                        onOpenOnboarding();
+                      }}
+                    >
+                      <Icon name="sparkles" size={12} />
+                      快速引导
+                    </Button>
+                  )}
                   {onOpenIconPicker && (
                     <Button
                       size="sm"

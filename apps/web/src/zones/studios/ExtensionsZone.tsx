@@ -63,6 +63,8 @@ export function ExtensionsZone() {
         <div className="studio-row">
           <Button
             size="sm"
+            role="tab"
+            aria-selected={subTab === "workspace-dock"}
             variant={subTab === "workspace-dock" ? "primary" : "default"}
             onClick={() => setSubTab("workspace-dock")}
           >
@@ -71,6 +73,8 @@ export function ExtensionsZone() {
           </Button>
           <Button
             size="sm"
+            role="tab"
+            aria-selected={subTab === "capabilities"}
             variant={subTab === "capabilities" ? "primary" : "default"}
             onClick={() => setSubTab("capabilities")}
           >
@@ -79,6 +83,8 @@ export function ExtensionsZone() {
           </Button>
           <Button
             size="sm"
+            role="tab"
+            aria-selected={subTab === "memory"}
             variant={subTab === "memory" ? "primary" : "default"}
             onClick={() => setSubTab("memory")}
           >
@@ -98,7 +104,22 @@ export function ExtensionsZone() {
 
       {subTab === "workspace-dock" && (
         <div className="ext-dock-host">
-          {panel.available ? <Button onClick={() => panel.show(panel.binding?.path)}>打开共享文件面板</Button> : <p>请连接桌面宿主或 Core 后打开授权工作区。</p>}
+          {panel.available ? (
+            <div className="ext-dock-empty-card">
+              <h3>共享工作区文件与验证台已就绪</h3>
+              <p>可在受控授权目录内浏览源码、编辑草稿、查看内联 AI Diff 并运行受控流式终端。</p>
+              <div>
+                <Button variant="primary" onClick={() => panel.show(panel.binding?.path)}>
+                  打开共享文件面板
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="ext-dock-empty-card">
+              <h3>当前处于本地预览态</h3>
+              <p>连接桌面宿主窄桥或本地 Core Daemon 并授权工作区目录后，即可开启 CodeMirror 6 源码编辑、内联 Diff 审批与交互式验证台。</p>
+            </div>
+          )}
         </div>
       )}
 

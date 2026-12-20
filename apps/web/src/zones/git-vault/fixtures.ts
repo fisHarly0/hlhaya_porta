@@ -169,7 +169,7 @@ export const INITIAL_COMMIT_DETAILS: Record<string, RichCommitDetail> = {
   d8eb42d: {
     sha: "d8eb42d",
     linkedSessionId: "sess-root",
-    body: "正式升级为双主责对等协作：Astra 主导共享契约、架构与后端主线，界面侧独立负责 apps/web 六大分区。",
+    body: "正式升级为双主责对等协作：Astra 主导共享契约、架构与后端主线，界面侧独立负责 apps/web 五大分区。",
     files: [
       {
         path: "AGENTS.md",
@@ -181,7 +181,7 @@ export const INITIAL_COMMIT_DETAILS: Record<string, RichCommitDetail> = {
           "-| 设计负责人 | 方向与重大决策、架构与共享契约 | docs/roles/design.md |",
           "-| 工程负责人 | 后端引擎、中转网关、测试 | docs/roles/engineering.md |",
           "+| 架构与工程主负责人 | 主导系统架构、packages/contracts 与全部服务端包 | docs/roles/engineering.md |",
-          "+| 产品体验与界面负责人 | 负责 apps/web 六大分区视觉交互与里程碑交叉验收 | docs/roles/design.md |",
+          "+| 产品体验与界面负责人 | 负责 apps/web 五大分区视觉交互与里程碑交叉验收 | docs/roles/design.md |",
         ],
       },
       {
@@ -240,7 +240,7 @@ export const INITIAL_COMMIT_DETAILS: Record<string, RichCommitDetail> = {
   bc46f5b: {
     sha: "bc46f5b",
     linkedSessionId: "sess-fork-ui",
-    body: "在隔离工作树落盘三模终端主题系统与六大分区无跨区直连壳层。",
+    body: "在隔离工作树落盘三模终端主题系统与五大分区无跨区直连壳层。",
     files: [
       {
         path: "apps/web/src/theme/tokens.ts",

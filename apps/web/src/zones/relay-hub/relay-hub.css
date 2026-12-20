@@ -51,9 +51,10 @@
 }
 
 .rh-channel-row {
+  position: relative;
   width: 100%;
-  padding: 12px 14px;
-  border: none;
+  padding: 12px 14px 12px 16px;
+  border: 1px solid var(--term-line-soft);
   border-radius: var(--r-md);
   background: var(--term-panel);
   color: var(--term-text);
@@ -65,17 +66,38 @@
   gap: 5px;
   transition:
     background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
     box-shadow var(--dur-fast) var(--ease-out),
     transform 120ms var(--ease-out);
 }
 
+.rh-channel-row::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--term-ok);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
 .rh-channel-row:hover {
   background: var(--term-wash);
+  border-color: var(--term-line);
+  transform: translateY(-1px);
 }
 
 .rh-channel-row.is-selected {
   background: var(--term-raised);
+  border-color: color-mix(in srgb, var(--term-ok) 55%, var(--term-line));
   box-shadow: var(--term-composer-shadow);
+}
+
+.rh-channel-row.is-selected::before {
+  opacity: 1;
 }
 
 .rh-channel-row.is-disabled {
