@@ -139,8 +139,13 @@ import type { FinanceBridge } from './budgets.js';
 import type { McpClient, McpLaunch } from './mcp-config.js';
 export type PlazaCommand =
   | { action:'login' | 'logout' }
-  | { action:'refresh' | 'clear'; session:string }
-  | { action:'ask'; session:string; groupId:number; model:string; text:string };
+  | { action:'refresh' | 'clear' | 'cancel'; session:string }
+  | { action:'ask'; session:string; groupId:number; model:string; text:string; stream?:boolean; requestId?:string };
+export type PlazaStreamDelta = {
+  session: string;
+  requestId: string;
+  delta: string;
+};
 export type PlazaGroup = {
   id:number; name:string; rate_multiplier:number; user_rate_multiplier?:number|null;
   models:{name:string; rate_multiplier?:number; fixed_sale_rate?:number}[];
@@ -150,6 +155,30 @@ export type PlazaResult =
   | { kind:'closed'; revoked?:boolean }
   | { kind:'answer'; text:string }
   | { kind:'error'; message:string; denied:boolean };
+
+export type DesktopUpdateCommand =
+  | { action: 'check' }
+  | { action: 'open'; url: string }
+  | { action: 'download'; url: string; expectedSha256?: string; filename?: string };
+
+export interface DesktopUpdateInfo {
+  currentVersion: string;
+  latestVersion: string;
+  hasUpdate: boolean;
+  source: 'official' | 'github';
+  downloadUrl?: string;
+  releaseUrl: string;
+  sha256?: string;
+  sizeBytes?: number;
+  publishedAt?: string;
+  notes?: string;
+}
+
+export type DesktopUpdateResult =
+  | { kind: 'checked'; info: DesktopUpdateInfo }
+  | { kind: 'downloaded'; filePath: string; sha256: string; verified: boolean }
+  | { kind: 'opened' }
+  | { kind: 'error'; message: string; code?: string };
 
 export type PersonalCommand =
   | { action: 'authorize'; key: string }
@@ -181,6 +210,7 @@ export type PersonalResult =
 export interface PortaDesktopBridge extends WorkspaceFileBridge, InsightsBridge, SwitchboardDesktopBridge, FinanceBridge {
   plaza?(command: PlazaCommand): Promise<PlazaResult>;
   personal?(command: PersonalCommand): Promise<PersonalResult>;
+  desktopUpdate?(command: DesktopUpdateCommand): Promise<DesktopUpdateResult>;
   uploadChatImage(input: UploadChatImageInput): Promise<ChatImageAttachment>;
   readChatImage(sha256: string): Promise<ChatImageBytes>;
   prepareChatDocument(input: PrepareChatDocInput): Promise<ChatDocAttachment>;

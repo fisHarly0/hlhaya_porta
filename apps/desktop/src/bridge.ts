@@ -9,6 +9,7 @@ import {
   type IpcMainInvokeEvent,
 } from 'electron';
 import { z } from 'zod';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   workspaceInputs,
@@ -26,6 +27,7 @@ import {
 import type { startHost } from './host.js';
 import { PlazaSession, plazaCommand } from './plaza.js';
 import { PersonalSession, personalCommand } from './personal.js';
+import { DesktopUpdater, desktopUpdateCommand } from './updater.js';
 import { Subscriptions } from './subscriptions.js';
 import { installChannelBridge } from './channel-bridge.js';
 import { installCheckBridge } from './check-bridge.js';
@@ -69,8 +71,35 @@ export function installBridge(
     });
     installed.push(topic);
   }
+  const readDesktopVersion = (): string => {
+    if (app.isPackaged) return app.getVersion();
+    try {
+      return readFileSync(new URL('../../../VERSION', import.meta.url), 'utf8').trim() || app.getVersion();
+    } catch {
+      return app.getVersion();
+    }
+  };
   const account = new PersonalSession();
-  const plaza = new PlazaSession(url => shell.openExternal(url));
+  const plaza = new PlazaSession(
+    url => shell.openExternal(url),
+    undefined,
+    undefined,
+    undefined,
+    ev => {
+      if (!contents.isDestroyed()) contents.send('porta:plaza-delta', ev);
+    },
+  );
+  let downloadsDir: string;
+  try {
+    downloadsDir = app.getPath('downloads');
+  } catch {
+    downloadsDir = path.join(app.getPath('userData'), 'downloads');
+  }
+  const updater = new DesktopUpdater({
+    currentVersion: readDesktopVersion(),
+    downloadsDir,
+    openExternal: url => shell.openExternal(url),
+  });
   bind('plaza', z.tuple([plazaCommand]), command => {
     if (activeSender !== contents) throw new Error('Untrusted renderer');
     if (command.action === 'login') account.close();
@@ -80,6 +109,10 @@ export function installBridge(
     if (activeSender !== contents) throw new Error('Untrusted renderer');
     if (command.action === 'authorize') plaza.close();
     return account.run(command);
+  });
+  bind('desktopUpdate', z.tuple([desktopUpdateCommand]), command => {
+    if (activeSender !== contents) throw new Error('Untrusted renderer');
+    return updater.run(command);
   });
   const id = z.uuid(),
     label = z.string().trim().min(1).max(300);

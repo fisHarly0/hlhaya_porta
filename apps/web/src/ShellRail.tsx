@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PersonalPanel } from "./PersonalPanel";
 import type { DaemonConnectionConfig } from "./shared/daemon-client";
 import type { ZoneId } from "@hlhaya-porta/contracts";
@@ -47,9 +47,15 @@ export function ShellRail({
   onOpenThemeDrawer,
   onToggleConnBar,
 }: ShellRailProps) {
-  const [personal, showPersonal] = useState(false);
+  const [personalTab, setPersonalTab] = useState<"local" | "official" | "plaza" | null>(null);
   const normalizedActive = normalizeZoneId(activeZone);
   const { primingZoneId, bindRailItem } = useSpringLoadedRail(onSelectZone);
+
+  useEffect(() => {
+    const onOpenPlaza = () => setPersonalTab("plaza");
+    window.addEventListener("porta:open-plaza", onOpenPlaza);
+    return () => window.removeEventListener("porta:open-plaza", onOpenPlaza);
+  }, []);
 
   return (
     <nav className="porta-rail" aria-label="功能区导航">
@@ -98,12 +104,18 @@ export function ShellRail({
       </div>
 
       <div className="porta-rail-foot">
-        <button type="button" className="rail-util-btn" title="个人记录" aria-label="个人记录"
-          onClick={() => showPersonal(true)}>
+        <button type="button" className="rail-util-btn" title="个人记录与官方模型广场" aria-label="个人记录"
+          onClick={() => setPersonalTab("local")}>
           <Icon name="history" size={14} />
           <span className="rail-util-text">个人记录</span>
         </button>
-        {personal && <PersonalPanel conn={conn} close={() => showPersonal(false)} />}
+        {personalTab && (
+          <PersonalPanel
+            conn={conn}
+            initialTab={personalTab}
+            close={() => setPersonalTab(null)}
+          />
+        )}
         <button
           type="button"
           className="rail-util-btn"

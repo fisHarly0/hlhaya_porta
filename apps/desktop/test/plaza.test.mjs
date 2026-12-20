@@ -113,3 +113,201 @@ test('403 closes session without exposing upstream content or trying another gro
   assert.ok(!JSON.stringify(result).includes(key));
   assert.equal((await run(ask(session))).kind,'closed');
 });
+
+function sseResponse(chunks) {
+  const enc = new TextEncoder();
+  return new Response(
+    new ReadableStream({
+      start(controller) {
+        for (const chunk of chunks) controller.enqueue(enc.encode(chunk));
+        controller.close();
+      },
+    }),
+    { status: 200, headers: { 'Content-Type': 'text/event-stream; charset=utf-8' } },
+  );
+}
+
+test('preload exposes desktopUpdate and dispatches porta:plaza-delta without extra plaza bridge keys', () => {
+  let exposed;
+  const ipcListeners = new Map();
+  const dispatched = [];
+  const electron = {
+    contextBridge: { exposeInMainWorld(name, value) { assert.equal(name, 'porta'); exposed = value; } },
+    ipcRenderer: {
+      on(channel, fn) { ipcListeners.set(channel, fn); },
+      invoke: (...args) => args,
+    },
+  };
+  runInNewContext(readFileSync(new URL('../assets/preload.cjs', import.meta.url), 'utf8'), {
+    require: (name) => { assert.equal(name, 'electron'); return electron; },
+    window: { dispatchEvent(ev) { dispatched.push(ev); } },
+    CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init?.detail; } },
+  });
+  assert.deepEqual(exposed.desktopUpdate({ action: 'check' }), ['porta:desktopUpdate', { action: 'check' }]);
+  assert.deepEqual(
+    Object.keys(exposed).filter((k) => /plaza|token|bearer|^invoke$/i.test(k)),
+    ['plaza', 'remoteBridgeSaveToken'],
+  );
+  const onDelta = ipcListeners.get('porta:plaza-delta');
+  assert.equal(typeof onDelta, 'function');
+  onDelta({}, { session: 's1', requestId: 'r1', delta: '你好' });
+  assert.equal(dispatched.length, 1);
+  assert.equal(dispatched[0].type, 'porta:plaza-delta');
+  assert.deepEqual(dispatched[0].detail, { session: 's1', requestId: 'r1', delta: '你好' });
+});
+
+test('SSE streaming emits ordered deltas, falls back to JSON, and rejects truncated streams', async (t) => {
+  const deltas = [];
+  const calls = [];
+  const state = {
+    now: 1,
+    catalog: view(),
+    chat: () =>
+      sseResponse([
+        'data: {"choices":[{"index":0,"delta":{"content":"你好，"}}]}\n\n',
+        'data: {"choices":[{"index":0,"delta":{"content":"世界！"},"finish_reason":"stop"}]}\n\n',
+        'data: [DONE]\n\n',
+      ]),
+  };
+  const send = async (url, options) => {
+    calls.push([url, options]);
+    if (url.endsWith('/oauth/token')) {
+      return Response.json({ access_token: key, scope, expires_in: 60, sub: 'person', token_type: 'Bearer' });
+    }
+    if (url.endsWith('/oauth/revoke')) return new Response('');
+    if (url.endsWith('/porta/model-plaza')) return Response.json(state.catalog);
+    return state.chat();
+  };
+  const session = new PlazaSession(() => {}, send, async () => auth, () => state.now, (ev) => deltas.push(ev));
+  t.after(() => session.close());
+
+  const ready = await session.run({ action: 'login' });
+  assert.equal(ready.kind, 'ready');
+
+  // 1. Multi-chunk SSE stream
+  const ans1 = await session.run({
+    action: 'ask',
+    session: ready.session,
+    groupId: 2,
+    model: 'shared',
+    text: 'hello',
+    stream: true,
+    requestId: 'req-sse-1',
+  });
+  assert.deepEqual(ans1, { kind: 'answer', text: '你好，世界！' });
+  assert.deepEqual(deltas, [
+    { session: ready.session, requestId: 'req-sse-1', delta: '你好，' },
+    { session: ready.session, requestId: 'req-sse-1', delta: '世界！' },
+  ]);
+  const chatBody = JSON.parse(calls.at(-1)[1].body);
+  assert.equal(chatBody.stream, true);
+
+  // 2. JSON fallback when upstream ignores stream:true
+  deltas.length = 0;
+  state.chat = () => Response.json({ choices: [{ finish_reason: 'stop', message: { content: 'fallback json' } }] });
+  const ans2 = await session.run({
+    action: 'ask',
+    session: ready.session,
+    groupId: 2,
+    model: 'shared',
+    text: 'second',
+    stream: true,
+    requestId: 'req-json-2',
+  });
+  assert.deepEqual(ans2, { kind: 'answer', text: 'fallback json' });
+  assert.deepEqual(deltas, [{ session: ready.session, requestId: 'req-json-2', delta: 'fallback json' }]);
+  assert.equal(JSON.parse(calls.at(-1)[1].body).messages.length, 3);
+
+  // 3. Truncated SSE stream (finish_reason: length) must not commit turn
+  state.chat = () =>
+    sseResponse([
+      'data: {"choices":[{"index":0,"delta":{"content":"partial"},"finish_reason":"length"}]}\n\n',
+      'data: [DONE]\n\n',
+    ]);
+  const trunc = await session.run({
+    action: 'ask',
+    session: ready.session,
+    groupId: 2,
+    model: 'shared',
+    text: 'cut off',
+    stream: true,
+    requestId: 'req-trunc',
+  });
+  assert.equal(trunc.kind, 'error');
+  assert.equal(trunc.denied, false);
+
+  // Next request should still have 5 messages (2 prior completed turns + current user), NOT 7
+  state.chat = () => Response.json({ choices: [{ finish_reason: 'stop', message: { content: 'ok' } }] });
+  assert.equal((await session.run(ask(ready.session))).kind, 'answer');
+  assert.equal(JSON.parse(calls.at(-1)[1].body).messages.length, 5);
+});
+
+test('cancel aborts in-flight SSE stream without closing session, committing turns, or emitting late deltas', async (t) => {
+  const deltas = [];
+  const calls = [];
+  let streamCtrl;
+  const firstChunkSent = Promise.withResolvers();
+  const enc = new TextEncoder();
+
+  const send = async (url, options) => {
+    calls.push([url, options]);
+    if (url.endsWith('/oauth/token')) {
+      return Response.json({ access_token: key, scope, expires_in: 60, sub: 'person', token_type: 'Bearer' });
+    }
+    if (url.endsWith('/oauth/revoke')) return new Response('');
+    if (url.endsWith('/porta/model-plaza')) return Response.json(view());
+    if (calls.filter(([u]) => u.includes('chat')).length === 1) {
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            streamCtrl = controller;
+            controller.enqueue(enc.encode('data: {"choices":[{"index":0,"delta":{"content":"前半段"}}]}\n\n'));
+            firstChunkSent.resolve();
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+      );
+    }
+    return Response.json({ choices: [{ finish_reason: 'stop', message: { content: 'after-cancel-ok' } }] });
+  };
+
+  const session = new PlazaSession(() => {}, send, async () => auth, () => 1, (ev) => deltas.push(ev));
+  t.after(() => session.close());
+
+  const ready = await session.run({ action: 'login' });
+  const inFlight = session.run({
+    action: 'ask',
+    session: ready.session,
+    groupId: 2,
+    model: 'shared',
+    text: 'long prompt',
+    stream: true,
+    requestId: 'req-cancel-1',
+  });
+
+  await firstChunkSent.promise;
+  // Wait briefly until first delta is observed
+  for (let i = 0; i < 20 && deltas.length === 0; i++) {
+    await new Promise((r) => setTimeout(r, 5));
+  }
+  assert.equal(deltas.length, 1);
+
+  const cancelRes = await session.run({ action: 'cancel', session: ready.session });
+  assert.deepEqual(cancelRes, { kind: 'answer', text: '' });
+
+  // Attempt to push a late chunk after cancel — must never leak to onDelta
+  try {
+    streamCtrl?.enqueue(enc.encode('data: {"choices":[{"index":0,"delta":{"content":"late"}}]}\n\n'));
+  } catch {
+    // stream already cancelled
+  }
+
+  const askRes = await inFlight;
+  assert.deepEqual(askRes, { kind: 'error', denied: false, message: '已停止生成。' });
+  assert.equal(deltas.length, 1);
+
+  // Session stays alive and prior cancelled turn was NOT committed
+  const followUp = await session.run(ask(ready.session));
+  assert.deepEqual(followUp, { kind: 'answer', text: 'after-cancel-ok' });
+  assert.equal(JSON.parse(calls.at(-1)[1].body).messages.length, 1);
+});

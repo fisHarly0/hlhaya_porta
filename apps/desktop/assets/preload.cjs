@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 const bindings = {
   plaza: 'plaza',
   personal: 'personal',
+  desktopUpdate: 'desktopUpdate',
   mcpLaunch: 'mcpLaunch',
   copyMcpConfig: 'copyMcpConfig',
   switchBudget: 'switchBudget',
@@ -186,6 +187,11 @@ ipcRenderer.on('porta:stream', (_event, id, msg) => streams.get(id)?.(msg));
 ipcRenderer.on('porta:activate-session', (_event, sessionId) => {
   if (typeof sessionId === 'string') {
     window.dispatchEvent(new CustomEvent('porta:activate-session', { detail: sessionId }));
+  }
+});
+ipcRenderer.on('porta:plaza-delta', (_event, detail) => {
+  if (detail && typeof detail === 'object' && typeof detail.delta === 'string') {
+    window.dispatchEvent(new CustomEvent('porta:plaza-delta', { detail }));
   }
 });
 api.subscribeRunEvents = (runId, onEvent, status) => {

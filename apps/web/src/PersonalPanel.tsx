@@ -9,12 +9,26 @@ import './personal.css';
 type Authorized = Extract<PersonalResult,{kind:'ready'}>;
 type Screen = 'local' | 'official' | 'plaza' | 'chat';
 
-export function PersonalPanel({conn, close}:{conn:DaemonConnectionConfig; close:()=>void}) {
+export function PersonalPanel({
+  conn,
+  initialTab = 'local',
+  close,
+}: {
+  conn: DaemonConnectionConfig;
+  initialTab?: 'local' | 'official' | 'plaza';
+  close: () => void;
+}) {
   const dialog=useRef<HTMLDialogElement>(null);
   const input=useRef<HTMLInputElement>(null);
   const log=useRef<HTMLDivElement>(null);
   const revision=useRef(0);
-  const [screen,show]=useState<Screen>('local');
+  const [screen,show]=useState<Screen>(initialTab);
+
+  useEffect(() => {
+    if (!auth) show(initialTab);
+    // Only jump tabs when caller explicitly changes initialTab
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialTab]);
   const [local,setLocal]=useState<PersonalReport>();
   const [auth,setAuth]=useState<Authorized>();
   const [model,setModel]=useState('');

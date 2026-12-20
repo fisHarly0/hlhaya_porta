@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { PlazaCommand, PlazaGroup, PlazaResult } from '@hlhaya-porta/contracts';
+import type { PlazaCommand, PlazaGroup, PlazaResult, PlazaStreamDelta } from '@hlhaya-porta/contracts';
 import {
   PLAZA_LOGIN_ENABLED,
   compareModelsAcrossGroups,
@@ -17,16 +17,26 @@ export interface PlazaPanelProps {
   onFallbackPersonalKey: () => void;
 }
 
+function createRequestId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `req-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
 /**
  * Controlled main-window UI for window.porta.plaza (046-plaza.md).
  * Enforces explicit billing-group confirmation, group-switch context reset,
- * draft preservation on errors, stale-catalog wipe on refresh failure, and
- * honest revocation warnings without ever falling back to personal keys.
+ * draft preservation on errors, stale-catalog wipe on refresh failure,
+ * real SSE streaming with cancel, and honest revocation warnings without
+ * ever falling back to personal keys.
  */
 export function PlazaPanel({ loginEnabled = PLAZA_LOGIN_ENABLED, onFallbackPersonalKey }: PlazaPanelProps) {
   const rpc = window.porta?.plaza;
   const revision = useRef(0);
   const logRef = useRef<HTMLDivElement>(null);
+  const activeSessionRef = useRef('');
+  const activeRequestIdRef = useRef('');
 
   const [ready, setReady] = useState<PlazaReady | null>(null);
   const [browseMode, setBrowseMode] = useState<'group' | 'compare'>('group');
@@ -35,6 +45,9 @@ export function PlazaPanel({ loginEnabled = PLAZA_LOGIN_ENABLED, onFallbackPerso
   const [pendingPick, setPendingPick] = useState<{ group: PlazaGroup; model: PlazaModelEntry } | null>(null);
   const [activePick, setActivePick] = useState<{ group: PlazaGroup; model: PlazaModelEntry } | null>(null);
   const [lines, setLines] = useState<string[]>([]);
+  const [pendingPrompt, setPendingPrompt] = useState('');
+  const [streamingText, setStreamingText] = useState('');
+  const [stopping, setStopping] = useState(false);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -42,17 +55,51 @@ export function PlazaPanel({ loginEnabled = PLAZA_LOGIN_ENABLED, onFallbackPerso
   const [needReselect, setNeedReselect] = useState(false);
 
   useEffect(() => {
+    activeSessionRef.current = ready?.session ?? '';
+  }, [ready?.session]);
+
+  useEffect(() => {
+    const onDelta = (ev: Event) => {
+      const detail = (ev as CustomEvent<PlazaStreamDelta>).detail;
+      if (
+        !detail ||
+        detail.session !== activeSessionRef.current ||
+        !detail.requestId ||
+        detail.requestId !== activeRequestIdRef.current ||
+        typeof detail.delta !== 'string'
+      ) {
+        return;
+      }
+      setStreamingText((prev) => prev + detail.delta);
+    };
+    window.addEventListener('porta:plaza-delta', onDelta);
+    return () => {
+      window.removeEventListener('porta:plaza-delta', onDelta);
+    };
+  }, []);
+
+  useEffect(() => {
     return () => {
       revision.current++;
+      activeRequestIdRef.current = '';
+      activeSessionRef.current = '';
       void rpc?.({ action: 'logout' }).catch(() => {});
     };
   }, [rpc]);
 
   useEffect(() => {
     if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
-  }, [lines]);
+  }, [lines, streamingText, pendingPrompt]);
+
+  function resetStreamState() {
+    activeRequestIdRef.current = '';
+    setPendingPrompt('');
+    setStreamingText('');
+    setStopping(false);
+  }
 
   function clearCatalogAndChat(keepDraft = false) {
+    resetStreamState();
     setReady(null);
     setBrowseGroupId(0);
     setPendingPick(null);
@@ -62,6 +109,17 @@ export function PlazaPanel({ loginEnabled = PLAZA_LOGIN_ENABLED, onFallbackPerso
     if (!keepDraft) setDraft('');
   }
 
+  async function stopGeneration() {
+    if (!rpc || !ready || !busy || stopping || !activeRequestIdRef.current) return;
+    setStopping(true);
+    activeRequestIdRef.current = '';
+    try {
+      await rpc({ action: 'cancel', session: ready.session });
+    } catch {
+      // In-flight ask promise will handle recovery cleanly.
+    }
+  }
+
   async function run(cmd: PlazaCommand) {
     if (!rpc || busy) return;
     const stamp = ++revision.current;
@@ -69,6 +127,14 @@ export function PlazaPanel({ loginEnabled = PLAZA_LOGIN_ENABLED, onFallbackPerso
     setError('');
     setNotice('');
     setNeedReselect(false);
+    if (cmd.action === 'ask' && cmd.stream && cmd.requestId) {
+      activeRequestIdRef.current = cmd.requestId;
+      setPendingPrompt(cmd.text);
+      setStreamingText('');
+      setStopping(false);
+    } else {
+      resetStreamState();
+    }
     try {
       const result = await rpc(cmd);
       if (stamp !== revision.current) return;
@@ -82,10 +148,13 @@ export function PlazaPanel({ loginEnabled = PLAZA_LOGIN_ENABLED, onFallbackPerso
       if (result.kind === 'error') {
         if (result.denied || cmd.action === 'refresh') {
           clearCatalogAndChat(cmd.action === 'ask');
-        } else if (cmd.action === 'ask') {
-          setNeedReselect(true);
+          setError(result.message);
+        } else if (cmd.action === 'ask' && result.message === '已停止生成。') {
+          setNotice('已停止本次生成，草稿已保留。');
+        } else {
+          if (cmd.action === 'ask') setNeedReselect(true);
+          setError(result.message);
         }
-        setError(result.message);
         return;
       }
       if (result.kind === 'ready') {
@@ -119,12 +188,29 @@ export function PlazaPanel({ loginEnabled = PLAZA_LOGIN_ENABLED, onFallbackPerso
       clearCatalogAndChat(cmd.action === 'ask');
       setError('无法连接桌面宿主官方广场服务，请关闭后重试。');
     } finally {
-      if (stamp === revision.current) setBusy(false);
+      if (stamp === revision.current) {
+        resetStreamState();
+        setBusy(false);
+      }
     }
+  }
+
+  function submitDraft() {
+    if (!ready || !activePick || busy || !draft.trim()) return;
+    void run({
+      action: 'ask',
+      session: ready.session,
+      groupId: activePick.group.id,
+      model: activePick.model.name,
+      text: draft.trim(),
+      stream: true,
+      requestId: createRequestId(),
+    });
   }
 
   function confirmSelection(group: PlazaGroup, model: PlazaModelEntry) {
     const groupChanged = activePick != null && activePick.group.id !== group.id;
+    resetStreamState();
     setActivePick({ group, model });
     setPendingPick(null);
     setError('');
@@ -136,7 +222,12 @@ export function PlazaPanel({ loginEnabled = PLAZA_LOGIN_ENABLED, onFallbackPerso
   }
 
   if (!rpc) {
-    return <p>请在新版桌面主窗口中使用 hlhaya 官方模型广场。</p>;
+    return (
+      <div className="pr-empty-card">
+        <strong>hlhaya 官方模型广场（桌面端专属）</strong>
+        <p>请在新版 Porta 桌面主窗口中使用官方模型广场，支持系统浏览器 PKCE 授权、按计费分组隔离路由与 SSE 流式对话。</p>
+      </div>
+    );
   }
 
   if (!loginEnabled && !ready) {
@@ -339,12 +430,23 @@ export function PlazaPanel({ loginEnabled = PLAZA_LOGIN_ENABLED, onFallbackPerso
           </div>
 
           <div className="pr-log" role="log" ref={logRef}>
-            {!lines.length && <p>已按所选分组建立隔离对话。仅发送本组最近十轮文字与当前问题，不携带本机工作区。</p>}
+            {!lines.length && !pendingPrompt && (
+              <p>已按所选分组建立隔离对话。仅发送本组最近十轮文字与当前问题，不携带本机工作区。</p>
+            )}
             {lines.map((text, i) => (
               <p key={i} className={i % 2 === 0 ? 'pr-question' : ''}>
                 {text}
               </p>
             ))}
+            {pendingPrompt && (
+              <>
+                <p className="pr-question">{pendingPrompt}</p>
+                <p className="pr-streaming" aria-live="polite">
+                  {streamingText || '正在连接分组模型…'}
+                  <span className="pr-stream-cursor" aria-hidden="true" />
+                </p>
+              </>
+            )}
           </div>
 
           <textarea
@@ -353,27 +455,36 @@ export function PlazaPanel({ loginEnabled = PLAZA_LOGIN_ENABLED, onFallbackPerso
             maxLength={8000}
             disabled={busy}
             aria-label="广场对话内容"
-            placeholder="输入消息…"
+            placeholder="输入消息…（Ctrl+Enter 发送）"
             onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                e.preventDefault();
+                submitDraft();
+              }
+            }}
           />
           <div className="pr-row">
-            <small>发送按分组「{activePick.group.name}」结算 · 失败自动保留草稿</small>
-            <button
-              type="button"
-              className="pr-primary"
-              disabled={busy || !draft.trim()}
-              onClick={() =>
-                void run({
-                  action: 'ask',
-                  session: ready.session,
-                  groupId: activePick.group.id,
-                  model: activePick.model.name,
-                  text: draft.trim(),
-                })
-              }
-            >
-              发送
-            </button>
+            <small>发送按分组「{activePick.group.name}」结算 · SSE 实时流式 · 失败自动保留草稿</small>
+            {busy && pendingPrompt ? (
+              <button
+                type="button"
+                className="pr-stop"
+                disabled={stopping}
+                onClick={() => void stopGeneration()}
+              >
+                {stopping ? '正在停止…' : '停止生成'}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="pr-primary"
+                disabled={busy || !draft.trim()}
+                onClick={submitDraft}
+              >
+                发送
+              </button>
+            )}
           </div>
         </>
       )}

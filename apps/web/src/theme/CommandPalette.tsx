@@ -256,6 +256,32 @@ export function CommandPalette({
         },
       },
       {
+        id: "workflow:open-plaza",
+        group: "官方服务",
+        title: "打开 hlhaya 官方模型广场",
+        hint: "按计费分组免密钥直连、同名跨组比价与 SSE 流式对话",
+        keywords: "plaza official hlhaya model stream 广场 模型广场 官方 计费",
+        run: () => {
+          onClose();
+          window.setTimeout(() => {
+            window.dispatchEvent(new CustomEvent("porta:open-plaza"));
+          }, 0);
+        },
+      },
+      {
+        id: "workflow:check-update",
+        group: "版本与更新",
+        title: "检查桌面端版本更新（双源 SHA-256 校验）",
+        hint: "优先查询 api.hlhaya.cn 更新清单，失败自动回退 GitHub Releases",
+        keywords: "update version upgrade release sha256 更新 版本 升级 下载",
+        run: () => {
+          onClose();
+          window.setTimeout(() => {
+            window.dispatchEvent(new CustomEvent("porta:check-update"));
+          }, 0);
+        },
+      },
+      {
         id: "workflow:open-onboarding",
         group: "引导与诊断",
         title: "打开 Porta 三步快速引导",

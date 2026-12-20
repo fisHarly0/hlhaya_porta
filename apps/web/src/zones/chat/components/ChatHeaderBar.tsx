@@ -240,10 +240,17 @@ export function ChatHeaderBar({
           </>
         )}
 
-        {hasCurrent && runStatus && runStatus !== "completed" && runStatus !== "idle" && (
-          <Tag tone={isBusy ? "warn" : runStatus === "interrupted" || runStatus === "failed" ? "danger" : "neutral"}>
-            {formatRunStatusLabel(runStatus)}
-          </Tag>
+        {hasCurrent && runStatus && (
+          <>
+            <span className="sr-only" data-run-status={runStatus}>
+              {runStatus}
+            </span>
+            {runStatus !== "completed" && runStatus !== "idle" && (
+              <Tag tone={isBusy ? "warn" : runStatus === "interrupted" || runStatus === "failed" ? "danger" : "neutral"}>
+                {formatRunStatusLabel(runStatus)}
+              </Tag>
+            )}
+          </>
         )}
 
         {hasCurrent && (

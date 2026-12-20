@@ -83,6 +83,7 @@ export function App() {
   const [brandMark, setBrandMark] = useState<BrandMarkVariant>(() => loadBrandMarkVariant());
   const [hexPalette, setHexPalette] = useState<HexGatePalette>(() => loadHexGatePalette());
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [updateCheckTick, setUpdateCheckTick] = useState(0);
   const [creditsOpen, setCreditsOpen] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [railCollapsed, setRailCollapsed] = useState<boolean>(() => {
@@ -215,6 +216,10 @@ export function App() {
     const onOpenPicker = () => setIconPickerOpen(true);
     const onOpenCredits = () => setCreditsOpen(true);
     const onOpenOnboarding = () => setOnboardingOpen(true);
+    const onCheckUpdate = () => {
+      setDrawerOpen(true);
+      setUpdateCheckTick((t) => t + 1);
+    };
     const onActivateSession = (ev: Event) => {
       const sid = (ev as CustomEvent<string>).detail;
       if (typeof sid === "string" && sid) {
@@ -225,11 +230,13 @@ export function App() {
     window.addEventListener("porta:open-icon-picker", onOpenPicker);
     window.addEventListener("porta:open-credits", onOpenCredits);
     window.addEventListener("porta:open-onboarding", onOpenOnboarding);
+    window.addEventListener("porta:check-update", onCheckUpdate);
     window.addEventListener("porta:activate-session", onActivateSession);
     return () => {
       window.removeEventListener("porta:open-icon-picker", onOpenPicker);
       window.removeEventListener("porta:open-credits", onOpenCredits);
       window.removeEventListener("porta:open-onboarding", onOpenOnboarding);
+      window.removeEventListener("porta:check-update", onCheckUpdate);
       window.removeEventListener("porta:activate-session", onActivateSession);
     };
   }, []);
@@ -490,6 +497,7 @@ export function App() {
           open={drawerOpen}
           theme={theme}
           brandMark={brandMark}
+          updateCheckTick={updateCheckTick}
           onBrandMarkChange={setBrandMark}
           onOpenIconPicker={() => setIconPickerOpen(true)}
           onOpenCredits={() => setCreditsOpen(true)}

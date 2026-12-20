@@ -112,3 +112,34 @@
 .personal .pr-plaza-list strong { font-size: 14px; }
 .personal .pr-plaza-confirm { display: grid; gap: 8px; padding: 14px 16px; border-radius: 12px; background: color-mix(in srgb, var(--pr-color) 11%, var(--term-panel)); border: 1px solid color-mix(in srgb, var(--pr-color) 38%, var(--term-line)); }
 .personal .pr-plaza-alert { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--term-danger) 12%, var(--term-panel)); border: 1px solid color-mix(in srgb, var(--term-danger) 35%, transparent); }
+.personal .pr-streaming {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--term-panel);
+  border: 1px solid color-mix(in srgb, var(--term-ok) 32%, var(--term-line));
+  color: var(--term-text);
+}
+.personal .pr-stream-cursor {
+  display: inline-block;
+  width: 7px;
+  height: 13px;
+  margin-left: 4px;
+  vertical-align: -2px;
+  border-radius: 2px;
+  background: var(--term-ok);
+  animation: pr-cursor-blink 900ms ease-in-out infinite;
+}
+.personal button.pr-stop {
+  background: color-mix(in srgb, var(--term-danger) 14%, var(--term-panel));
+  border-color: color-mix(in srgb, var(--term-danger) 42%, var(--term-line));
+  color: var(--term-bright);
+  font-weight: 600;
+}
+.personal button.pr-stop:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--term-danger) 24%, var(--term-panel));
+  border-color: var(--term-danger);
+}
+@keyframes pr-cursor-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.22; }
+}

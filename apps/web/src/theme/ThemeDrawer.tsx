@@ -10,6 +10,7 @@ import {
   type BrandMarkVariant,
 } from "../ui";
 import { CommandPalette } from "./CommandPalette";
+import { DesktopUpdateCard } from "./DesktopUpdateCard";
 import { eventButtonCenter } from "./modeTransition";
 import {
   CUSTOM_PRESETS,
@@ -27,6 +28,7 @@ interface ThemeDrawerProps {
   open: boolean;
   theme: ThemeState;
   brandMark?: BrandMarkVariant;
+  updateCheckTick?: number;
   onBrandMarkChange?: (next: BrandMarkVariant) => void;
   onOpenIconPicker?: () => void;
   onOpenCredits?: () => void;
@@ -88,6 +90,7 @@ export function ThemeDrawer({
   open,
   theme,
   brandMark = DEFAULT_BRAND_MARK,
+  updateCheckTick = 0,
   onBrandMarkChange,
   onOpenIconPicker,
   onOpenCredits,
@@ -321,7 +324,7 @@ export function ThemeDrawer({
         {onBrandMarkChange && (
           <section>
             <SectionHeader
-              title="品牌徽标与开源致谢"
+              title="品牌与致谢"
               actions={
                 <div className="studio-row">
                   {onOpenOnboarding && (
@@ -384,6 +387,8 @@ export function ThemeDrawer({
             </div>
           </section>
         )}
+
+        <DesktopUpdateCard autoCheckTick={updateCheckTick} />
       </aside>
     </div>
   );
