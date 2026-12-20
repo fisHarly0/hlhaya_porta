@@ -1,5 +1,15 @@
 # 工程交接
 
+## 2026-12-20 · 3.2.0 正式发布（六角蜂巢协同、双源更新、官方广场流式与插件标准）
+
+- **版本与公开仓基线**：`VERSION` 与全部 9 个 `package.json` 已由 `versions.json`（`version: 3.2.0, build: 2, task: 047`）同步至 `3.2.0`，`feat/047-v32-desktop-polish` 已快进合入 `main` 并推送至公开仓 `https://github.com/fisHarly0/hlhaya_porta` 及正式发行 `v3.2.0`。
+- **四个阶段闭环**：
+  1. **视觉与交互精修**：新增 `apps/web/src/theme/modeTransition.ts`（按钮圆心 ViewTransition 日夜切换）、补全 `--term-*` 令牌桥接、收敛创作工坊三轨时间线与 16:9 预监视窗、补齐 90 天缓存热力图悬停单日指标。
+  2. **双源更新与官方广场流式**：新增 `apps/desktop/src/updater.ts` + `DesktopUpdateCard.tsx`（`api.hlhaya.cn` 主源 + `fisHarly0/hlhaya_porta` GitHub Releases 兜底、逐跳 HTTPS 允许名单、流式 `.part` SHA-256 校验失败即删）；`plaza.ts` / `PlazaPanel.tsx` 升级为真实 SSE 增量流与 `cancel`，复用 `porta:plaza-delta` 窗口事件不破坏 `window.porta` 键白名单。
+  3. **Porta Hex Hive 六角蜂巢协同**：在对话顶栏落地「工程 | 蜂巢协同 | 纯聊 · 故事」，新增 `packages/contracts/src/hive.ts`、`packages/core/src/hive-service.ts`、`apps/desktop/src/hive-bridge.ts` 及 `apps/web/src/zones/chat/hive/*`（`HexHiveDial`、`HexHiveWorkspace`、`HiveCouncilPane`、`HiveTaskboardPane`），MIT 净室实现防从众独立思考汇总与分工任务板，零外部 AGPL 源码复制，并在 `docs/ACKNOWLEDGMENTS.md` 与 `AcknowledgmentsModal.tsx` 登记启发致谢。
+  4. **第三方扩展规范与打包**：新增 [插件开发标准](PLUGIN-STANDARD.md) 定义 Tier 1–4 扩展契约与 v3.3.0 清单路线；构建 Windows x64 离线安装器 `hlhaya-porta-3.2.0-setup-x64.exe` 并发布至 GitHub Releases 与 `https://porta.hlhaya.cn/`。
+- **未变更 / 待续项**：`F:\hlhaya_porta-worktrees\feat-026-comfyui-media-spine` 保持原样隔离未动；`harly-api` 桌面更新清单接口已合入本地 `feat/porta-integration-1215` 分支并单测通过，尚未替换线上 `api.hlhaya.cn` 生产二进制（官网与桌面更新器当前优先走同源静态清单与 GitHub Releases 兜底）。具体验证项与证据见 [验证记录](verification.md)。
+
 ## 2026-12-15 · 官方模型广场
 
 - 主窗口新增受限的 `window.porta.plaza`。界面接线、站点授权、分组与结算契约见[046](specs/046-plaza.md)。在站点确认前保留旧界面。用户登录并选组和模型后才发送，不引导创建密钥。

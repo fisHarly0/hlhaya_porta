@@ -1,5 +1,20 @@
 # 验证记录（Verification Log）
 
+## 2026-12-20 · `3.2.0` 桌面端正式封版（047：视觉精修、双源更新、广场流式、Hex Hive 与插件标准）
+
+基线由 `main@424d7b0` 经 `feat/047-v32-desktop-polish` 四阶段合入 `main@cbbce5b` 并同步 `VERSION` / 9 个 `package.json`（`3.2.0` Build 2）。
+
+| 入口与操作 | 预期 | 实际验证 |
+| --- | --- | --- |
+| 全仓类型检查与构建（`pnpm run typecheck`） | 8 个核心包与桌面/Web 严格模式编译零报错，Vite 分块无超限告警 | **8/8 PASS**，零 TS 报错 |
+| 核心/前端/脚本单测 | Hex Hive（防从众独立推演、分工任务板、取消/关闭无 SQLite 竞态）、双源更新器（主备切换、重定向拦截、SHA-256 失配删 `.part`）、官方广场流式与版本门禁全绿 | `packages/core/test/hive.test.mjs` **2/2 PASS**；`apps/web/test/*.test.mjs` **41/41 PASS**；`scripts/acceptance.test.mjs` + `scripts/version.test.mjs` **5/5 PASS** |
+| 桌面宿主与真实 Electron 窗口验收 | 严守 `window.porta` 键白名单、DPAPI/重启鉴权、`ChatHeaderBar` 运行状态无障碍可见性及 CLI 切换回归 | `updater.test.mjs` + `plaza.test.mjs` + `personal.test.mjs` + 真实 Electron `desktop.test.mjs` **20/20 PASS**；`phase3-cli-switch.test.mjs` **PASS**（已修复重定向 `USERPROFILE` 下 `app.getPath('downloads')` 回退 `userData/downloads`） |
+| L2 发布门禁（`repo-release-check.ps1 -Level L2 -MaxFileLines 800 -FailOnFail`） | 零硬编码凭据误报、零单文件超 800 行（已将 `HexHiveWorkspace.tsx` 拆出 `HiveCouncilPane.tsx` 与 `HiveTaskboardPane.tsx`） | **PASS=9, WARN=0, FAIL=0** |
+| Windows x64 离线安装器与 GitHub Release `v3.2.0` | 构建 `hlhaya-porta-3.2.0-setup-x64.exe` 与 `portable/Porta.exe`，核验 7 尺寸 ICO 与逐文件哈希并校验远端 `releases/latest` | `hlhaya-porta-3.2.0-setup-x64.exe`（`234,039,012` 字节，SHA-256 `fb8c42659272cce332451c87f71aa993c518a54349ffb585d79c245d1688d853`）、`portable/Porta.exe`（SHA-256 `0eb563af4519db73238111aa1f734e99d693dc26b70db9d4266f5c76bbbe470f`）、`1,835` 载荷逐文件校验及 7 尺寸 ICO 全绿；`GET https://api.github.com/repos/fisHarly0/hlhaya_porta/releases/latest` 返回 HTTP 200 `tag_name=v3.2.0` |
+| AOCI 仓库认知索引对齐 | `aoci.exe verify --repo "D:\AAA PROJECT\hlhaya_porta" --json` 对全部新增/变更条目通过 FRAS v2 校验与 E-Scale 检查 | 将在本次文档收口后通过 `aoci.exe` 正式维护流水线执行并复验 `governance_aligned=true` |
+
+- 未验证项：Windows 商业代码签名（`NotSigned`）；线上 `api.hlhaya.cn` 生产二进制尚未部署 `GET /api/v1/porta/desktop/latest`（当前桌面更新器走 GitHub Releases 兜底、官网走同源静态清单 + GitHub Releases 兜底）；真机安装覆盖既有 3.1.0 用户目录未在本轮重复执行。
+
 ## 2026-12-16 · 桌面 `apps/web` 官方模型广场（`window.porta.plaza`）界面接线
 
 基线为 `main@6492a72`，仅在 `apps/web` 内新增 `src/plaza-view-model.ts`、`src/PlazaPanel.tsx`、`test/plaza-panel.test.mjs`，更新 `src/PersonalPanel.tsx` 与 `src/personal.css`，未改动主进程宿主、协议契约或存储层。

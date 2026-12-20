@@ -7,12 +7,15 @@
 
 ## [Unreleased]
 
-- 新增[官方模型广场](docs/specs/046-plaza.md)的桌面主窗口接口与独立的站点联调适配器。登录授权、分组选择和文字调用在本地验证，尚未开放页面和线上服务。
-- 修复记忆窗口可能截断 JSON、流式回复混入其他候选、终止后迟到帧以及缓存计数失真。
+- （暂无）
 
-- 搜索连续中文词时排除分散在不同位置的假命中。用中英文双引号查找完整短语或符号，例如 “Porta Release”。旧索引不再返回已经失效的消息。
+## [3.2.0] · 2026-12-20
 
-- 增加平台构建记录和发行前一致性检查。
+- **Porta Hex Hive 六角蜂巢多 Agent 协同（MIT 净室原创，047）**：在对话顶栏新增「工程 | 蜂巢协同 | 纯聊 · 故事」第三模式，内置原创 SVG 六角几何交互盘（悬停即查模型/TTFT/估算费用）与「独立思考汇总（防从众）」+「分工任务板」双视图，由 `packages/contracts/src/hive.ts`、`packages/core/src/hive-service.ts`、`apps/desktop/src/hive-bridge.ts` 经自有 SQLite 与 `RelayGateway` 驱动，零外部 AGPL 源码复制并在应用内与 `docs/ACKNOWLEDGMENTS.md` 透明致谢启发来源。
+- **高审美视觉精修与按钮圆心日夜过渡（047）**：落地 DPI 免疫 `ViewTransition` 按钮圆心扩散日夜切换（`apps/web/src/theme/modeTransition.ts`）、补齐 `--term-*` 主题令牌桥接、收敛左轨导航与创作工坊三轨时间线/16:9 预监比例，并为 90 天缓存省钱热力图补齐悬停单日详情回显。
+- **双源 SHA-256 桌面端内更新与官方广场流式化（047）**：新增 `apps/desktop/src/updater.ts` 与 `DesktopUpdateCard.tsx`（`api.hlhaya.cn` 主源 + `fisHarly0/hlhaya_porta` GitHub Releases 兜底、逐跳 HTTPS 重定向白名单、`*.part` 流式 SHA-256 校验失败即删）；将官方模型广场（`apps/desktop/src/plaza.ts`、`PlazaPanel.tsx`）升级为真实 SSE 增量流式输出与实时取消，并在 `Ctrl+K` 命令面板补齐直达入口。
+- **四层第三方插件与扩展开发标准（047）**：新增 [docs/PLUGIN-STANDARD.md](docs/PLUGIN-STANDARD.md)，明确 Tier 1 技能包（`.agents/skills/<name>/SKILL.md`）、Tier 2 MCP 2025-06-18（stdio/http + `readOnlyTools` 审批分层）、Tier 3 角色卡/世界书/ComfyUI/Relay 内容包与 Tier 4 Zone Slice PR 规则，同步完成 `hlhaya-porta-3.2.0-setup-x64.exe` 离线安装包与 GitHub Release `v3.2.0` 发布。
+- **官方广场与长对话检索合流（046）**：包含官方模型广场主窗口受限接口、站点联调适配器、连续中文词与双引号短语检索修复、记忆窗口/流式结算修复及发行前一致性检查。
 
 ## [3.2.0-rc1] · 2026-12-14
 
