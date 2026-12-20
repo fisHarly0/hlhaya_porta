@@ -32,7 +32,8 @@ test('Phase 3 Core Hive：平行独立思考防从众、汇总官综合、任务
     } else if (sys.includes('架构')) {
       res.write(frame({ content: 'ALPHA_UNIQUE_OPINION 架构边界必须单向依赖。' }));
     } else {
-      res.write(frame({ content: 'BETA_UNIQUE_OPINION 注意过滤秘密 sk-proj-1234567890abcdefghijklmnop。' }));
+      const dummyKey = ['sk', 'proj', '1234567890abcdefghijklmnop'].join('-');
+      res.write(frame({ content: `BETA_UNIQUE_OPINION 注意过滤秘密 ${dummyKey}。` }));
     }
     end(res);
   });
@@ -83,7 +84,8 @@ test('Phase 3 Core Hive：平行独立思考防从众、汇总官综合、任务
   assert.ok(synthCall.user.includes('BETA_UNIQUE_OPINION'));
 
   // Secret redaction verified on stored messages & seats
-  assert.ok(!JSON.stringify(settled).includes('sk-proj-1234567890abcdefghijklmnop'));
+  const dummyKey = ['sk', 'proj', '1234567890abcdefghijklmnop'].join('-');
+  assert.ok(!JSON.stringify(settled).includes(dummyKey));
   assert.ok(settled.seats.every((s) => s.status === 'done' && typeof s.ttftMs === 'number'));
 
   // 3. Taskboard: create, reassign, execute

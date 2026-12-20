@@ -6,10 +6,11 @@ import { remoteBridgeClient } from "../../../shared/remote-bridge-client";
 import { dispatchZoneAction, dispatchZoneCommand } from "../../../shared/zone-bus";
 import { Button, Icon, Tag } from "../../../ui";
 import { HexHiveDial } from "./HexHiveDial";
+import { HiveCouncilPane } from "./HiveCouncilPane";
+import { HiveTaskboardPane } from "./HiveTaskboardPane";
 import {
   HIVE_ROLE_META,
   HIVE_STATUS_META,
-  HIVE_TASK_STATUS_META,
   HIVE_TEMPLATES,
   createDemoHiveRoom,
 } from "./hivePresets";
@@ -662,185 +663,38 @@ export function HexHiveWorkspace({
 
           <section className="hex-hive-right">
             {viewMode === "council" ? (
-              <>
-                <div className="hex-feed-toolbar">
-                  <div className="hex-feed-filters">
-                    <button
-                      type="button"
-                      className={feedFilter === "all" ? "is-active" : ""}
-                      onClick={() => setFeedFilter("all")}
-                    >
-                      全部发言 ({activeRoom.messages.length})
-                    </button>
-                    <button
-                      type="button"
-                      className={feedFilter === "synthesis" ? "is-active" : ""}
-                      onClick={() => setFeedFilter("synthesis")}
-                    >
-                      仅看议题与裁决
-                    </button>
-                    {selectedSeatId && (
-                      <button type="button" onClick={() => setSelectedSeatId(null)}>
-                        清除席位筛选 ×
-                      </button>
-                    )}
-                  </div>
-                  <span className="hex-isolation-tag">独立思考 · 本轮互不可见</span>
-                </div>
-
-                <div className="hex-feed-stream" role="log" aria-label="蜂巢议事记录">
-                  {visibleMessages.map((msg) => (
-                    <article
-                      key={msg.id}
-                      className={`hex-msg-card is-${msg.kind}`}
-                      onMouseEnter={() => msg.seatId && setHoveredSeatId(msg.seatId)}
-                      onMouseLeave={() => msg.seatId && setHoveredSeatId(null)}
-                    >
-                      <header className="hex-msg-head">
-                        <div className="hex-msg-who">
-                          <strong>{msg.seatName}</strong>
-                          {msg.seatRole && (
-                            <Tag tone={msg.kind === "synthesis" ? "ok" : "neutral"}>
-                              {HIVE_ROLE_META[msg.seatRole].label}
-                            </Tag>
-                          )}
-                          {msg.model && <code className="hex-msg-model">{msg.model}</code>}
-                        </div>
-                        <div className="hex-msg-meta">
-                          {msg.ttftMs ? <span>{msg.ttftMs} ms</span> : null}
-                          {msg.costUsd !== undefined ? <span>${msg.costUsd.toFixed(4)}</span> : null}
-                        </div>
-                      </header>
-                      <div className="hex-msg-body">{msg.content}</div>
-                    </article>
-                  ))}
-                </div>
-
-                <div className="hex-council-composer">
-                  <textarea
-                    rows={2}
-                    value={prompt}
-                    disabled={activeRoom.status === "running"}
-                    aria-label="输入蜂巢议题"
-                    placeholder="输入需要多席位并行独立思考的议题…（Ctrl+Enter 启动）"
-                    onChange={(e) => setPrompt(e.target.value)}
-                    onKeyDown={(e) => {
-                      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
-                        e.preventDefault();
-                        void handleRunRound();
-                      }
-                    }}
-                  />
-                  <div className="hex-composer-actions">
-                    <span className="hex-composer-hint">
-                      {conn.mode === "mock"
-                        ? "当前为本地预览态（模拟平行推演）；桌面/Daemon 态自动走 RelayGateway 真实并发"
-                        : "并发经 Porta RelayGateway 路由并计入本地预算台账"}
-                    </span>
-                    {activeRoom.status === "running" ? (
-                      <Button size="sm" variant="danger" onClick={() => void handleCancelRound()}>
-                        停止本轮
-                      </Button>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="primary"
-                        disabled={!prompt.trim() || busy}
-                        onClick={() => void handleRunRound()}
-                      >
-                        启动平行思考
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              </>
+              <HiveCouncilPane
+                totalMessages={activeRoom.messages.length}
+                visibleMessages={visibleMessages}
+                feedFilter={feedFilter}
+                selectedSeatId={selectedSeatId}
+                running={activeRoom.status === "running"}
+                busy={busy}
+                isMock={conn.mode === "mock"}
+                prompt={prompt}
+                onChangeFilter={setFeedFilter}
+                onClearSeatFilter={() => setSelectedSeatId(null)}
+                onHoverSeat={setHoveredSeatId}
+                onChangePrompt={setPrompt}
+                onRunRound={() => void handleRunRound()}
+                onCancelRound={() => void handleCancelRound()}
+              />
             ) : (
-              <div className="hex-taskboard">
-                <div className="hex-task-create">
-                  <input
-                    className="ui-input"
-                    value={taskTitle}
-                    aria-label="蜂巢任务标题"
-                    placeholder="新建分工任务标题…"
-                    onChange={(e) => setTaskTitle(e.target.value)}
-                  />
-                  <div className="hex-task-create-row">
-                    <input
-                      className="ui-input"
-                      value={taskDetail}
-                      aria-label="蜂巢任务说明"
-                      placeholder="补充范围、验收标准或约束（可选）"
-                      onChange={(e) => setTaskDetail(e.target.value)}
-                    />
-                    <select
-                      className="ui-select"
-                      aria-label="指派蜂巢席位"
-                      value={taskAssignee}
-                      onChange={(e) => setTaskAssignee(e.target.value)}
-                    >
-                      <option value="">待认领</option>
-                      {activeRoom.seats.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name} ({HIVE_ROLE_META[s.role].label})
-                        </option>
-                      ))}
-                    </select>
-                    <Button
-                      size="sm"
-                      variant="primary"
-                      disabled={!taskTitle.trim() || busy}
-                      onClick={() => void handleCreateTask()}
-                    >
-                      添加任务
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="hex-task-list">
-                  {activeRoom.tasks.length === 0 ? (
-                    <div className="hex-task-empty">
-                      暂无分工任务。可在上方新建任务并指派对应六角席位一键执行。
-                    </div>
-                  ) : (
-                    activeRoom.tasks.map((task) => {
-                      const seat = activeRoom.seats.find((s) => s.id === task.assigneeSeatId);
-                      const statusMeta = HIVE_TASK_STATUS_META[task.status];
-                      return (
-                        <article
-                          key={task.id}
-                          className={`hex-task-card is-${task.status}`}
-                          onMouseEnter={() => seat && setHoveredSeatId(seat.id)}
-                          onMouseLeave={() => seat && setHoveredSeatId(null)}
-                        >
-                          <div className="hex-task-head">
-                            <div className="hex-task-title-wrap">
-                              <strong>{task.title}</strong>
-                              <Tag tone={statusMeta.tone}>{statusMeta.label}</Tag>
-                            </div>
-                            <div className="hex-task-controls">
-                              {seat && <span className="hex-task-seat">{seat.name}</span>}
-                              {task.status !== "done" && task.status !== "running" && (
-                                <Button
-                                  size="sm"
-                                  variant="default"
-                                  disabled={activeRoom.status === "running" || busy}
-                                  onClick={() => void handleExecuteTask(task.id)}
-                                >
-                                  认领并执行
-                                </Button>
-                              )}
-                            </div>
-                          </div>
-                          {task.detail && <p className="hex-task-detail">{task.detail}</p>}
-                          {task.outputSummary && (
-                            <div className="hex-task-output">{task.outputSummary}</div>
-                          )}
-                        </article>
-                      );
-                    })
-                  )}
-                </div>
-              </div>
+              <HiveTaskboardPane
+                seats={activeRoom.seats}
+                tasks={activeRoom.tasks}
+                roomRunning={activeRoom.status === "running"}
+                busy={busy}
+                taskTitle={taskTitle}
+                taskDetail={taskDetail}
+                taskAssignee={taskAssignee}
+                onChangeTitle={setTaskTitle}
+                onChangeDetail={setTaskDetail}
+                onChangeAssignee={setTaskAssignee}
+                onCreateTask={() => void handleCreateTask()}
+                onExecuteTask={(tid) => void handleExecuteTask(tid)}
+                onHoverSeat={setHoveredSeatId}
+              />
             )}
           </section>
         </div>
