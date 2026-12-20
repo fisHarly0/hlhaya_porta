@@ -1,6 +1,11 @@
 [CmdletBinding()]
-param([string]$CacheRoot='F:\dev\cache\hlhaya_porta')
+param([string]$CacheRoot)
 $ErrorActionPreference='Stop'
+$repo=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+if (!$CacheRoot) {
+  $CacheRoot = if ($env:HLHAYA_PORTA_CACHE_ROOT) { $env:HLHAYA_PORTA_CACHE_ROOT } else { Join-Path $repo '.cache' }
+}
+$CacheRoot=[IO.Path]::GetFullPath($CacheRoot)
 function Get-RuntimeDigest([string]$FilePath) {
   $algorithm=[Security.Cryptography.SHA256]::Create()
   $stream=[IO.File]::OpenRead($FilePath)

@@ -16,14 +16,11 @@ import type { StudioStore } from './studio-store.js';
 
 type VideoEncoderName = 'libopenh264' | 'h264_mf' | 'mpeg4';
 
-const DEV_FFMPEG_BIN = 'F:\\dev\\cache\\hlhaya_porta\\release-tools\\portable-ffmpeg\\bin';
-
 export function resolveFfmpegScratchRoot(casRoot: string): string {
   const envScratch = process.env.HLHAYA_PORTA_FFMPEG_SCRATCH?.trim();
-  if (envScratch) return envScratch;
-  if (process.platform === 'win32' && existsSync('F:\\dev\\build')) {
-    return 'F:\\dev\\build\\hlhaya_porta\\ffmpeg-scratch';
-  }
+  if (envScratch) return path.resolve(envScratch);
+  const envBuild = process.env.HLHAYA_PORTA_BUILD_ROOT?.trim();
+  if (envBuild) return path.join(path.resolve(envBuild), 'ffmpeg-scratch');
   return path.join(path.dirname(casRoot), 'ffmpeg-scratch');
 }
 
@@ -68,12 +65,30 @@ function candidateBinDirs(): string[] {
   if (envDir) {
     list.push(envDir, path.join(envDir, 'bin'));
   }
+  const envBin = process.env.FFMPEG_PATH?.trim();
+  if (envBin) {
+    list.push(path.dirname(envBin));
+  }
   const resPath = (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath;
   if (resPath) {
     list.push(path.join(resPath, 'portable-ffmpeg', 'bin'));
   }
   list.push(path.resolve(process.execPath, '..', 'resources', 'portable-ffmpeg', 'bin'));
-  list.push(DEV_FFMPEG_BIN);
+  const cacheRoot = process.env.HLHAYA_PORTA_CACHE_ROOT?.trim();
+  if (cacheRoot) {
+    list.push(path.join(path.resolve(cacheRoot), 'release-tools', 'portable-ffmpeg', 'bin'));
+  }
+  let probeDir = process.cwd();
+  for (let depth = 0; depth < 5; depth++) {
+    list.push(path.join(probeDir, '.cache', 'release-tools', 'portable-ffmpeg', 'bin'));
+    const parent = path.dirname(probeDir);
+    if (parent === probeDir) break;
+    probeDir = parent;
+  }
+  const pathEnv = process.env.PATH || process.env.Path || '';
+  for (const dir of pathEnv.split(path.delimiter).filter(Boolean)) {
+    list.push(dir);
+  }
   return [...new Set(list)];
 }
 

@@ -37,7 +37,7 @@ test('跨进程 CLI 经本 SID 握手完成状态、会话、配额与一次回�
       assert.ok(!stdout.includes(f.token));
       return JSON.parse(stdout);
     };
-    // 同一用户创建的副本也不能绕过专属 ACL；仅操作本次 F 盘夹具。
+    // 同一用户创建的副本也不能绕过专属 ACL；仅操作本次隔离夹具。
     const unsafe = path.join(root, 'inherited.json');
     await writeFile(unsafe, await readFile(handshake));
     if (process.platform === 'win32') {

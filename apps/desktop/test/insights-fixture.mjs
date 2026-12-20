@@ -3,10 +3,11 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { resolveAociExecutable } from '../../../scripts/portable-paths.mjs';
 import { git, sha } from './file-fixture.mjs';
 
 const source = fileURLToPath(new URL('../../../', import.meta.url));
-const cli = process.env.HLHAYA_PORTA_TEST_AOCI ?? 'E:/dev/tools/aoci-code/0.2.0-rc2/aoci.exe';
+const cli = resolveAociExecutable() ?? 'aoci';
 const formal = ['.aoci/config.json', '.aoci/baseline.json', 'aoci.txt', 'aoci.code.txt', 'aoci.meta.txt'];
 export async function officialIndexHashes(root) {
   return Promise.all(formal.map(async (f) => sha(await fs.readFile(path.join(root, f)))));

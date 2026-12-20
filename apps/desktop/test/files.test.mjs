@@ -6,11 +6,12 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { runTestElectron } from './run-test-electron.mjs';
 import { makeFileRepo, fixtureUpstream, baseLines } from './file-fixture.mjs';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 test(
   '正式 Electron 共享文件面板：两根草稿、真实选区、审批、命令、撤回和存档回退',
   { skip: process.platform !== 'win32', timeout: 360000 },
   async (t) => {
-    const base = process.env.HLHAYA_PORTA_TEST_ROOT ?? 'F:/dev/cache/hlhaya_porta/tests';
+    const base = resolveTestRoot("tests");
     await fs.mkdir(base, { recursive: true });
     const dir = await fs.mkdtemp(path.join(base, 'files-004-'));
     t.after(() => fs.rm(dir, { recursive: true, force: true, maxRetries: 8, retryDelay: 200 }));

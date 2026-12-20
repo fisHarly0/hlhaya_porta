@@ -8,11 +8,9 @@ import { spawn } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
 import { switchCipher } from '../dist/switch-private.js';
 import { openSwitchCli } from '../dist/switch-cli.js';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
-const base =
-  process.platform === 'win32'
-    ? 'F:/dev/cache/hlhaya_porta/cli-state-tests'
-    : path.join(os.tmpdir(), 'porta-cli-state-tests');
+const base = resolveTestRoot('cli-state-tests');
 const endpoint = 'http://127.0.0.1:18791';
 let root;
 before(async () => {

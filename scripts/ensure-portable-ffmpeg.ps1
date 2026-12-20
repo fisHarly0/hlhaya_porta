@@ -1,10 +1,14 @@
 [CmdletBinding()]
 param(
-  [string]$CacheRoot = 'F:\dev\cache\hlhaya_porta',
+  [string]$CacheRoot,
   [string]$TargetDir,
   [switch]$Fetch
 )
 $ErrorActionPreference = 'Stop'
+$repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+if (!$CacheRoot) {
+  $CacheRoot = if ($env:HLHAYA_PORTA_CACHE_ROOT) { $env:HLHAYA_PORTA_CACHE_ROOT } else { Join-Path $repo '.cache' }
+}
 $CacheRoot = [IO.Path]::GetFullPath($CacheRoot)
 if (!$TargetDir) {
   $TargetDir = Join-Path $CacheRoot 'release-tools\portable-ffmpeg'

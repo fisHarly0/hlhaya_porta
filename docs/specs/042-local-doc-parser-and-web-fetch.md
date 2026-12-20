@@ -27,7 +27,7 @@
 
 ## 2. 封板验证证据
 
-- **测试套件与静态门禁（证据 `F:\dev\cache\hlhaya_porta\v3-042-sealed-test.log`）**：
+- **测试套件与静态门禁（证据 `<cache-root>/v3-042-sealed-test.log`）**：
   - `pnpm typecheck` 退出 `0`；Vite 转化 `301` 模块，产物无任何 `> 500 kB` 单块（最大 chunk `CodeMirrorEditor` `346.93 kB` / gzip `112.72 kB`，主 `index` `345.42 kB` / gzip `117.54 kB`）。
   - `impeccable detect apps/web/src --json` 返回 `[]`；`repo-release-check.ps1 -Level L2 -MaxFileLines 800` 返回 `PASS (PASS=9, WARN=0, FAIL=0)`。
   - 全八包 `pnpm test` 全部通过（总计 **327/327**，`0` 失败、`0` 取消、`0` 跳过）：`contracts` `3/3`、`relay-gateway` `40/40`、`media-channels` `16/16`、`capability-bus` `57/57`、`core` `123/123`、`desktop` `43/43`、`web` `37/37`、`cli` `8/8`。

@@ -13,7 +13,7 @@
 
 ## 决定
 
-1. **全新独立仓库** `D:\AAA PROJECT\hlhaya_porta`（不直接改动现有 `local-agent-workbench` 0.2.0，按需移植其已验证的 DPAPI 凭据库、工作区安全边界与打包脚本）。
+1. **全新独立仓库** `<repo>`（不直接改动现有 `local-agent-workbench` 0.2.0，按需移植其已验证的 DPAPI 凭据库、工作区安全边界与打包脚本）。
 2. **全栈 TypeScript Monorepo（pnpm workspace）**：前后端共享 `@hlhaya-porta/contracts`，类型即契约，降低双角色协作漂移。
 3. **Headless Core Daemon（Node.js 24+ + SQLite + HTTP/SSE）**：引擎与界面彻底解耦，桌面壳（Electron，预留 Tauri v2 替换边界）、Web UI、CLI、IM 网关均作为无状态客户端接入。
 4. **独立中转网关与异步媒体渠道包**：`packages/relay-gateway` 承接多协议与路由，`packages/media-channels` 用 Fire-and-Poll 幂等模型承接长时生图/视频任务。

@@ -14,7 +14,7 @@
 | 分区 ID | 区域名称 | 核心职责与用户价值 | 主要复用来源 |
 | :--- | :--- | :--- | :--- |
 | `chat` | **对话与工作台区** | 主对话、流式思考链、折叠工具步骤、运行中插话队列（Queued / Send Now）、路径直链预览；**内置对话历史可视化**（时间线/分叉树、Rewind 回溯文件或会话、Fork 新分支会话、回收站与导出） | 借鉴 `cccodroid`（`04-session-flow`、`sessionops`、`queue`）与 `local-agent-workbench` 审批流 |
-| `git-vault` | **Git 存档可视化区** | 游戏存档式 Git 版本地图（主线/试验线、节点预览与 Diff、未提交保护、独立 worktree 试验线、安全回退与操作历史） | **直接移植 `F:\gitviz\src\version-tree\`** + 本地 `git` CLI 适配 |
+| `git-vault` | **Git 存档可视化区** | 游戏存档式 Git 版本地图（主线/试验线、节点预览与 Diff、未提交保护、独立 worktree 试验线、安全回退与操作历史） | **直接移植 `<gitviz-repo>/src\version-tree\`** + 本地 `git` CLI 适配 |
 | `image-studio` | **图像创作区** | 专门的生图工作台：云端中转生图（OpenAI Images / Flux / Imagen）与本地 ComfyUI 工作流、参考图输入、参数预设、批次画廊、一键发送到对话或视频区首帧 | 复用 `packages/media-channels`（`image` 驱动） |
 | `video-studio` | **视频创作区** | 专门的做视频工作台：文生视频 / 图生视频（接图像区首帧）、异步轮询任务队列（Veo / Sora / 可灵 / Runway / 即梦 / ComfyUI）、实时进度条与断点恢复、本地播放器与分镜资产归档 | 复用 `packages/media-channels`（`video` 异步驱动） |
 | `relay-hub` | **中转站与路由区** | 多中转站接入（四协议）、主备故障转移队列（Failover）、按模型聚合路由（Aggregation）、一键连通/工具自测、延迟/Token/费用统计仪表板 | 借鉴 `cc-switch` 与 `cccodroid` 用量统计 |

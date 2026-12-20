@@ -25,7 +25,7 @@ export interface GitOperationRecord {
 }
 
 export const INITIAL_VAULT_SNAPSHOT: GitGraphSnapshot = {
-  repoRoot: "D:\\AAA PROJECT\\hlhaya_porta",
+  repoRoot: "./hlhaya_porta",
   revision: "rev-d8eb42d",
   currentBranch: "main",
   headSha: "d8eb42d",
@@ -44,21 +44,21 @@ export const INITIAL_VAULT_SNAPSHOT: GitGraphSnapshot = {
       kind: "main",
       headSha: "d8eb42d",
       isCurrent: true,
-      worktreePath: "D:\\AAA PROJECT\\hlhaya_porta",
+      worktreePath: "./hlhaya_porta",
     },
     {
       name: "feat/phase1-relay-core",
       kind: "experiment",
       headSha: "a71b902",
       isCurrent: false,
-      worktreePath: "F:\\hlhaya_porta-worktrees\\feat-phase1-relay-core",
+      worktreePath: "./.worktrees/feat-phase1-relay-core",
     },
     {
       name: "feat/phase1-web-ui",
       kind: "experiment",
       headSha: "bc46f5b",
       isCurrent: false,
-      worktreePath: "F:\\hlhaya_porta-worktrees\\feat-phase1-web-ui",
+      worktreePath: "./.worktrees/feat-phase1-web-ui",
     },
   ],
   nodes: [
@@ -267,7 +267,7 @@ export const INITIAL_OPERATION_LEDGER: GitOperationRecord[] = [
     beforeHead: "d8eb42d",
     afterBranch: "main",
     afterHead: "d8eb42d",
-    worktreePath: "F:\\hlhaya_porta-worktrees\\feat-phase1-web-ui",
+    worktreePath: "./.worktrees/feat-phase1-web-ui",
     createdAt: "08:36:15",
   },
   {
@@ -278,7 +278,7 @@ export const INITIAL_OPERATION_LEDGER: GitOperationRecord[] = [
     beforeHead: "d8eb42d",
     afterBranch: "main",
     afterHead: "d8eb42d",
-    worktreePath: "F:\\hlhaya_porta-worktrees\\feat-phase1-relay-core",
+    worktreePath: "./.worktrees/feat-phase1-relay-core",
     createdAt: "08:31:02",
   },
 ];

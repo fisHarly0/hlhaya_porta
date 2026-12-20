@@ -9,12 +9,12 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { createPrivateTestDirectory } from '../../../scripts/test-private-directory.mjs';
 import { fixture, post, remove } from '../../core/test/util.mjs';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
 export const cli = fileURLToPath(new URL('../dist/main.js', import.meta.url));
 export async function setup(t) {
   const base =
-    process.env.HLHAYA_PORTA_TEST_ROOT ??
-    (process.platform === 'win32' ? 'F:/dev/cache/hlhaya_porta/tests' : '/tmp/porta-tests');
+    resolveTestRoot("tests");
   await mkdir(base, { recursive: true });
   const root = createPrivateTestDirectory(base, 'mcp-stdio-');
   const personal = path.join(root, 'personal'),

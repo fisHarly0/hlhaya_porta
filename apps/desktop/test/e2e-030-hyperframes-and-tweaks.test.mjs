@@ -8,9 +8,10 @@ import test from 'node:test';
 import { promisify } from 'node:util';
 import { probeMediaFile } from '../../../packages/core/dist/index.js';
 import { runTestElectron } from './run-test-electron.mjs';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
 const execFile = promisify(execFileCb);
-const TEST_BASE = process.env.HLHAYA_PORTA_TEST_ROOT || 'F:\\dev\\cache\\hlhaya_porta\\tests';
+const TEST_BASE = resolveTestRoot("tests");
 
 const TWEAKS_MOTION_HTML = `<!doctype html>
 <html>

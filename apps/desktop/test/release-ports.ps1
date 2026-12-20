@@ -2,8 +2,11 @@
 param([Parameter(Mandatory)][string]$Profile, [Parameter(Mandatory)][string]$CliHome)
 $ErrorActionPreference = 'Stop'
 $expectedVersion = (Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\..\..\VERSION') -Raw).Trim()
-if ([IO.Path]::GetPathRoot($Profile) -ne 'F:\' -or
-    [IO.Path]::GetFullPath($CliHome) -ne [IO.Path]::Combine($Profile,'cli-home')) { throw 'Invalid test scope' }
+$fullProfile = [IO.Path]::GetFullPath($Profile)
+$realProfile = if ($env:USERPROFILE) { [IO.Path]::GetFullPath($env:USERPROFILE) } else { '' }
+$insideHostHome = $realProfile -and ($fullProfile.Equals($realProfile, [StringComparison]::OrdinalIgnoreCase) -or $fullProfile.StartsWith($realProfile + '\', [StringComparison]::OrdinalIgnoreCase))
+if (![IO.Path]::IsPathRooted($fullProfile) -or $insideHostHome -or
+    [IO.Path]::GetFullPath($CliHome) -ne [IO.Path]::Combine($fullProfile,'cli-home')) { throw 'Invalid test scope' }
 $receipt = Get-Content -LiteralPath (Join-Path $Profile 'runtime.json') -Raw | ConvertFrom-Json
 if ($receipt.host -ne '127.0.0.1' -or !($receipt.port -gt 0 -and $receipt.port -lt 65536)) { throw 'Unexpected management endpoint' }
 $management = 'http://127.0.0.1:' + $receipt.port

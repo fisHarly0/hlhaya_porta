@@ -7,10 +7,10 @@ import { createServer } from 'vite';
 import { mcpConfigSnippet, mcpClients } from '@hlhaya-porta/contracts';
 import { collect, makeElement, propsOf, setupDom } from './ui-fixture.mjs';
 
-const dir = 'F:\\使用 空格\\项目';
+const dir = 'C:\\Users\\example\\使用 空格\\项目';
 const launch = {
-  command: 'F:\\Program Files\\Porta\\Porta.exe',
-  args: ['F:\\Program Files\\Porta\\cli\\main.js', 'mcp-serve'],
+  command: 'C:\\Program Files\\Porta\\Porta.exe',
+  args: ['C:\\Program Files\\Porta\\cli\\main.js', 'mcp-serve'],
   env: { ELECTRON_RUN_AS_NODE: '1' },
 };
 const roots = [{ workspaceId: 'bound', rootPath: dir, label: '项目', branch: 'main' }];
@@ -50,7 +50,7 @@ test('五种 MCP 配置保留独立参数、目录范围和宿主环境白名单
   }
   assert.throws(() => mcpConfigSnippet('opencode', launch, '/project/{env:HOME}'), /变量/);
   assert.throws(() => mcpConfigSnippet('cursor', launch, '/project/${workspaceFolder}'), /变量/);
-  assert.deepEqual(launch.args, ['F:\\Program Files\\Porta\\cli\\main.js', 'mcp-serve']);
+  assert.deepEqual(launch.args, ['C:\\Program Files\\Porta\\cli\\main.js', 'mcp-serve']);
 });
 
 async function page(t, cfg, workspaceId) {

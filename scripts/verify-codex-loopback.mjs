@@ -9,6 +9,7 @@ import { once } from 'node:events';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { isIsolatedFromRealProfile, resolveTestRoot } from './portable-paths.mjs';
 
 const [binary, entry = fileURLToPath(new URL('../packages/core/dist/engine-session.js', import.meta.url))] =
   process.argv.slice(2);
@@ -19,13 +20,13 @@ assert.ok(
     basename(binary).toLowerCase() === 'codex.exe',
   '用法：node scripts/verify-codex-loopback.mjs <官方 codex.exe 的绝对路径> [engine-session.js]',
 );
-const parent = 'F:/dev/cache/hlhaya_porta/isolated-runs';
+const parent = resolveTestRoot('isolated-runs');
 await mkdir(parent, { recursive: true });
 const home = await mkdtemp(join(parent, '010-loopback-'));
 const canonicalParent = await realpath(parent);
 const physicalHome = await realpath(home);
 const relativeHome = relative(canonicalParent, physicalHome);
-assert.match(canonicalParent, /^F:[\\/]/i);
+assert.ok(isIsolatedFromRealProfile(canonicalParent), 'isolated-runs parent must be isolated from host home');
 assert.match(relativeHome, /^010-loopback-[A-Za-z0-9]+$/);
 const cwd = join(home, 'workspace');
 const testHome = {

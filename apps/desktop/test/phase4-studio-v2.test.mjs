@@ -5,12 +5,13 @@ import path from 'node:path';
 import { git, sha } from './file-fixture.mjs';
 import { runTestElectron } from './run-test-electron.mjs';
 import { studioFixture } from '../../../packages/media-channels/test/studio-fixture.mjs';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
 test(
   '020 正式窗口：交互式 Canvas 蒙版绘制、双镜头故事板首帧转视频串联、归档血缘导出与文稿漂移告警',
   { skip: process.platform !== 'win32', timeout: 240000 },
   async (t) => {
-    const base = process.env.HLHAYA_PORTA_TEST_ROOT ?? 'F:/dev/cache/hlhaya_porta/tests';
+    const base = resolveTestRoot("tests");
     await fs.mkdir(base, { recursive: true });
     const dir = await fs.mkdtemp(path.join(base, 'studio-020-'));
     const repo = path.join(dir, 'repo');

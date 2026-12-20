@@ -40,7 +40,8 @@ export function applyMockVaultAction(
 
   if (pendingAction.kind === "create-worktree") {
     const cleanName = (inputName || pendingAction.defaultName).trim();
-    const wtPath = `F:\\hlhaya_porta-worktrees\\${cleanName}`;
+    const repoBase = snapshot.repoRoot?.replace(/[\\/]+$/, "") || ".";
+    const wtPath = `${repoBase}/.worktrees/${cleanName}`;
     return {
       nextSnapshot: {
         ...snapshot,

@@ -8,12 +8,13 @@ import { fork } from 'node:child_process';
 import { once } from 'node:events';
 import { verifyExited } from './process-check.mjs';
 import { runTestElectron } from './run-test-electron.mjs';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
 test(
   '008 正式工作台：跨仓记忆硬隔离、真实 MCP 授权与净室、AOCI 单处漂移和未知用量',
   { skip: process.platform !== 'win32', timeout: 360000 },
   async (t) => {
-    const base = process.env.HLHAYA_PORTA_TEST_ROOT ?? 'F:/dev/cache/hlhaya_porta/tests';
+    const base = resolveTestRoot("tests");
     await fs.mkdir(base, { recursive: true });
     const dir = await fs.mkdtemp(path.join(base, 'insights-008-'));
     const child = fork(new URL('./insights-server.mjs', import.meta.url), [dir], {

@@ -1,6 +1,6 @@
 /**
  * Gitviz 完整投影与 DAG 布局引擎（TypeScript 升级版）
- * 融合并增强 F:\gitviz\src\version-tree\{layout,projection,viewport}.js：
+ * 融合并增强 gitviz 的 src/version-tree/{layout,projection,viewport}.js：
  * 支持多父节点合并边、连续线性存档自动折叠与展开、节点前后 N 步邻域聚焦、横/竖双方向投影。
  */
 

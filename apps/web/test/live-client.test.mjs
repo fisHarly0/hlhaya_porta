@@ -6,9 +6,10 @@ import path from 'node:path';
 import { createServer as httpServer } from 'node:http';
 import { createServer } from 'vite';
 import { fixture, frame, end } from '../../../packages/core/test/util.mjs';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
 test('浏览器 HTTP 客户端读取新建会话详情，审批重发只执行一次', async (t) => {
-  const base = process.env.HLHAYA_PORTA_TEST_ROOT ?? 'F:/dev/cache/hlhaya_porta/tests';
+  const base = resolveTestRoot("tests");
   await mkdir(base, { recursive: true });
   const root = await mkdtemp(path.join(base, 'web-live-'));
   t.after(() => rm(root, { force: true, recursive: true }));

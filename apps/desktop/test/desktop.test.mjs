@@ -9,11 +9,12 @@ import * as fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 test(
   'Windows Electron sandbox, DPAPI persistence and restricted Core child IPC',
   { skip: process.platform !== 'win32', timeout: 240000 },
   async (t) => {
-    const base = process.env.HLHAYA_PORTA_TEST_ROOT ?? 'F:/dev/cache/hlhaya_porta/tests';
+    const base = resolveTestRoot("tests");
     await fs.mkdir(base, { recursive: true });
     const dir = await fs.mkdtemp(path.join(base, 'desktop-'));
     await fs.mkdir(path.join(dir, 'electron-user'));

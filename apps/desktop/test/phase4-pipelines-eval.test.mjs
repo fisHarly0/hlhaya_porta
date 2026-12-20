@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { git } from './file-fixture.mjs';
 import { runTestElectron } from './run-test-electron.mjs';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
 function sseReply(text, cachedTokens = 16) {
   return (
@@ -26,7 +27,7 @@ test(
   '022 正式窗口：多阶段流水线检查失败自动返工与只读审查锁定 SHA，及中转路由双候选模型批量回归对比表落盘',
   { skip: process.platform !== 'win32', timeout: 240000 },
   async (t) => {
-    const base = process.env.HLHAYA_PORTA_TEST_ROOT ?? 'F:/dev/cache/hlhaya_porta/tests';
+    const base = resolveTestRoot("tests");
     await fs.mkdir(base, { recursive: true });
     const dir = await fs.mkdtemp(path.join(base, 'pipelines-022-'));
     const repo = path.join(dir, 'repo');

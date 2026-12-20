@@ -1,6 +1,8 @@
 node_modules/
 dist/
 build/
+.cache/
+.tmp/
 coverage/
 .codex-runs/
 .env

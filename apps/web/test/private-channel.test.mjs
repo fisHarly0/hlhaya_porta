@@ -6,11 +6,10 @@ import { createServer as httpServer } from 'node:http';
 import { createServer } from 'vite';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
 test('私有渠道客户端只经窄桥传密钥，解绑严格使用已确认的组', async (t) => {
-  const root =
-    process.env.HLHAYA_PORTA_TEST_ROOT ??
-    (process.platform === 'win32' ? 'F:/dev/cache/hlhaya_porta/tests' : tmpdir());
+  const root = resolveTestRoot("tests");
   await mkdir(root, { recursive: true });
   const dir = await mkdtemp(path.join(root, '013-web-'));
   t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 4, retryDelay: 80 }));

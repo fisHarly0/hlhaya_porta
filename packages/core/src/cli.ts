@@ -93,9 +93,22 @@ async function main() {
     .min(0)
     .max(65535)
     .parse(env.HLHAYA_PORTA_PORT ?? 0);
-  const localAoci = 'E:/dev/tools/aoci-code/0.2.0-rc2/aoci.exe';
-  const aociExecutable =
-    config.aociExecutable ?? (process.platform === 'win32' && existsSync(localAoci) ? localAoci : undefined);
+  const resolveAociFromEnvOrPath = (): string | undefined => {
+    const names = process.platform === 'win32' ? ['aoci.exe'] : ['aoci'];
+    for (const key of ['HLHAYA_PORTA_AOCI_PATH', 'AOCI_BIN'] as const) {
+      const candidate = env[key]?.trim();
+      if (candidate && existsSync(candidate)) return path.resolve(candidate);
+    }
+    const pathEnv = env.PATH || env.Path || '';
+    for (const dir of pathEnv.split(path.delimiter).filter(Boolean)) {
+      for (const name of names) {
+        const full = path.join(dir, name);
+        if (existsSync(full)) return full;
+      }
+    }
+    return undefined;
+  };
+  const aociExecutable = config.aociExecutable ?? resolveAociFromEnvOrPath();
   const daemon = await startDaemon({
     databaseFile: env.HLHAYA_PORTA_DB ?? path.join(folder, 'core.sqlite'),
     port,

@@ -10,12 +10,14 @@ import {
   HyperFramesService,
   loadWorkspaceDesignContract,
   probeMediaFile,
+  resolveBundledFfmpeg,
   StudioCas,
   StudioStore,
 } from '../dist/index.js';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
-test('030 Core：DESIGN.md 品牌契约提取与越界软链拒绝、Tweaks HTML 双向参数固化与 HyperFrames 24fps image2pipe 合成', async () => {
-  const testBase = process.env.HLHAYA_PORTA_TEST_ROOT || 'F:\\dev\\cache\\hlhaya_porta\\tests';
+test('030 Core：DESIGN.md 品牌契约提取与越界软链拒绝、Tweaks HTML 双向参数固化与 HyperFrames 24fps image2pipe 合成', async (t) => {
+  const testBase = resolveTestRoot("tests");
   const dir = await mkdtemp(path.join(testBase, '030-core-'));
   const db = new DatabaseSync(':memory:');
 
@@ -97,6 +99,11 @@ test('030 Core：DESIGN.md 品牌契约提取与越界软链拒绝、Tweaks HTML
     assert.equal(bakeTweaksValuesIntoHtml(bakedTwice, reParsed.currentValues), bakedTwice);
 
     // 4. 验证 HyperFramesService 接收 24 帧 PNG 流并通过内置 LGPL ffmpeg.exe 产出 24fps 1.0s 合法 MP4
+    const ffInfo = await resolveBundledFfmpeg(true);
+    if (!ffInfo.available) {
+      t.diagnostic('LGPL FFmpeg 未预置，跳过 24fps MP4 合成断言（可通过 HLHAYA_PORTA_FFMPEG_DIR 启用）');
+      return;
+    }
     const cas = await StudioCas.open(path.join(dir, 'cas'));
     const studio = new StudioStore(db);
     const hf = new HyperFramesService(studio, cas);

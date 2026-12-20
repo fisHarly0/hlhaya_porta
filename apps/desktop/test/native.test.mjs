@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto';
 import { git } from './file-fixture.mjs';
 import { startMediaMock } from '../../../packages/media-channels/test/mock.mjs';
 import { runTestElectron } from './run-test-electron.mjs';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
 const broken = 'export const task: number = "broken"; // PRIVATE_CHANGED_LINE\n';
 const fixed = 'export const task: number = 7; // PRIVATE_CHANGED_LINE\n';
@@ -16,7 +17,7 @@ test(
   '005 正式 Electron：登记检查返工、只读复核、托盘继续、指定 A/B、丢回执重启查单',
   { skip: process.platform !== 'win32', timeout: 360000 },
   async (t) => {
-    const base = process.env.HLHAYA_PORTA_TEST_ROOT ?? 'F:/dev/cache/hlhaya_porta/tests';
+    const base = resolveTestRoot("tests");
     await fs.mkdir(base, { recursive: true });
     const dir = await fs.mkdtemp(path.join(base, 'native-005-'));
     t.after(() => fs.rm(dir, { recursive: true, force: true, maxRetries: 8, retryDelay: 200 }));

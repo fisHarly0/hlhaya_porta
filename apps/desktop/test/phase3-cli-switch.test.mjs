@@ -6,13 +6,14 @@ import { createServer } from 'node:http';
 import { runTestElectron } from './run-test-electron.mjs';
 import { createPrivateTestDirectory } from '../../../scripts/test-private-directory.mjs';
 import { frontModels, writeFixture } from './phase3-cli-switch-fixture.mjs';
+import { isIsolatedFromRealProfile, resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
 test(
   '009/014 正式 Windows 开关台逐文件确认、Profile、令牌轮换和六客户端原生恢复',
   { skip: process.platform !== 'win32', timeout: 330000 },
   async (t) => {
-    const base = path.resolve(process.env.HLHAYA_PORTA_TEST_ROOT ?? 'F:/dev/cache/hlhaya_porta/tests');
-    assert.equal(path.parse(base).root.toLowerCase(), 'f:\\');
+    const base = path.resolveresolveTestRoot("tests");
+    assert.ok(isIsolatedFromRealProfile(base), 'test root must be isolated from host home');
     await fs.mkdir(base, { recursive: true });
     const dir = createPrivateTestDirectory(base, 'cli-switch-window-');
     const home = path.join(dir, 'client-home'),

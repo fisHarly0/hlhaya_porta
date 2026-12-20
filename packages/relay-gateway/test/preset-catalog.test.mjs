@@ -16,6 +16,7 @@ import {
   presetGatewayBase,
   presetExtraHeaders,
 } from '../dist/preset-catalog.js';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
 async function fixture(t, handle) {
   const server = createServer(handle);
@@ -88,7 +89,7 @@ test('fragment and query produce a credential-free preview with all confirmed en
   }
 });
 test('models.dev cache is offline, bad updates preserve its bytes, noList uses cached reasoning without a request', async (t) => {
-  const folder = process.env.PORTA_TEST_CACHE ?? 'F:/dev/cache/hlhaya_porta/relay-preset-tests';
+  const folder = process.env.PORTA_TEST_CACHE?.trim() || resolveTestRoot('relay-preset-tests');
   await mkdir(folder, { recursive: true });
   const cache = join(folder, randomUUID() + '.json');
   t.after(() => unlink(cache).catch(() => {}));

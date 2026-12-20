@@ -1,4 +1,4 @@
-# 只观察本产品已登记的外壳路径和卸载项。不会枚举用户目录或读取配置内容。
+﻿# 只观察本产品已登记的外壳路径和卸载项。不会枚举用户目录或读取配置内容。
 param([Parameter(Mandatory)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version)
 $ErrorActionPreference = 'Stop'
 if (-not ('PortaInstallKey' -as [type])) {
@@ -22,7 +22,10 @@ public static class PortaInstallKey {
 }
 # Windows Known Folders 可以忽略进程级 APPDATA 重定向。只在验收提供的隔离身份内查路径。
 $profileRoot = [IO.Path]::GetFullPath($env:USERPROFILE)
-if ([IO.Path]::GetPathRoot($profileRoot) -ne 'F:\') { throw 'Expected an isolated F: user profile' }
+$systemUsers = [IO.Path]::Combine($env:SystemDrive, 'Users')
+if (![IO.Path]::IsPathRooted($profileRoot) -or $profileRoot.StartsWith($systemUsers + '\', [StringComparison]::OrdinalIgnoreCase)) {
+  throw 'Expected an isolated verification user profile outside system Users'
+}
 $local = [IO.Path]::GetFullPath($env:LOCALAPPDATA)
 $roaming = [IO.Path]::GetFullPath($env:APPDATA)
 foreach ($dir in @($local,$roaming)) {

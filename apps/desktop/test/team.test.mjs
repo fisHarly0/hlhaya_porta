@@ -6,12 +6,13 @@ import { DatabaseSync } from 'node:sqlite';
 import { teamFixture } from './team-fixture.mjs';
 import { runTestElectron } from './run-test-electron.mjs';
 import { verifyExited } from './process-check.mjs';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
 test(
   '006 正式双工作树窗口：重叠与越权拒绝、改版冻结、接线确认、托盘复核及重启查交付',
   { skip: process.platform !== 'win32', timeout: 360000 },
   async (t) => {
-    const base = process.env.HLHAYA_PORTA_TEST_ROOT ?? 'F:/dev/cache/hlhaya_porta/tests';
+    const base = resolveTestRoot("tests");
     await fs.mkdir(base, { recursive: true });
     const dir = await fs.mkdtemp(path.join(base, 'team-006-'));
     t.after(() => fs.rm(dir, { recursive: true, force: true, maxRetries: 8, retryDelay: 200 }));

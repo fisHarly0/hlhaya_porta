@@ -5,12 +5,13 @@ import path from 'node:path';
 import { git, sha } from './file-fixture.mjs';
 import { runTestElectron } from './run-test-electron.mjs';
 import { studioFixture } from '../../../packages/media-channels/test/studio-fixture.mjs';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
 test(
   '007 正式图像与视频工作台：双驱动、CAS、文稿漂移、同单恢复及丢回执查单',
   { skip: process.platform !== 'win32', timeout: 360000 },
   async (t) => {
-    const base = process.env.HLHAYA_PORTA_TEST_ROOT ?? 'F:/dev/cache/hlhaya_porta/tests';
+    const base = resolveTestRoot("tests");
     await fs.mkdir(base, { recursive: true });
     const dir = await fs.mkdtemp(path.join(base, 'studio-007-')),
       repo = path.join(dir, 'repo'),

@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs/promises';
 import path from 'node:path';
 import { runTestElectron } from './run-test-electron.mjs';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
 async function repository(root) {
   await fs.mkdir(root);
@@ -40,7 +41,7 @@ test(
   '正式六分区 Electron：重订、分叉、队列、双审批与 Git 分页',
   { skip: process.platform !== 'win32', timeout: 360000 },
   async (t) => {
-    const base = process.env.HLHAYA_PORTA_TEST_ROOT ?? 'F:/dev/cache/hlhaya_porta/tests';
+    const base = resolveTestRoot("tests");
     await fs.mkdir(base, { recursive: true });
     const dir = await fs.mkdtemp(path.join(base, 'workbench-'));
     const root = path.join(dir, 'repo');

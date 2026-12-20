@@ -9,13 +9,12 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { CapabilityBus } from '@hlhaya-porta/capability-bus';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
 const signal = new AbortController().signal;
 const hash = (data) => createHash('sha256').update(data).digest('hex');
 async function setup(t) {
-  const base =
-    process.env.HLHAYA_PORTA_TEST_ROOT ??
-    (process.platform === 'win32' ? 'F:/dev/cache/hlhaya_porta/tests' : tmpdir());
+  const base = resolveTestRoot("tests");
   await fs.mkdir(base, { recursive: true });
   const dir = await fs.mkdtemp(path.join(base, 'files-'));
   const root = path.join(dir, 'repo'),

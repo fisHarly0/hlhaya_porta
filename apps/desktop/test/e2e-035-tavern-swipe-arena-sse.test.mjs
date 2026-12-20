@@ -7,9 +7,10 @@ import path from 'node:path';
 import test from 'node:test';
 import { promisify } from 'node:util';
 import { runTestElectron } from './run-test-electron.mjs';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
 const execFile = promisify(execFileCb);
-const TEST_BASE = process.env.HLHAYA_PORTA_TEST_ROOT || 'F:\\dev\\cache\\hlhaya_porta\\tests';
+const TEST_BASE = resolveTestRoot("tests");
 
 test('035 正式窗口：酒馆无信封落盘、消息编辑持久化、多版本 Swipe 与真 SSE 工具竞技场', async (t) => {
   await mkdir(TEST_BASE, { recursive: true });

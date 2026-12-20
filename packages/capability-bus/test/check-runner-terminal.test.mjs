@@ -8,11 +8,10 @@ import {
   startControlledCheckProcess,
   stripTerminalControlSequences,
 } from '../dist/index.js';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
 async function tempDir(t) {
-  const root =
-    process.env.HLHAYA_PORTA_TEST_ROOT ??
-    (process.platform === 'win32' ? 'F:/dev/cache/hlhaya_porta/tests' : tmpdir());
+  const root = resolveTestRoot("tests");
   await mkdir(root, { recursive: true });
   const dir = await mkdtemp(path.join(root, '034-term-'));
   t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 80 }));

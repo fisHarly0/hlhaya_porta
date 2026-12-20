@@ -8,6 +8,7 @@ import { once } from 'node:events';
 import { git } from './file-fixture.mjs';
 import { writeFixture } from './phase3-cli-switch-fixture.mjs';
 import { runTestElectron } from './run-test-electron.mjs';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
 const sha256 = (s) => createHash('sha256').update(s).digest('hex');
 
@@ -15,7 +16,7 @@ test(
   '023 正式窗口：托盘秒切 CLI Profile、解除冷却、速问悬浮小窗展开主会话，及 DPAPI 受控远程审批桥配对与确认码批准',
   { skip: process.platform !== 'win32', timeout: 240000 },
   async (t) => {
-    const base = process.env.HLHAYA_PORTA_TEST_ROOT ?? 'F:/dev/cache/hlhaya_porta/tests';
+    const base = resolveTestRoot("tests");
     await fs.mkdir(base, { recursive: true });
     const dir = await fs.mkdtemp(path.join(base, 'supershell-023-'));
     const repo = path.join(dir, 'repo');

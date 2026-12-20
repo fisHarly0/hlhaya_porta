@@ -2,10 +2,10 @@
 
 - **所属阶段**：Stage 6（旗舰能力补完 + 千级画布/高负载性能验收 + Windows `3.0.0` 安装包与便携版净室封版）
 - **前置依赖**：`030` 已快进合入 `main` 且 AOCI 四类漂移全为 `0`
-- **开发工作树**：`F:\hlhaya_porta-worktrees\feat-031-arena-lorebook-and-v3-release`（分支 `feat/031-arena-lorebook-and-v3-release`）
+- **开发工作树**：`<worktrees>/feat-031-arena-lorebook-and-v3-release`（分支 `feat/031-arena-lorebook-and-v3-release`）
 - **必读本机参考文件**：
-  - `D:\AAA PROJECT\别人的项目\cherry-studio\`（Apache-2.0，一问多模并排对比交互思路参考，严禁拷入其重型多栏边框）
-  - `D:\AAA PROJECT\别人的项目\sub2api-cost-console\` 与 `CodexBar`（MIT，Prompt 缓存命中省钱统计口径与热力日历参考）
+  - `<ref-repos>/cherry-studio\`（Apache-2.0，一问多模并排对比交互思路参考，严禁拷入其重型多栏边框）
+  - `<ref-repos>/sub2api-cost-console\` 与 `CodexBar`（MIT，Prompt 缓存命中省钱统计口径与热力日历参考）
   - 本仓现有文件：`docs/specs/024-perf-polish-and-v2-release.md`、`packages/core/src/persona-store.ts`、`packages/core/src/usage-ledger.ts`、`scripts/release-windows.ps1`、`scripts/release-layout.mjs`、`scripts/release-verify.ps1`
 
 ---
@@ -94,12 +94,12 @@
 
 1. **打包前 `F:` 盘空间预检与安全清理（严格执行总纲 `R-02` / `P-01`）**：
    - 在运行根构建与 `scripts/release-windows.ps1` 之前，先执行 PowerShell 检查 `(Get-PSDrive F).Free / 1GB`；
-   - 清理 `F:\dev\build\hlhaya_porta\` 下旧版（如 `2.0.0` 或早期中间阶段已验证完毕）的非活跃构建缓存目录，确保 `F:` 可用空间 **`>= 3.8 GB`**（因为解压 Electron + MinGit + LGPL FFmpeg + NSIS 临时目录峰值约需 `1.4 GB`，`release-windows.ps1` 的 `finally` 块会在安装包生成后自动回收临时目录）。
+   - 清理 `<build-root>/` 下旧版（如 `2.0.0` 或早期中间阶段已验证完毕）的非活跃构建缓存目录，确保 `F:` 可用空间 **`>= 3.8 GB`**（因为解压 Electron + MinGit + LGPL FFmpeg + NSIS 临时目录峰值约需 `1.4 GB`，`release-windows.ps1` 的 `finally` 块会在安装包生成后自动回收临时目录）。
 2. **构建与净室实机验证标准命令序列**：
-   - 第一步：设置 `$env:HLHAYA_PORTA_BUILD_ROOT = 'F:\dev\build\hlhaya_porta\active'`，执行全仓 `pnpm run build`、`pnpm run typecheck`、`pnpm test`；
+   - 第一步：设置 `$env:HLHAYA_PORTA_BUILD_ROOT = '<build-root>/active'`，执行全仓 `pnpm run build`、`pnpm run typecheck`、`pnpm test`；
    - 第二步：运行 `impeccable detect --json apps/web/src` 确认输出 `[]`（0 告警），运行全仓行数扫描确认所有 `.ts / .tsx / .css <= 500` 行且零 Emoji；
-   - 第三步：运行 `pwsh -NoProfile -File scripts/release-windows.ps1 -BuildRoot F:\dev\build\hlhaya_porta\active -OutputRoot F:\dev\build\hlhaya_porta\release-v3` 生成 `hlhaya-porta-3.0.0-win-x64\hlhaya-porta-3.0.0-setup-x64.exe`、`portable\Porta.exe`、`portable\resources\portable-git`、`portable\resources\portable-ffmpeg`、`portable\sources\*` 与 `SHA256SUMS.txt`；
-   - 第四步：运行 `pwsh -NoProfile -File scripts/release-verify.ps1 -ReleaseDir F:\dev\build\hlhaya_porta\release-v3\hlhaya-porta-3.0.0-win-x64` 完成：
+   - 第三步：运行 `pwsh -NoProfile -File scripts/release-windows.ps1 -BuildRoot <build-root>/active -OutputRoot <build-root>/release-v3` 生成 `hlhaya-porta-3.0.0-win-x64\hlhaya-porta-3.0.0-setup-x64.exe`、`portable\Porta.exe`、`portable\resources\portable-git`、`portable\resources\portable-ffmpeg`、`portable\sources\*` 与 `SHA256SUMS.txt`；
+   - 第四步：运行 `pwsh -NoProfile -File scripts/release-verify.ps1 -ReleaseDir <build-root>/release-v3\hlhaya-porta-3.0.0-win-x64` 完成：
      - 顶层与逐文件 SHA-256 清单核验、零符号链接/硬链接核验；
      - 非空目录拒绝安装（退出码 `3`）与 Junction 重解析点拒绝安装（退出码 `4`）负向安全测试；
      - 净室沙盒静默安装、PE 图标 7 尺寸核验、内置 `git.exe` 离线建仓核验、**内置 LGPL `ffmpeg.exe` 非 GPL 配置断言与离线合成测试 MP4 核验**；
@@ -107,5 +107,5 @@
      - 静默卸载后确认程序文件 100% 移除、用户自建文件保留、SQLite 用户数据目录完好无损。
 3. **最终合流与 AOCI 零漂移封板**：
    - 运行元仓 `repo-release-check.ps1 -Level L2` 取得 `PASS=9, WARN=0, FAIL=0`；
-   - 将 `feat/031-arena-lorebook-and-v3-release` 快进（`--ff-only`）合入 `D:\AAA PROJECT\hlhaya_porta` `main`；
+   - 将 `feat/031-arena-lorebook-and-v3-release` 快进（`--ff-only`）合入 `<repo>` `main`；
    - 紧跟一笔仅包含 `.aoci/` 与 `aoci.txt` 的独立提交，验证 `verify` 与 `check` 四类漂移全为 `0`、全系统残留测试子进程数为 `0`、严禁执行 `git push`。

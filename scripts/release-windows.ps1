@@ -1,15 +1,23 @@
 [CmdletBinding()]
 param(
   [string]$BuildRoot,
-  [string]$OutputRoot = 'F:\dev\build\hlhaya_porta\release',
-  [string]$CacheRoot = 'F:\dev\cache\hlhaya_porta',
+  [string]$OutputRoot,
+  [string]$CacheRoot,
   [switch]$Fetch
 )
 $ErrorActionPreference = 'Stop'
 $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 if (!$BuildRoot) {
   $BuildRoot = if ($env:HLHAYA_PORTA_BUILD_ROOT) { $env:HLHAYA_PORTA_BUILD_ROOT }
-               else { Join-Path 'F:\dev\build\hlhaya_porta' (Split-Path -Leaf $repo) }
+               else { Join-Path $repo 'build' }
+}
+$BuildRoot = [IO.Path]::GetFullPath($BuildRoot)
+if (!$OutputRoot) {
+  $OutputRoot = Join-Path $BuildRoot 'release'
+}
+if (!$CacheRoot) {
+  $CacheRoot = if ($env:HLHAYA_PORTA_CACHE_ROOT) { $env:HLHAYA_PORTA_CACHE_ROOT }
+               else { Join-Path $repo '.cache' }
 }
 $version = (Get-Content -LiteralPath (Join-Path $repo 'VERSION') -Raw).Trim()
 & node (Join-Path $PSScriptRoot 'version.mjs')

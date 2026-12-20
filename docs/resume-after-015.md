@@ -4,18 +4,18 @@
 
 ## 接班时先查什么
 
-1. 主仓在 `D:\AAA PROJECT\hlhaya_porta`。读 `AGENTS.md`、`docs/roles/engineering.md`、`docs/handoff.md` 与 `docs/verification.md` 的顶部记录。完整任务书在 `F:\Codex\work\hlhaya_porta\013-024-跨日旗舰2.0全景总任务书.md`。
+1. 主仓在 `<repo>`。读 `AGENTS.md`、`docs/roles/engineering.md`、`docs/handoff.md` 与 `docs/verification.md` 的顶部记录。完整任务书在 `<local-work-dir>/hlhaya_porta\013-024-跨日旗舰2.0全景总任务书.md`。
 2. 在主仓执行下列只读核对。暂停基线是 015 业务提交之后的**独立索引提交**。业务和索引各有一笔；暂停后若主线又有新提交，先读增量再选基点。
 
 ```powershell
-$repo = 'D:\AAA PROJECT\hlhaya_porta'
+$repo = '<repo>'
 git -C $repo status --short --branch
 git -C $repo log -4 --oneline
 git -C $repo worktree list
-& 'E:\dev\tools\aoci-code\0.2.0-rc2\aoci.exe' --repo $repo status
+& '<aoci-cli>' --repo $repo status
 ```
 
-3. 核对主仓干净、AOCI 卷布局为 volumes-v1，missing、stale、unbaselined、orphan 均为 0。015 的工程树在 `F:\hlhaya_porta-worktrees\feat-phase4-porta-mcp-server`，用于回看当时实现。恢复后从已核对的 main 新开 `feat/phase4-chat-workbench-pro`，目标目录 `F:\hlhaya_porta-worktrees\feat-phase4-chat-workbench-pro`。第一份新规格为 016，本轮没有创建该工作树。
+3. 核对主仓干净、AOCI 卷布局为 volumes-v1，missing、stale、unbaselined、orphan 均为 0。015 的工程树在 `<worktrees>/feat-phase4-porta-mcp-server`，用于回看当时实现。恢复后从已核对的 main 新开 `feat/phase4-chat-workbench-pro`，目标目录 `<worktrees>/feat-phase4-chat-workbench-pro`。第一份新规格为 016，本轮没有创建该工作树。
 
 ## 已有交付
 
@@ -49,6 +49,6 @@ git -C $repo worktree list
 
 ## 运行约束与已知坑
 
-- 每阶段跑根 build、typecheck、test、正式 Windows 窗口、源码 500 行上限、impeccable 和 L2；快进本地 main 后通过绑定 CLI 维护 AOCI 并独立提交。用户已授权索引提交包含根目录 aoci.code.txt，须核对 verify、check 和四类漂移。测试只用隔离用户与本地回环。构建在 `F:\dev\build\hlhaya_porta`，缓存、日志与 pnpm store 在 `F:\dev\cache\hlhaya_porta`。
+- 每阶段跑根 build、typecheck、test、正式 Windows 窗口、源码 500 行上限、impeccable 和 L2；快进本地 main 后通过绑定 CLI 维护 AOCI 并独立提交。用户已授权索引提交包含根目录 aoci.code.txt，须核对 verify、check 和四类漂移。测试只用隔离用户与本地回环。构建在 `<build-root>`，缓存、日志与 pnpm store 在 `<cache-root>`。
 - 保持 Windows 测试用户的标准 AppData 子目录和专用 ACL。PowerShell 的模块分析缓存曾因非标准布局写在工作树。引擎退出应核验已创建的子进程实例；旧数字 PID 可能已被系统复用。双工作树夹具不重发遗失回执的写请求。相关反例已保留在测试包中。
-- 07:15 左右实测 F 盘约余 1.89 GiB。按现有 #06 实包，便携目录约 500 MiB，安装器约 157 MiB，独立安装、临时解压和三个冷启动用户另外占用空间。024 前按当时实际载荷重算。旧 1.0 发布目录和候选包的摘要不同，不能据名称当作重复文件清理。
+- 07:15 左右实测 隔离目录约余 1.89 GiB。按现有 #06 实包，便携目录约 500 MiB，安装器约 157 MiB，独立安装、临时解压和三个冷启动用户另外占用空间。024 前按当时实际载荷重算。旧 1.0 发布目录和候选包的摘要不同，不能据名称当作重复文件清理。

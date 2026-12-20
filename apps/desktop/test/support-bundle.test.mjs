@@ -3,8 +3,9 @@ import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
 import { buildSupportBundlePayload, readRedactedLogTail, writeJsonAtomicStrict } from '../dist/support-bundle.js';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
-const BASE_TMP = process.env.HLHAYA_PORTA_TEST_ROOT || 'F:\\dev\\cache\\hlhaya_porta\\tests';
+const BASE_TMP = resolveTestRoot("tests");
 
 test('038 Desktop：readRedactedLogTail 与 buildSupportBundlePayload 尾部截断、双重脱敏与 ENOENT 兼容', async (t) => {
   const dir = path.join(BASE_TMP, `support-bundle-${Date.now()}`);

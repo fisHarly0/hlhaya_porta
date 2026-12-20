@@ -7,9 +7,10 @@ import path from 'node:path';
 import test from 'node:test';
 import { promisify } from 'node:util';
 import { runTestElectron } from './run-test-electron.mjs';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
 const execFile = promisify(execFileCb);
-const TEST_BASE = process.env.HLHAYA_PORTA_TEST_ROOT || 'F:\\dev\\cache\\hlhaya_porta\\tests';
+const TEST_BASE = resolveTestRoot("tests");
 
 test('031 正式窗口：一问多模同屏竞速采纳、高阶世界书编辑面板、单 Hunk 精确退回与 90 天缓存省钱热力看板', async (t) => {
   await mkdir(TEST_BASE, { recursive: true });

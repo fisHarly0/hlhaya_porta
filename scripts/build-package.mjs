@@ -5,30 +5,51 @@ import {
   mkdirSync,
   readFileSync,
   realpathSync,
+  rmdirSync,
   symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { tmpdir } from 'node:os';
+import { resolveBuildRoot } from './portable-paths.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const manifest = JSON.parse(readFileSync('package.json', 'utf8'));
-const fallback =
-  process.platform === 'win32' ? 'F:/dev/build/hlhaya_porta' : path.join(tmpdir(), 'hlhaya_porta-build');
-const target = path.resolve(
-  process.env.HLHAYA_PORTA_BUILD_ROOT || path.join(fallback, path.basename(path.resolve(root))),
-);
+const target = resolveBuildRoot(root);
 const built = path.join(target, 'packages', path.basename(process.cwd()));
 const dist = path.join(built, 'dist');
 mkdirSync(dist, { recursive: true });
+function removeLinkOnly(link) {
+  if (process.platform === 'win32') rmdirSync(link);
+  else unlinkSync(link);
+}
 function linkDirectory(source, link) {
   mkdirSync(path.dirname(link), { recursive: true });
-  if (!existsSync(link)) symlinkSync(source, link, process.platform === 'win32' ? 'junction' : 'dir');
-  else if (!lstatSync(link).isSymbolicLink() || realpathSync(link) !== realpathSync(source)) {
-    throw new Error('Build directory already belongs to another target: ' + link);
+  let stat = null;
+  try {
+    stat = lstatSync(link);
+  } catch {
+    stat = null;
+  }
+  if (!stat) {
+    symlinkSync(source, link, process.platform === 'win32' ? 'junction' : 'dir');
+    return;
+  }
+  if (!stat.isSymbolicLink()) {
+    throw new Error('Build directory already exists as a real directory: ' + link);
+  }
+  let current = null;
+  try {
+    current = realpathSync(link);
+  } catch {
+    current = null;
+  }
+  if (current !== realpathSync(source)) {
+    removeLinkOnly(link);
+    symlinkSync(source, link, process.platform === 'win32' ? 'junction' : 'dir');
   }
 }
 linkDirectory(dist, path.resolve('dist'));

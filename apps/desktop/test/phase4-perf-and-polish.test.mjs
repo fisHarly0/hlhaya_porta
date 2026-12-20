@@ -5,12 +5,13 @@ import { randomUUID } from 'node:crypto';
 import { Store } from '@hlhaya-porta/core';
 import { git } from './file-fixture.mjs';
 import { runTestElectron } from './run-test-electron.mjs';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
 test(
   '024 正式窗口：620 条消息按需窗口化渲染、日夜双主题校准、Ctrl+K 全动作直达与 Escape 关闭栈',
   { skip: process.platform !== 'win32', timeout: 240000 },
   async (t) => {
-    const base = process.env.HLHAYA_PORTA_TEST_ROOT ?? 'F:/dev/cache/hlhaya_porta/tests';
+    const base = resolveTestRoot("tests");
     await fs.mkdir(base, { recursive: true });
     const dir = await fs.mkdtemp(path.join(base, 'perf-polish-024-'));
     const repo = path.join(dir, 'repo');

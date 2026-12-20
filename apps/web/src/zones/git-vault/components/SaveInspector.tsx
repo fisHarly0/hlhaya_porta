@@ -132,7 +132,7 @@ export function SaveInspector({
           )}
           <p className="gv-muted-copy">
             {pendingAction.kind === "create-worktree" &&
-              `将在 F:\\hlhaya_porta-worktrees\\ 下建立独立工作树，主仓 (${snapshot.headSha}) 与未提交修改完全不动。`}
+              `将在工作区独立 worktree 目录 (.worktrees/) 下建立试验树，主仓 (${snapshot.headSha}) 与未提交修改完全不动。`}
             {pendingAction.kind === "create-branch" &&
               "仅在目标提交创建分支指针，不切换当前工作区文件。"}
             {pendingAction.kind === "restore-save" &&

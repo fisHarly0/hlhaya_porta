@@ -8,10 +8,11 @@ import * as fs from 'node:fs/promises';
 import { promises as fsApi } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { prepareCliSwitch } from '../dist/cli-switch/index.js';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
 const win = process.platform === 'win32';
 const base = win
-  ? 'F:/dev/cache/hlhaya_porta/cli-switch-tests'
+  ? resolveTestRoot("cli-switch-tests")
   : path.join(os.tmpdir(), 'porta-cli-switch-tests');
 let fixture;
 const token = 'porta-gw-' + '832e'.repeat(16);

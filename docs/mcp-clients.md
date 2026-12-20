@@ -36,7 +36,7 @@ Antigravity、Claude Desktop 和 Cursor 的 JSON 可使用同一结构。
 ```toml
 [mcp_servers.porta]
 command = "porta"
-args = ["mcp-serve", "--workspace", "F:\\项目\\工作树 A"]
+args = ["mcp-serve", "--workspace", "./workspace/worktree A"]
 ```
 
 OpenCode 2 将程序和参数放入同一个数组。

@@ -8,6 +8,7 @@ import { once } from 'node:events';
 import { crc32 } from 'node:zlib';
 import { imageBytes } from '../../media-channels/mock/media-bytes.mjs';
 import { fixture } from './util.mjs';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
 function pngChunk(tag, data) {
   const name = Buffer.from(tag, 'ascii');
@@ -144,7 +145,7 @@ test('026 Core：Comfy inspect/preflight/free/interrupt/recipes 与 SSE 潜空�
   });
   const comfyOrigin = `http://127.0.0.1:${comfySrv.address().port}`;
 
-  const base = process.env.HLHAYA_PORTA_TEST_ROOT ?? 'F:/dev/cache/hlhaya_porta/tests';
+  const base = resolveTestRoot("tests");
   await fs.mkdir(base, { recursive: true });
   const dir = await fs.mkdtemp(path.join(base, 'core-comfy-026-'));
   const repo = path.join(dir, 'repo');

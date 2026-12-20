@@ -31,7 +31,7 @@ export function ImageStudioZone() {
     const created: MediaAssetRef = {
       id,
       kind: "image",
-      localPath: `F:\\dev\\cache\\hlhaya_porta\\media\\${id}.png`,
+      localPath: `.cache/media/${id}.png`,
       sha256: `${Math.random().toString(16).slice(2, 10)}${"a81f09c2".repeat(7)}`.slice(0, 64),
       mimeType: "image/png",
       width: ratio === "1:1" ? 1024 : ratio === "9:16" ? 720 : 1280,

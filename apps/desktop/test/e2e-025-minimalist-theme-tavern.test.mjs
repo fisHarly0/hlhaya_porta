@@ -3,12 +3,13 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { git } from './file-fixture.mjs';
 import { runTestElectron } from './run-test-electron.mjs';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
 test(
   '025 正式窗口：无框极简布局、跟随系统与手动终端黑夜边界、开源致谢弹窗及酒馆故事模式验证',
   { skip: process.platform !== 'win32', timeout: 180000 },
   async (t) => {
-    const base = process.env.HLHAYA_PORTA_TEST_ROOT ?? 'F:/dev/cache/hlhaya_porta/tests';
+    const base = resolveTestRoot("tests");
     await fs.mkdir(base, { recursive: true });
     const dir = await fs.mkdtemp(path.join(base, 'minimalist-025-'));
     const repo = path.join(dir, 'repo');

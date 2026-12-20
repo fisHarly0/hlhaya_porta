@@ -7,17 +7,18 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { promisify } from 'node:util';
 import { imageBytes } from '../../../packages/media-channels/mock/media-bytes.mjs';
+import { resolveFfmpegExecutable, resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 import { git } from './file-fixture.mjs';
 import { runTestElectron } from './run-test-electron.mjs';
 
 const execFileAsync = promisify(execFile);
-const DEV_FFMPEG = 'F:\\dev\\cache\\hlhaya_porta\\release-tools\\portable-ffmpeg\\bin\\ffmpeg.exe';
+const DEV_FFMPEG = resolveFfmpegExecutable();
 
 test(
   '029 正式窗口：跨区角色卡同步、@角色 全能参考编译、FFmpeg 尾帧续接下一镜与三轨合片导出 MP4/SRT',
-  { skip: process.platform !== 'win32', timeout: 240000 },
+  { skip: process.platform !== 'win32' || !DEV_FFMPEG, timeout: 240000 },
   async (t) => {
-    const base = process.env.HLHAYA_PORTA_TEST_ROOT ?? 'F:/dev/cache/hlhaya_porta/tests';
+    const base = resolveTestRoot('tests');
     await fs.mkdir(base, { recursive: true });
     const dir = await fs.mkdtemp(path.join(base, 'timeline-029-'));
     const repo = path.join(dir, 'repo');

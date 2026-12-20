@@ -1,14 +1,14 @@
 # 001 — Phase 1：多协议中转网关与 Headless Core Daemon（修订定稿版）
 
 > **角色指派**：架构与工程主负责人（请先阅读 [AGENTS.md](../../AGENTS.md) 与 [docs/roles/engineering.md](../roles/engineering.md)）。
-> **分支基点（重要）**：必须基于 `main` 最新 `HEAD`（**不要**基于早期 `v0.1.0` 标签开分支，否则缺少后续契约提交），建议工作树：`F:\hlhaya_porta-worktrees\feat-phase1-relay-core`，构建产物与测试临时文件放 `F:\dev\build\hlhaya_porta` 与 `F:\dev\cache\hlhaya_porta`。
+> **分支基点（重要）**：必须基于 `main` 最新 `HEAD`（**不要**基于早期 `v0.1.0` 标签开分支，否则缺少后续契约提交），建议工作树：`<worktrees>/feat-phase1-relay-core`，构建产物与测试临时文件放 `<build-root>` 与 `<cache-root>`。
 
 ## 1. 目标与两批次交付划分
 
 按可独立回滚与验收的粒度，本单分 **两个顺序提交批次** 交付：
 
 - **Batch A（`packages/relay-gateway`）**：实现四协议适配（`openai-chat`、`openai-responses`、`anthropic-messages`、`gemini-native`）、选站路由（`failover` + `aggregation`）、熔断器（含 `half_open` 名额归还）、`output_started` 首有效语义分片边界、跨渠道私有状态隔离（`ProviderOpaqueMeta.channelId`）、`<think>` 流式拆包、工具 Schema 适配及逐尝试遥测记录，完成网关独立单测后提交第一笔 commit。
-- **Batch B（`packages/core` + 构建产物裸跑验证）**：实现回环安全门禁（精确 Origin / Host / `OPTIONS` 预检 / `bootToken` 握手）、`node:sqlite` 文件库持久化（会话、分叉树、单活动 `RunRecord` 事务占位、压缩记录表、尝试级 `usage_logs`）、HTTP + Run 级 SSE 订阅与显式取消接口，完成真实本地 HTTP + 文件库集成测试及 `F:\dev\build\hlhaya_porta` 裸 Node 启动验证后提交第二笔 commit。
+- **Batch B（`packages/core` + 构建产物裸跑验证）**：实现回环安全门禁（精确 Origin / Host / `OPTIONS` 预检 / `bootToken` 握手）、`node:sqlite` 文件库持久化（会话、分叉树、单活动 `RunRecord` 事务占位、压缩记录表、尝试级 `usage_logs`）、HTTP + Run 级 SSE 订阅与显式取消接口，完成真实本地 HTTP + 文件库集成测试及 `<build-root>` 裸 Node 启动验证后提交第二笔 commit。
 
 ## 2. 已拍板的四项产品行为决定（设计负责人定稿）
 
@@ -82,11 +82,11 @@
    - 验证同渠道第二轮保留 `ProviderOpaqueMeta`、**同协议换渠道**与跨协议自动剥离 `ProviderOpaqueMeta`，且原历史消息对象未被原地篡改；验证 Gemini 工具 Schema 转换；
    - 验证 `200 OK` 后仅发心跳注释触发 `ttftTimeoutMs` 切站、`429`/`503` 切站、连续失败进 `open` 冷却跳过、`half_open` 探测成功恢复及取消归还试探名额、聚合模式匹配与无匹配报错，并精确断言每次上游实际请求次数及 `usage_logs` 逐尝试记录（含上游未返用量时 `usageKnown: false`）；
    - 验证吐出半截工具参数或半截文本后断流：不触发切站、发出 `stream_reset` 与 `afterOutputStarted: true` 错误、残缺工具调用未入库。
-3. **Core Daemon 真实本地 HTTP + F 盘文件库验收（Batch B）**：
-   - 使用 `F:\dev\cache\hlhaya_porta\` 下的真实 SQLite 文件库（非纯 `:memory:`），覆盖并发连接写锁等待、关闭重开持久化、模拟崩溃遗留 `running` Run 在重启后自动转为 `interrupted`；
+3. **Core Daemon 真实本地 HTTP + 隔离目录文件库验收（Batch B）**：
+   - 使用 `<cache-root>/` 下的真实 SQLite 文件库（非纯 `:memory:`），覆盖并发连接写锁等待、关闭重开持久化、模拟崩溃遗留 `running` Run 在重启后自动转为 `interrupted`；
    - 验证合法 `Origin` 的 `OPTIONS` 预检返回 `204`，缺失/错误 `bootToken`、URL Query 传 token、非法 `Origin` 或非法 `Host` 均返回 `403`；`/health` 免鉴权可用且不含敏感信息；
    - 完整走通：创建会话 → `POST /turns` 拿 `runId` → 同 `clientTurnId` 同内容重发只产生 1 个 Run、同键异内容返 `409`、同会话并发异键返 `409` → 带头 `fetch` 订阅 `/events` → 订阅者提前断开但后台生成继续完成 → 显式 `POST /cancel` 中止进行中回合且半截回复标 `interrupted_partial`（下一轮请求上游时自动排除该半截消息） → 从已提交消息 `POST /fork` 后父子消息顺序与隔离正确。
-4. **构建产物裸 Node 启动验收**：编译输出到 `F:\dev\build\hlhaya_porta`（或包构建产物目录），不依赖 `tsx`，直接用 `D:\node.js\node.exe` 启动编译后的 Core Daemon，实测 `/health` 与一次鉴权会话创建返回正常，证明 `workspace:*` 与 `@hlhaya-porta/contracts` 运行时导出完整可解析。
+4. **构建产物裸 Node 启动验收**：编译输出到 `<build-root>`（或包构建产物目录），不依赖 `tsx`，直接用 `node` 启动编译后的 Core Daemon，实测 `/health` 与一次鉴权会话创建返回正常，证明 `workspace:*` 与 `@hlhaya-porta/contracts` 运行时导出完整可解析。
 5. **提交纪律**：Batch A 与 Batch B 各自按接单格式（`英文类型，模块，中文拼音描述`）提交到工作分支，不加 AI/Codex 工具署名尾注，不 push。
 
 ## 6. 汇报要求

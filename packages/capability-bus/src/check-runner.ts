@@ -176,15 +176,22 @@ export function parseDiagnosticLocations(
     });
   };
 
+  const nodeParenRe = /\bat\s+[^\r\n(]+\(([^()\r\n]+?\.[A-Za-z0-9]{1,10}):(\d+)(?::(\d+))?\)/;
   const tscParenRe =
-    /(?:^|\s)((?:[A-Za-z]:[\\/])?[\w./\\@-]+\.[A-Za-z0-9]{1,10})\((\d+),(\d+)\)\s*:\s*(.+)$/;
+    /(?:^|\s)((?:[A-Za-z]:[\\/][^()\r\n"]+?|[\w./\\@-]+)\.[A-Za-z0-9]{1,10})\((\d+),(\d+)\)\s*:\s*(.+)$/;
   const pyFileRe = /File\s+"([^"]+\.py)",\s+line\s+(\d+)(?:,\s+in\s+([^\s]+))?/;
   const colonLocRe =
-    /(?:-->\s*|at\s+(?:[^\n(]+\()?|^\s*|\s)((?:[A-Za-z]:[\\/])?[\w./\\@-]+\.[A-Za-z0-9]{1,10}):(\d+)(?::(\d+))?\)?(?:\s*[-:]\s*(.+))?/;
+    /(?:-->\s*|at\s+|^\s*|\s)((?:[A-Za-z]:[\\/][^\r\n:()"]+?|[\w./\\@-]+)\.[A-Za-z0-9]{1,10}):(\d+)(?::(\d+))?\)?(?:\s*[-:]\s*(.+))?/;
 
   for (let i = 0; i < lines.length && seen.size < maxItems; i++) {
     const row = lines[i]!;
     if (!row.trim()) continue;
+
+    const mNodeParen = nodeParenRe.exec(row);
+    if (mNodeParen) {
+      pushMatch(mNodeParen[1]!, mNodeParen[2]!, mNodeParen[3], undefined);
+      continue;
+    }
 
     const mParen = tscParenRe.exec(row);
     if (mParen) {

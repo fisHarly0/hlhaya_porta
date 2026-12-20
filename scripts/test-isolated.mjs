@@ -1,11 +1,10 @@
 import { mkdirSync, realpathSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { resolveTestRoot } from './portable-paths.mjs';
 import { createPrivateTestDirectory } from './test-private-directory.mjs';
 
-const parent =
-  process.platform === 'win32' ? 'F:/dev/cache/hlhaya_porta/test-homes' : path.join(tmpdir(), 'porta-test-homes');
+const parent = resolveTestRoot('test-homes');
 mkdirSync(parent, { recursive: true });
 const home = createPrivateTestDirectory(parent, 'run-');
 const env = {};
@@ -24,7 +23,11 @@ const inherit = new Set([
   'lang',
   'ci',
   'hlhaya_porta_build_root',
+  'hlhaya_porta_cache_root',
   'hlhaya_porta_electron',
+  'hlhaya_porta_ffmpeg_dir',
+  'hlhaya_porta_aoci_path',
+  'hlhaya_porta_test_aoci',
   'pnpm_config_store_dir',
 ]);
 for (const [k, v] of Object.entries(process.env)) if (inherit.has(k.toLowerCase())) env[k] = v;

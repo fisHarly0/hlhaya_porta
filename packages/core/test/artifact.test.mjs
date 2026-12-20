@@ -40,7 +40,7 @@ test(
     const compiled = await realpath(
       fileURLToPath(new URL('./cli.js', import.meta.resolve('@hlhaya-porta/core'))),
     );
-    const exe = process.platform === 'win32' ? 'D:/node.js/node.exe' : process.execPath;
+    const exe = process.execPath;
     async function boot() {
       const env = {
         ...process.env,

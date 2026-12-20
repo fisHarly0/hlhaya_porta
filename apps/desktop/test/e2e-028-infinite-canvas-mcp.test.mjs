@@ -7,12 +7,13 @@ import { once } from 'node:events';
 import { imageBytes } from '../../../packages/media-channels/mock/media-bytes.mjs';
 import { git } from './file-fixture.mjs';
 import { runTestElectron } from './run-test-electron.mjs';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
 test(
   '028 正式窗口 + MCP 双端：无限画布节点连线、松手派生生成卡、节点内联生图、Undo/Redo 与外部 MCP 实时注入',
   { skip: process.platform !== 'win32', timeout: 210000 },
   async (t) => {
-    const base = process.env.HLHAYA_PORTA_TEST_ROOT ?? 'F:/dev/cache/hlhaya_porta/tests';
+    const base = resolveTestRoot("tests");
     await fs.mkdir(base, { recursive: true });
     const dir = await fs.mkdtemp(path.join(base, 'canvas-028-'));
     const repo = path.join(dir, 'repo');

@@ -6,6 +6,7 @@ import os from 'node:os';
 import * as fs from 'node:fs/promises';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 const entry = import.meta.resolve('@hlhaya-porta/capability-bus');
 
 function exists(pid) {
@@ -37,9 +38,7 @@ const harness = `
 
 for (const stage of ['ready', 'checking'])
   test('父进程突然退出后回收自有执行器 · ' + stage, async (t) => {
-    const cache =
-      process.env.HLHAYA_PORTA_TEST_ROOT ??
-      (process.platform === 'win32' ? 'F:/dev/cache/hlhaya_porta/tests' : os.tmpdir());
+    const cache = resolveTestRoot("tests");
     await fs.mkdir(cache, { recursive: true });
     const root = await fs.mkdtemp(path.join(cache, '005-exit-')),
       marker = path.join(root, 'owned.json');

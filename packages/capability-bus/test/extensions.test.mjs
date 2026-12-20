@@ -7,12 +7,11 @@ import { tmpdir } from 'node:os';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { CapabilityBus, ExtensionRuntime, mcpServerSchema } from '../dist/index.js';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 const fixture = fileURLToPath(new URL('./extension-stdio-fixture.mjs', import.meta.url));
 const signal = new AbortController().signal;
 async function setup(t, config) {
-  const cache =
-    process.env.HLHAYA_PORTA_TEST_ROOT ??
-    (process.platform === 'win32' ? 'F:/dev/cache/hlhaya_porta/tests' : tmpdir());
+  const cache = resolveTestRoot("tests");
   await mkdir(cache, { recursive: true });
   const root = await mkdtemp(path.join(cache, '008-cap-'));
   const bus = await CapabilityBus.open(root, path.join(root, 'blobs'));

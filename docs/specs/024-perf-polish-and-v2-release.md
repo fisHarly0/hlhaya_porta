@@ -12,4 +12,4 @@
    - 走查全仓 `.ts / .tsx / .css` 文件均 **≤ 500 行**，`impeccable detect --json apps/web/src` 告警数为 **0**。
 3. **Windows `2.0.0` 旗舰发布与实机安装卸载验收**：
    - 升级根 `VERSION` 与全工作区 `package.json` 至 `2.0.0`，完整同步 `README.md`、`docs/{design,handoff,verification,reuse-registry}.md`；
-   - 运行 `scripts/release-windows.ps1 -OutputRoot F:\dev\build\hlhaya_porta\release-2.0.0` 产出 `hlhaya-porta-2.0.0-setup-x64.exe` 与 `portable\Porta.exe`，并通过 `scripts/release-verify.ps1` 完成隔离净室安装、3 次冷启动计时、托盘驻留进程树内存采样、`porta` CLI（`--help / status / doctor / switch / mcp-serve`）实机调用与卸载保留用户数据验证。
+   - 运行 `scripts/release-windows.ps1 -OutputRoot <build-root>/release-2.0.0` 产出 `hlhaya-porta-2.0.0-setup-x64.exe` 与 `portable\Porta.exe`，并通过 `scripts/release-verify.ps1` 完成隔离净室安装、3 次冷启动计时、托盘驻留进程树内存采样、`porta` CLI（`--help / status / doctor / switch / mcp-serve`）实机调用与卸载保留用户数据验证。

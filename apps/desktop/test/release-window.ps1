@@ -3,9 +3,12 @@
 param([Parameter(Mandatory)][string]$Executable, [Parameter(Mandatory)][string]$ProfileDir,
       [Parameter(Mandatory)][string]$Report, [switch]$InspectPorts)
 $ErrorActionPreference = 'Stop'
+$systemUsers = [IO.Path]::Combine($env:SystemDrive, 'Users')
 foreach ($key in 'HOME','USERPROFILE','APPDATA','LOCALAPPDATA','CODEX_HOME','XDG_CONFIG_HOME') {
   $v = [Environment]::GetEnvironmentVariable($key,'Process')
-  if (!$v -or [IO.Path]::GetPathRoot($v) -ne 'F:\') { throw "Missing F-drive test identity: $key" }
+  if (!$v -or ![IO.Path]::IsPathRooted($v) -or ([IO.Path]::GetFullPath($v)).StartsWith($systemUsers + '\', [StringComparison]::OrdinalIgnoreCase)) {
+    throw "Missing isolated test identity outside system Users: $key"
+  }
 }
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 Add-Type -TypeDefinition @'

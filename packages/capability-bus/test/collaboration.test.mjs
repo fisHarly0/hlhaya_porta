@@ -16,13 +16,12 @@ import {
   ManagedExecutors,
   runCheck,
 } from '@hlhaya-porta/capability-bus';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const signal = new AbortController().signal;
 async function setup(t) {
-  const cache =
-    process.env.HLHAYA_PORTA_TEST_ROOT ??
-    (process.platform === 'win32' ? 'F:/dev/cache/hlhaya_porta/tests' : os.tmpdir());
+  const cache = resolveTestRoot("tests");
   await fs.mkdir(cache, { recursive: true });
   const dir = await fs.mkdtemp(path.join(cache, '005-cap-')),
     root = path.join(dir, 'repo'),

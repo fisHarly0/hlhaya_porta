@@ -7,6 +7,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { runTestElectron } from './run-test-electron.mjs';
+import { isIsolatedFromRealProfile, resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
 test(
   '009 真实 Electron 渠道凭据确认、模型发现、路由组、亲和遥测与冷却解除',
@@ -15,8 +16,8 @@ test(
     timeout: 240000,
   },
   async (t) => {
-    const root = path.resolve(process.env.HLHAYA_PORTA_TEST_ROOT ?? 'F:/dev/cache/hlhaya_porta/tests');
-    assert.equal(path.parse(root).root.toLowerCase(), 'f:\\');
+    const root = path.resolveresolveTestRoot("tests");
+    assert.ok(isIsolatedFromRealProfile(root), 'test root must be isolated from host home');
     await fs.mkdir(root, { recursive: true });
     const dir = await fs.mkdtemp(path.join(root, 'phase3-switchboard-'));
     const home = path.join(dir, 'cli-home');

@@ -129,7 +129,7 @@ export function ExtensionsZone() {
             <SectionHeader title="当前生效指令链 (AGENTS.md)" />
             <div className="studio-slot-box">
               <div>
-                <strong>1. 仓库级 AGENTS.md</strong> · <code>D:\AAA PROJECT\hlhaya_porta\AGENTS.md</code>
+                <strong>1. 仓库级 AGENTS.md</strong> · <code>&lt;workspace&gt;/AGENTS.md</code>
               </div>
               <div className="studio-dim">
                 双角色权责边界、单文件 ≤ 500 行、禁止拼 URL Token、所有写入必验前像哈希。

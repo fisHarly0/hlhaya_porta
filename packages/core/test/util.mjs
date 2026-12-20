@@ -7,13 +7,10 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { RelayGateway } from '@hlhaya-porta/relay-gateway';
 import { startDaemon } from '@hlhaya-porta/core';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
 export async function folder() {
-  const root =
-    process.env.HLHAYA_PORTA_TEST_ROOT ??
-    (process.platform === 'win32'
-      ? 'F:/dev/cache/hlhaya_porta/tests'
-      : path.join(tmpdir(), 'hlhaya_porta-tests'));
+  const root = resolveTestRoot('tests');
   await mkdir(root, { recursive: true });
   return mkdtemp(path.join(root, '001-'));
 }

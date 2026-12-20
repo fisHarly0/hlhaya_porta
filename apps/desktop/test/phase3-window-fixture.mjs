@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs/promises';
 import path from 'node:path';
 import { createPrivateTestDirectory } from '../../../scripts/test-private-directory.mjs';
+import { isIsolatedFromRealProfile, resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
 export async function phase3WindowFixture(t, label) {
-  const root = path.resolve(process.env.HLHAYA_PORTA_TEST_ROOT ?? 'F:/dev/cache/hlhaya_porta/tests');
-  assert.equal(path.parse(root).root.toLowerCase(), 'f:\\');
+  const root = path.resolveresolveTestRoot("tests");
+  assert.ok(isIsolatedFromRealProfile(root), 'test root must be isolated from host home');
   await fs.mkdir(root, { recursive: true });
   const dir = createPrivateTestDirectory(root, 'phase3-' + label + '-');
   const home = path.join(dir, 'cli-home'),

@@ -8,8 +8,9 @@ import {
   findWorkspaceReferences,
   parseTscDiagnosticsOutput,
 } from '../dist/index.js';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
-const BASE_TMP = process.env.HLHAYA_PORTA_TEST_ROOT || 'F:\\dev\\cache\\hlhaya_porta\\tests';
+const BASE_TMP = resolveTestRoot("tests");
 
 test('039 Capability-Bus：findWorkspaceReferences 与 collectWorkspaceDiagnostics', async (t) => {
   const dir = path.join(BASE_TMP, `ws-diag-${Date.now()}`);

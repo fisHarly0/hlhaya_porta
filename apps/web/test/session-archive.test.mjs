@@ -27,7 +27,7 @@ test("外部 Codex CLI / Claude Code JSONL 导入自动脱敏、丢弃残损工�
     JSON.stringify({
       timestamp: "2026-12-03T04:00:00Z",
       type: "session_meta",
-      payload: { id: "thread-01", cwd: "D:\\AAA PROJECT\\hlhaya_porta", model: "gpt-5.4-codex" },
+      payload: { id: "thread-01", cwd: "./hlhaya_porta", model: "gpt-5.4-codex" },
     }),
     JSON.stringify({
       timestamp: "2026-12-03T04:00:02Z",
@@ -90,7 +90,7 @@ test("外部 Codex CLI / Claude Code JSONL 导入自动脱敏、丢弃残损工�
   // 2. Claude Code JSONL 导入识别
   const claudeSample = [
     JSON.stringify({
-      cwd: "F:\\hlhaya_porta-worktrees\\feat-phase1-web-ui",
+      cwd: "./.worktrees/feat-phase1-web-ui",
       timestamp: "2026-12-03T04:10:00Z",
       parentUuid: null,
       message: {

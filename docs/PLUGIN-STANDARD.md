@@ -100,7 +100,7 @@ Porta 内置标准 MCP 客户端（实现见 `packages/capability-bus/src/mcp-co
 ### 反向挂载：将 Porta 自身作为 MCP Server
 任何支持 MCP 的外部客户端（Claude Desktop / Cursor / Codex CLI / Claude Code / Gemini CLI）均可直接挂载 Porta 自身能力（详见 [docs/mcp-clients.md](mcp-clients.md)）：
 ```bash
-porta mcp-serve --workspace "D:\your-project"
+porta mcp-serve --workspace "./your-project"
 ```
 
 ---

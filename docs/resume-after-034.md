@@ -8,13 +8,13 @@
 
 | 指标 | 当前实测基线 | 证据 / 备注 |
 | :--- | :--- | :--- |
-| **主仓位置与分支** | `D:\AAA PROJECT\hlhaya_porta` · `main@c4f7595` | 业务提交 `4199124`，独立 AOCI 索引提交 `c4f7595`，未 push |
+| **主仓位置与分支** | `<repo>` · `main@c4f7595` | 业务提交 `4199124`，独立 AOCI 索引提交 `c4f7595`，未 push |
 | **当前发行版本** | `3.0.0`（见 `VERSION` 与 `package.json`） | Windows 安装包/便携版净室验证基准为 Stage `031`；`034` 后未重打安装包 |
-| **全仓 8 包测试** | **309/309 通过**（`fail=0, skipped=0`） | `contracts` 2 / `relay-gateway` 37 / `media-channels` 16 / `capability-bus` 55 / `core` 118 / `desktop` 40 / `web` 33 / `cli` 8（`F:\dev\cache\hlhaya_porta\v3-034-sealed-test.log`） |
+| **全仓 8 包测试** | **309/309 通过**（`fail=0, skipped=0`） | `contracts` 2 / `relay-gateway` 37 / `media-channels` 16 / `capability-bus` 55 / `core` 118 / `desktop` 40 / `web` 33 / `cli` 8（`<cache-root>/v3-034-sealed-test.log`） |
 | **前端代码分割** | Vite **0** 条 `> 500 kB` 单块告警 | 主 JS `318.04 kB`（gzip `107.67 kB`）；`CodeMirrorEditor` 懒分块 `346.91 kB` |
 | **设计检查与 L2 门禁** | `impeccable detect` = `[]`；L2 = `PASS=9, WARN=0, FAIL=0` | `-MaxFileLines 800`；`electron.exe` 残留 = `0` |
 | **AOCI 认知索引** | `volumes-v1` 已对齐，**0** 漂移、**0** E 规模不符 | `744` 条 Entry 覆盖 757 源文件（另有 13 个二进制/空/超限按规跳过） |
-| **磁盘与构建/缓存根** | `F:` 可用约 `9.6 GB` | 构建 `F:\dev\build\hlhaya_porta\active`，测试/日志 `F:\dev\cache\hlhaya_porta` |
+| **磁盘与构建/缓存根** | `F:` 可用约 `9.6 GB` | 构建 `<build-root>/active`，测试/日志 `<cache-root>` |
 
 ---
 
@@ -22,7 +22,7 @@
 
 ### 2.1 必读入口链（读完再动手）
 
-1. 全局开场规则：`D:\AAA PROJECT\real-vibecoding-harries\操作手册\首次打开统一流程.md` 与 `核心执行卡.md`。
+1. 全局开场规则：`<workflow-repo>/操作手册\首次打开统一流程.md` 与 `核心执行卡.md`。
 2. 仓库共同契约：`AGENTS.md`（角色边界、单向依赖、commit 格式与安全红线）。
 3. 工程规范与体积门禁：`docs/standards.md`、`docs/adr/0004-relaxed-module-size-and-coding-agent-core.md`。
 4. 近期交付与实测台账：`docs/handoff.md`、`docs/verification.md` 顶部 `032–034` 条目。
@@ -32,15 +32,15 @@
 ### 2.2 开工只读探针命令（PowerShell 5.1）
 
 ```powershell
-$repo = 'D:\AAA PROJECT\hlhaya_porta'
-powershell -NoProfile -ExecutionPolicy Bypass -File "D:\AAA PROJECT\real-vibecoding-harries\操作手册\preflight.ps1" -Path $repo
+$repo = '<repo>'
+powershell -NoProfile -ExecutionPolicy Bypass -File "<workflow-repo>/操作手册\preflight.ps1" -Path $repo
 git -C $repo status --short --branch
 git -C $repo log -n 8 --oneline
 git -C $repo worktree list
-& 'E:\dev\tools\aoci-code\0.2.0-rc2\aoci.exe' check --repo $repo
+& '<aoci-cli>' check --repo $repo
 ```
 
-> 注：请先在工作开始后通过 AOCI（或 `aoci_rules` + `aoci_overview`）恢复全仓上下文，再只读定位目标源码；不要把未确认的临时实验文件塞进 `D:\AAA PROJECT\` 或 C 盘。
+> 注：请先在工作开始后通过 AOCI（或 `aoci_rules` + `aoci_overview`）恢复全仓上下文，再只读定位目标源码；不要把未确认的临时实验文件塞进 `<projects>/` 或 C 盘。
 
 ---
 
@@ -94,8 +94,8 @@ git -C $repo worktree list
 ## 6. 开发、测试、构建与 AOCI 硬约束（避坑清单）
 
 1. **环境变量与磁盘纪律（绝对不可写入 C 盘）**：
-   - 构建与测试命令务必注入：`HLHAYA_PORTA_BUILD_ROOT=F:\dev\build\hlhaya_porta\active` 与 `HLHAYA_PORTA_TEST_ROOT=F:\dev\cache\hlhaya_porta\tests`。
-   - 新阶段从当前 `main` 在 `F:\hlhaya_porta-worktrees\<分支名>` 新建 worktree 开发，严禁把未合入试验留在 `D:\AAA PROJECT\`；阶段完成用 `git merge --ff-only` 合入主线 `main`，严禁擅自 `git push`、`git reset`、`git stash` 或 `git add -A`。
+   - 构建与测试命令务必注入：`HLHAYA_PORTA_BUILD_ROOT=<build-root>/active` 与 `HLHAYA_PORTA_TEST_ROOT=<cache-root>/tests`。
+   - 新阶段从当前 `main` 在 `<worktrees>/<分支名>` 新建 worktree 开发，严禁把未合入试验留在 `<projects>/`；阶段完成用 `git merge --ff-only` 合入主线 `main`，严禁擅自 `git push`、`git reset`、`git stash` 或 `git add -A`。
 2. **文件体积与四端致谢**：
    - 遵循「推荐 ≤ 500 行 / L2 软警戒 800 行（`-MaxFileLines 800`）/ 硬上限 1,000 行」，严禁纯透传包装文件；
    - 新增任何开源库或灵感借鉴，必须同步更新 `THIRD_PARTY_NOTICES.md`、`docs/ACKNOWLEDGMENTS.md`、`docs/reuse-registry.md` 与 `apps/web/src/theme/AcknowledgmentsModal.tsx`。
@@ -107,4 +107,4 @@ git -C $repo worktree list
 4. **交付门禁与 AOCI 同步标准**：
    - 提交前须通过：`pnpm run typecheck`（且 Vite 0 条 `> 500 kB` 告警）、`pnpm dlx impeccable detect apps/web/src --json`（`[]`）、`repo-release-check.ps1 -Level L2 -MaxFileLines 800 -FailOnFail`（`PASS=9, WARN=0, FAIL=0`）、全仓 `pnpm test`（全绿）；
    - 须通过独立只读对抗式代码审查（≤ 3 轮收敛至 `BLOCKING FINDINGS: NONE`）；
-   - Commit 采用 `英文类型，模块，中文描述`（禁 emoji 与 AI 署名），先更新 `docs/handoff.md` 与 `docs/verification.md` 合入 `main` 后，再在 `D:\AAA PROJECT\hlhaya_porta` 经 Node 调用 `E:\dev\tools\aoci-code\0.2.0-rc2\aoci.exe mcp --repo "D:\AAA PROJECT\hlhaya_porta"` 完成单次 AOCI 对齐（`aoci.exe verify` 与 `check` 零漂移）并单独提交 `chore，aoci，...` 索引提交。
+   - Commit 采用 `英文类型，模块，中文描述`（禁 emoji 与 AI 署名），先更新 `docs/handoff.md` 与 `docs/verification.md` 合入 `main` 后，再在 `<repo>` 经 Node 调用 `<aoci-cli> mcp --repo "<repo>"` 完成单次 AOCI 对齐（`aoci.exe verify` 与 `check` 零漂移）并单独提交 `chore，aoci，...` 索引提交。

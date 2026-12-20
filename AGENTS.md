@@ -6,20 +6,19 @@
 
 - **当前版本**：见根目录 `VERSION`（从 [构建记录](versions.json) 同步，见[版本规范](docs/versioning.md)），持续迭代记录见 [CHANGELOG.md](CHANGELOG.md)。
 - **技术栈**：TypeScript Monorepo（pnpm workspace）、Node.js 24+ Headless Core Daemon、SQLite、Electron 桌面壳（预留 Tauri 替换边界）、React 前端界面（`apps/web`）、MCP SDK。
-- **运行平台与路径**：Windows 优先（PowerShell 环境），兼顾跨平台路径处理；主线仓固定在 `D:\AAA PROJECT\hlhaya_porta`，构建产物放 `F:\dev\build\hlhaya_porta`，缓存放 `F:\dev\cache\hlhaya_porta`，并行开发/实验分支（git worktree）统一放 `F:\hlhaya_porta-worktrees\<分支名>`，不污染 C 盘。
+- **运行平台与路径**：Windows 优先（PowerShell 环境），兼顾 macOS / Linux 跨平台路径处理，严禁在源码、脚本、测试或文档中写死固定盘符（如 `F:\` / `E:\` / 本机绝对目录）。构建产物默认输出到仓库内 gitignored 的 `build/`（支持 `HLHAYA_PORTA_BUILD_ROOT` 重定向至任意目录），缓存与隔离测试默认落到 `.cache/`（支持 `HLHAYA_PORTA_CACHE_ROOT` / `HLHAYA_PORTA_TEST_ROOT` 自定义），外部工具（FFmpeg / AOCI）优先读环境变量并自动回退到系统 `PATH`，并行开发分支（git worktree）建议放在仓库外的 `<worktrees>/<分支名>`。
 
 ## 每次开工统一初始化流程
 
-1. 遵循本机稳定开场入口：`D:\AAA PROJECT\real-vibecoding-harries\操作手册\首次打开统一流程.md` 与 `核心执行卡.md`。
-2. 先跑只读探针拿 Git / 清单 / AOCI 基线：
-   `powershell -ExecutionPolicy Bypass -File "D:\AAA PROJECT\real-vibecoding-harries\操作手册\preflight.ps1" -Path "D:\AAA PROJECT\hlhaya_porta"`
-3. 本项目对标**接单项目标准**（`D:\AAA PROJECT\real-vibecoding-harries\操作手册\接单项目通用规则.md`）与**上线验收规范**（`项目标准化与上线验收规范.md`）；阶段交付前执行：
-   `powershell -ExecutionPolicy Bypass -File "D:\AAA PROJECT\real-vibecoding-harries\操作手册\repo-release-check.ps1" -Path "D:\AAA PROJECT\hlhaya_porta" -Level L2 -MaxFileLines 800 -FailOnFail`
+1. 若当前环境配有统一开发手册仓（`<workflow-repo>`），遵循其 `操作手册/首次打开统一流程.md` 与 `核心执行卡.md`；通用环境直接按 [CONTRIBUTING.md](CONTRIBUTING.md)、[工程标准](docs/standards.md) 和 [前端交接](docs/frontend-handoff.md) 进入。
+2. 开工前核对当前仓库根目录（`.`）的 Git 状态、分支、HEAD 与 AOCI 基线；使用统一脚本时以相对路径传入当前仓根：
+   `powershell -ExecutionPolicy Bypass -File "<workflow-repo>/操作手册/preflight.ps1" -Path "."`
+3. 本项目对标高标准工程与上线验收规范；阶段交付前可在仓库根目录执行门禁检查（如 `<workflow-repo>/操作手册/repo-release-check.ps1 -Path "." -Level L2 -MaxFileLines 800 -FailOnFail`）。
 4. 读取 [docs/handoff.md](docs/handoff.md) 确认当前迭代位置，受管源码变更到最终稳定态后按 AOCI 合同维护一次索引。
 
 ## 日常协作
 
-- 本机具备统一工作流时从 `D:\AAA PROJECT\real-vibecoding-harries\操作手册\首次打开统一流程.md` 进入。其他环境可直接按 [CONTRIBUTING.md](CONTRIBUTING.md)、[工程标准](docs/standards.md) 和[前端交接](docs/frontend-handoff.md)执行。
+- 本机具备统一工作流时从 `<workflow-repo>/操作手册/首次打开统一流程.md` 进入。其他环境可直接按 [CONTRIBUTING.md](CONTRIBUTING.md)、[工程标准](docs/standards.md) 和 [前端交接](docs/frontend-handoff.md) 执行。
 - 先确认仓库根、分支、HEAD、未提交差异和任务范围。界面任务按交接页推进，不按工具身份认领职责。用户决定产品取舍。不要覆盖、暂存或清理他人修改。只按文件或差异块提交，未获授权不推送、不发布。
 - 根目录运行 `node --test scripts/acceptance.test.mjs` 与 `node scripts/acceptance.mjs`，再按受影响平台运行贡献指南的专项验证。没有运行的步骤明确标为未验证。
 - 维护者使用本仓绑定的 AOCI。先核对 `aoci --repo . status` 和 MCP 根路径。两仓的索引不能混用。变更稳定后按实时 Guide 作者化受影响对象，再验证 `aoci --repo . verify`、`aoci --repo . check` 与 Guide 结果。索引提交须匹配源码。禁止用强制扫描掩盖漂移，禁止上传本机配置、审批收据或临时日志。缺工具时保留待维护清单，继续可验证的工作，不能声称已对齐。

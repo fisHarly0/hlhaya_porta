@@ -6,9 +6,10 @@ import { mkdtemp, mkdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import {createServer as viteServer} from 'vite';
 import { fixture, frame, end, until } from '../../../packages/core/test/util.mjs';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
 async function modules(t) {
-  const base = process.env.HLHAYA_PORTA_TEST_ROOT ?? 'F:/dev/cache/hlhaya_porta/tests';
+  const base = resolveTestRoot("tests");
   await mkdir(base, {recursive:true});
   const dir = await mkdtemp(path.join(base,'web-retry-'));
   t.after(()=>rm(dir,{recursive:true,force:true}));

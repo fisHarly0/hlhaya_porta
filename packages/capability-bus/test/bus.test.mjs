@@ -5,11 +5,10 @@ import { tmpdir } from 'node:os';
 import * as fs from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { CapabilityBus } from '@hlhaya-porta/capability-bus';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 const signal = new AbortController().signal;
 async function setup(t) {
-  const base =
-    process.env.HLHAYA_PORTA_TEST_ROOT ??
-    (process.platform === 'win32' ? 'F:/dev/cache/hlhaya_porta/tests' : tmpdir());
+  const base = resolveTestRoot("tests");
   await fs.mkdir(base, { recursive: true });
   const dir = await fs.mkdtemp(path.join(base, 'bus-')),
     root = path.join(dir, 'repo'),

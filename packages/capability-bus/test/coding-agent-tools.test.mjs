@@ -11,14 +11,13 @@ import {
   ExtensionRuntime,
   mcpServerSchema,
 } from '../dist/index.js';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
 const execFileAsync = promisify(execFile);
 const signal = new AbortController().signal;
 
 async function setupWorkspace(t, opts = {}) {
-  const cache =
-    process.env.HLHAYA_PORTA_TEST_ROOT ??
-    (process.platform === 'win32' ? 'F:/dev/cache/hlhaya_porta/tests' : tmpdir());
+  const cache = resolveTestRoot("tests");
   await mkdir(cache, { recursive: true });
   const root = await mkdtemp(path.join(cache, '033-bus-'));
   const blobs = path.join(root, '.porta-blobs');
@@ -235,9 +234,7 @@ test('grep_search 支持字面量/安全正则/上下文/单文件/.gitignore/.e
   await writeFile(path.join(root, 'debug.log'), 'findMeTarget\n', 'utf8');
 
   // 制造工作区外目录与 junction 逃逸尝试
-  const cache =
-    process.env.HLHAYA_PORTA_TEST_ROOT ??
-    (process.platform === 'win32' ? 'F:/dev/cache/hlhaya_porta/tests' : tmpdir());
+  const cache = resolveTestRoot("tests");
   const outside = await mkdtemp(path.join(cache, '033-outside-'));
   t.after(() => rm(outside, { recursive: true, force: true, maxRetries: 5 }));
   await writeFile(path.join(outside, 'secret.txt'), 'findMeTarget outside\n', 'utf8');

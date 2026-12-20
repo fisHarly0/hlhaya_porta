@@ -2,11 +2,11 @@
 
 - **所属阶段**：Stage 5（打通对话视觉工件与创作工坊：品牌令牌注入 + 代码确定性 60fps 动效视频 + 零 Token 实时滑杆微调）
 - **前置依赖**：`029` 已快进合入 `main` 且内置 LGPL FFmpeg 链路验证通过、AOCI 四类漂移全为 `0`
-- **开发工作树**：`F:\hlhaya_porta-worktrees\feat-030-hyperframes-and-live-tweaks`（分支 `feat/030-hyperframes-and-live-tweaks`）
+- **开发工作树**：`<worktrees>/feat-030-hyperframes-and-live-tweaks`（分支 `feat/030-hyperframes-and-live-tweaks`）
 - **必读本机参考文件**：
-  - `D:\AAA PROJECT\别人的项目\open-design\apps\daemon\src\media\hyperframes-runtime.ts`（Apache-2.0，确定性帧时间轴与 `MP4-as-chip` 交付体验）
-  - `D:\AAA PROJECT\别人的项目\open-design\design-templates\tweaks\` 与 `design-systems\`（Apache-2.0，参数微调面板协议与 `DESIGN.md` 结构规范）
-  - `D:\AAA PROJECT\别人的项目\hyperframes\README.md` 与 `packages\`（Apache-2.0，HTML/CSS 帧同步驱动契约）
+  - `<ref-repos>/open-design\apps\daemon\src\media\hyperframes-runtime.ts`（Apache-2.0，确定性帧时间轴与 `MP4-as-chip` 交付体验）
+  - `<ref-repos>/open-design\design-templates\tweaks\` 与 `design-systems\`（Apache-2.0，参数微调面板协议与 `DESIGN.md` 结构规范）
+  - `<ref-repos>/hyperframes\README.md` 与 `packages\`（Apache-2.0，HTML/CSS 帧同步驱动契约）
   - 本仓现有文件：`apps/web/src/zones/chat/WorkspaceArtifactsPanel.tsx`（或现有 Artifact 预览舱组件）、`packages/core/src/ffmpeg-service.ts`、`packages/core/src/context-service.ts`
 
 ---

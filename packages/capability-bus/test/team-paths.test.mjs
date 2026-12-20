@@ -5,6 +5,7 @@ import * as fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { allowTeamWrite, assertTeamClean, CapabilityBus, teamConflicts } from '@hlhaya-porta/capability-bus';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
 const slot = (writablePaths = [], writableGlobs = [], requestedPaths = []) => ({
   writablePaths,
@@ -108,9 +109,7 @@ test('Windows 越界、别名、设备名与不可验证的 glob 一律拒绝', 
 });
 
 test('同仓两棵真实工作树逐棵验证暂存区、磁盘和非忽略文件，保留文件与 index', async (t) => {
-  const cache =
-    process.env.HLHAYA_PORTA_TEST_ROOT ??
-    (process.platform === 'win32' ? 'F:/dev/cache/hlhaya_porta/tests' : os.tmpdir());
+  const cache = resolveTestRoot("tests");
   await fs.mkdir(cache, { recursive: true });
   const sandbox = await fs.mkdtemp(path.join(cache, '006-team-paths-'));
   t.after(() => fs.rm(sandbox, { recursive: true, force: true, maxRetries: 5 }));

@@ -8,6 +8,7 @@ import { crc32 } from 'node:zlib';
 import { imageBytes } from '../../../packages/media-channels/mock/media-bytes.mjs';
 import { git } from './file-fixture.mjs';
 import { runTestElectron } from './run-test-electron.mjs';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
 function pngChunk(tag, data) {
   const name = Buffer.from(tag, 'ascii');
@@ -22,7 +23,7 @@ test(
   '027 正式窗口：五栏创作工坊、380ms 弹簧拖拽切区、@图1 提及、涂鸦批注、连通域抠图、2x2切分与 ComfyUI PNG 反解',
   { skip: process.platform !== 'win32', timeout: 210000 },
   async (t) => {
-    const base = process.env.HLHAYA_PORTA_TEST_ROOT ?? 'F:/dev/cache/hlhaya_porta/tests';
+    const base = resolveTestRoot("tests");
     await fs.mkdir(base, { recursive: true });
     const dir = await fs.mkdtemp(path.join(base, 'studio-v3-027-'));
     const repo = path.join(dir, 'repo');

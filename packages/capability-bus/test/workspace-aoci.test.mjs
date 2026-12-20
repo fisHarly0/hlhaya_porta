@@ -4,14 +4,11 @@ import path from 'node:path';
 import { tmpdir } from 'node:os';
 import * as fs from 'node:fs/promises';
 import { createHash } from 'node:crypto';
+import { resolveAociExecutable, resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 import { CapabilityBus, workspaceAoci } from '../dist/index.js';
 
-const cli =
-  process.env.HLHAYA_PORTA_TEST_AOCI ??
-  (process.platform === 'win32' ? 'E:/dev/tools/aoci-code/0.2.0-rc2/aoci.exe' : '/usr/bin/false');
-const rootCache =
-  process.env.HLHAYA_PORTA_TEST_ROOT ??
-  (process.platform === 'win32' ? 'F:/dev/cache/hlhaya_porta/tests' : tmpdir());
+const cli = resolveAociExecutable() ?? process.execPath;
+const rootCache = resolveTestRoot('tests');
 async function setup(t) {
   await fs.mkdir(rootCache, { recursive: true });
   const root = await fs.mkdtemp(path.join(rootCache, '008-aoci-'));

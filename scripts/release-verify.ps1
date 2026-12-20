@@ -1,13 +1,21 @@
 #requires -Version 7.2
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$ReleaseDir,
-      [string]$EvidenceRoot = 'F:\dev\cache\hlhaya_porta\release-benchmarks',
+      [string]$EvidenceRoot,
       [ValidateRange(1,5)][int]$Samples = 3,
       [switch]$InstallOnly)
 $ErrorActionPreference = 'Stop'
+$repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+if (!$EvidenceRoot) {
+  $cacheBase = if ($env:HLHAYA_PORTA_CACHE_ROOT) { $env:HLHAYA_PORTA_CACHE_ROOT } else { Join-Path $repo '.cache' }
+  $EvidenceRoot = Join-Path $cacheBase 'release-benchmarks'
+}
 $ReleaseDir = (Resolve-Path -LiteralPath $ReleaseDir).Path
 $EvidenceRoot = [IO.Path]::GetFullPath($EvidenceRoot)
-if ([IO.Path]::GetPathRoot($EvidenceRoot) -ne 'F:\') { throw 'Release verification requires an isolated F: evidence root' }
+$realProfile = if ($env:USERPROFILE) { [IO.Path]::GetFullPath($env:USERPROFILE) } else { '' }
+if ($realProfile -and ($EvidenceRoot.Equals($realProfile, [StringComparison]::OrdinalIgnoreCase) -or $EvidenceRoot.StartsWith($realProfile + '\', [StringComparison]::OrdinalIgnoreCase))) {
+  throw "Release verification requires an EvidenceRoot isolated outside host USERPROFILE ($realProfile)"
+}
 $nonce = [guid]::NewGuid().ToString('n')
 $work = Join-Path $EvidenceRoot "files-$nonce"
 $evidence = Join-Path $EvidenceRoot "report-$nonce"

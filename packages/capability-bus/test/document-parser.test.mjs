@@ -8,6 +8,7 @@ import {
   CapabilityFault,
   parseDocumentBytes,
 } from '../dist/index.js';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
 function crc32(buf) {
   let c = 0xffffffff;
@@ -143,7 +144,7 @@ test('042 CapabilityBus：纯 TS 解析 PDF/DOCX/XLSX/PPTX/CSV、防御 ZIP 炸�
   );
 
   // CapabilityBus execution & Safe Mode isolation
-  const testRoot = process.env.HLHAYA_PORTA_TEST_ROOT || 'F:/dev/cache/hlhaya_porta/tests';
+  const testRoot = resolveTestRoot("tests");
   const dir = await mkdtemp(path.join(testRoot, '042-bus-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   await writeFile(path.join(dir, 'report.docx'), docx);

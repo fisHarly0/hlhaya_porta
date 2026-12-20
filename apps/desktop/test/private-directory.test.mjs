@@ -9,6 +9,7 @@ import {
   verifyPrivateTestDirectory,
 } from '../../../scripts/test-private-directory.mjs';
 import { phase3WindowFixture } from './phase3-window-fixture.mjs';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
 const windows = process.platform === 'win32';
 function inspect(directory, command) {
@@ -40,7 +41,7 @@ function sharedAcl(dir) {
 }
 
 test('test directories protect inherited files, reject a relaxed ACL, and preserve the shared parent', () => {
-  const base = process.env.HLHAYA_PORTA_TEST_ROOT ?? (windows ? 'F:/dev/cache/hlhaya_porta/tests' : tmpdir());
+  const base = resolveTestRoot("tests");
   mkdirSync(base, { recursive: true });
   const parent = mkdtempSync(path.join(base, 'test-acl-'));
   try {

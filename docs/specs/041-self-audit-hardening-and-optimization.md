@@ -23,4 +23,4 @@
 
 - 全八包 `typecheck`、`test` 均退出 `0`，总计 **324/324** 通过（`contracts` 3、`relay-gateway` 39、`media-channels` 16、`capability-bus` 56、`core` 122、`desktop` 43、`web` 37、`cli` 8，0 失败/0 跳过/0 取消）。
 - `v3-scale-benchmark` 实测：`FTS5=2.94ms`、`Canvas800=0.64ms`、`CacheHeatmap5200=27.02ms`（< 80ms 门禁）、`Lorebook120=0.84ms`。
-- Vite 构建零 `> 500 kB` 告警（主 JS `342.10 kB` / gzip `116.29 kB`，`CodeMirrorEditor` `346.93 kB`）；`impeccable detect apps/web/src --json` 返回 `[]`；L2 `-MaxFileLines 800` `PASS=9, WARN=0, FAIL=0`；独立对抗式代码审查收敛至 `BLOCKING FINDINGS: NONE`；`electron.exe` 残留进程 `0`。证据见 `F:\dev\cache\hlhaya_porta\v3-041-sealed-test.log`。
+- Vite 构建零 `> 500 kB` 告警（主 JS `342.10 kB` / gzip `116.29 kB`，`CodeMirrorEditor` `346.93 kB`）；`impeccable detect apps/web/src --json` 返回 `[]`；L2 `-MaxFileLines 800` `PASS=9, WARN=0, FAIL=0`；独立对抗式代码审查收敛至 `BLOCKING FINDINGS: NONE`；`electron.exe` 残留进程 `0`。证据见 `<cache-root>/v3-041-sealed-test.log`。

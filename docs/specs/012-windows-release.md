@@ -3,8 +3,8 @@
 目标版本为 `1.0.0`。交付物为 x64 独立目录、当前用户离线安装器、完整文件清单和 SHA-256。构建机从该工作树根运行 `pnpm build`，之后运行下列命令。首轮构建缺少固定输入时可加 `-Fetch`。所有输入都要通过脚本内锁定的 SHA-256，缓存齐备后可断网重建和安装。
 
 ```powershell
-pwsh -NoProfile -File scripts/release-windows.ps1 -OutputRoot 'F:\dev\build\hlhaya_porta\release\brand-06'
-pwsh -NoProfile -File scripts/release-verify.ps1 -ReleaseDir 'F:\dev\build\hlhaya_porta\release\brand-06\hlhaya-porta-1.0.0-win-x64'
+pwsh -NoProfile -File scripts/release-windows.ps1 -OutputRoot '<build-root>/release\brand-06'
+pwsh -NoProfile -File scripts/release-verify.ps1 -ReleaseDir '<build-root>/release\brand-06\hlhaya-porta-1.0.0-win-x64'
 ```
 
 ## 安装与运行
@@ -17,7 +17,7 @@ pwsh -NoProfile -File scripts/release-verify.ps1 -ReleaseDir 'F:\dev\build\hlhay
 
 | 门禁 | 验收方法 |
 | --- | --- |
-| 独立运行 | 双击安装后的正式 EXE。基准脚本限制子进程 PATH 为 Windows 自带目录，清除 Node、pnpm 和 Electron 环境覆写，仅向本次进程提供新的 F 盘 profile |
+| 独立运行 | 双击安装后的正式 EXE。基准脚本限制子进程 PATH 为 Windows 自带目录，清除 Node、pnpm 和 Electron 环境覆写，仅向本次进程提供新的 隔离 profile |
 | 程序完整性 | 顶层校验和覆盖安装器、EXE 和文件清单。对独立目录和新安装各检查一次文件 SHA-256 和字节数、额外文件、重解析点及硬链接。验证随包 Git 可初始化并读取临时仓库 |
 | 品牌 | Win32 EXE 与安装器均嵌入 #06 P01 的七档 ICO，窗口使用同一图标。随包核对 P07、P12 两个七档备选 ICO，以及空闲、运行、待审批、回执待核对四种托盘图像 |
 | 首屏 | 在从未创建过的资料目录上计时。由操作系统 UI Automation 实际调用「中转路由」，等 Windows 辅助功能树出现该页的「中转渠道凭据」。计时包括进程启动、建库、页面呈现与一次操作 |
@@ -27,7 +27,7 @@ pwsh -NoProfile -File scripts/release-verify.ps1 -ReleaseDir 'F:\dev\build\hlhay
 | 端口权限 | 管理口与推理口监听不同的回环端口，推理令牌不能调用管理操作。随包 porta.cmd 使用隔离 profile 的 SID 握手运行 status，并核对进程退出和输出 |
 | 全仓收口 | 使用同一正式变更运行根 build、typecheck、test、L2，独立提交 AOCI 索引后执行 verify/check。交接记录指向实际报告及相应 Git 提交 |
 
-默认取三次新 profile，报告每次的首屏毫秒数、五次进程树工作集、PID、退出码和安装器 SHA。工作集是 Windows 各进程 `WorkingSetSize` 的和，跨进程共享页可能重复计入。此处的冷启动指退出全部产品进程后的首次建库启动，保留 Windows 系统文件缓存。验收报告置于 `F:\dev\cache\hlhaya_porta\release-benchmarks`。既有发布目录受到覆盖保护，需要复测构建时使用新的 `-OutputRoot`。
+默认取三次新 profile，报告每次的首屏毫秒数、五次进程树工作集、PID、退出码和安装器 SHA。工作集是 Windows 各进程 `WorkingSetSize` 的和，跨进程共享页可能重复计入。此处的冷启动指退出全部产品进程后的首次建库启动，保留 Windows 系统文件缓存。验收报告置于 `<cache-root>/release-benchmarks`。既有发布目录受到覆盖保护，需要复测构建时使用新的 `-OutputRoot`。
 
 ## 固定来源与分发资料
 
@@ -35,7 +35,7 @@ Electron、NSIS、rcedit、MinGit 的官方来源、版本、输入摘要均写�
 
 ## Windows 1.0.0 本地实测
 
-独立目录位于 `F:\dev\build\hlhaya_porta\release\hlhaya-porta-1.0.0-win-x64\portable`。1,433 个载荷文件逐个与清单比对，加上清单共 523,534,972 字节。安装器 `hlhaya-porta-1.0.0-setup-x64.exe` 为 163,709,110 字节，其 SHA-256 为 `ade183a42e9876a019ae9afa61cfd4235d51b779211aae1a2d1b6135f69707fc`。`Porta.exe` 与安装器的 Authenticode 状态均为 `NotSigned`，两者各自嵌入 7 档产品图标。
+独立目录位于 `<build-root>/release\hlhaya-porta-1.0.0-win-x64\portable`。1,433 个载荷文件逐个与清单比对，加上清单共 523,534,972 字节。安装器 `hlhaya-porta-1.0.0-setup-x64.exe` 为 163,709,110 字节，其 SHA-256 为 `ade183a42e9876a019ae9afa61cfd4235d51b779211aae1a2d1b6135f69707fc`。`Porta.exe` 与安装器的 Authenticode 状态均为 `NotSigned`，两者各自嵌入 7 档产品图标。
 
 | 新 profile | 首屏并成功点击中转路由 | 托盘工作集五次采样中位数 | 托盘退出后的本次进程树 |
 | --- | ---: | ---: | --- |
@@ -47,4 +47,4 @@ Electron、NSIS、rcedit、MinGit 的官方来源、版本、输入摘要均写�
 
 首次样本的管理口为 63864，推理口为 63863。来自隔离客户端文件的推理令牌访问管理口返回 403，管理令牌访问推理口返回 401。有效推理令牌读取本地模型目录返回 200。诊断记录版本为 1.0.0，SQLite schema 为 1，诊断和 CLI 输出均通过凭据检查。全程生成请求为 0。
 
-安装、卸载、七档图标、各轮工作集和 PID 明细保存在 `F:\dev\cache\hlhaya_porta\release-benchmarks\report-c826e2af7649452c9c3685ed5a0260aa\verification.json`，独立目录逐文件核验位于 `F:\dev\cache\hlhaya_porta\012-portable-audit.json`。
+安装、卸载、七档图标、各轮工作集和 PID 明细保存在 `<cache-root>/release-benchmarks\report-c826e2af7649452c9c3685ed5a0260aa\verification.json`，独立目录逐文件核验位于 `<cache-root>/012-portable-audit.json`。

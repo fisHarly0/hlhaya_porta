@@ -120,7 +120,7 @@ test('preview detects destination edits and rejects nonportable nested data befo
     { ...bundle, channels: [{ ...channel, baseUrl: 'https://user:secret@example.org/v1' }] },
     { ...bundle, channels: [{ ...channel, baseUrl: 'https://example.org/v1?token=fixture' }] },
     { ...bundle, channels: [{ ...channel, name: 'sk-proj-fake-fixture' }] },
-    { ...bundle, profiles: [{ name: 'F:\\user\\identity', changes: profile.changes }] },
+    { ...bundle, profiles: [{ name: 'C:\\user\\identity', changes: profile.changes }] },
     {
       ...empty,
       groups: [{ ...group, members: [{ channelId: 'extra', model: 'fixture', credentialRef: 'secret' }] }],

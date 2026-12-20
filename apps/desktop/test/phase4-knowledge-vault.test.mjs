@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { git } from './file-fixture.mjs';
 import { runTestElectron } from './run-test-electron.mjs';
+import { resolveTestRoot } from '../../../scripts/portable-paths.mjs';
 
 function vecFor(text) {
   const s = String(text);
@@ -21,7 +22,7 @@ test(
   '021 正式窗口：本地混合知识库增量同步零重复 Embedding、BM25+向量重排、客户仓零串仓与点击引用证言跳转源码行',
   { skip: process.platform !== 'win32', timeout: 240000 },
   async (t) => {
-    const base = process.env.HLHAYA_PORTA_TEST_ROOT ?? 'F:/dev/cache/hlhaya_porta/tests';
+    const base = resolveTestRoot("tests");
     await fs.mkdir(base, { recursive: true });
     const dir = await fs.mkdtemp(path.join(base, 'vault-021-'));
     const personalRepo = path.join(dir, 'personal');

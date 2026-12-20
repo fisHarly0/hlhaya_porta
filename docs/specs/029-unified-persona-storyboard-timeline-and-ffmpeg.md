@@ -2,12 +2,12 @@
 
 - **所属阶段**：Stage 4（打通酒馆叙事角色与创作工坊视觉/配音资产 + 分镜 `@角色` 编译 + 内置 LGPL FFmpeg 尾帧续接与三轨合片）
 - **前置依赖**：`028` 已快进合入 `main` 且 AOCI 四类漂移全为 `0`
-- **开发工作树**：`F:\hlhaya_porta-worktrees\feat-029-persona-timeline-and-ffmpeg`（分支 `feat/029-persona-timeline-and-ffmpeg`）
+- **开发工作树**：`<worktrees>/feat-029-persona-timeline-and-ffmpeg`（分支 `feat/029-persona-timeline-and-ffmpeg`）
 - **必读本机参考文件**：
-  - `D:\AAA PROJECT\别人的项目\LocalMiniDrama\frontweb\src\components\UniversalSegmentOmniAtEditor.vue`（MIT，`@角色 / @场景 / @道具` 内联提及与资产槽位联动）
-  - `D:\AAA PROJECT\别人的项目\LocalMiniDrama\backend-node\src\services\universalSegmentPromptBundle.js`（MIT，多参考图按序映射为 `@图片1..N` 与首尾帧/全能参考自动分流）
-  - `D:\AAA PROJECT\别人的项目\LocalMiniDrama\backend-node\src\services\tailFrameLinkService.js`（MIT，`ffmpeg -sseof -1` 尾帧提取并回填下一镜首帧）
-  - `D:\AAA PROJECT\别人的项目\comfystudio\src\` 与 `D:\AAA PROJECT\别人的项目\OpenCut\apps\web\`（MIT，轻量时间线片段裁切与播放头联动参考）
+  - `<ref-repos>/LocalMiniDrama\frontweb\src\components\UniversalSegmentOmniAtEditor.vue`（MIT，`@角色 / @场景 / @道具` 内联提及与资产槽位联动）
+  - `<ref-repos>/LocalMiniDrama\backend-node\src\services\universalSegmentPromptBundle.js`（MIT，多参考图按序映射为 `@图片1..N` 与首尾帧/全能参考自动分流）
+  - `<ref-repos>/LocalMiniDrama\backend-node\src\services\tailFrameLinkService.js`（MIT，`ffmpeg -sseof -1` 尾帧提取并回填下一镜首帧）
+  - `<ref-repos>/comfystudio\src\` 与 `<ref-repos>/OpenCut\apps\web\`（MIT，轻量时间线片段裁切与播放头联动参考）
   - 本仓现有文件：`apps/web/src/zones/chat/tavern-cards.ts`、`packages/core/src/studio-store.ts`、`scripts/release-windows.ps1`、`scripts/release-layout.mjs`
 
 ---
@@ -23,8 +23,8 @@
    - 在快创画廊悬浮舱、无限画布节点或分镜卡片中输入 `@苏晚 在 @雨夜天台 回头看向镜头` 时，编译器自动拉取「苏晚」的主立绘（及设定表首图）与「雨夜天台」场景锚点图，去重拼装为有序 `MediaReferenceInput[]`，并将提示词重写为下游模型可理解的规范文本（附带角色的 `visualAnchorPrompt` 与 `@图片1 / @图片2` 槽位映射）；
    - 智能分流：若仅含首帧或首尾两帧锚点且渠道支持 `first_frame / last_frame`，走首尾帧模式；若含 `>= 3` 张多角色/场景/服装参考图，自动切入全能多参考模式（`subject_ref / style_ref` 或 ComfyUI 多 `LoadImage` 槽位）。
 3. **内置 Windows x64 LGPL-2.1 FFmpeg 与「一键抽尾帧续接下一镜」**：
-   - 在 `scripts/release-windows.ps1` 与开发期工具缓存 `F:\dev\cache\hlhaya_porta\release-tools\` 中锁定经过 SHA-256 校验的 **Windows x64 LGPL-2.1 裁剪版 `ffmpeg.exe` + `ffprobe.exe`**（解压至打包目录 `resources/portable-ffmpeg/`，并在 `sources/` 附带对应版本 FFmpeg LGPL 源码归档包与构建配置说明）；
-   - `packages/core/src/ffmpeg-service.ts` 按确定性顺序解析二进制路径：`HLHAYA_PORTA_FFMPEG_DIR` 环境变量 -> 安装包内置 `resources/portable-ffmpeg/bin` -> 开发缓存 `F:\dev\cache\hlhaya_porta\release-tools\portable-ffmpeg\bin`；
+   - 在 `scripts/release-windows.ps1` 与开发期工具缓存 `<cache-root>/release-tools\` 中锁定经过 SHA-256 校验的 **Windows x64 LGPL-2.1 裁剪版 `ffmpeg.exe` + `ffprobe.exe`**（解压至打包目录 `resources/portable-ffmpeg/`，并在 `sources/` 附带对应版本 FFmpeg LGPL 源码归档包与构建配置说明）；
+   - `packages/core/src/ffmpeg-service.ts` 按确定性顺序解析二进制路径：`HLHAYA_PORTA_FFMPEG_DIR` 环境变量 -> 安装包内置 `resources/portable-ffmpeg/bin` -> 开发缓存 `<cache-root>/release-tools\portable-ffmpeg\bin`；
    - 当分镜 `Shot k`（或画布视频节点）生成完毕后，点击 **「取尾帧续接下一镜」**，Daemon 调用内置 `ffmpeg.exe -sseof -0.15 -i input.mp4 -frames:v 1 -update 1` 提取高清尾帧 PNG 写入 SHA-256 CAS（记录 `parentAssetId` 血缘），并自动填入 `Shot k+1` 的 `first_frame` 槽位，实现长镜头动作与光影无缝衔接。
 4. **创作工坊第三形态：「漫剧分镜与底栏三轨时间线（Storyboard & 3-Track Timeline）」**：
    - 在 `StudioZone.tsx` 切换至「分镜时间线」（或在无限画布底部拉起可折叠时间线抽屉），严守极简主义，不做复杂多达几十轨的专业剪辑器，仅提供直觉清晰的 **三轨轻量时间线**：
@@ -40,7 +40,7 @@
 | 决策点 | 选定方案 | 为什么选它 | 放弃的替代方案及承受的代价 |
 | :--- | :--- | :--- | :--- |
 | FFmpeg 许可证与编码器链路 | 内置 **LGPL-2.1** 编译版 `ffmpeg.exe` + `ffprobe.exe`，通过 `node:child_process.execFile` 独立进程调用；H.264 编码器按 `libopenh264 -> h264_mf（Windows MediaFoundation 系统硬编）-> mpeg4` 自动探测回退 | 100% 满足 MIT 主仓分发合规（不触碰 GPL `libx264 / libx265`），同时做到用户零环境变量配置、离线开箱即用 | 放弃 GPL 全功能版 FFmpeg（会导致安装包受 GPL 传染）和 `@ffmpeg/ffmpeg` WASM 版（浏览器内存峰值高、速度慢 5–10 倍）；代价是不含 `libx264` 的 `crf` 参数，需在 `ffmpeg-service.ts` 针对 `libopenh264` / `h264_mf` 使用 `-b:v` 码率控制（如 `6M`）保证画质 |
-| 字幕合成实现方式 | 默认采用 **Canvas 预渲染透明 PNG 字幕层 + FFmpeg `overlay` 滤镜**（硬字幕）与 **附挂 `mov_text` 软字幕流 / 独立 `.srt` 文件导出** 双模式可选 | LGPL 精简版 FFmpeg 未必编译了带复杂中文字体路径转义的 `libass`（且 Windows 盘符冒号 `F:\` 在 FFmpeg `subtitles=` 滤镜中极易转义失败）；用纯图像序列或 `mov_text` 在 Windows 中文路径下 100% 零翻车 | 放弃依赖 `subtitles='F\:/...'` `libass` 滤镜；通过 Daemon 侧 SVG/PNG 光栅化或前端 Canvas 导出透明字幕条再做 `overlay`，字体与极简 UI 完全一致且永不乱码 |
+| 字幕合成实现方式 | 默认采用 **Canvas 预渲染透明 PNG 字幕层 + FFmpeg `overlay` 滤镜**（硬字幕）与 **附挂 `mov_text` 软字幕流 / 独立 `.srt` 文件导出** 双模式可选 | LGPL 精简版 FFmpeg 未必编译了带复杂中文字体路径转义的 `libass`（且 Windows 盘符冒号 `<isolated-root>/` 在 FFmpeg `subtitles=` 滤镜中极易转义失败）；用纯图像序列或 `mov_text` 在 Windows 中文路径下 100% 零翻车 | 放弃依赖 `subtitles='F\:/...'` `libass` 滤镜；通过 Daemon 侧 SVG/PNG 光栅化或前端 Canvas 导出透明字幕条再做 `overlay`，字体与极简 UI 完全一致且永不乱码 |
 | 角色卡存储位置 | 统一迁入 Daemon SQLite `personas` + `lorebook_entries` 表（并为无后端纯静态 UI 预览保留内存回退适配器） | 只有落入 Daemon SQLite，故事模式会话、创作工坊 `@角色` 编译器、以及 `porta mcp-serve` 才能零拷贝共享同一份角色数据与 CAS 立绘资产 | 放弃 `025` 临时的浏览器 `localStorage` 单端存储；在 `029` 提供一次性前端自动迁移钩子，将 `hlhaya_porta.tavern.v1` 中的已有本地角色卡无损同步进 SQLite 后标记已迁移 |
 
 ---
@@ -57,7 +57,7 @@
 | `packages/core/src/omni-compiler.ts` | 新建 | 解析提示词中的 `@角色名 / @场景名 / @图N`，查询 `PersonaStore` 与 `StudioStore` 拼装有序 `MediaReferenceInput[]`、注入 `visualAnchorPrompt` 并按模型能力自动分流首尾帧或全能参考 | <= 260 行 |
 | `packages/core/src/ffmpeg-service.ts` | 新建 | 定位内置 LGPL `ffmpeg.exe` / `ffprobe.exe`、校验非 GPL 配置、探测可用编码器、执行媒体探测 `probeMedia`、尾帧提取 `extractTailFrame`、片段裁切与三轨合片 `composeTimelineMp4` | <= 360 行 |
 | `packages/core/src/timeline-routes.ts` | 新建 | Daemon HTTP 路由：`/api/personas*`、`/api/studio/shots/tail-link`、`/api/studio/timeline/render` 及 `.srt` 下载端点 | <= 300 行 |
-| `scripts/ensure-portable-ffmpeg.ps1` | 新建 | 开发/测试与打包共用的 LGPL-2.1 FFmpeg 缓存校验拉取脚本（锁定明确版本号与 SHA-256 摘要至 `F:\dev\cache\hlhaya_porta\release-tools\`，严禁无校验裸下载） | <= 140 行 |
+| `scripts/ensure-portable-ffmpeg.ps1` | 新建 | 开发/测试与打包共用的 LGPL-2.1 FFmpeg 缓存校验拉取脚本（锁定明确版本号与 SHA-256 摘要至 `<cache-root>/release-tools\`，严禁无校验裸下载） | <= 140 行 |
 | `scripts/release-windows.ps1` & `apps/desktop/packaging/source-notes.txt` | 修改 | `$inputLock` 增加 LGPL-2.1 FFmpeg 二进制包与对应源码归档包 SHA-256 锁定项，解压至 `$portable\resources\portable-ffmpeg` 并将源码包拷入 `$portable\sources\` | <= 140 行 |
 | `apps/web/src/zones/studio/cast/CastSidebarDrawer.tsx` | 新建 | 创作工坊左侧可收起「演员与场景表」抽屉：展示跨区 `UnifiedPersona`、一键插入 `@角色`、拖图绑定主立绘/三视图/参考配音 | <= 300 行 |
 | `apps/web/src/zones/studio/timeline/TimelineWorkspace.tsx` | 新建 | 分镜卡片序列 + 底栏三轨时间线主视图：支持拖入画廊/画布资产、一键「取尾帧续接下一镜」、播放头联动预览与合片导出状态条 | <= 380 行 |
@@ -87,7 +87,7 @@
 | `packages/core/src/omni-compiler.ts` | `compileOmniPrompt(input: { rawPrompt: string; workspaceId: string; explicitRefs: MediaReferenceInput[]; channelCaps: MediaDriverCapabilities }, deps: { personas: PersonaStore; studio: StudioStore }): CompiledOmniBundle` | 扫描 `@名称` 令牌，匹配同工作区或全局可见的 `UnifiedPersona`，自动追加角色主立绘并合并 `visualAnchorPrompt`，按模型最大参考图上限裁剪并输出有序引用数组与重写后提示词 |
 | `packages/core/src/ffmpeg-service.ts` | `resolveBundledFfmpeg(): Promise<{ ffmpegPath: string; ffprobePath: string; versionLine: string; videoEncoder: 'libopenh264' \| 'h264_mf' \| 'mpeg4'; isLgplCompliant: boolean }>` | 定位二进制并执行一次 `-version` 与 `-encoders` 缓存探测；若输出含 `--enable-gpl` 或 `--enable-nonfree`，`isLgplCompliant` 置 `false` 并在打包自检阶段直接阻断报错 |
 | `packages/core/src/ffmpeg-service.ts` | `extractVideoTailFrameToCas(videoAssetId: string, workspaceId: string): Promise<{ frameAsset: StudioAsset; width: number; height: number }>` | 从 CAS 读取源视频，使用 `execFile(ffmpegPath, ['-v', 'error', '-sseof', '-0.15', '-i', srcPath, '-frames:v', '1', '-f', 'image2pipe', '-vcodec', 'png', 'pipe:1'])` 提取尾帧字节写入 CAS 并登记 `tail_frame_of` 血缘 |
-| `packages/core/src/ffmpeg-service.ts` | `composeTimelineToMp4Cas(req: TimelineRenderRequest): Promise<{ videoAsset: StudioAsset; srtText: string; durationSec: number }>` | 在 `F:\dev\build\hlhaya_porta\ffmpeg-scratch\<uuid>` 隔离临时目录中将各片段归一化为同分辨率/帧率/像素格式 `yuv420p`，拼接视频流、混流音频轨与字幕流，输出 MP4 写入 CAS 后 `finally` 彻底清理临时目录 |
+| `packages/core/src/ffmpeg-service.ts` | `composeTimelineToMp4Cas(req: TimelineRenderRequest): Promise<{ videoAsset: StudioAsset; srtText: string; durationSec: number }>` | 在 `<build-root>/ffmpeg-scratch\<uuid>` 隔离临时目录中将各片段归一化为同分辨率/帧率/像素格式 `yuv420p`，拼接视频流、混流音频轨与字幕流，输出 MP4 写入 CAS 后 `finally` 彻底清理临时目录 |
 
 ---
 
@@ -105,7 +105,7 @@
 
 ## 6. 验收门禁与执行步骤
 
-1. **前置核查**：运行 `scripts/ensure-portable-ffmpeg.ps1 -Fetch` 将锁定的 Windows x64 LGPL-2.1 FFmpeg 二进制包与对应源码包拉取至 `F:\dev\cache\hlhaya_porta\release-tools\`，实测 `ffmpeg.exe -version` 不含 `--enable-gpl`。
+1. **前置核查**：运行 `scripts/ensure-portable-ffmpeg.ps1 -Fetch` 将锁定的 Windows x64 LGPL-2.1 FFmpeg 二进制包与对应源码包拉取至 `<cache-root>/release-tools\`，实测 `ffmpeg.exe -version` 不含 `--enable-gpl`。
 2. **单元与真实媒体合成测试（`packages/core/test/ffmpeg-and-omni-compiler.test.ts`）**：
    - 用内置 `ffmpeg.exe` 的 `testsrc` / `color` 滤镜现场生成两段纯色测试 MP4（第 1 段前半红后半蓝，第 2 段绿）与一段 440Hz 正弦波 WAV；
    - 调用 `extractVideoTailFrameToCas` 抽取第 1 段尾帧，解析 PNG 像素断言为蓝色（证明抽到的是尾帧而非首帧）；
